@@ -6,6 +6,14 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ## Unreleased
 
+### Added
+
+- **Text renderer options**: `RendererOption.Text` offers a text, edited in a text box of the properties panel and saved
+  with the visual like the other options.
+- **Settings of the application saved with the visual**: `DesignerViewModel.GetSetting` and `SetSetting` read and write
+  values of the application's own properties in `VisualDefinition.Extensions`, under a name of its own; setting one can be
+  undone and refused by a rule. `RendererSettings.GetRendererOption` also reads a dictionary of extensions.
+
 ### Changed
 
 - **Category labels** stand upright when that shows more of them than at 45°, and are shortened with an ellipsis
