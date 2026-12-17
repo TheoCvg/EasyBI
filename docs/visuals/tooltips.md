@@ -64,5 +64,5 @@ The frame is a standard `ToolTip`, so it takes your application's tooltip style.
 ```
 
 ??? info "For connector authors"
-    `Tooltips.Build(request, category, series)` (EasyBI.Core) gives the default content of a `RenderRequest`, without
+    `Tooltips.Build(request, category, series)` (EasyBI) gives the default content of a `RenderRequest`, without
     a view.

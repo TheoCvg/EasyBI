@@ -105,7 +105,7 @@ flowchart LR
 
 | Package | Role |
 |---|---|
-| `EasyBI.Wpf` | The controls: designer, visual, dashboard, filter bar, field list; themes following WPF UI or Material Design. Brings `EasyBI.Core` (query engine, JSON) and `EasyBI.Abstractions` (the records). |
+| `EasyBI.Wpf` | The controls: designer, visual, dashboard, filter bar, field list; themes following WPF UI or Material Design. Brings `EasyBI` (the records, the query engine, the JSON). |
 | `EasyBI.Renderers.LiveCharts2` | Draws the charts with LiveCharts2. |
 | `EasyBI.Renderers.OxyPlot` | Draws the same charts with OxyPlot. |
 

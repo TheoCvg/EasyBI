@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Renderers.LiveCharts2.Resources;
 using EasyBI.Wpf;
 using EasyBI.Wpf.Renderers;

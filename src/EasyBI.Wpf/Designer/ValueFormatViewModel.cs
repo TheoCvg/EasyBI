@@ -1,8 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Resources;
 
 namespace EasyBI.Wpf.Designer;
@@ -205,7 +203,7 @@ public sealed class ValueFormatViewModel : ObservableObject
         BarNegativeColor = new ColorChoiceViewModel(bar.NegativeColor, changed, allowsNone: false);
 
         _hasIcons = format.Icons is not null;
-        _iconStyle = IconKinds.First(k => k.Value == (format.Icons?.Kind ?? Abstractions.IconKind.Arrows));
+        _iconStyle = IconKinds.First(k => k.Value == (format.Icons?.Kind ?? EasyBI.IconKind.Arrows));
         (_low, _high) = (Show(format.Icons?.Low), Show(format.Icons?.High));
 
         AddRuleCommand = new RelayCommand(() => Rules.Add(new FormatRuleViewModel(new FormatRule(), _changed, Target)), () => true);
@@ -222,9 +220,9 @@ public sealed class ValueFormatViewModel : ObservableObject
 
     public static IReadOnlyList<Option<IconKind>> IconKinds { get; } =
     [
-        new(Abstractions.IconKind.Arrows, () => Strings.IconArrows),
-        new(Abstractions.IconKind.Triangles, () => Strings.IconTriangles),
-        new(Abstractions.IconKind.Circles, () => Strings.IconCircles),
+        new(EasyBI.IconKind.Arrows, () => Strings.IconArrows),
+        new(EasyBI.IconKind.Triangles, () => Strings.IconTriangles),
+        new(EasyBI.IconKind.Circles, () => Strings.IconCircles),
     ];
 
     /// <summary>What the format is edited for: the editor shows the settings that apply to it.</summary>

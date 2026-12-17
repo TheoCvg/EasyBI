@@ -1,6 +1,4 @@
 using System.Resources;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 
 namespace EasyBI.Sample.Sales;
 

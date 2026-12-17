@@ -2,8 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 
 namespace EasyBI.Wpf.Tests;
 

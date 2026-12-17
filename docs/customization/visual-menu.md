@@ -22,7 +22,7 @@ context.VisualMenuOpening += (_, e) =>
 
 ## What the user points at
 
-`InteractionContext` (EasyBI.Core) holds:
+`InteractionContext` (EasyBI) holds:
 
 | Property | |
 |---|---|

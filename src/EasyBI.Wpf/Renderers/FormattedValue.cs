@@ -1,13 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 
 namespace EasyBI.Wpf.Renderers;
 
 /// <summary>
-/// A value drawn with the <see cref="Core.ValueStyle"/> of its measure's format: text color and weight, background,
+/// A value drawn with the <see cref="EasyBI.ValueStyle"/> of its measure's format: text color and weight, background,
 /// data bar, icon. Lookless: its default template is in <c>Themes/FormattedValue.xaml</c>; the parts it shows are
 /// exposed as properties (<see cref="CellBackground"/>, <see cref="BarBrush"/>...) for a template to use.
 /// </summary>

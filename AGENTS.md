@@ -20,21 +20,20 @@ Source (IQueryable) ─▶ Semantic model ─▶ AnalyticQuery ─▶ ResultSet 
 
 | Project | Role | May depend on |
 |---|---|---|
-| `src/EasyBI.Abstractions` | The contract: model, query, result, visual and report definitions | nothing |
-| `src/EasyBI.Core` | Query engine (expression trees), pivot, filtering, JSON, validation | Abstractions |
-| `src/EasyBI.Wpf` | `VisualView`, `ReportDesigner`, `FilterBar`, built-in KPI/Table renderers, theme mappings following control libraries (no dependency on them) | Core |
+| `src/EasyBI` | The contracts (`Contracts/`: model, query, result, visual and report definitions), the query engine (expression trees), pivot, filtering, JSON, validation | nothing |
+| `src/EasyBI.Wpf` | `VisualView`, `ReportDesigner`, `FilterBar`, built-in KPI/Table renderers, theme mappings following control libraries (no dependency on them) | EasyBI |
 | `src/EasyBI.Renderers.*` | One connector per charting library | Wpf + that library |
 | `samples/EasyBI.Sample` | Demo application | everything |
-| `tests/EasyBI.Core.Tests` | Engine, filtering, serialization tests (`net8.0`, `net48`) | Core |
+| `tests/EasyBI.Tests` | Engine, filtering, serialization tests (`net8.0`, `net48`) | EasyBI |
 | `tests/EasyBI.Wpf.Tests` | Designer view-model tests (`net8.0-windows`, `net48`) | Wpf |
 
 Architecture rules:
 
-- Target frameworks: `Abstractions` and `Core` target `netstandard2.0` and `net8.0`, the WPF projects `net462` and
+- Target frameworks: `EasyBI` targets `netstandard2.0` and `net8.0`, the WPF projects `net462` and
   `net8.0-windows`. Write code that compiles for all of them: see "Target frameworks" in `docs/contributing.md`
   (`Compat` for missing static methods, no `IReadOnlySet<T>` or default interface implementation in the public API).
-- `Abstractions` has **no dependencies** on .NET 8 (only Microsoft's packages bringing newer APIs on older targets) and
-  no WPF types. `Core` has no WPF types either: anything that can be tested without a UI belongs in `Core`.
+- `EasyBI` has **no dependencies** (only Microsoft's packages bringing newer APIs on older targets) and no WPF types:
+  anything that can be tested without a UI belongs in `EasyBI`. Its public types are all in the `EasyBI` namespace.
 - Renderers only draw. They receive already queried and pivoted data (`RenderRequest`), never query
   a model themselves, and report clicks through `request.Select`.
 - The report JSON format (`easybi/v1`) is a public contract: additions must stay backward compatible
@@ -84,8 +83,8 @@ Follow the style already in the codebase:
 - XML `<summary>` docs on public types and on members whose intent is not obvious. Comments explain
   *why*, not *what*; keep them short.
 - One main type per file; small closely related types (records, enums) may share a file.
-- No new third-party dependency in `Abstractions` or `Core` without discussing it first.
-- WPF: keep logic in view-models or `Core`, not in code-behind; update UI only on the dispatcher.
+- No new third-party dependency in `EasyBI` without discussing it first.
+- WPF: keep logic in view-models or `EasyBI`, not in code-behind; update UI only on the dispatcher.
 - WPF: no hard-coded colors. Draw with the `EasyBITheme` keys, as `DynamicResource` (`SetResourceReference` in code)
   so that theme changes apply at runtime; add a key to `EasyBITheme`, `Light.xaml` and `Dark.xaml` when none fits
   (a test checks that both themes define every key). Do not give standard controls an explicit style without
@@ -115,7 +114,7 @@ Branches:
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
   `<type>(<scope>): <description>` in English, imperative mood, no trailing period.
   - Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`.
-  - Scopes: `abstractions`, `core`, `wpf`, `designer`, `livecharts2`, `oxyplot`, `sample`, `tests`.
+  - Scopes: `core` (the `EasyBI` package), `wpf`, `designer`, `livecharts2`, `oxyplot`, `sample`, `tests`.
   - Breaking changes: add `!` after the scope and a `BREAKING CHANGE:` footer.
   - Example: `feat(core): add cross-filtering between visuals`.
 

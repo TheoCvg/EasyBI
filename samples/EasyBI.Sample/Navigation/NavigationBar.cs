@@ -1,6 +1,5 @@
 using System.Windows.Controls;
 using System.Windows;
-using EasyBI.Core;
 using EasyBI.Wpf;
 
 namespace EasyBI.Sample.Navigation;

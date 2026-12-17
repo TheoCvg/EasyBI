@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Resources;
 using System.Windows.Data;
 using System.Windows.Markup;
-using EasyBI.Core;
 
 namespace EasyBI.Wpf;
 

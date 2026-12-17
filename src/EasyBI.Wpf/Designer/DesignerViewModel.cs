@@ -5,8 +5,6 @@ using System.ComponentModel;
 using System.Windows;
 using System.Text.Json;
 using System.Windows.Input;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.DragAndDrop;
 using EasyBI.Wpf.Resources;
 

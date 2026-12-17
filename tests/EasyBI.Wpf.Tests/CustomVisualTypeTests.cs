@@ -2,8 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Shapes;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Designer;
 
 namespace EasyBI.Wpf.Tests;

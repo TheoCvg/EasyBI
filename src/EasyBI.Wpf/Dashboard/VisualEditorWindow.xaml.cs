@@ -1,6 +1,4 @@
 using System.Windows;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 
 namespace EasyBI.Wpf.Dashboard;
 

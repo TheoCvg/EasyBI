@@ -2,7 +2,7 @@
 
   <!-- The demo's sales and their model, shared by the WPF application and the server answering it over HTTP -->
   <ItemGroup>
-    <ProjectReference Include="..\..\src\EasyBI.Core\EasyBI.Core.csproj" />
+    <ProjectReference Include="..\..\src\EasyBI\EasyBI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

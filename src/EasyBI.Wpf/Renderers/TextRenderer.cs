@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using EasyBI.Abstractions;
 
 namespace EasyBI.Wpf.Renderers;
 

@@ -21,8 +21,8 @@ what the code does, not what the description says it does.
    `IQueryable` (must stay translatable by EF Core).
 2. **Contracts**: the `easybi/v1` JSON stays backward compatible (optional properties with defaults; older reports
    still open); public API changes are documented in `docs/` and in *Unreleased* of `docs/changelog.md`.
-3. **Architecture**: no WPF type in Abstractions/Core, no .NET 8-only API without `Compat` (code must compile for
-   `netstandard2.0`/`net462`), renderers only draw, no new dependency in Abstractions/Core.
+3. **Architecture**: no WPF type in `EasyBI`, no .NET 8-only API without `Compat` (code must compile for
+   `netstandard2.0`/`net462`), renderers only draw, no new dependency in `EasyBI`.
 4. **Project rules**: user-facing text in both `Strings.resx` and `Strings.fr.resx`; no hard-coded colors
    (`EasyBITheme` keys as `DynamicResource`); standard controls styled `BasedOn` their implicit style; everything in
    English in the code.

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using EasyBI.Abstractions;
 
 namespace EasyBI.Sample;
 

@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Resources;
 
 namespace EasyBI.Wpf.Designer;
@@ -42,8 +40,8 @@ public sealed class ShelfItemViewModel : ObservableObject
     /// <summary>Which way a change of a measure is good.</summary>
     public static IReadOnlyList<Option<Favorable>> FavorableOptions { get; } =
     [
-        new(Abstractions.Favorable.Higher, () => Strings.FavorableHigher),
-        new(Abstractions.Favorable.Lower, () => Strings.FavorableLower),
+        new(EasyBI.Favorable.Higher, () => Strings.FavorableHigher),
+        new(EasyBI.Favorable.Lower, () => Strings.FavorableLower),
     ];
 
     /// <summary>How the visual can be sorted on a field: not at all, ascending or descending.</summary>

@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Threading;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Renderers.LiveCharts2;
 using EasyBI.Renderers.OxyPlot;
 using LiveChartsCore.SkiaSharpView;

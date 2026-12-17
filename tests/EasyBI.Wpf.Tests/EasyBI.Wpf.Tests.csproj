@@ -26,8 +26,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Same culture setup as the Core tests: invariant by default, opt-in culture collection -->
-    <Compile Include="..\EasyBI.Core.Tests\TestCulture.cs" Link="TestCulture.cs" />
+    <!-- Same culture setup as the EasyBI tests: invariant by default, opt-in culture collection -->
+    <Compile Include="..\EasyBI.Tests\TestCulture.cs" Link="TestCulture.cs" />
   </ItemGroup>
 
   <ItemGroup>
