@@ -2,6 +2,12 @@
 
 Guidelines for anyone (human or AI agent) contributing to EasyBI.
 
+## Where the project is going
+
+EasyBI is heading for a v2 described in [VISION.md](VISION.md): Power BI as the reference, serializable contracts for
+a web port, one package per platform, an API centered on controls. Read it before designing anything: a change that
+moves away from it needs to be discussed first. The rest of this file describes the project as it is today.
+
 ## Project at a glance
 
 EasyBI is a self-service BI library for WPF (.NET 8 and .NET Framework 4.6.2+). Developers declare a semantic model
