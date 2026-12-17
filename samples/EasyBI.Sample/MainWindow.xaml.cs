@@ -10,7 +10,7 @@ using EasyBI.Renderers.OxyPlot;
 using EasyBI.Sample.Sales;
 using EasyBI.Wpf;
 using EasyBI.Wpf.Dashboard;
-using EasyBI.Wpf.Navigation;
+using EasyBI.Sample.Navigation;
 using Microsoft.Win32;
 
 namespace EasyBI.Sample;
@@ -52,7 +52,7 @@ public partial class MainWindow : Window
         };
 
         InitializeComponent();
-        // Navigation from dashboard to dashboard (EasyBI.Wpf.Navigation): "Go to ›" in the menu of a visual opens
+        // Navigation from dashboard to dashboard (Navigation folder, built on the public API): "Go to ›" in the menu of a visual opens
         // another report on the data the user points at
         // (created before DataContext is set: the window does not tell when its properties change)
         Navigation = new DashboardNavigation(Dashboard, Filters, LoadReport);

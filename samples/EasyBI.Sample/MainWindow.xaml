@@ -4,6 +4,7 @@
         xmlns:bi="https://github.com/TheoCvg/EasyBI"
         xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:local="clr-namespace:EasyBI.Sample"
+        xmlns:nav="clr-namespace:EasyBI.Sample.Navigation"
         Title="{bi:Localize WindowTitle, Source={x:Static local:App.Texts}}" Width="1280" Height="860" WindowStartupLocation="CenterScreen"
         Foreground="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" FontFamily="Segoe UI" FontSize="13">
     <!-- The background is on the root panel, not the window: WPF UI sets the main window's background itself -->
@@ -70,8 +71,8 @@
                                           IsChecked="{Binding IsReadOnly, ElementName=Dashboard}" />
                             </StackPanel>
                             <StackPanel>
-                                <!-- Back and the reports followed from the menu of the visuals (EasyBI.Wpf.Navigation) -->
-                                <bi:NavigationBar Navigation="{Binding Navigation}" Margin="0,0,0,8" />
+                                <!-- Back and the reports followed from the menu of the visuals (Navigation folder) -->
+                                <nav:NavigationBar Navigation="{Binding Navigation}" Margin="0,0,0,8" />
                                 <bi:FilterBar Context="{Binding Context}" />
                                 <TextBlock Text="{bi:Localize Tip, Source={x:Static local:App.Texts}}" TextWrapping="Wrap"
                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" FontSize="11" Margin="0,6,0,0" />

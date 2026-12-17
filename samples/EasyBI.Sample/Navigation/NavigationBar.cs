@@ -1,9 +1,9 @@
-using System.Windows;
 using System.Windows.Controls;
+using System.Windows;
 using EasyBI.Core;
-using EasyBI.Wpf.Navigation.Resources;
+using EasyBI.Wpf;
 
-namespace EasyBI.Wpf.Navigation;
+namespace EasyBI.Sample.Navigation;
 
 /// <summary>
 /// The path of a <see cref="DashboardNavigation"/>: a Back button, then the reports followed, each one a button going
@@ -68,8 +68,8 @@ public sealed class NavigationBar : ContentControl
         var panel = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         if (path.Count > 1)
         {
-            var back = new Button { Content = "← " + Strings.Back, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 12, 0) };
-            back.ToolTip = string.Format(EasyBILocalization.FormatCulture, Strings.BackTooltip, path[^2].Caption);
+            var back = new Button { Content = "← " + App.Texts["NavigationBack"], Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 12, 0) };
+            back.ToolTip = string.Format(EasyBILocalization.FormatCulture, App.Texts["NavigationBackTooltip"], path[^2].Caption);
             back.Click += (_, _) => Navigation?.GoBack();
             panel.Children.Add(back);
             for (var i = 0; i < path.Count; i++)
