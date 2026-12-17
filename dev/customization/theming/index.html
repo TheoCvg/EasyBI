@@ -2326,22 +2326,21 @@ implicit styles, so a control library (WPF UI, Material Design...) styles them t
 color EasyBI's surfaces, text and charts, not the standard controls: with the dark theme and no control library, they
 keep the system's light look.</p>
 <h2 id="following-a-control-library">Following a control library<a class="headerlink" href="#following-a-control-library" title="Permanent link">&para;</a></h2>
-<p>With WPF UI or Material Design in XAML, install the matching package and merge its dictionary <strong>after</strong> the library's:
-EasyBI's surfaces, text, accent and charts then take the library's colors, light or dark, and follow its theme switches
-(<code>ApplicationThemeManager.Apply</code>, <code>PaletteHelper.SetTheme</code>). Its classes are in the <code>bi:</code> XAML namespace.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cm">&lt;!-- dotnet add package EasyBI.Themes.WpfUi --&gt;</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">&lt;ResourceDictionary.MergedDictionaries&gt;</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">&lt;ui:ThemesDictionary</span><span class="w"> </span><span class="na">Theme=</span><span class="s">"Dark"</span><span class="w"> </span><span class="nt">/&gt;</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">&lt;ui:ControlsDictionary</span><span class="w"> </span><span class="nt">/&gt;</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nt">&lt;bi:WpfUiTheme</span><span class="w"> </span><span class="nt">/&gt;</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nt">&lt;/ResourceDictionary.MergedDictionaries&gt;</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="cm">&lt;!-- dotnet add package EasyBI.Themes.MaterialDesign --&gt;</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="nt">&lt;ResourceDictionary.MergedDictionaries&gt;</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="nt">&lt;md:BundledTheme</span><span class="w"> </span><span class="na">BaseTheme=</span><span class="s">"Dark"</span><span class="w"> </span><span class="na">PrimaryColor=</span><span class="s">"DeepPurple"</span><span class="w"> </span><span class="na">SecondaryColor=</span><span class="s">"Lime"</span><span class="w"> </span><span class="nt">/&gt;</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="nt">&lt;ResourceDictionary</span><span class="w"> </span><span class="na">Source=</span><span class="s">"pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesign3.Defaults.xaml"</span><span class="w"> </span><span class="nt">/&gt;</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span><span class="nt">&lt;bi:MaterialDesignTheme</span><span class="w"> </span><span class="nt">/&gt;</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="nt">&lt;/ResourceDictionary.MergedDictionaries&gt;</span>
+<p>With WPF UI or Material Design in XAML, merge EasyBI's matching dictionary <strong>after</strong> the library's: EasyBI's surfaces,
+text, accent and charts then take the library's colors, light or dark, and follow its theme switches
+(<code>ApplicationThemeManager.Apply</code>, <code>PaletteHelper.SetTheme</code>). Both are part of <code>EasyBI.Wpf</code>, in the <code>bi:</code> XAML
+namespace, and need no other package: EasyBI.Wpf does not depend on these libraries, your application does.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">&lt;ResourceDictionary.MergedDictionaries&gt;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="nt">&lt;ui:ThemesDictionary</span><span class="w"> </span><span class="na">Theme=</span><span class="s">"Dark"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">&lt;ui:ControlsDictionary</span><span class="w"> </span><span class="nt">/&gt;</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">&lt;bi:WpfUiTheme</span><span class="w"> </span><span class="nt">/&gt;</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nt">&lt;/ResourceDictionary.MergedDictionaries&gt;</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="nt">&lt;ResourceDictionary.MergedDictionaries&gt;</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">&lt;md:BundledTheme</span><span class="w"> </span><span class="na">BaseTheme=</span><span class="s">"Dark"</span><span class="w"> </span><span class="na">PrimaryColor=</span><span class="s">"DeepPurple"</span><span class="w"> </span><span class="na">SecondaryColor=</span><span class="s">"Lime"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="nt">&lt;ResourceDictionary</span><span class="w"> </span><span class="na">Source=</span><span class="s">"pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesign3.Defaults.xaml"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="nt">&lt;bi:MaterialDesignTheme</span><span class="w"> </span><span class="nt">/&gt;</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="nt">&lt;/ResourceDictionary.MergedDictionaries&gt;</span>
 </code></pre></div>
 <p><code>WpfUiTheme.Map</code> and <code>MaterialDesignTheme.Map</code> list which library resource each EasyBI key takes. For another library
 or an application's own design system, derive from <code>EasyBIThemeMapping</code> and map the keys you need; unmapped keys keep

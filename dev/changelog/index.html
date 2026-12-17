@@ -2731,6 +2731,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   the token by position names it (<code>cancellationToken: token</code>).</li>
 <li><code>ShelfItemViewModel.TimeOptions</code> is replaced by the entries of the context's catalog, and the chip's time settings
   move from the <em>Field</em> section to the <em>Time</em> section of the properties panel.</li>
+<li><strong>The theme packages are gone</strong>: <code>WpfUiTheme</code> and <code>MaterialDesignTheme</code> are part of <code>EasyBI.Wpf</code> (namespace
+  <code>EasyBI.Wpf</code>, same <code>bi:</code> XAML names), which does not depend on WPF UI or Material Design: remove the
+  <code>EasyBI.Themes.WpfUi</code> and <code>EasyBI.Themes.MaterialDesign</code> packages and their <code>using</code>s (kept, they would define a
+  second <code>WpfUiTheme</code> or <code>MaterialDesignTheme</code> under the same <code>bi:</code> XAML namespace, an ambiguous type in XAML). They
+  still follow the library's theme switches, found at run time.</li>
 </ul>
 <h2 id="060-beta1-2026-10-28">0.6.0-beta.1 — 2026-10-28<a class="headerlink" href="#060-beta1-2026-10-28" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
