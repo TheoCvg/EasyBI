@@ -7,7 +7,7 @@ namespace EasyBI.Wpf;
 /// Makes EasyBI follow another design system: each <see cref="EasyBITheme"/> key is mapped to a resource key of that
 /// system (a control library, an application's own theme), resolved in the application's resources each time it is
 /// read. Merge the mapping after the system's dictionaries; call <see cref="Refresh"/> after the system switched to
-/// dictionaries holding other objects (the libraries' theme packages do it for you). The chart palette, unless mapped
+/// dictionaries holding other objects (<see cref="WpfUiTheme"/> and <see cref="MaterialDesignTheme"/> do it for you). The chart palette, unless mapped
 /// to the system's own (a <see cref="ChartPalette"/>), and the keys listed in <see cref="Kept"/> follow the mapped
 /// background: EasyBI's light or dark values.
 /// <code>

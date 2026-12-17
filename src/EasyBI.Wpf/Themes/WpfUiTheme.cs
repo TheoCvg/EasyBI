@@ -16,7 +16,16 @@ namespace EasyBI.Wpf;
 /// </summary>
 public sealed class WpfUiTheme : EasyBIThemeMapping
 {
-    public WpfUiTheme() : base(Map) => FollowThemeChanges();
+    private readonly ResourceDictionary? _resources;
+    private bool _triedToFollow;
+
+    public WpfUiTheme() : this(null) { }
+
+    internal WpfUiTheme(ResourceDictionary? resources) : base(Map)
+    {
+        _resources = resources;
+        FollowThemeChanges();
+    }
 
     /// <summary>True once WPF UI's theme switches are followed (WPF UI is loaded).</summary>
     internal bool FollowsThemeChanges { get; private set; }
@@ -24,14 +33,15 @@ public sealed class WpfUiTheme : EasyBIThemeMapping
     protected override object? FindResource(object key)
     {
         FollowThemeChanges();
-        return base.FindResource(key);
+        return _resources is null ? base.FindResource(key) : _resources[key];
     }
 
     // WPF UI swaps its theme dictionaries: the mapped brushes are new objects. WPF UI may be loaded after this
-    // dictionary is created.
+    // dictionary is created; once found, it is tried once (a version without this event is not looked at again).
     private void FollowThemeChanges()
     {
-        if (FollowsThemeChanges || LibraryEvent.FindType("Wpf.Ui", "Wpf.Ui.Appearance.ApplicationThemeManager") is not { } manager) return;
+        if (_triedToFollow || LibraryEvent.FindType("Wpf.Ui", "Wpf.Ui.Appearance.ApplicationThemeManager") is not { } manager) return;
+        _triedToFollow = true;
         FollowsThemeChanges = LibraryEvent.TryAdd(manager, null, "Changed", Refresh);
     }
 

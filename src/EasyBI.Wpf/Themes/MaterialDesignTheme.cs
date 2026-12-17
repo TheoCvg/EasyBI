@@ -41,10 +41,13 @@ public sealed class MaterialDesignTheme : EasyBIThemeMapping
     private void FollowThemeChanges()
     {
         if (FollowsThemeChanges || Resources is not { } resources) return;
-        var extensions = LibraryEvent.FindType("MaterialDesignThemes.Wpf", "MaterialDesignThemes.Wpf.ResourceDictionaryExtensions");
-        if (extensions?.GetMethod("GetThemeManager", [typeof(ResourceDictionary)])?.Invoke(null, [resources]) is not { } manager) return;
+        _getThemeManager ??= LibraryEvent.FindType("MaterialDesignThemes.Wpf", "MaterialDesignThemes.Wpf.ResourceDictionaryExtensions")
+            ?.GetMethod("GetThemeManager", [typeof(ResourceDictionary)]);
+        if (_getThemeManager?.Invoke(null, [resources]) is not { } manager) return;
         FollowsThemeChanges = LibraryEvent.TryAdd(manager.GetType(), manager, "ThemeChanged", Refresh);
     }
+
+    private System.Reflection.MethodInfo? _getThemeManager;
 
     /// <summary>
     /// Material Design has no success or warning color (conditional formats), nor colors for the parts of a formula:

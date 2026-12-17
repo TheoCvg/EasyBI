@@ -74,8 +74,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   move from the *Field* section to the *Time* section of the properties panel.
 - **The theme packages are gone**: `WpfUiTheme` and `MaterialDesignTheme` are part of `EasyBI.Wpf` (namespace
   `EasyBI.Wpf`, same `bi:` XAML names), which does not depend on WPF UI or Material Design: remove the
-  `EasyBI.Themes.WpfUi` and `EasyBI.Themes.MaterialDesign` packages and their `using`s. They still follow the
-  library's theme switches, found at run time.
+  `EasyBI.Themes.WpfUi` and `EasyBI.Themes.MaterialDesign` packages and their `using`s (kept, they would define a
+  second `WpfUiTheme` or `MaterialDesignTheme` under the same `bi:` XAML namespace, an ambiguous type in XAML). They
+  still follow the library's theme switches, found at run time.
 
 ## 0.6.0-beta.1 — 2026-10-28
 
