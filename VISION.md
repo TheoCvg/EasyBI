@@ -126,11 +126,11 @@ Modelled on Power BI:
 
 ## User interface
 
-To be validated on clickable mockups before any code.
+Validated on a clickable mockup on 2026-12-17 (https://claude.ai/artifact/XbrVSCXjwmwX8dpDm38LUg).
 
 - **One report editor, like Power BI**: the report page with its panes: **Filters** (this visual, this page, all
   pages), **Visualizations** (type gallery; *Build* with the field wells; *Format* with searchable cards) and
-  **Data** (the fields). Reading mode is today's dashboard.
+  **Data** (the fields). Every pane can be **collapsed**. Reading mode is today's dashboard.
 - **Layout: both.** A page is either a **grid without gaps** that adapts to its width (today's dashboard) or a
   **free canvas** where visuals are placed to the pixel, like Power BI.
 - **Calculations without code:**
@@ -139,6 +139,60 @@ To be validated on clickable mockups before any code.
      total, average per category, ...) and drop fields into it; the measure is generated;
   3. a **Top N filter** type in the filters pane, and a dialog for parameters (Power BI's what-if parameters).
 - **Formulas for experts** keep EasyBI's own syntax (not DAX), shown and editable from the generated measures.
+
+## Developer customization
+
+A developer customizes EasyBI at three levels, depending on where the customization runs. What the user sees is
+**described**, so it reaches every client; code only adds **behavior**, in the engine or in one platform.
+
+### In the engine (.NET, for every client)
+
+- **Data**: any source (`IQueryable`, a remote API, a cache), its tables and their relations.
+- **Extensible catalogs**: aggregations, quick-measure calculations, comparison periods, formula functions, and
+  **visual types** (their definition: field wells, options, rules). Declared in C#, sent to clients as descriptors.
+- **Hooks**: before a query, after a result, when a visual fails, validation.
+- **Report storage**: the application loads and saves reports by id.
+
+### Described (JSON, sent to every client)
+
+- **Report theme**: palette, fonts, default look of each visual type, like Power BI's report themes. It applies the
+  same in WPF and on the web.
+- **Editor configuration**: visible and collapsed panes, visual types offered, read-only mode, locked visuals.
+  Today's designer rules (C# code) become described rules.
+- **Menu commands** (visual, data point, toolbar): an id, a caption and where they appear. When the user picks one,
+  the application receives an event with the context: this is how navigation is built.
+- **Translations** of the model's captions, per culture.
+
+### In a platform (WPF today)
+
+- **Events and commands** of the controls (loaded, drawn, selection, command picked, page changed, saved, error);
+  today's events are kept.
+- **Look of the UI**: the `EasyBITheme` keys and the WPF UI / Material presets, lookless controls restyled with
+  styles and templates, **slots** to insert one's own content into panes and toolbars.
+- **Drawing**: chart library connectors, and the WPF rendering of a custom visual type.
+- **Drag and drop** into the application's own controls.
+
+Nothing customizable today is lost: each item finds its place in one of these levels.
+
+## Out of scope
+
+- **Security and permissions** (row-level security, who may edit): EasyBI is a BI library, not an application.
+  The application gives EasyBI the data a user may see (through its own sources) and chooses read-only or editing.
+
+## Roadmap
+
+One pull request per item, on `develop`, in this order (each phase depends on the previous ones).
+
+| Phase | Content |
+|---|---|
+| 0. Clean up | `EasyBI.Wpf.Navigation` moves to the sample and a tutorial; theme presets into `EasyBI.Wpf`; `Abstractions` + `Core` merged into `EasyBI`; LiveCharts2 connector into `EasyBI.Wpf`, OxyPlot as `EasyBI.Wpf.OxyPlot`; `...ViewModel` classes renamed. |
+| 1. Serializable contracts | Descriptors split from behavior; the chart description (scatter, continuous axes), read alone by connectors; the serializable context replacing callbacks; JSON schema `easybi/v2`. |
+| 2. Data model | Discovered columns usable anywhere with implicit aggregation, explicit measures; hierarchies with drill-down and drill-up; relations between models (combined results, filters propagated); groups, bins and calculated columns. |
+| 3. Report editor | The single editor (collapsible panes, field menu, Format pane); the Filters pane (three levels, Top N, relative dates); grid and free layouts; reading mode; report theme JSON; described editor configuration and menu commands. |
+| 4. Calculations without code | Quick measures (extensible catalog), parameter dialog, expert formula syntax completed. |
+| 5. Web (later) | `EasyBI.AspNetCore`, TypeScript types generated from the schema, a first web connector. |
+
+**Releases:** no beta before the end of phase 3; a beta after phase 3, another after phase 4.
 
 ## What today's features become
 
@@ -157,7 +211,7 @@ Nothing is dropped without a replacement:
 | Excel-like value filters, numeric and relative filters | Filters pane, three levels |
 | Cross-filtering, matrix, gauge, donut, waterfall, combined charts | Kept, through the chart description |
 | Custom visual types | Kept, with declarative rules |
-| Separate designer, rules, slots | Single report editor (to validate), declarative rules |
+| Separate designer, rules, slots | Single report editor, declarative rules, slots kept (WPF) |
 | Dashboard (grid without gaps, drag and drop, selection, copy/paste, keyboard, lazy loading, text and image) | Report page, grid layout, alongside the free canvas |
 | Client/server sample (#78) | Generalized: everything goes through the contracts |
 | `Themes.*` and `Wpf.Navigation` packages | Theme presets in `EasyBI.Wpf`; navigation in the sample and a tutorial |
@@ -168,3 +222,4 @@ Nothing is dropped without a replacement:
 |---|---|
 | 2026-12-17 | Power BI is the reference; one default chart library (LiveCharts2) reached through a chart description; no SQL-like syntax required from end users; navigation is not a package; no `...ViewModel` classes, API centered on controls. |
 | 2026-12-17 | Several models combined on common fields; drill-down and navigation both, on one context; `Abstractions` and `Core` merged into `EasyBI`; no DAX; schema `easybi/v2` without migration; grid and free layout both; every contract serializable for a web port. |
+| 2026-12-17 | Report editor validated on the mockup, panes collapsible; roadmap in six phases, betas after phases 3 and 4 only; developer customization at three levels (engine, described, platform), Power BI Embedded is not a model for it; report theme in JSON; security and permissions out of scope. |
