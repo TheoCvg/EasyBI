@@ -1177,6 +1177,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#periods-and-presentations-of-the-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Periods and presentations of the report
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1982,6 +1993,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#periods-and-presentations-of-the-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Periods and presentations of the report
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2158,17 +2180,64 @@ the year before. Without a date on the axis, the period is as long as the filter
 since January 1st of last year, month by month.</p>
 <p><strong>The favorable direction</strong> gives the color of the changes: a KPI shows ▲ / ▼ in the measure's color when the change
 goes the good way, in the error color otherwise, so that rising costs show in red.</p>
+<h2 id="periods-and-presentations-of-the-report">Periods and presentations of the report<a class="headerlink" href="#periods-and-presentations-of-the-report" title="Permanent link">&para;</a></h2>
+<p>The end user adds their own entries in the designer, saved in the report and offered to every visual of it:</p>
+<ul>
+<li><strong>Compare with › New named period…</strong> creates a period <em>n</em> days, weeks, months, quarters or years earlier, with a
+  name: « Two years earlier », « Last season ». The name shows in the list, on the chip and in the column's caption.</li>
+<li><strong>Show › New presentation…</strong> creates a presentation written as a formula over <code>[Value]</code>, the value of the measure,
+  and <code>[Compared]</code>, its value in the compared period (<code>[Valeur]</code> and <code>[Comparée]</code> in French):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Presentation</th>
+<th>Formula</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Index</td>
+<td><code>[Value] / [Compared] * 100</code></td>
+</tr>
+<tr>
+<td>Gap</td>
+<td><code>[Compared] - [Value]</code></td>
+</tr>
+<tr>
+<td>Ratio, empty when the compared value is small</td>
+<td><code>IF([Compared] &gt; 1000; [Value] / [Compared])</code></td>
+</tr>
+</tbody>
+</table>
+<p>The formula takes numbers, <code>+ - * /</code>, parentheses and <code>IF(condition; value; otherwise)</code> with comparisons, <code>AND</code>,
+  <code>OR</code> and <code>NOT</code>. A missing value or a division by zero gives an empty value. It is checked as it is typed. A format,
+  and <strong>Shows a change</strong> (a KPI then shows its trend in the color of the favorable direction) complete it.</p>
+<p>When a period or a presentation of the report is selected, its settings appear under it: changing them changes every
+visual using it. <strong>Delete</strong> removes it: the other visuals using it show empty values.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ReportDefinition</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="p">{</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">ComparisonPeriods</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"report.season"</span><span class="p">,</span><span class="w"> </span><span class="n">Caption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Last season"</span><span class="p">,</span><span class="w"> </span><span class="n">Count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">Unit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TimeUnit</span><span class="p">.</span><span class="n">Quarter</span><span class="w"> </span><span class="p">}],</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="n">ComparisonOutputs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"report.index"</span><span class="p">,</span><span class="w"> </span><span class="n">Caption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Index"</span><span class="p">,</span><span class="w"> </span><span class="n">Formula</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"[Value] / [Compared] * 100"</span><span class="p">,</span><span class="w"> </span><span class="n">Format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"N1"</span><span class="w"> </span><span class="p">}],</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">};</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1">// A visual references them by id</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="k">new</span><span class="w"> </span><span class="nf">MeasureRef</span><span class="p">(</span><span class="s">"Amount"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">MeasureTime</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Period</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"report.season"</span><span class="p">,</span><span class="w"> </span><span class="n">Show</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"report.index"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p>Their ids start with <code>TimeIds.ReportPrefix</code> (<code>report.</code>), which an application does not use for its own entries. The
+open report's entries are in <code>EasyBIContext.Comparisons</code> (a <code>ComparisonContext</code>), which a <code>DashboardView</code> loads and
+saves with its document; a visual sends those it uses to its model (<code>VisualDataRequest.ComparisonPeriods</code> and
+<code>ComparisonOutputs</code>), which computes them with its catalog (<code>TimeCatalog.With</code>), on a server as well.</p>
 <h2 id="in-code">In code<a class="headerlink" href="#in-code" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">Values</span><span class="w"> </span><span class="o">=</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="na">[</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="na">    new("Amount"),</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="na">    new("Amount") { Time = MeasureTime.PercentChangeFromPreviousYear },</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="na">    new("Amount") { Time = new MeasureTime { Period = TimeIds.PreviousPeriod, Show = TimeIds.Change } },</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="na">    new("Amount") { Time = new MeasureTime { Period = TimeIds.Offset, Count = 3, Unit = TimeUnit.Month } },</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="na">    new("Amount") { Time = new MeasureTime { Accumulation = TimeIds.YearToDate, Period = TimeIds.LastYear } },</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="na">    new("Cost") { Time = MeasureTime.ChangeFromPreviousYear, Favorable = Favorable.Lower },</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="na">]</span><span class="p">,</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">Filters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">PeriodFilters</span><span class="p">.</span><span class="n">Relative</span><span class="p">(</span><span class="s">"Date"</span><span class="p">,</span><span class="w"> </span><span class="n">FilterOperator</span><span class="p">.</span><span class="n">Current</span><span class="p">,</span><span class="w"> </span><span class="n">DateGrain</span><span class="p">.</span><span class="n">Year</span><span class="p">)],</span><span class="w">   </span><span class="c1">// this year</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">Values</span><span class="w"> </span><span class="o">=</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="na">[</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="na">    new("Amount"),</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="na">    new("Amount") { Time = MeasureTime.PercentChangeFromPreviousYear },</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="na">    new("Amount") { Time = new MeasureTime { Period = TimeIds.PreviousPeriod, Show = TimeIds.Change } },</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="na">    new("Amount") { Time = new MeasureTime { Period = TimeIds.Offset, Count = 3, Unit = TimeUnit.Month } },</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="na">    new("Amount") { Time = new MeasureTime { Accumulation = TimeIds.YearToDate, Period = TimeIds.LastYear } },</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="na">    new("Cost") { Time = MeasureTime.ChangeFromPreviousYear, Favorable = Favorable.Lower },</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="na">]</span><span class="p">,</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">Filters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">PeriodFilters</span><span class="p">.</span><span class="n">Relative</span><span class="p">(</span><span class="s">"Date"</span><span class="p">,</span><span class="w"> </span><span class="n">FilterOperator</span><span class="p">.</span><span class="n">Current</span><span class="p">,</span><span class="w"> </span><span class="n">DateGrain</span><span class="p">.</span><span class="n">Year</span><span class="p">)],</span><span class="w">   </span><span class="c1">// this year</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2201,22 +2270,22 @@ A model declares which way its measures are good: <code>.Measure(s =&gt; s.Cost,
 <h2 id="your-own-periods-presentations-and-accumulations">Your own periods, presentations and accumulations<a class="headerlink" href="#your-own-periods-presentations-and-accumulations" title="Permanent link">&para;</a></h2>
 <p><code>TimeCatalog</code> holds the entries. Add yours to <code>TimeCatalog.Default</code> at startup, with an id that has a prefix: the
 designer offers them next to EasyBI's, and models compute them.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">TimeCatalog</span><span class="p">.</span><span class="n">Default</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="c1">// The same weekday last year: 52 weeks back</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ComparisonPeriod</span><span class="p">(</span><span class="s">"retail.week364"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">Texts</span><span class="p">.</span><span class="n">SameWeekday</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">TimeShift</span><span class="p">(</span><span class="n">Months</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">Days</span><span class="p">:</span><span class="w"> </span><span class="o">-</span><span class="mi">364</span><span class="p">))</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="n">ShortCaption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">"W-52"</span><span class="p">,</span><span class="w">                             </span><span class="c1">// in the column's caption</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="p">})</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="c1">// An index: 100 when the value equals the compared one</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ComparisonOutput</span><span class="p">(</span><span class="s">"acme.index"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">Texts</span><span class="p">.</span><span class="n">Index</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">value</span><span class="p">,</span><span class="w"> </span><span class="n">compared</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">compared</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="k">value</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">100</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="k">null</span><span class="p">)</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">        </span><span class="n">ColumnCaption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">"{0} index vs {1}"</span><span class="p">,</span><span class="w">               </span><span class="c1">// {0}: the measure, {1}: the period</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">        </span><span class="n">Format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"N0"</span><span class="p">,</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="p">})</span>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="c1">// A fiscal year starting in April</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">Accumulation</span><span class="p">(</span><span class="s">"acme.fiscal"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">Texts</span><span class="p">.</span><span class="n">FiscalYearToDate</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">DateTime</span><span class="p">(</span><span class="n">d</span><span class="p">.</span><span class="n">Month</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">d</span><span class="p">.</span><span class="n">Year</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">d</span><span class="p">.</span><span class="n">Year</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)));</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="n">TimeCatalog</span><span class="p">.</span><span class="n">Default</span><span class="p">.</span><span class="n">RemoveAccumulation</span><span class="p">(</span><span class="n">TimeIds</span><span class="p">.</span><span class="n">Running</span><span class="p">);</span><span class="w">     </span><span class="c1">// EasyBI's entries can be removed or replaced</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">TimeCatalog</span><span class="p">.</span><span class="n">Default</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="c1">// The same weekday last year: 52 weeks back</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ComparisonPeriod</span><span class="p">(</span><span class="s">"retail.week364"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">Texts</span><span class="p">.</span><span class="n">SameWeekday</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">TimeShift</span><span class="p">(</span><span class="n">Months</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">Days</span><span class="p">:</span><span class="w"> </span><span class="o">-</span><span class="mi">364</span><span class="p">))</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="n">ShortCaption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">"W-52"</span><span class="p">,</span><span class="w">                             </span><span class="c1">// in the column's caption</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="p">})</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="c1">// An index: 100 when the value equals the compared one</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ComparisonOutput</span><span class="p">(</span><span class="s">"acme.index"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">Texts</span><span class="p">.</span><span class="n">Index</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">value</span><span class="p">,</span><span class="w"> </span><span class="n">compared</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">compared</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="k">value</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">100</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="k">null</span><span class="p">)</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="n">ColumnCaption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">"{0} index vs {1}"</span><span class="p">,</span><span class="w">               </span><span class="c1">// {0}: the measure, {1}: the period</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="n">Format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"N0"</span><span class="p">,</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="p">})</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="c1">// A fiscal year starting in April</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">Accumulation</span><span class="p">(</span><span class="s">"acme.fiscal"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">Texts</span><span class="p">.</span><span class="n">FiscalYearToDate</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">DateTime</span><span class="p">(</span><span class="n">d</span><span class="p">.</span><span class="n">Month</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">d</span><span class="p">.</span><span class="n">Year</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">d</span><span class="p">.</span><span class="n">Year</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)));</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="n">TimeCatalog</span><span class="p">.</span><span class="n">Default</span><span class="p">.</span><span class="n">RemoveAccumulation</span><span class="p">(</span><span class="n">TimeIds</span><span class="p">.</span><span class="n">Running</span><span class="p">);</span><span class="w">     </span><span class="c1">// EasyBI's entries can be removed or replaced</span>
 </code></pre></div>
 <ul>
 <li>A <strong>period</strong> gives how far back its dates move (<code>TimeShift</code>: months, then days) from a <code>TimeComparisonContext</code>: the

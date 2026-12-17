@@ -2618,6 +2618,14 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   <code>TimeCatalog</code> (<code>TimeCatalog.Default</code>, <code>EasyBIContext.Time</code>, <code>QuerySemanticModel.Time</code>) to which an application adds
   its own periods (<code>ComparisonPeriod</code>), presentations (<code>ComparisonOutput</code>) and accumulations (<code>Accumulation</code>), or from
   which it removes EasyBI's. See <a href="../visuals/time-comparisons/">Comparisons over time</a>.</li>
+<li><strong>Periods and presentations of the report</strong>: in the designer, the end user names a period of comparison
+  (« Two years earlier »: <em>n</em> units back) and writes what a comparison shows as a formula over <code>[Value]</code> and
+  <code>[Compared]</code> (<code>[Value] / [Compared] * 100</code> for an index), with its format and whether it is a change. They are saved
+  in the report (<code>ReportDefinition.ComparisonPeriods</code>, <code>ComparisonOutputs</code>, optional), shared by its visuals
+  (<code>EasyBIContext.Comparisons</code>), copied with the visuals using them, and sent to the model with the data request of a
+  visual (<code>VisualDataRequest.ComparisonPeriods</code>, <code>ComparisonOutputs</code>). <code>ComparisonFormula</code> checks and computes the
+  formulas, <code>TimeCatalog.With</code> adds the entries of a report to a catalog. See
+  <a href="../visuals/time-comparisons/#periods-and-presentations-of-the-report">Comparisons over time</a>.</li>
 <li><strong>Favorable direction of a measure</strong>: a model declares that a rise of a measure is bad news
   (<code>favorable: Favorable.Lower</code>, on costs), a visual can say otherwise (<code>MeasureRef.Favorable</code>); a KPI shows the trend
   of a change in the measure's color when it goes the good way, in the error color otherwise. Result columns and chart
@@ -2640,6 +2648,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   <code>"time": "PreviousYear"</code> reads as the same calculation; they are saved as an object
   (<code>"time": {"period": "lastYear"}</code>). The keys of time columns change (<code>Amount.lastYear.value</code> instead of
   <code>Amount.PreviousYear</code>); a report's sort on a time column is read with its new key.</li>
+<li><code>VisualPipeline.PrepareAsync</code> takes the report's <code>ComparisonContext</code> before the cancellation token: a call passing
+  the token by position names it (<code>cancellationToken: token</code>).</li>
 <li><code>ShelfItemViewModel.TimeOptions</code> is replaced by the entries of the context's catalog, and the chip's time settings
   move from the <em>Field</em> section to the <em>Time</em> section of the properties panel.</li>
 </ul>
