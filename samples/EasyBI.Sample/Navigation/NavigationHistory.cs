@@ -1,4 +1,4 @@
-namespace EasyBI.Wpf.Navigation;
+namespace EasyBI.Sample.Navigation;
 
 /// <summary>A report on the path the user followed: what it received, and how the user left it.</summary>
 /// <param name="ReportId">The id of the report, which the application's loader knows.</param>

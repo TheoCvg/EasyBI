@@ -29,11 +29,18 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EasyBI.Wpf\EasyBI.Wpf.csproj" />
-    <ProjectReference Include="..\..\src\EasyBI.Wpf.Navigation\EasyBI.Wpf.Navigation.csproj" />
     <ProjectReference Include="..\..\src\EasyBI.Themes.MaterialDesign\EasyBI.Themes.MaterialDesign.csproj" />
     <ProjectReference Include="..\..\src\EasyBI.Themes.WpfUi\EasyBI.Themes.WpfUi.csproj" />
     <ProjectReference Include="..\..\src\EasyBI.Renderers.LiveCharts2\EasyBI.Renderers.LiveCharts2.csproj" />
     <ProjectReference Include="..\..\src\EasyBI.Renderers.OxyPlot\EasyBI.Renderers.OxyPlot.csproj" />
+  </ItemGroup>
+
+  <!-- The sample's navigation (built on the public API, explained in a tutorial) is checked here; the sample runs on .NET 8 only -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
+    <ProjectReference Include="..\..\samples\EasyBI.Sample\EasyBI.Sample.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net8.0-windows'">
+    <Compile Remove="DashboardNavigationTests.cs" />
   </ItemGroup>
 
 </Project>

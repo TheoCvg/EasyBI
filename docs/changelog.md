@@ -45,11 +45,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   while (those of the report the user came from) without saving them: `SavedFilters` and `SavedVariables` give what
   to save, `ClearImposed` puts back what they replaced, and a value the user changes becomes theirs.
   `DashboardView` saves `SavedVariables`.
-- **Navigation between dashboards** (new package `EasyBI.Wpf.Navigation`): **Go to ›** in the menu of a visual opens
+- **Navigation between reports, as a tutorial**: the sample builds **Go to ›** in the menu of a visual, which opens
   another report on the data the user points at (imposed filters and parameters), with a Back button and a breadcrumb
-  (`NavigationBar`) that restore a report as the user left it. Links (`ReportLink`) map fields and parameters named
-  otherwise in the target. Built only with the public API, as an example of customization. See
-  [Navigation between dashboards](dashboard/navigation.md).
+  that restore a report as the user left it, in four classes over the public API
+  (`samples/EasyBI.Sample/Navigation`). EasyBI ships the building blocks, not the navigation. See
+  [Tutorial: navigation between reports](dashboard/navigation.md).
 
 ### Changed
 

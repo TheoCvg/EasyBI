@@ -216,4 +216,13 @@
   <data name="ProductsByRegion" xml:space="preserve">
     <value>Categories by region</value>
   </data>
+  <data name="NavigationGoTo" xml:space="preserve">
+    <value>Go to</value>
+  </data>
+  <data name="NavigationBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="NavigationBackTooltip" xml:space="preserve">
+    <value>Back to {0}</value>
+  </data>
 </root>

@@ -2,10 +2,10 @@ using System.ComponentModel;
 using System.Windows.Controls;
 using EasyBI.Abstractions;
 using EasyBI.Core;
+using EasyBI.Wpf;
 using EasyBI.Wpf.Dashboard;
-using EasyBI.Wpf.Navigation.Resources;
 
-namespace EasyBI.Wpf.Navigation;
+namespace EasyBI.Sample.Navigation;
 
 /// <summary>
 /// Navigation from report to report in a <see cref="DashboardView"/>: the menu of its visuals offers the
@@ -147,7 +147,7 @@ public sealed class DashboardNavigation : IDisposable
         var interaction = e.Interaction;
         var links = Links.Where(l => l.AppliesTo(interaction)).ToArray();
         if (links.Length == 0) return;
-        var goTo = new MenuItem { Header = Strings.GoTo };
+        var goTo = new MenuItem { Header = App.Texts["NavigationGoTo"] };
         foreach (var link in links)
         {
             var item = new MenuItem { Header = link.Caption };

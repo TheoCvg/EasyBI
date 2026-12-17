@@ -5,8 +5,8 @@ the menu empty: your application adds entries that act on the data the user poin
 on the same filters, showing the rows behind a bar or exporting them. Without entries, no menu opens.
 
 !!! tip
-    `EasyBI.Wpf.Navigation` uses this menu to go from report to report: see
-    [Navigation between dashboards](../dashboard/navigation.md).
+    The sample uses this menu to go from report to report: see
+    [Tutorial: navigation between reports](../dashboard/navigation.md).
 
 ```csharp
 context.VisualMenuOpening += (_, e) =>

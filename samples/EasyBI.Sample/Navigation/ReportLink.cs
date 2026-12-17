@@ -1,7 +1,7 @@
 using EasyBI.Abstractions;
 using EasyBI.Core;
 
-namespace EasyBI.Wpf.Navigation;
+namespace EasyBI.Sample.Navigation;
 
 /// <summary>
 /// A link from the visuals of a report to another report, offered in their menu ("Go to ›"): the target report opens

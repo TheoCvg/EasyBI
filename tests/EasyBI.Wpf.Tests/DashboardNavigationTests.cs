@@ -1,11 +1,11 @@
 using EasyBI.Abstractions;
 using EasyBI.Core;
 using EasyBI.Wpf.Dashboard;
-using EasyBI.Wpf.Navigation;
+using EasyBI.Sample.Navigation;
 
 namespace EasyBI.Wpf.Tests;
 
-/// <summary>Navigation from report to report (EasyBI.Wpf.Navigation), built on the public API.</summary>
+/// <summary>The sample's navigation from report to report, built on the public API (see the tutorial).</summary>
 public class DashboardNavigationTests
 {
     private sealed record Sale(string Region, string Channel, decimal Amount, decimal Cost);
