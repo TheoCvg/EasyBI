@@ -34,6 +34,9 @@ DashboardDocument? LoadReport(string id) => id switch
 
 A report opened from a file starts a new path with `navigation.Start(fileName, document)`.
 
+`DashboardNavigation` listens to the dashboard and to its context, which usually lives as long as the application:
+call `navigation.Dispose()` when the dashboard goes away (a closed tab or window).
+
 Add the bar showing **Back** and the path above the dashboard; it stays collapsed until the user follows a link:
 
 ```xml
@@ -46,12 +49,13 @@ Add the bar showing **Back** and the path above the dashboard; it stays collapse
 
 | | |
 |---|---|
-| Filters | Those restricting the visual (its own, the page's, the selections of the other visuals), then those of the element clicked, the more precise last. Only those on a dimension the target's model has are kept. |
+| Filters | Those restricting the visual (its own, the page's, the selections of the other visuals) and those of the element clicked, whose values replace the others on the same fields. Only those on a dimension of the target's model are kept (a filter on a measure stays behind). The target gets one filter per field: several filters on one field, and selections over several fields, come as a single filter requiring them all. |
 | Parameters | The values of the parameters of the source report, by name. |
 
 They are **imposed**: shown in the filter bar and applied, but not saved with the target report, and the user can
-change them (a value they change becomes theirs). Going back restores the source report with its own filters, values
-and layout, as the user left it.
+change them (a value they change becomes theirs). Going back restores the source report with its filters, values
+and layout as the user left it, what they changed in the values it had received included. The selections made by
+clicking in its visuals are not restored.
 
 ## Links
 

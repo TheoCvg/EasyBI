@@ -17,8 +17,19 @@ public sealed class NavigationBar : ContentControl
     public NavigationBar()
     {
         Focusable = false;
-        Loaded += (_, _) => EasyBILocalization.CultureChanged += OnCultureChanged;
-        Unloaded += (_, _) => EasyBILocalization.CultureChanged -= OnCultureChanged;
+        SetResourceReference(ForegroundProperty, EasyBITheme.ForegroundBrushKey);
+        // Listens only while shown, so that a navigation living longer does not hold the bar; rebuilt when shown again
+        Loaded += (_, _) =>
+        {
+            EasyBILocalization.CultureChanged += OnCultureChanged;
+            Listen(Navigation, true);
+            Build();
+        };
+        Unloaded += (_, _) =>
+        {
+            EasyBILocalization.CultureChanged -= OnCultureChanged;
+            Listen(Navigation, false);
+        };
         Build();
     }
 
@@ -31,9 +42,19 @@ public sealed class NavigationBar : ContentControl
     private static void OnNavigationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var bar = (NavigationBar)d;
-        if (e.OldValue is DashboardNavigation old) old.History.Changed -= bar.OnHistoryChanged;
-        if (e.NewValue is DashboardNavigation navigation) navigation.History.Changed += bar.OnHistoryChanged;
+        if (bar.IsLoaded)
+        {
+            bar.Listen(e.OldValue as DashboardNavigation, false);
+            bar.Listen(e.NewValue as DashboardNavigation, true);
+        }
         bar.Build();
+    }
+
+    private void Listen(DashboardNavigation? navigation, bool listen)
+    {
+        if (navigation is null) return;
+        navigation.History.Changed -= OnHistoryChanged;
+        if (listen) navigation.History.Changed += OnHistoryChanged;
     }
 
     private void OnHistoryChanged(object? sender, EventArgs e) => Build();

@@ -33,21 +33,41 @@ public sealed record ReportLink(string Target, string Caption)
 
     /// <summary>
     /// What the target receives from <paramref name="interaction"/>: the filters selecting the data the user points at
-    /// (those of the visual and of its page, then those of the element, the more precise last), on the dimensions the
-    /// target's model has (<paramref name="target"/>; all when null), and the values of the parameters.
+    /// (those of the visual, of its page and of the selections in other visuals, and those of the element), on the
+    /// dimensions the target's model has (<paramref name="target"/>; all when null), and the values of the parameters.
+    /// The target gets one filter per field: filters it could not tell apart by their field (several on one field,
+    /// selections over several fields) come as a single <see cref="FilterOperator.AnyOf"/> requiring all of them.
     /// </summary>
     public NavigationArguments ArgumentsFor(InteractionContext interaction, ModelMetadata? target = null)
     {
         var model = TargetModel ?? interaction.Visual.Model;
-        var filters = new List<ReportFilter>();
-        foreach (var filter in interaction.DataFilters.Select(f => Map(f, target)).OfType<FilterSpec>())
-        {
-            // On the same field, the more precise filter (the element's, after the page's) is kept
-            filters.RemoveAll(f => f.Filter.Field == filter.Field && filter.Operator != FilterOperator.AnyOf);
-            filters.Add(new ReportFilter(model, filter));
-        }
-        var parameters = interaction.Parameters.ToDictionary(p => Parameters.TryGetValue(p.Key, out var name) ? name : p.Key, p => p.Value);
+        var element = interaction.ElementFilters.Select(f => Map(f, target)).OfType<FilterSpec>().ToArray();
+        // The element is among the data the visual shows: its value on a field replaces the filters on that field
+        var restricting = interaction.Filters.Select(f => Map(f, target)).OfType<FilterSpec>()
+            .Where(f => f.Operator == FilterOperator.AnyOf || element.All(e => e.Field != f.Field));
+        var filters = Combine([.. restricting, .. element]).Select(f => new ReportFilter(model, f)).ToArray();
+        var parameters = new Dictionary<string, string?>();
+        // Two parameters renamed alike: the last one wins
+        foreach (var parameter in interaction.Parameters)
+            parameters[Parameters.TryGetValue(parameter.Key, out var name) ? name : parameter.Key] = parameter.Value;
         return new NavigationArguments(filters, parameters);
+    }
+
+    // One filter per field, as a filter bar holds them (a filter replaces the one on its field, and every AnyOf is on
+    // no field): the others are ANDed into a single AnyOf, with one alternative per combination of theirs
+    private static IReadOnlyList<FilterSpec> Combine(IReadOnlyList<FilterSpec> filters)
+    {
+        bool Alone(FilterSpec f) =>
+            f.Operator != FilterOperator.AnyOf && filters.Count(o => o.Operator != FilterOperator.AnyOf && o.Field == f.Field) == 1;
+        var others = filters.Where(f => !Alone(f)).ToArray();
+        if (others.Length == 0) return filters;
+        IReadOnlyList<IReadOnlyList<FilterSpec>> groups = [[]];
+        foreach (var filter in others)
+        {
+            IReadOnlyList<IReadOnlyList<FilterSpec>> alternatives = filter.Operator == FilterOperator.AnyOf ? filter.Alternatives ?? [] : [[filter]];
+            groups = [.. groups.SelectMany(g => alternatives.Select(a => (IReadOnlyList<FilterSpec>)[.. g, .. a]))];
+        }
+        return [.. filters.Where(Alone), FilterSpec.AnyOf(groups)];
     }
 
     // The filter on the target's field; null when the target has no such dimension (a filter on a measure stays behind)

@@ -64,6 +64,52 @@ public class DashboardNavigationTests
         Assert.Equal(["Region"], known.Filters.Select(f => f.Filter.Field));
     }
 
+    private static FilterSpec Is(string field, string value) => new(field, FilterOperator.In, [value]);
+
+    [Fact]
+    public void Selections_over_several_fields_in_two_visuals_both_reach_the_target()
+    {
+        // Ctrl+click selections in two other visuals: each an AnyOf, on no field, which a filter bar would replace
+        var first = FilterSpec.AnyOf([[Is("Region", "Nord"), Is("Channel", "Web")], [Is("Region", "Sud"), Is("Channel", "Store")]]);
+        var second = FilterSpec.AnyOf([[Is("Region", "Nord")], [Is("Region", "Est")]]);
+        var interaction = NorthWeb() with { Element = null, Filters = [first, second] };
+
+        var filters = new ReportLink("target", "Target").ArgumentsFor(interaction, Model().Metadata).Filters;
+
+        // One AnyOf requiring both: an alternative per pair of alternatives
+        var anyOf = Assert.Single(filters).Filter;
+        Assert.Equal(FilterOperator.AnyOf, anyOf.Operator);
+        Assert.Equal(
+            ["Region=Nord Channel=Web Region=Nord", "Region=Nord Channel=Web Region=Est", "Region=Sud Channel=Store Region=Nord", "Region=Sud Channel=Store Region=Est"],
+            anyOf.Alternatives!.Select(g => string.Join(" ", g.Select(f => $"{f.Field}={f.Values[0]}"))));
+    }
+
+    [Fact]
+    public void A_broader_filter_of_the_page_does_not_replace_that_of_the_visual_on_the_same_field()
+    {
+        // The visual shows Nord only: its own filter and the page's, on the same field, both apply
+        var interaction = NorthWeb() with
+        {
+            Element = null,
+            Filters = [new("Region", FilterOperator.NotIn, ["Sud"]), new("Region", FilterOperator.In, ["Nord", "Sud"]), Is("Channel", "Web")],
+        };
+
+        var filters = new ReportLink("target", "Target").ArgumentsFor(interaction, Model().Metadata).Filters.Select(f => f.Filter).ToArray();
+
+        Assert.Equal(["Channel", ""], filters.Select(f => f.Field));
+        Assert.Equal([FilterOperator.NotIn, FilterOperator.In], Assert.Single(filters[1].Alternatives!).Select(f => f.Operator));
+    }
+
+    [Fact]
+    public void Parameters_renamed_alike_give_the_last_value_rather_than_an_error()
+    {
+        var link = new ReportLink("target", "Target") { Parameters = new Dictionary<string, string> { ["A"] = "N", ["B"] = "N" } };
+
+        var arguments = link.ArgumentsFor(NorthWeb(new Dictionary<string, string?> { ["A"] = "1", ["B"] = "2" }));
+
+        Assert.Equal("2", Assert.Single(arguments.Parameters).Value);
+    }
+
     [Fact]
     public void A_link_is_offered_on_the_visuals_of_its_model_and_on_an_element_when_it_requires_one()
     {
@@ -128,6 +174,39 @@ public class DashboardNavigationTests
     });
 
     [Fact]
+    public void Going_back_keeps_what_the_user_changed_in_the_values_received() => Sta.Run(() =>
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        var dashboard = new DashboardView { Context = context };
+        var filters = new FilterContext();
+        var navigation = new DashboardNavigation(dashboard, filters, id => Report(id));
+        navigation.Start("a");
+        navigation.Follow(new ReportLink("b", "B"), NorthWeb());
+        // In b, the user changes the region received and the parameter received, keeps the channel received
+        filters.SetFilter("sales", Is("Region", "Sud"));
+        context.Variables.SetValue("N", "9");
+        navigation.Follow(new ReportLink("c", "C"), NorthWeb() with { Element = null, Filters = [] });
+
+        Assert.True(navigation.GoBack());
+
+        Assert.Equal(["Sud"], filters.Filters.Single(f => f.Filter.Field == "Region").Filter.Values);
+        Assert.False(filters.IsImposed("sales", "Region"));
+        Assert.True(filters.IsImposed("sales", "Channel"));
+        Assert.Equal("9", context.Variables.Find("N")!.Value);
+        Assert.False(context.Variables.IsImposed("N"));
+    });
+
+    [Fact]
+    public void The_path_shows_the_id_of_a_report_without_a_title_of_its_own() => Sta.Run(() =>
+    {
+        var navigation = new DashboardNavigation(new DashboardView(), new FilterContext(), _ => new DashboardDocument());
+
+        navigation.Start("home");
+
+        Assert.Equal("home", Assert.Single(navigation.History.Path).Caption);
+    });
+
+    [Fact]
     public void The_menu_of_a_visual_of_the_dashboard_offers_the_links_that_apply() => Sta.Run(() =>
     {
         // The context comes after the navigation, as through a binding
@@ -152,6 +231,10 @@ public class DashboardNavigationTests
             var goTo = Assert.IsType<System.Windows.Controls.MenuItem>(Assert.Single(menu!.Items));
             Assert.Equal(["Details"], goTo.Items.OfType<System.Windows.Controls.MenuItem>().Select(i => i.Header));
             Assert.Null(context.MenuForTests(outside));
+
+            // Disposed, it no longer listens to the context
+            navigation.Dispose();
+            Assert.Null(context.MenuForTests(inside));
         }
         finally
         {

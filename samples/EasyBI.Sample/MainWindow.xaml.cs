@@ -52,6 +52,13 @@ public partial class MainWindow : Window
         };
 
         InitializeComponent();
+        // Navigation from dashboard to dashboard (EasyBI.Wpf.Navigation): "Go to ›" in the menu of a visual opens
+        // another report on the data the user points at
+        // (created before DataContext is set: the window does not tell when its properties change)
+        Navigation = new DashboardNavigation(Dashboard, Filters, LoadReport);
+        Navigation.Links.Add(new ReportLink("details", Text("LinkSalesDetails")) { Model = "sales" });
+        Navigation.Links.Add(new ReportLink("products", Text("LinkProducts")) { Model = "sales" });
+        Navigation.Start("overview");
         DataContext = this;
         // The charting libraries to choose from: not the renderer of the ranking alone
         RendererPicker.ItemsSource = Context.Renderers.Where(r => r.Capabilities.Types.Contains(VisualType.Bar)).ToArray();
@@ -60,12 +67,6 @@ public partial class MainWindow : Window
         LanguagePicker.SelectedItem = App.Languages.FirstOrDefault(l => l.Equals(EasyBILocalization.Culture));
         SetPublishLabel("AddToDashboard");
 
-        // Navigation from dashboard to dashboard (EasyBI.Wpf.Navigation): "Go to ›" in the menu of a visual opens
-        // another report on the data the user points at
-        Navigation = new DashboardNavigation(Dashboard, Filters, LoadReport);
-        Navigation.Links.Add(new ReportLink("details", Text("LinkSalesDetails")) { Model = "sales" });
-        Navigation.Links.Add(new ReportLink("products", Text("LinkProducts")) { Model = "sales" });
-        Navigation.Start("overview");
     }
 
     /// <summary>The path from report to report, and the links of the visuals' menus.</summary>
