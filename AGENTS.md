@@ -114,7 +114,7 @@ Branches:
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
   `<type>(<scope>): <description>` in English, imperative mood, no trailing period.
   - Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`.
-  - Scopes: `abstractions`, `core`, `wpf`, `designer`, `livecharts2`, `oxyplot`, `sample`, `tests`.
+  - Scopes: `core` (the `EasyBI` package), `wpf`, `designer`, `livecharts2`, `oxyplot`, `sample`, `tests`.
   - Breaking changes: add `!` after the scope and a `BREAKING CHANGE:` footer.
   - Example: `feat(core): add cross-filtering between visuals`.
 
