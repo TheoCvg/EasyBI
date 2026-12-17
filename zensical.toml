@@ -42,6 +42,7 @@ nav = [
     { "What users do" = "dashboard/using.md" },
     { "Layout" = "dashboard/layout.md" },
     { "Customizing" = "dashboard/customizing.md" },
+    { "Navigation between dashboards" = "dashboard/navigation.md" },
   ] },
   { "Customization" = [
     { "Theming" = "customization/theming.md" },
