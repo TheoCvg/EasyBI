@@ -6,8 +6,9 @@ back to the overview, as the user left it.
 
 EasyBI does not ship this navigation: it gives the building blocks, and the sample builds it in four small classes
 (`samples/EasyBI.Sample/Navigation`, [source](https://github.com/TheoCvg/EasyBI/tree/develop/samples/EasyBI.Sample/Navigation)).
-This page walks through them; copy them into your application as they are, or change them to fit it (open the
-target in a new tab, offer links on a double click...).
+This page walks through them; copy them into your application and change them to fit it (open the target in a new
+tab, offer links on a double click...). Their three texts come from the sample's resources (`App.Texts["NavigationGoTo"]`,
+`["NavigationBack"]`, `["NavigationBackTooltip"]`): take them from your application's own.
 
 | Building block | What it gives |
 |---|---|
@@ -27,7 +28,7 @@ context.VisualMenuOpening += (_, e) =>
     var links = Links.Where(l => l.AppliesTo(e.Interaction)).ToArray();
     if (links.Length == 0) return;
 
-    var goTo = new MenuItem { Header = "Go to" };
+    var goTo = new MenuItem { Header = "Go to" };           // the sample takes it from its Strings.resx
     foreach (var link in links)
     {
         var item = new MenuItem { Header = link.Caption };
@@ -103,6 +104,7 @@ DashboardDocument? LoadReport(string id) => id switch
 ```
 
 ```xml
+<!-- xmlns:nav="clr-namespace:YourApp.Navigation", where you copied the classes -->
 <nav:NavigationBar Navigation="{Binding Navigation}" />
 <bi:FilterBar Context="{Binding Context}" />
 <bi:DashboardView x:Name="Dashboard" Context="{Binding Context}" />
