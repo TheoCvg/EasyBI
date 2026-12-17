@@ -4,6 +4,10 @@ A right click on a visual, or on one of its elements (a bar, a slice, a row, a c
 the menu empty: your application adds entries that act on the data the user points at, such as opening another report
 on the same filters, showing the rows behind a bar or exporting them. Without entries, no menu opens.
 
+!!! tip
+    `EasyBI.Wpf.Navigation` uses this menu to go from report to report: see
+    [Navigation between dashboards](../dashboard/navigation.md).
+
 ```csharp
 context.VisualMenuOpening += (_, e) =>
 {
