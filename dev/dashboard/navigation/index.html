@@ -28,7 +28,7 @@
     
     
       
-        <title>Navigation between dashboards - EasyBI</title>
+        <title>Tutorial: navigation between reports - EasyBI</title>
       
     
     
@@ -130,7 +130,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Navigation between dashboards
+              Tutorial: navigation between reports
             
           </span>
         </div>
@@ -1425,7 +1425,7 @@
   <span class="md-ellipsis">
     
   
-  Navigation between dashboards
+  Tutorial: navigation between reports
 
     
   </span>
@@ -1442,7 +1442,7 @@
   <span class="md-ellipsis">
     
   
-  Navigation between dashboards
+  Tutorial: navigation between reports
 
     
   </span>
@@ -1468,10 +1468,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#setting-it-up" class="md-nav__link">
+  <a href="#1-offer-the-links-in-the-menu-of-a-visual" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Setting it up
+        1. Offer the links in the menu of a visual
       </span>
     </span>
   </a>
@@ -1479,10 +1479,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-target-report-receives" class="md-nav__link">
+  <a href="#2-turn-what-the-user-points-at-into-filters" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What the target report receives
+        2. Turn what the user points at into filters
       </span>
     </span>
   </a>
@@ -1490,10 +1490,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#links" class="md-nav__link">
+  <a href="#3-open-the-target-with-imposed-values" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Links
+        3. Open the target with imposed values
       </span>
     </span>
   </a>
@@ -1501,10 +1501,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-path" class="md-nav__link">
+  <a href="#4-remember-the-path-and-go-back" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The path
+        4. Remember the path and go back
       </span>
     </span>
   </a>
@@ -1512,10 +1512,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#writing-your-own" class="md-nav__link">
+  <a href="#using-the-samples-classes" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Writing your own
+        Using the sample's classes
       </span>
     </span>
   </a>
@@ -2044,10 +2044,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#setting-it-up" class="md-nav__link">
+  <a href="#1-offer-the-links-in-the-menu-of-a-visual" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Setting it up
+        1. Offer the links in the menu of a visual
       </span>
     </span>
   </a>
@@ -2055,10 +2055,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-target-report-receives" class="md-nav__link">
+  <a href="#2-turn-what-the-user-points-at-into-filters" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What the target report receives
+        2. Turn what the user points at into filters
       </span>
     </span>
   </a>
@@ -2066,10 +2066,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#links" class="md-nav__link">
+  <a href="#3-open-the-target-with-imposed-values" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Links
+        3. Open the target with imposed values
       </span>
     </span>
   </a>
@@ -2077,10 +2077,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-path" class="md-nav__link">
+  <a href="#4-remember-the-path-and-go-back" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The path
+        4. Remember the path and go back
       </span>
     </span>
   </a>
@@ -2088,10 +2088,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#writing-your-own" class="md-nav__link">
+  <a href="#using-the-samples-classes" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Writing your own
+        Using the sample's classes
       </span>
     </span>
   </a>
@@ -2190,63 +2190,111 @@
   
 
 
-<h1 id="navigation-between-dashboards">Navigation between dashboards<a class="headerlink" href="#navigation-between-dashboards" title="Permanent link">&para;</a></h1>
+<h1 id="tutorial-navigation-between-reports">Tutorial: navigation between reports<a class="headerlink" href="#tutorial-navigation-between-reports" title="Permanent link">&para;</a></h1>
 <p>A right click on a bar of the overview offers <strong>Go to ›</strong> and the reports it links to: the chosen report opens on the
 data of that bar (its region, its month...) with the filters of the page, then a <strong>Back</strong> button and a breadcrumb lead
 back to the overview, as the user left it.</p>
-<p>This navigation ships as a package of its own, <code>EasyBI.Wpf.Navigation</code>, built only with EasyBI's public API: the
-<a href="../../customization/visual-menu/">menu of a visual</a>, what the user points at (<code>InteractionContext</code>) and imposed
-values. Use it as it is, or read it as an example to write your own.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>dotnet add package EasyBI.Wpf.Navigation
-</code></pre></div>
-<h2 id="setting-it-up">Setting it up<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h2>
-<p><code>DashboardNavigation</code> takes the dashboard, the filters of its page and a loader giving a report from its id (your
-application's storage: files, a database...). Links say which report opens from the visuals of which model.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">navigation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">DashboardNavigation</span><span class="p">(</span><span class="n">dashboard</span><span class="p">,</span><span class="w"> </span><span class="n">filters</span><span class="p">,</span><span class="w"> </span><span class="n">LoadReport</span><span class="p">);</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">navigation</span><span class="p">.</span><span class="n">Links</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ReportLink</span><span class="p">(</span><span class="s">"details"</span><span class="p">,</span><span class="w"> </span><span class="s">"Sales details"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"sales"</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">navigation</span><span class="p">.</span><span class="n">Links</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ReportLink</span><span class="p">(</span><span class="s">"products"</span><span class="p">,</span><span class="w"> </span><span class="s">"Products"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"sales"</span><span class="p">,</span><span class="w"> </span><span class="n">RequiresElement</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">true</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">navigation</span><span class="p">.</span><span class="n">Start</span><span class="p">(</span><span class="s">"overview"</span><span class="p">);</span><span class="w">                         </span><span class="c1">// shows the first report</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">DashboardDocument</span><span class="o">?</span><span class="w"> </span><span class="n">LoadReport</span><span class="p">(</span><span class="kt">string</span><span class="w"> </span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">switch</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="p">{</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="s">"overview"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">overview</span><span class="p">,</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="s">"details"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">details</span><span class="p">,</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="s">"products"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">products</span><span class="p">,</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">null</span><span class="p">,</span><span class="w">                                       </span><span class="c1">// unknown: the link does nothing</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="p">};</span>
-</code></pre></div>
-<p>A report opened from a file starts a new path with <code>navigation.Start(fileName, document)</code>.</p>
-<p><code>DashboardNavigation</code> listens to the dashboard and to its context, which usually lives as long as the application:
-call <code>navigation.Dispose()</code> when the dashboard goes away (a closed tab or window).</p>
-<p>Add the bar showing <strong>Back</strong> and the path above the dashboard; it stays collapsed until the user follows a link:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">&lt;bi:NavigationBar</span><span class="w"> </span><span class="na">Navigation=</span><span class="s">"{Binding Navigation}"</span><span class="w"> </span><span class="nt">/&gt;</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">&lt;bi:FilterBar</span><span class="w"> </span><span class="na">Context=</span><span class="s">"{Binding Context}"</span><span class="w"> </span><span class="nt">/&gt;</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">&lt;bi:DashboardView</span><span class="w"> </span><span class="na">x:Name=</span><span class="s">"Dashboard"</span><span class="w"> </span><span class="na">Context=</span><span class="s">"{Binding Context}"</span><span class="w"> </span><span class="nt">/&gt;</span>
-</code></pre></div>
-<h2 id="what-the-target-report-receives">What the target report receives<a class="headerlink" href="#what-the-target-report-receives" title="Permanent link">&para;</a></h2>
+<p>EasyBI does not ship this navigation: it gives the building blocks, and the sample builds it in four small classes
+(<code>samples/EasyBI.Sample/Navigation</code>, <a href="https://github.com/TheoCvg/EasyBI/tree/develop/samples/EasyBI.Sample/Navigation">source</a>).
+This page walks through them; copy them into your application and change them to fit it (open the target in a new
+tab, offer links on a double click...). Their three texts come from the sample's resources (<code>App.Texts["NavigationGoTo"]</code>,
+<code>["NavigationBack"]</code>, <code>["NavigationBackTooltip"]</code>): take them from your application's own.</p>
 <table>
 <thead>
 <tr>
-<th></th>
-<th></th>
+<th>Building block</th>
+<th>What it gives</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Filters</td>
-<td>Those restricting the visual (its own, the page's, the selections of the other visuals) and those of the element clicked, whose values replace the others on the same fields. Only those on a dimension of the target's model are kept (a filter on a measure stays behind). The target gets one filter per field: several filters on one field, and selections over several fields, come as a single filter requiring them all.</td>
+<td><code>EasyBIContext.VisualMenuOpening</code></td>
+<td>The <a href="../../customization/visual-menu/">menu of a visual</a>, to add <strong>Go to ›</strong></td>
 </tr>
 <tr>
-<td>Parameters</td>
-<td>The values of the parameters of the source report, by name.</td>
+<td><code>InteractionContext</code> (<code>e.Interaction</code>)</td>
+<td>The filters selecting the data the user points at, and the values of the parameters</td>
+</tr>
+<tr>
+<td><code>FilterContext.Impose</code>, <code>VariableContext.Impose</code></td>
+<td>Opening a report on those values without saving them into it</td>
 </tr>
 </tbody>
 </table>
-<p>They are <strong>imposed</strong>: shown in the filter bar and applied, but not saved with the target report, and the user can
-change them (a value they change becomes theirs). Going back restores the source report with its filters, values
-and layout as the user left it, what they changed in the values it had received included. The selections made by
-clicking in its visuals are not restored.</p>
-<h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
+<h2 id="1-offer-the-links-in-the-menu-of-a-visual">1. Offer the links in the menu of a visual<a class="headerlink" href="#1-offer-the-links-in-the-menu-of-a-visual" title="Permanent link">&para;</a></h2>
+<p>A link (<code>ReportLink</code>) names the report to open and the visuals that offer it. When a menu opens on a visual of the
+dashboard, the links that apply become entries of <strong>Go to ›</strong>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">context</span><span class="p">.</span><span class="n">VisualMenuOpening</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="p">{</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">dashboard</span><span class="p">.</span><span class="n">IsAncestorOf</span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="n">View</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">            </span><span class="c1">// a visual of this dashboard only</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="kt">var</span><span class="w"> </span><span class="n">links</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Links</span><span class="p">.</span><span class="n">Where</span><span class="p">(</span><span class="n">l</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">l</span><span class="p">.</span><span class="n">AppliesTo</span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="n">Interaction</span><span class="p">)).</span><span class="n">ToArray</span><span class="p">();</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">links</span><span class="p">.</span><span class="n">Length</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="kt">var</span><span class="w"> </span><span class="n">goTo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">MenuItem</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Go to"</span><span class="w"> </span><span class="p">};</span><span class="w">           </span><span class="c1">// the sample takes it from its Strings.resx</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="k">foreach</span><span class="w"> </span><span class="p">(</span><span class="kt">var</span><span class="w"> </span><span class="n">link</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">links</span><span class="p">)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">        </span><span class="kt">var</span><span class="w"> </span><span class="n">item</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">MenuItem</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">link</span><span class="p">.</span><span class="n">Caption</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">        </span><span class="n">item</span><span class="p">.</span><span class="n">Click</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">Follow</span><span class="p">(</span><span class="n">link</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">Interaction</span><span class="p">);</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">        </span><span class="n">goTo</span><span class="p">.</span><span class="n">Items</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="n">item</span><span class="p">);</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">    </span><span class="n">e</span><span class="p">.</span><span class="n">Menu</span><span class="p">.</span><span class="n">Items</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="n">goTo</span><span class="p">);</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">};</span>
+</code></pre></div>
+<p><code>AppliesTo</code> checks the model of the visual and, when the link requires one, that the user points at an element (a
+bar, a row) rather than at the visual as a whole.</p>
+<h2 id="2-turn-what-the-user-points-at-into-filters">2. Turn what the user points at into filters<a class="headerlink" href="#2-turn-what-the-user-points-at-into-filters" title="Permanent link">&para;</a></h2>
+<p><code>InteractionContext.Filters</code> holds every filter restricting the visual (its own, the page's, the selections of the
+other visuals), <code>ElementFilters</code> those selecting the element clicked. <code>ReportLink.ArgumentsFor</code> turns them into
+filters of the target report:</p>
+<ul>
+<li>the element's values replace the other filters on the same fields;</li>
+<li>only filters on a dimension of the target's model are kept (a filter on a measure stays behind); fields named
+  otherwise in the target are renamed (<code>ReportLink.Fields</code>);</li>
+<li>a filter bar holds one filter per field, so several filters on one field, and selections over several fields
+  (<code>FilterOperator.AnyOf</code>), are combined into a single <code>AnyOf</code> requiring them all;</li>
+<li>the values of the parameters go along, renamed by <code>ReportLink.Parameters</code>.</li>
+</ul>
+<h2 id="3-open-the-target-with-imposed-values">3. Open the target with imposed values<a class="headerlink" href="#3-open-the-target-with-imposed-values" title="Permanent link">&para;</a></h2>
+<p>The target is loaded by the application (from files, a database...), then shown with the values it receives
+<strong>imposed</strong>: shown in the filter bar and applied, but not saved with it. A value the user changes becomes theirs.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">filters</span><span class="p">.</span><span class="n">Load</span><span class="p">(</span><span class="n">document</span><span class="p">.</span><span class="n">Report</span><span class="p">.</span><span class="n">Filters</span><span class="p">);</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">dashboard</span><span class="p">.</span><span class="n">Load</span><span class="p">(</span><span class="n">document</span><span class="p">);</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">filters</span><span class="p">.</span><span class="n">Impose</span><span class="p">(</span><span class="n">arguments</span><span class="p">.</span><span class="n">Filters</span><span class="p">);</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">dashboard</span><span class="p">.</span><span class="n">Context</span><span class="o">?.</span><span class="n">Variables</span><span class="p">.</span><span class="n">Impose</span><span class="p">(</span><span class="n">arguments</span><span class="p">.</span><span class="n">Parameters</span><span class="p">);</span>
+</code></pre></div>
+<h2 id="4-remember-the-path-and-go-back">4. Remember the path and go back<a class="headerlink" href="#4-remember-the-path-and-go-back" title="Permanent link">&para;</a></h2>
+<p>Before leaving a report, keep it as the user leaves it: what is saved (<code>FilterContext.SavedFilters</code> gives the
+filters with what the imposed ones replaced, and values the user changed), and the values it received that are still
+imposed (<code>FilterContext.IsImposed</code>, <code>VariableContext.IsImposed</code>). Going back loads it and imposes those again.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">document</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dashboard</span><span class="p">.</span><span class="n">Capture</span><span class="p">();</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kt">var</span><span class="w"> </span><span class="n">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">document</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">document</span><span class="p">.</span><span class="n">Report</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Filters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">filters</span><span class="p">.</span><span class="n">SavedFilters</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kt">var</span><span class="w"> </span><span class="n">stillImposed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">received</span><span class="p">.</span><span class="n">Filters</span><span class="p">.</span><span class="n">Where</span><span class="p">(</span><span class="n">f</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">filters</span><span class="p">.</span><span class="n">IsImposed</span><span class="p">(</span><span class="n">f</span><span class="p">.</span><span class="n">Model</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">Filter</span><span class="p">.</span><span class="n">Field</span><span class="p">)).</span><span class="n">ToArray</span><span class="p">();</span>
+</code></pre></div>
+<p><code>NavigationHistory</code> holds the path (the reports followed, the current one last); <code>NavigationBar</code> draws it as a
+<strong>Back</strong> button and a breadcrumb, collapsed until the user follows a link. The selections made by clicking in the
+visuals of a report are not restored.</p>
+<p><code>DashboardNavigation</code> listens to the dashboard and to its context, which usually lives as long as the application:
+dispose it when the dashboard goes away (a closed tab or window).</p>
+<h2 id="using-the-samples-classes">Using the sample's classes<a class="headerlink" href="#using-the-samples-classes" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">navigation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">DashboardNavigation</span><span class="p">(</span><span class="n">dashboard</span><span class="p">,</span><span class="w"> </span><span class="n">filters</span><span class="p">,</span><span class="w"> </span><span class="n">LoadReport</span><span class="p">);</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">navigation</span><span class="p">.</span><span class="n">Links</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ReportLink</span><span class="p">(</span><span class="s">"details"</span><span class="p">,</span><span class="w"> </span><span class="s">"Sales details"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"sales"</span><span class="w"> </span><span class="p">});</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">navigation</span><span class="p">.</span><span class="n">Links</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ReportLink</span><span class="p">(</span><span class="s">"products"</span><span class="p">,</span><span class="w"> </span><span class="s">"Products"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"sales"</span><span class="p">,</span><span class="w"> </span><span class="n">RequiresElement</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">true</span><span class="w"> </span><span class="p">});</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">navigation</span><span class="p">.</span><span class="n">Start</span><span class="p">(</span><span class="s">"overview"</span><span class="p">);</span><span class="w">                         </span><span class="c1">// shows the first report</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">DashboardDocument</span><span class="o">?</span><span class="w"> </span><span class="n">LoadReport</span><span class="p">(</span><span class="kt">string</span><span class="w"> </span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">switch</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">{</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="s">"overview"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">overview</span><span class="p">,</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="s">"details"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">details</span><span class="p">,</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="s">"products"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">products</span><span class="p">,</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">null</span><span class="p">,</span><span class="w">                                       </span><span class="c1">// unknown: the link does nothing</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="p">};</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cm">&lt;!-- xmlns:nav="clr-namespace:YourApp.Navigation", where you copied the classes --&gt;</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">&lt;nav:NavigationBar</span><span class="w"> </span><span class="na">Navigation=</span><span class="s">"{Binding Navigation}"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nt">&lt;bi:FilterBar</span><span class="w"> </span><span class="na">Context=</span><span class="s">"{Binding Context}"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="nt">&lt;bi:DashboardView</span><span class="w"> </span><span class="na">x:Name=</span><span class="s">"Dashboard"</span><span class="w"> </span><span class="na">Context=</span><span class="s">"{Binding Context}"</span><span class="w"> </span><span class="nt">/&gt;</span>
+</code></pre></div>
+<p>A report opened from a file starts a new path with <code>navigation.Start(fileName, document)</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2285,29 +2333,8 @@ clicking in its visuals are not restored.</p>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">navigation</span><span class="p">.</span><span class="n">Links</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ReportLink</span><span class="p">(</span><span class="s">"stock"</span><span class="p">,</span><span class="w"> </span><span class="s">"Stock of the product"</span><span class="p">)</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="p">{</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"sales"</span><span class="p">,</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="n">TargetModel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"stock"</span><span class="p">,</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="n">RequiresElement</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">true</span><span class="p">,</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="n">Fields</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Dictionary</span><span class="o">&lt;</span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="kt">string</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">[</span><span class="s">"Product.Name"</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Item"</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">});</span>
-</code></pre></div>
-<p><code>ReportLink.ArgumentsFor(interaction, targetMetadata)</code> gives what a link would bring, to test or reuse it elsewhere.</p>
-<h2 id="the-path">The path<a class="headerlink" href="#the-path" title="Permanent link">&para;</a></h2>
-<p><code>navigation.History</code> (<code>NavigationHistory</code>) holds the reports followed, the current one last, each with what it
-received; <code>Changed</code> tells when it moves. <code>GoBack()</code> and <code>GoBack(index)</code> go back, and <code>Navigated</code> is raised once a
-report is shown, for instance to update the title of the window.</p>
-<h2 id="writing-your-own">Writing your own<a class="headerlink" href="#writing-your-own" title="Permanent link">&para;</a></h2>
-<p><code>DashboardNavigation</code> is about a hundred lines over three public building blocks:</p>
-<ol>
-<li><code>EasyBIContext.VisualMenuOpening</code>, to add entries to the menu of a visual;</li>
-<li><code>e.Interaction</code> (<code>InteractionContext</code>), giving the filters selecting the data pointed at and the values of the
-   parameters;</li>
-<li><code>FilterContext.Impose</code> and <code>VariableContext.Impose</code>, to open a report on them without saving them.</li>
-</ol>
-<p>Read <a href="https://github.com/TheoCvg/EasyBI/tree/develop/src/EasyBI.Wpf.Navigation">its source</a> to start from it, for
-instance to open the target in a new tab or window, or to offer links on a double click.</p>
+<p><code>navigation.History</code> gives the path (<code>Changed</code> tells when it moves), <code>GoBack()</code> and <code>GoBack(index)</code> go back, and
+<code>Navigated</code> is raised once a report is shown, for instance to update the title of the window.</p>
 
 
 

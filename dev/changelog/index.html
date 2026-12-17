@@ -1411,7 +1411,7 @@
   <span class="md-ellipsis">
     
   
-  Navigation between dashboards
+  Tutorial: navigation between reports
 
     
   </span>
@@ -2704,11 +2704,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   while (those of the report the user came from) without saving them: <code>SavedFilters</code> and <code>SavedVariables</code> give what
   to save, <code>ClearImposed</code> puts back what they replaced, and a value the user changes becomes theirs.
   <code>DashboardView</code> saves <code>SavedVariables</code>.</li>
-<li><strong>Navigation between dashboards</strong> (new package <code>EasyBI.Wpf.Navigation</code>): <strong>Go to ›</strong> in the menu of a visual opens
+<li><strong>Navigation between reports, as a tutorial</strong>: the sample builds <strong>Go to ›</strong> in the menu of a visual, which opens
   another report on the data the user points at (imposed filters and parameters), with a Back button and a breadcrumb
-  (<code>NavigationBar</code>) that restore a report as the user left it. Links (<code>ReportLink</code>) map fields and parameters named
-  otherwise in the target. Built only with the public API, as an example of customization. See
-  <a href="../dashboard/navigation/">Navigation between dashboards</a>.</li>
+  that restore a report as the user left it, in four classes over the public API
+  (<code>samples/EasyBI.Sample/Navigation</code>). EasyBI ships the building blocks, not the navigation. See
+  <a href="../dashboard/navigation/">Tutorial: navigation between reports</a>.</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
