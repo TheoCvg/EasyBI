@@ -2731,6 +2731,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   the token by position names it (<code>cancellationToken: token</code>).</li>
 <li><code>ShelfItemViewModel.TimeOptions</code> is replaced by the entries of the context's catalog, and the chip's time settings
   move from the <em>Field</em> section to the <em>Time</em> section of the properties panel.</li>
+<li><strong><code>EasyBI.Abstractions</code> and <code>EasyBI.Core</code> are merged into one package, <code>EasyBI</code></strong>, whose public types are all in
+  the <code>EasyBI</code> namespace: replace <code>using EasyBI.Abstractions;</code> and <code>using EasyBI.Core;</code> with <code>using EasyBI;</code> (code in
+  a namespace under <code>EasyBI</code> needs none), and the two package references with <code>EasyBI</code> (<code>EasyBI.Wpf</code> brings it). In
+  XAML, <code>clr-namespace:EasyBI.Abstractions;assembly=EasyBI.Abstractions</code> becomes <code>clr-namespace:EasyBI;assembly=EasyBI</code>.
+  In code under a namespace <code>EasyBI.*</code>, EasyBI's types now come before same-named types of other <code>using</code>s.</li>
 <li><strong>The theme packages are gone</strong>: <code>WpfUiTheme</code> and <code>MaterialDesignTheme</code> are part of <code>EasyBI.Wpf</code> (namespace
   <code>EasyBI.Wpf</code>, same <code>bi:</code> XAML names), which does not depend on WPF UI or Material Design: remove the
   <code>EasyBI.Themes.WpfUi</code> and <code>EasyBI.Themes.MaterialDesign</code> packages and their <code>using</code>s (kept, they would define a
