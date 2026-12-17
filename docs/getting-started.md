@@ -26,7 +26,8 @@ EasyBI runs on .NET 8 and on .NET Framework 4.6.2 or later. `EasyBI.Wpf` brings 
 draws the same charts with OxyPlot.
 
 !!! tip "Your application uses WPF UI or Material Design?"
-    Add `EasyBI.Themes.WpfUi` or `EasyBI.Themes.MaterialDesign`: EasyBI then follows its colors, light or dark. See
+    Merge `<bi:WpfUiTheme />` or `<bi:MaterialDesignTheme />` after its dictionaries: EasyBI then follows its colors,
+    light or dark, with no other package. See
     [Theming](customization/theming.md).
 
 ## 2. Describe your data

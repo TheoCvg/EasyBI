@@ -11,5 +11,5 @@
 - At most 4 grouping dimensions (axis + legend).
 - The built-in light and dark themes do not restyle standard controls (buttons, combo boxes...): use a control
   library for those (see [Following a control library](../customization/theming.md#following-a-control-library)).
-- `EasyBI.Themes.WpfUi` is checked against WPF UI's light and dark themes; its high contrast themes are not verified.
+- `WpfUiTheme` is checked against WPF UI's light and dark themes; its high contrast themes are not verified.
 - Dashboard images are embedded in the file (2 MB by default, `DashboardView.MaxImageBytes`).

@@ -1,8 +1,6 @@
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
-using EasyBI.Themes.MaterialDesign;
-using EasyBI.Themes.WpfUi;
 using MaterialDesignColors;
 using MaterialDesignThemes.Wpf;
 using Wpf.Ui.Appearance;
@@ -54,10 +52,7 @@ public class LibraryThemeTests
         var library = new ResourceDictionary();
         library.MergedDictionaries.Add(new BundledTheme { BaseTheme = BaseTheme.Light, PrimaryColor = PrimaryColor.DeepPurple, SecondaryColor = SecondaryColor.Lime });
         var element = new System.Windows.Controls.Border();
-        // Internal constructor, called by reflection: InternalsVisibleTo from two libraries would clash on .NET Framework,
-        // where both carry the same compiler polyfills
-        var mapping = (MaterialDesignTheme)Activator.CreateInstance(
-            typeof(MaterialDesignTheme), BindingFlags.Instance | BindingFlags.NonPublic, null, [library], null)!;
+        var mapping = new MaterialDesignTheme(library);
         element.Resources.MergedDictionaries.Add(mapping);
         element.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, EasyBITheme.BackgroundBrushKey);
         var light = ((SolidColorBrush)element.Background).Color;
@@ -67,9 +62,39 @@ public class LibraryThemeTests
         theme.SetBaseTheme(BaseTheme.Dark);
         library.SetTheme(theme);
 
+        Assert.True(mapping.FollowsThemeChanges);
         Assert.Equal(((SolidColorBrush)library["MaterialDesign.Brush.Background"]).Color, ((SolidColorBrush)element.Background).Color);
         Assert.NotEqual(light, ((SolidColorBrush)element.Background).Color);
     });
+
+    [Fact]
+    public void Wpf_ui_theme_switches_are_followed_without_referencing_wpf_ui() => Sta.Run(() =>
+    {
+        _ = typeof(ApplicationThemeManager); // WPF UI loaded, as in an application using it
+
+        Assert.True(new WpfUiTheme().FollowsThemeChanges);
+    });
+
+    private static class FakeLibrary
+    {
+        public delegate void ThemeChangedEvent(ApplicationTheme theme, Color accent);
+
+        public static event ThemeChangedEvent? Changed;
+
+        public static void Switch() => Changed?.Invoke(ApplicationTheme.Dark, Colors.Red);
+    }
+
+    [Fact]
+    public void A_library_event_of_any_delegate_type_calls_the_handler()
+    {
+        var calls = 0;
+
+        Assert.True(LibraryEvent.TryAdd(typeof(FakeLibrary), null, nameof(FakeLibrary.Changed), () => calls++));
+        Assert.False(LibraryEvent.TryAdd(typeof(FakeLibrary), null, "Missing", () => calls++));
+        FakeLibrary.Switch();
+
+        Assert.Equal(1, calls);
+    }
 
     [Theory]
     [InlineData(ApplicationTheme.Light)]
