@@ -385,6 +385,8 @@
       
         
       
+        
+      
     
     
     
@@ -1420,6 +1422,8 @@
       
         
       
+        
+      
     
     
     
@@ -1587,6 +1591,33 @@
     
   
   Custom visual types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../customization/visual-menu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Visual menu
 
     
   </span>
@@ -2631,6 +2662,17 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   of a change in the measure's color when it goes the good way, in the error color otherwise. Result columns and chart
   series of changes tell it (<code>ResultColumn.Change</code>, <code>ChartSeries.Change</code>).</li>
 <li>The sample's model has a <strong>Cost</strong> measure, whose rise is bad news.</li>
+<li><strong>Menu of a visual</strong>: a right click on a visual or one of its elements (or the menu key) raises
+  <code>EasyBIContext.VisualMenuOpening</code>, whose <code>Menu</code> the application fills; no menu opens without entries. Renderers
+  report the element under the pointer through <code>RenderRequest.OpenMenu</code> (LiveCharts2, OxyPlot, tables and matrices
+  do). See <a href="../customization/visual-menu/">Visual menu</a>.</li>
+<li><strong>What the user points at</strong>: <code>InteractionContext</code> gives the visual, the element (its dimensions and values), its
+  measure, every filter restricting the visual (its own, the report's, the selections of the other visuals) and the
+  values of the parameters; <code>VisualView.InteractionFor</code> gives it without a menu.</li>
+<li><strong>Imposed values</strong>: <code>FilterContext.Impose</code> and <code>VariableContext.Impose</code> apply filters and values of parameters for a
+  while (those of the report the user came from) without saving them: <code>SavedFilters</code> and <code>SavedVariables</code> give what
+  to save, <code>ClearImposed</code> puts back what they replaced, and a value the user changes becomes theirs.
+  <code>DashboardView</code> saves <code>SavedVariables</code>.</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2640,6 +2682,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   use them.</li>
 <li>Columns of time calculations have shorter captions, which a KPI card shows whole: « Revenue Y-1 »,
   « Revenue Δ% vs Y-1 », « Revenue YTD » (« CA N-1 », « CA écart % vs N-1 », « CA cumul annuel » in French).</li>
+<li>With OxyPlot, the right button opens the menu of the visual instead of panning the chart.</li>
 </ul>
 <h3 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
 <ul>
