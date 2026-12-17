@@ -1,8 +1,6 @@
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
-using EasyBI.Themes.MaterialDesign;
-using EasyBI.Themes.WpfUi;
 using MaterialDesignColors;
 using MaterialDesignThemes.Wpf;
 using Wpf.Ui.Appearance;
@@ -54,10 +52,7 @@ public class LibraryThemeTests
         var library = new ResourceDictionary();
         library.MergedDictionaries.Add(new BundledTheme { BaseTheme = BaseTheme.Light, PrimaryColor = PrimaryColor.DeepPurple, SecondaryColor = SecondaryColor.Lime });
         var element = new System.Windows.Controls.Border();
-        // Internal constructor, called by reflection: InternalsVisibleTo from two libraries would clash on .NET Framework,
-        // where both carry the same compiler polyfills
-        var mapping = (MaterialDesignTheme)Activator.CreateInstance(
-            typeof(MaterialDesignTheme), BindingFlags.Instance | BindingFlags.NonPublic, null, [library], null)!;
+        var mapping = new MaterialDesignTheme(library);
         element.Resources.MergedDictionaries.Add(mapping);
         element.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, EasyBITheme.BackgroundBrushKey);
         var light = ((SolidColorBrush)element.Background).Color;
@@ -67,9 +62,89 @@ public class LibraryThemeTests
         theme.SetBaseTheme(BaseTheme.Dark);
         library.SetTheme(theme);
 
+        Assert.True(mapping.FollowsThemeChanges);
         Assert.Equal(((SolidColorBrush)library["MaterialDesign.Brush.Background"]).Color, ((SolidColorBrush)element.Background).Color);
         Assert.NotEqual(light, ((SolidColorBrush)element.Background).Color);
     });
+
+    [Fact]
+    public void Wpf_ui_theme_switches_are_followed_without_referencing_wpf_ui() => Sta.Run(() =>
+    {
+        var library = new ResourceDictionary();
+        library.MergedDictionaries.Add(new ThemesDictionary { Theme = ApplicationTheme.Light });
+        var mapping = new WpfUiTheme(library);
+        var element = new System.Windows.Controls.Border();
+        element.Resources.MergedDictionaries.Add(mapping);
+        element.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, EasyBITheme.BackgroundBrushKey);
+        var light = ((SolidColorBrush)element.Background).Color;
+
+        // What ApplicationThemeManager.Apply does: swap the theme dictionary, then raise Changed
+        library.MergedDictionaries[0] = new ThemesDictionary { Theme = ApplicationTheme.Dark };
+        var changed = (Delegate?)typeof(ApplicationThemeManager).GetField(nameof(ApplicationThemeManager.Changed), BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null);
+        changed?.DynamicInvoke(ApplicationTheme.Dark, Colors.Blue);
+
+        Assert.True(mapping.FollowsThemeChanges);
+        Assert.Equal(((SolidColorBrush)library["ApplicationBackgroundBrush"]).Color, ((SolidColorBrush)element.Background).Color);
+        Assert.NotEqual(light, ((SolidColorBrush)element.Background).Color);
+    });
+
+    private static class FakeLibrary
+    {
+        public delegate void ThemeChangedEvent(ApplicationTheme theme, Color accent);
+
+        public static event ThemeChangedEvent? Changed;
+
+        public static void Switch() => Changed?.Invoke(ApplicationTheme.Dark, Colors.Red);
+    }
+
+    private interface IThemeSource
+    {
+        event EventHandler? ThemeChanged;
+    }
+
+    private sealed class ExplicitSource : IThemeSource
+    {
+        private EventHandler? _changed;
+
+        event EventHandler? IThemeSource.ThemeChanged { add => _changed += value; remove => _changed -= value; }
+
+        public void Switch() => _changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static class OtherVersion
+    {
+        public static event Func<int>? Changed;
+
+        public static int? Raise() => Changed?.Invoke();
+    }
+
+    [Fact]
+    public void An_event_implemented_explicitly_is_found_on_its_interface()
+    {
+        var source = new ExplicitSource();
+        var calls = 0;
+
+        Assert.True(LibraryEvent.TryAdd(source.GetType(), source, "ThemeChanged", () => calls++));
+        source.Switch();
+
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void An_event_easybi_cannot_listen_to_is_refused_rather_than_thrown() =>
+        Assert.False(LibraryEvent.TryAdd(typeof(OtherVersion), null, nameof(OtherVersion.Changed), () => { }));
+
+    [Fact]
+    public void A_library_event_of_any_delegate_type_calls_the_handler()
+    {
+        var calls = 0;
+
+        Assert.True(LibraryEvent.TryAdd(typeof(FakeLibrary), null, nameof(FakeLibrary.Changed), () => calls++));
+        Assert.False(LibraryEvent.TryAdd(typeof(FakeLibrary), null, "Missing", () => calls++));
+        FakeLibrary.Switch();
+
+        Assert.Equal(1, calls);
+    }
 
     [Theory]
     [InlineData(ApplicationTheme.Light)]

@@ -1,13 +1,12 @@
 using System.Windows;
-using EasyBI.Wpf;
-using MaterialDesignThemes.Wpf;
 
-namespace EasyBI.Themes.MaterialDesign;
+namespace EasyBI.Wpf;
 
 /// <summary>
 /// Makes EasyBI follow Material Design in XAML: merge it after Material Design's dictionaries. EasyBI's surfaces,
 /// text, primary color and charts take the Material Design theme's colors, and follow its theme when
-/// <see cref="PaletteHelper.SetTheme"/> switches it; standard controls inside EasyBI take Material Design's styles.
+/// <c>PaletteHelper.SetTheme</c> switches it; standard controls inside EasyBI take Material Design's styles. EasyBI.Wpf
+/// does not depend on Material Design: the application references it.
 /// <code>
 /// &lt;ResourceDictionary.MergedDictionaries&gt;
 ///     &lt;md:BundledTheme BaseTheme="Dark" PrimaryColor="DeepPurple" SecondaryColor="Lime" /&gt;
@@ -20,7 +19,6 @@ namespace EasyBI.Themes.MaterialDesign;
 public sealed class MaterialDesignTheme : EasyBIThemeMapping
 {
     private readonly ResourceDictionary? _resources;
-    private IThemeManager? _themeManager;
 
     public MaterialDesignTheme() : this(null) { }
 
@@ -35,14 +33,21 @@ public sealed class MaterialDesignTheme : EasyBIThemeMapping
         return _resources is null ? base.FindResource(key) : _resources[key];
     }
 
+    /// <summary>True once Material Design's theme switches are followed (its theme is in the resources).</summary>
+    internal bool FollowsThemeChanges { get; private set; }
+
     // SetTheme replaces the theme's brushes with new objects: read them again. The theme manager only exists once
     // Material Design's theme is in the resources, which may come after this dictionary is created.
     private void FollowThemeChanges()
     {
-        if (_themeManager is not null || Resources is not { } resources) return;
-        _themeManager = resources.GetThemeManager();
-        if (_themeManager is not null) _themeManager.ThemeChanged += (_, _) => Refresh();
+        if (FollowsThemeChanges || Resources is not { } resources) return;
+        _getThemeManager ??= LibraryEvent.FindType("MaterialDesignThemes.Wpf", "MaterialDesignThemes.Wpf.ResourceDictionaryExtensions")
+            ?.GetMethod("GetThemeManager", [typeof(ResourceDictionary)]);
+        if (_getThemeManager?.Invoke(null, [resources]) is not { } manager) return;
+        FollowsThemeChanges = LibraryEvent.TryAdd(manager.GetType(), manager, "ThemeChanged", Refresh);
     }
+
+    private System.Reflection.MethodInfo? _getThemeManager;
 
     /// <summary>
     /// Material Design has no success or warning color (conditional formats), nor colors for the parts of a formula:

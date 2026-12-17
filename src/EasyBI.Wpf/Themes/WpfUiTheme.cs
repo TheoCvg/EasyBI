@@ -1,13 +1,11 @@
 using System.Windows;
-using EasyBI.Wpf;
-using Wpf.Ui.Appearance;
 
-namespace EasyBI.Themes.WpfUi;
+namespace EasyBI.Wpf;
 
 /// <summary>
 /// Makes EasyBI follow WPF UI: merge it after WPF UI's dictionaries. EasyBI's surfaces, text, accent and charts take
-/// WPF UI's colors, and follow its theme when <see cref="ApplicationThemeManager"/> switches it; standard controls
-/// inside EasyBI take WPF UI's styles.
+/// WPF UI's colors, and follow its theme when WPF UI's <c>ApplicationThemeManager</c> switches it; standard controls
+/// inside EasyBI take WPF UI's styles. EasyBI.Wpf does not depend on WPF UI: the application references it.
 /// <code>
 /// &lt;ResourceDictionary.MergedDictionaries&gt;
 ///     &lt;ui:ThemesDictionary Theme="Dark" /&gt;
@@ -18,10 +16,33 @@ namespace EasyBI.Themes.WpfUi;
 /// </summary>
 public sealed class WpfUiTheme : EasyBIThemeMapping
 {
-    public WpfUiTheme() : base(Map)
+    private readonly ResourceDictionary? _resources;
+    private bool _triedToFollow;
+
+    public WpfUiTheme() : this(null) { }
+
+    internal WpfUiTheme(ResourceDictionary? resources) : base(Map)
     {
-        // WPF UI swaps its theme dictionaries: the mapped brushes are new objects
-        ApplicationThemeManager.Changed += (_, _) => Refresh();
+        _resources = resources;
+        FollowThemeChanges();
+    }
+
+    /// <summary>True once WPF UI's theme switches are followed (WPF UI is loaded).</summary>
+    internal bool FollowsThemeChanges { get; private set; }
+
+    protected override object? FindResource(object key)
+    {
+        FollowThemeChanges();
+        return _resources is null ? base.FindResource(key) : _resources[key];
+    }
+
+    // WPF UI swaps its theme dictionaries: the mapped brushes are new objects. WPF UI may be loaded after this
+    // dictionary is created; once found, it is tried once (a version without this event is not looked at again).
+    private void FollowThemeChanges()
+    {
+        if (_triedToFollow || LibraryEvent.FindType("Wpf.Ui", "Wpf.Ui.Appearance.ApplicationThemeManager") is not { } manager) return;
+        _triedToFollow = true;
+        FollowsThemeChanges = LibraryEvent.TryAdd(manager, null, "Changed", Refresh);
     }
 
     /// <summary>WPF UI has no colors for the parts of a formula: EasyBI's light or dark ones apply.</summary>

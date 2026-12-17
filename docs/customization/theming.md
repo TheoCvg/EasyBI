@@ -98,19 +98,18 @@ keep the system's light look.
 
 ## Following a control library
 
-With WPF UI or Material Design in XAML, install the matching package and merge its dictionary **after** the library's:
-EasyBI's surfaces, text, accent and charts then take the library's colors, light or dark, and follow its theme switches
-(`ApplicationThemeManager.Apply`, `PaletteHelper.SetTheme`). Its classes are in the `bi:` XAML namespace.
+With WPF UI or Material Design in XAML, merge EasyBI's matching dictionary **after** the library's: EasyBI's surfaces,
+text, accent and charts then take the library's colors, light or dark, and follow its theme switches
+(`ApplicationThemeManager.Apply`, `PaletteHelper.SetTheme`). Both are part of `EasyBI.Wpf`, in the `bi:` XAML
+namespace, and need no other package: EasyBI.Wpf does not depend on these libraries, your application does.
 
 ```xml
-<!-- dotnet add package EasyBI.Themes.WpfUi -->
 <ResourceDictionary.MergedDictionaries>
     <ui:ThemesDictionary Theme="Dark" />
     <ui:ControlsDictionary />
     <bi:WpfUiTheme />
 </ResourceDictionary.MergedDictionaries>
 
-<!-- dotnet add package EasyBI.Themes.MaterialDesign -->
 <ResourceDictionary.MergedDictionaries>
     <md:BundledTheme BaseTheme="Dark" PrimaryColor="DeepPurple" SecondaryColor="Lime" />
     <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesign3.Defaults.xaml" />
