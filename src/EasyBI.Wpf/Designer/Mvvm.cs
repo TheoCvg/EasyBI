@@ -57,7 +57,7 @@ public sealed class RelayCommand<T>(Action<T> execute, Func<T, bool>? canExecute
 
 /// <summary>
 /// A choice shown in a list. Its label is computed, so it follows the EasyBI language:
-/// the option notifies <see cref="Label"/> when <see cref="EasyBI.Core.EasyBILocalization.Culture"/> changes.
+/// the option notifies <see cref="Label"/> when <see cref="EasyBI.EasyBILocalization.Culture"/> changes.
 /// </summary>
 public class Option<T> : ObservableObject
 {

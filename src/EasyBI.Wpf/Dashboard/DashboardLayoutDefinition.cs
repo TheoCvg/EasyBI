@@ -83,7 +83,7 @@ public sealed record LayoutNode
     [JsonIgnore]
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
 
-    /// <summary>Id of the shown <see cref="EasyBI.Abstractions.VisualDefinition"/>; null for an empty item or a container.</summary>
+    /// <summary>Id of the shown <see cref="EasyBI.VisualDefinition"/>; null for an empty item or a container.</summary>
     public string? VisualId { get; init; }
 
     /// <summary>Null for an item; how a container splits its room.</summary>

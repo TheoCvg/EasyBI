@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Dashboard;
 
 namespace EasyBI.Wpf.Tests;
@@ -72,7 +70,7 @@ public class DashboardCopyPasteTests
         var view = View(null, Text("a"), Text("b"));
         view.Select(Item(view, "a"));
         var copy = view.CreateCopy()!;
-        var withoutLayout = new DataObject(Core.VisualTransfer.ClipboardFormat, copy.GetData(Core.VisualTransfer.ClipboardFormat));
+        var withoutLayout = new DataObject(EasyBI.VisualTransfer.ClipboardFormat, copy.GetData(EasyBI.VisualTransfer.ClipboardFormat));
 
         var pasted = Assert.Single(view.Paste(withoutLayout));
 

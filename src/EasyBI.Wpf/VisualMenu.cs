@@ -1,5 +1,4 @@
 using System.Windows.Controls;
-using EasyBI.Core;
 
 namespace EasyBI.Wpf;
 

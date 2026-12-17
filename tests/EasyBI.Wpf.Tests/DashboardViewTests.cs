@@ -1,5 +1,4 @@
 using System.Windows.Input;
-using EasyBI.Abstractions;
 using EasyBI.Wpf.Dashboard;
 using EasyBI.Wpf.Dashboard.Behaviors;
 using Microsoft.Xaml.Behaviors;

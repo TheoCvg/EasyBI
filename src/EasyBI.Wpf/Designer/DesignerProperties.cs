@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using EasyBI.Core;
 
 namespace EasyBI.Wpf.Designer;
 
@@ -210,7 +209,7 @@ public static class DesignerPropertySections
     /// <summary>The tooltips of a chart: shown or not, their parts, a custom text.</summary>
     public const string Tooltips = "Tooltips";
 
-    /// <summary>The options of the renderer drawing the visual (<see cref="Abstractions.RendererCapabilities.Options"/>).</summary>
+    /// <summary>The options of the renderer drawing the visual (<see cref="EasyBI.RendererCapabilities.Options"/>).</summary>
     public const string Options = "Options";
 }
 

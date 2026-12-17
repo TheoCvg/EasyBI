@@ -3,8 +3,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Renderers.LiveCharts2;
 using EasyBI.Renderers.OxyPlot;
 using EasyBI.Sample.Sales;

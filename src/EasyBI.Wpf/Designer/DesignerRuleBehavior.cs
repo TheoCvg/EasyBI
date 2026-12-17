@@ -1,4 +1,3 @@
-using EasyBI.Core;
 using EasyBI.Wpf.Resources;
 using Microsoft.Xaml.Behaviors;
 

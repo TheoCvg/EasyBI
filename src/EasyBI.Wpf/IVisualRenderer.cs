@@ -1,5 +1,4 @@
 using System.Windows;
-using EasyBI.Abstractions;
 
 namespace EasyBI.Wpf;
 

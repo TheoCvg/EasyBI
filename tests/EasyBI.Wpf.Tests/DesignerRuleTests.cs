@@ -1,6 +1,4 @@
 using System.ComponentModel;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Designer;
 using Microsoft.Xaml.Behaviors;
 

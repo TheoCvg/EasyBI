@@ -1,5 +1,3 @@
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using Microsoft.EntityFrameworkCore;
 
 namespace EasyBI.Sample.Sales;

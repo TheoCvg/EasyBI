@@ -2,9 +2,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Globalization;
 using System.Resources;
-using EasyBI.Abstractions;
-using EasyBI.Core;
-using EasyBI.Core.Tests;
+using EasyBI.Tests;
 using EasyBI.Wpf.Designer;
 
 namespace EasyBI.Wpf.Tests;

@@ -94,7 +94,7 @@ DesignerProperty.Text("Comment", () => "Comment",
     set: text => designer.SetSetting("notes", "comment", text.Length == 0 ? null : text));   // null removes it
 ```
 
-In the application, `visual.GetRendererOption<string>("notes", "comment")` (EasyBI.Core) reads it back.
+In the application, `visual.GetRendererOption<string>("notes", "comment")` (EasyBI) reads it back.
 
 ![A Notes section with a Comment box, above the settings of the Revenue measure](../../images/designer/custom-section.png#only-light){ width="300" }
 ![A Notes section with a Comment box, above the settings of the Revenue measure](../../images/designer/custom-section-dark.png#only-dark){ width="300" }

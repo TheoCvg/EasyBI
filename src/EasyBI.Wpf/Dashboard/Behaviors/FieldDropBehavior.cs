@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using EasyBI.Abstractions;
 using EasyBI.Wpf.DragAndDrop;
 
 namespace EasyBI.Wpf.Dashboard.Behaviors;

@@ -3,8 +3,6 @@ using System.Globalization;
 using System.Resources;
 using System.Windows;
 using System.Windows.Controls;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Renderers.LiveCharts2;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.WPF;

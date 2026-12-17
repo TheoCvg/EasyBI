@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 
 namespace EasyBI.Sample;
 

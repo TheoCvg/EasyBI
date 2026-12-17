@@ -4,8 +4,6 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Dashboard;
 using EasyBI.Wpf.Designer;
 

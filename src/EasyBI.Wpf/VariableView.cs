@@ -4,8 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.Resources;
 

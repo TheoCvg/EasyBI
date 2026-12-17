@@ -2,8 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Threading;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Renderers.LiveCharts2;
 using EasyBI.Renderers.OxyPlot;
 using EasyBI.Wpf.Designer;

@@ -72,6 +72,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   the token by position names it (`cancellationToken: token`).
 - `ShelfItemViewModel.TimeOptions` is replaced by the entries of the context's catalog, and the chip's time settings
   move from the *Field* section to the *Time* section of the properties panel.
+- **`EasyBI.Abstractions` and `EasyBI.Core` are merged into one package, `EasyBI`**, whose public types are all in
+  the `EasyBI` namespace: replace `using EasyBI.Abstractions;` and `using EasyBI.Core;` with `using EasyBI;` (code in
+  a namespace under `EasyBI` needs none), and the two package references with `EasyBI` (`EasyBI.Wpf` brings it). In
+  XAML, `clr-namespace:EasyBI.Abstractions;assembly=EasyBI.Abstractions` becomes `clr-namespace:EasyBI;assembly=EasyBI`.
 - **The theme packages are gone**: `WpfUiTheme` and `MaterialDesignTheme` are part of `EasyBI.Wpf` (namespace
   `EasyBI.Wpf`, same `bi:` XAML names), which does not depend on WPF UI or Material Design: remove the
   `EasyBI.Themes.WpfUi` and `EasyBI.Themes.MaterialDesign` packages and their `using`s (kept, they would define a

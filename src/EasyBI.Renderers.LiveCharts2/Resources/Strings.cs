@@ -1,6 +1,5 @@
 using System.Resources;
 using System.Runtime.CompilerServices;
-using EasyBI.Core;
 
 namespace EasyBI.Renderers.LiveCharts2.Resources;
 

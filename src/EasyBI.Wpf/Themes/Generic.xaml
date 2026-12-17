@@ -5,7 +5,7 @@
                     xmlns:behaviors="clr-namespace:EasyBI.Wpf.Dashboard.Behaviors"
                     xmlns:dnd="clr-namespace:EasyBI.Wpf.DragAndDrop"
                     xmlns:renderers="clr-namespace:EasyBI.Wpf.Renderers"
-                    xmlns:abstractions="clr-namespace:EasyBI.Abstractions;assembly=EasyBI.Abstractions">
+                    xmlns:abstractions="clr-namespace:EasyBI;assembly=EasyBI">
 
     <!-- Default values of the EasyBITheme keys: the light theme -->
     <ResourceDictionary.MergedDictionaries>

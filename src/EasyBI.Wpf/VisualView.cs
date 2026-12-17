@@ -3,8 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Renderers;
 using EasyBI.Wpf.Resources;
 

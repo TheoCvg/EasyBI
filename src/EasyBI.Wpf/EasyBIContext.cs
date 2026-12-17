@@ -1,5 +1,3 @@
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Renderers;
 
 namespace EasyBI.Wpf;

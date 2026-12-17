@@ -2,7 +2,6 @@
 using System.Resources;
 using System.Windows;
 using System.Windows.Markup;
-using EasyBI.Core;
 using EasyBI.Wpf;
 using MaterialDesignColors;
 using MaterialDesignThemes.Wpf;

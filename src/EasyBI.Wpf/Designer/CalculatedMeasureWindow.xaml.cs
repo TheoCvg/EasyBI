@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
-using EasyBI.Abstractions;
 using EasyBI.Wpf.Resources;
 
 namespace EasyBI.Wpf.Designer;

@@ -1,8 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.Renderers;
 

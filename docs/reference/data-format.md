@@ -1,7 +1,7 @@
 # Data format
 
 When a model is reached remotely, four things travel between the application and the server: a model's metadata, the
-request of a visual, its data, and the distinct values of a dimension. `DataSerializer` (EasyBI.Core) writes and reads
+request of a visual, its data, and the distinct values of a dimension. `DataSerializer` (EasyBI) writes and reads
 them as plain JSON, so that the server can be written in .NET or in any other language. The transport is yours (see
 [Your own data source](../guide/semantic-model.md#your-own-data-source)).
 

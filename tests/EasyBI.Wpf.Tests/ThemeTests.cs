@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using EasyBI.Abstractions;
 
 namespace EasyBI.Wpf.Tests;
 

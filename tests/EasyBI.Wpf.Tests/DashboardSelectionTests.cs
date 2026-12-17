@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using EasyBI.Abstractions;
 using EasyBI.Wpf.Dashboard;
 
 namespace EasyBI.Wpf.Tests;
@@ -100,7 +99,7 @@ public class DashboardSelectionTests
     public void Removing_a_visual_clears_its_cross_filtering_selection_only() => Sta.Run(() =>
     {
         var view = View("a", "b");
-        var filters = new EasyBI.Core.FilterContext();
+        var filters = new EasyBI.FilterContext();
         VisualView.SetFilterContext(view, filters);
         RenderRequest Clicked(string id) => new(
             new VisualDefinition { Id = id, Model = "sales", Type = VisualType.Bar, Axis = [new("Region")] },

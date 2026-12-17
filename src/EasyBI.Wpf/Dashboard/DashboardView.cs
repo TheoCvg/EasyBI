@@ -4,8 +4,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Dashboard.Behaviors;
 using EasyBI.Wpf.Renderers;
 using EasyBI.Wpf.Resources;
@@ -190,7 +188,7 @@ public class DashboardView : Control
     /// <summary>
     /// The selected items, in the order they were selected (see <see cref="Select(IEnumerable{DashboardItem}, DashboardSelectionMode)"/>).
     /// <see cref="Behaviors.SelectionBehavior"/> selects them with the mouse and the keyboard; the selection commands act on them.
-    /// Not to be confused with the cross-filter selection of a visual (<see cref="EasyBI.Core.FilterContext.Selections"/>).
+    /// Not to be confused with the cross-filter selection of a visual (<see cref="EasyBI.FilterContext.Selections"/>).
     /// </summary>
     public ReadOnlyObservableCollection<DashboardItem> SelectedItems { get; }
 

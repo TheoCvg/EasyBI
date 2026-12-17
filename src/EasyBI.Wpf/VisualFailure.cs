@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text;
-using EasyBI.Abstractions;
 using EasyBI.Wpf.Resources;
 
 namespace EasyBI.Wpf;

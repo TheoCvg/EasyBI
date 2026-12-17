@@ -6,8 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 
 namespace EasyBI.Wpf.Designer;
 

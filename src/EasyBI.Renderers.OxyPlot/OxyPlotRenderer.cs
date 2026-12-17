@@ -1,6 +1,4 @@
 using System.Windows;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf;
 using EasyBI.Wpf.Renderers;
 using OxyPlot;

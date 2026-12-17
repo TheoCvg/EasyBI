@@ -1,6 +1,5 @@
 using System.Text.Json;
-using EasyBI.Abstractions;
-using EasyBI.Core;
+using EasyBI;
 using EasyBI.Sample.Sales;
 
 // The demo's sales behind HTTP: the data stays here, applications receive the results of their visuals. EasyBI only

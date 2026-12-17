@@ -19,7 +19,7 @@ Axis =
 ],
 ```
 
-Keys are the values' invariant text. `field.Display(value)` and `field.WithLabel(value, text)` (EasyBI.Core) read and
+Keys are the values' invariant text. `field.Display(value)` and `field.WithLabel(value, text)` (EasyBI) read and
 set them.
 
 - The labels apply everywhere in the visual: axis, groups, legend, tooltips, tables, matrices, the description of a

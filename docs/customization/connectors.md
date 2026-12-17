@@ -46,11 +46,11 @@ Draw on a transparent background, so that the chart sits on the theme's surface.
 ```csharp
 var tooltip = new ChartTooltipHost(view);
 view.MouseMove += (_, e) => tooltip.Show(HitTest(e.GetPosition(view)) is { } hit
-    ? request.TooltipFor(hit.Category, [hit.Series])   // EasyBI.Core: the visual's settings and the application's changes
+    ? request.TooltipFor(hit.Category, [hit.Series])   // EasyBI: the visual's settings and the application's changes
     : null);                                           // null hides it
 ```
 
-**Legends** follow `ChartFitting` (EasyBI.Core), which gives the place of the legend and its pages for the chart's size,
+**Legends** follow `ChartFitting` (EasyBI), which gives the place of the legend and its pages for the chart's size,
 the visual's choice (`request.Visual.LegendPosition`) and the size of the library's entries (`LegendMetrics`). The host
 turns the pages through `request.LegendPager`: a connector shows the entries of its page and fits again when it changes.
 
@@ -98,7 +98,7 @@ public RendererCapabilities Capabilities { get; } = new(marks)
 
 public FrameworkElement Render(RenderRequest request)
 {
-    var scrollable = request.Visual.GetRendererOption<bool>(Name, "scrollable");   // EasyBI.Core
+    var scrollable = request.Visual.GetRendererOption<bool>(Name, "scrollable");   // EasyBI
     ...
 }
 ```

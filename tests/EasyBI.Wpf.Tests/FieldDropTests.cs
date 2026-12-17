@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 using EasyBI.Wpf.Dashboard;
 using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.DragAndDrop;

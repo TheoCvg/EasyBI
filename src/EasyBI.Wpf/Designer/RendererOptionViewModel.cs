@@ -1,7 +1,5 @@
 using System.ComponentModel;
 using System.Globalization;
-using EasyBI.Abstractions;
-using EasyBI.Core;
 
 namespace EasyBI.Wpf.Designer;
 

@@ -70,7 +70,7 @@ dotnet run --project samples/EasyBI.Sample
 
 | Package | Role |
 |---|---|
-| `EasyBI.Wpf` | The designer, visuals, dashboard and filter bar, and themes following WPF UI or Material Design (brings `EasyBI.Core` and `EasyBI.Abstractions`) |
+| `EasyBI.Wpf` | The designer, visuals, dashboard and filter bar, and themes following WPF UI or Material Design (brings `EasyBI`: the model, the query engine and the JSON) |
 | `EasyBI.Renderers.LiveCharts2` | Charts drawn with LiveCharts2 |
 | `EasyBI.Renderers.OxyPlot` | Charts drawn with OxyPlot |
 

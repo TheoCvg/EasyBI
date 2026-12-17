@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using EasyBI.Abstractions;
 
 namespace EasyBI.Wpf.Dashboard.Behaviors;
 
