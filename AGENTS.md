@@ -114,6 +114,17 @@ Branches:
   - Breaking changes: add `!` after the scope and a `BREAKING CHANGE:` footer.
   - Example: `feat(core): add cross-filtering between visuals`.
 
+## Claude Code agents
+
+`.claude/agents` defines subagents for Claude Code sessions working on the repository:
+
+- `pr-reviewer`: an independent, read-only review of a branch or pull request before it is opened or merged.
+- `pr-stack-maintainer`: rebases a stacked pull request after the one below it was merged, builds, runs the full
+  test suite and pushes (run it in its own worktree). It never merges.
+
+While developing, run the tests of the area you change (`dotnet test --filter <Class> -f net8.0-windows`); the full
+suite (both target frameworks) runs once before opening a pull request, and CI runs it again.
+
 ## Packages and releases
 
 - Every project under `src/` is a NuGet package. Shared package metadata lives in
