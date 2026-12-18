@@ -1,4 +1,3 @@
-using System.Windows;
 using EasyBI.Wpf.Designer;
 
 namespace EasyBI.Wpf.Tests;
@@ -12,15 +11,6 @@ public class ComboChartDesignerTests
             .Dimension(s => s.Region, "Region")
             .Measure(s => s.Amount, "Revenue")
             .Measure(s => s.Quantity, "Units"));
-
-    private sealed class FakeRenderer(string name, params VisualType[] types) : IVisualRenderer
-    {
-        public string Name => name;
-
-        public RendererCapabilities Capabilities { get; } = new(types.ToHashSet());
-
-        public FrameworkElement Render(RenderRequest request) => throw new NotSupportedException();
-    }
 
     [Fact]
     public void Each_measure_can_choose_its_chart_type_and_axis()

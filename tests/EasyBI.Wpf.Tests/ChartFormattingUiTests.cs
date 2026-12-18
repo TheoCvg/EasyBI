@@ -1,5 +1,4 @@
-using EasyBI.Renderers.LiveCharts2;
-using EasyBI.Renderers.OxyPlot;
+using EasyBI.Wpf.Renderers;
 using EasyBI.Wpf.Designer;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;

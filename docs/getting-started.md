@@ -11,19 +11,17 @@ In ten minutes: a WPF window that shows a chart of your data, then a designer wh
 
     ```
     dotnet add package EasyBI.Wpf
-    dotnet add package EasyBI.Renderers.LiveCharts2
     ```
 
 === "PackageReference"
 
     ```xml
     <PackageReference Include="EasyBI.Wpf" Version="*" />
-    <PackageReference Include="EasyBI.Renderers.LiveCharts2" Version="*" />
     ```
 
 EasyBI runs on .NET 8 and on .NET Framework 4.6.2 or later. `EasyBI.Wpf` brings `EasyBI` (the model,
-the query engine and the JSON of reports). Pick the charting library you prefer: `EasyBI.Renderers.OxyPlot`
-draws the same charts with OxyPlot.
+the query engine and the JSON of reports) and draws the charts with LiveCharts2. To draw them with OxyPlot instead, see
+[Choosing the connector](customization/connectors.md#choosing-the-connector).
 
 !!! tip "Your application uses WPF UI or Material Design?"
     Merge `<bi:WpfUiTheme />` or `<bi:MaterialDesignTheme />` after its dictionaries: EasyBI then follows its colors,
@@ -56,15 +54,13 @@ The [semantic model](guide/semantic-model.md) page covers everything a model can
 
 ## 3. Create the context
 
-The **context** gathers your models and the renderers that draw the charts. Create one for the application, and keep
-it: every EasyBI control of the application uses it.
+The **context** gathers your models and what the controls share, such as the library that draws the charts. Create one
+for the application, and keep it: every EasyBI control of the application uses it.
 
 ```csharp
 public partial class MainWindow : Window
 {
-    public EasyBIContext Context { get; } = EasyBIContext.Create()
-        .AddModel(model)
-        .UseRenderer(new LiveCharts2Renderer());
+    public EasyBIContext Context { get; } = EasyBIContext.Create().AddModel(model);
 
     public MainWindow()
     {

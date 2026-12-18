@@ -1,8 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using EasyBI.Renderers.LiveCharts2.Resources;
-using EasyBI.Wpf;
-using EasyBI.Wpf.Renderers;
+using EasyBI.Wpf.Resources;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.Drawing;
@@ -14,7 +12,7 @@ using LiveChartsCore.SkiaSharpView.Painting;
 using LiveChartsCore.SkiaSharpView.WPF;
 using SkiaSharp;
 
-namespace EasyBI.Renderers.LiveCharts2;
+namespace EasyBI.Wpf.Renderers;
 
 /// <summary>LiveCharts2 connector: translates a <see cref="RenderRequest"/> into a CartesianChart / PieChart.</summary>
 public sealed class LiveCharts2Renderer : IVisualRenderer

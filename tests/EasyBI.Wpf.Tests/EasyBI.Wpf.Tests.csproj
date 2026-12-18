@@ -32,8 +32,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EasyBI.Wpf\EasyBI.Wpf.csproj" />
-    <ProjectReference Include="..\..\src\EasyBI.Renderers.LiveCharts2\EasyBI.Renderers.LiveCharts2.csproj" />
-    <ProjectReference Include="..\..\src\EasyBI.Renderers.OxyPlot\EasyBI.Renderers.OxyPlot.csproj" />
+    <ProjectReference Include="..\..\src\EasyBI.Wpf.OxyPlot\EasyBI.Wpf.OxyPlot.csproj" />
   </ItemGroup>
 
   <!-- The sample's navigation (built on the public API, explained in a tutorial) is checked here; the sample runs on .NET 8 only -->

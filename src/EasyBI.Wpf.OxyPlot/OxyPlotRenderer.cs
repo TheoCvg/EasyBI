@@ -1,6 +1,4 @@
 using System.Windows;
-using EasyBI.Wpf;
-using EasyBI.Wpf.Renderers;
 using OxyPlot;
 using OxyPlot.Annotations;
 using OxyPlot.Axes;
@@ -8,7 +6,7 @@ using OxyPlot.Legends;
 using OxyPlot.Series;
 using OxyPlot.Wpf;
 
-namespace EasyBI.Renderers.OxyPlot;
+namespace EasyBI.Wpf.Renderers;
 
 /// <summary>OxyPlot connector: translates a <see cref="RenderRequest"/> into a PlotModel.</summary>
 public sealed class OxyPlotRenderer : IVisualRenderer

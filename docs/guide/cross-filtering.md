@@ -50,4 +50,5 @@ request.Select?.Invoke(new CategorySelection(category, series));
 var opacity = request.IsEmphasized(category, series) ? 1 : SelectionFilters.DimmedOpacity;
 ```
 
-Tables report a `RowSelection` and use `IsRowEmphasized(row)`. See [Writing a connector](../customization/connectors.md).
+Tables report a `RowSelection` and use `IsRowEmphasized(row)`. See
+[Writing a connector](../customization/connectors.md#writing-a-connector).

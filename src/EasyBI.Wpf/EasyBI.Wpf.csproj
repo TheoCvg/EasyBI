@@ -11,7 +11,13 @@
   <PropertyGroup>
     <TargetFrameworks>net462;net8.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
-    <Description>Self-service BI for WPF: drag-and-drop report designer, visual view, filter bar with cross-filtering, built-in KPI and table renderers, pluggable chart connectors.</Description>
+    <Description>Self-service BI for WPF: drag-and-drop report designer, visual view, filter bar with cross-filtering, built-in KPI and table renderers, charts drawn with LiveCharts2 or another pluggable connector.</Description>
+    <PackageTags>$(PackageTags);livecharts2</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The default chart library, reached through LiveCharts2Renderer -->
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.5" />
+  </ItemGroup>
 
 </Project>

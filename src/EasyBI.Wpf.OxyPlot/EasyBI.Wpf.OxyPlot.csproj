@@ -11,7 +11,7 @@
   <PropertyGroup>
     <TargetFrameworks>net462;net8.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
-    <Description>OxyPlot connector for EasyBI.Wpf: bar, line and pie charts.</Description>
+    <Description>OxyPlot connector for EasyBI.Wpf, an alternative to the LiveCharts2 one EasyBI.Wpf draws charts with by default: bar, line, area, scatter, pie and waterfall charts.</Description>
     <PackageTags>$(PackageTags);oxyplot</PackageTags>
   </PropertyGroup>
 

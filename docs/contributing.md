@@ -18,7 +18,7 @@ The libraries run on .NET 8 and on older .NET:
 | Projects | Targets |
 |---|---|
 | `EasyBI` | `netstandard2.0`, `net8.0` |
-| `EasyBI.Wpf`, `EasyBI.Renderers.*` | `net462`, `net8.0-windows` |
+| `EasyBI.Wpf`, `EasyBI.Wpf.OxyPlot` | `net462`, `net8.0-windows` |
 | Tests | `net8.0` (`net8.0-windows`) and `net48`, which runs the older builds |
 
 The code is written once, in the C# of the repository, for every target:

@@ -3,8 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using EasyBI.Renderers.LiveCharts2;
-using EasyBI.Renderers.OxyPlot;
+using EasyBI.Wpf.Renderers;
 using EasyBI.Sample.Sales;
 using EasyBI.Wpf;
 using EasyBI.Wpf.Dashboard;
@@ -32,7 +31,7 @@ public partial class MainWindow : Window
             QueryStatus.Text = string.Format(EasyBILocalization.FormatCulture, Text("LastRefresh"),
                 batch.Queries, batch.Duration.TotalMilliseconds, batch.Slowest.TotalMilliseconds));
 
-        // --- All the WPF developer has to write: a model + renderers ---
+        // --- A model is all the WPF developer has to write; the renderers are here to switch libraries and draw the ranking ---
         Context = EasyBIContext.Create()
             .AddModel(_sales)
             .UseRenderer(new LiveCharts2Renderer())

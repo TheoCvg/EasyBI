@@ -4,7 +4,8 @@ namespace EasyBI.Wpf;
 
 /// <summary>
 /// Configuration shared by the designer and the visuals: available models,
-/// plugged-in renderers and theme.
+/// plugged-in renderers and theme. Charts are drawn with LiveCharts2 (<see cref="LiveCharts2Renderer"/>) until the
+/// application plugs in renderers of its own (<see cref="UseRenderer"/>), LiveCharts2Renderer among them if it wants it.
 /// </summary>
 public sealed class EasyBIContext
 {
@@ -12,6 +13,8 @@ public sealed class EasyBIContext
 
     private readonly List<ISemanticModel> _models = [];
     private readonly List<IVisualRenderer> _renderers = [];
+    // Draws the charts until the application plugs in renderers of its own
+    private readonly LiveCharts2Renderer _defaultRenderer = new();
     private IVisualRenderer? _activeRenderer;
     private BiTheme _theme = BiTheme.Default;
 
@@ -113,15 +116,19 @@ public sealed class EasyBIContext
     /// <summary>The catalog the designer offers: <see cref="Time"/> with the entries of the report (<see cref="Comparisons"/>).</summary>
     public TimeCatalog ReportTime => Comparisons.Apply(Time);
 
-    public IReadOnlyList<IVisualRenderer> Renderers => _renderers;
+    /// <summary>The renderers plugged in by <see cref="UseRenderer"/>; none plugged in, the default LiveCharts2 one.</summary>
+    public IReadOnlyList<IVisualRenderer> Renderers => _renderers.Count > 0 ? _renderers : [_defaultRenderer];
 
+    /// <summary>The renderer charts are drawn with first: the first one plugged in, else the default LiveCharts2 one.</summary>
     public IVisualRenderer? ActiveRenderer
     {
-        get => _activeRenderer;
+        get => _activeRenderer ?? Renderers[0];
         set
         {
-            if (_activeRenderer == value) return;
-            _activeRenderer = value;
+            var previous = ActiveRenderer;
+            // The default is never chosen explicitly, so that a renderer plugged in later still replaces it
+            _activeRenderer = value == _defaultRenderer ? null : value;
+            if (ActiveRenderer == previous) return;
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -161,7 +168,6 @@ public sealed class EasyBIContext
         foreach (var definition in renderer.Capabilities.VisualTypes.Where(d => !VisualTypes.Contains(d.Type)))
             VisualTypes.Add(definition);
         _renderers.Add(renderer);
-        _activeRenderer ??= renderer;
         return this;
     }
 
@@ -195,7 +201,7 @@ public sealed class EasyBIContext
 
     /// <summary>
     /// Capability negotiation: the active renderer if it can draw the type, otherwise another
-    /// plugged-in renderer, otherwise a built-in one (KPI, table, text, image).
+    /// renderer of <see cref="Renderers"/>, otherwise a built-in one (KPI, table, text, image).
     /// </summary>
     public IVisualRenderer? ResolveRenderer(VisualType type) => Resolve(new HashSet<VisualType> { type });
 
@@ -208,8 +214,8 @@ public sealed class EasyBIContext
     private IVisualRenderer? Resolve(IReadOnlyCollection<VisualType> types)
     {
         bool Draws(IVisualRenderer renderer) => types.All(renderer.Capabilities.Types.Contains);
-        if (_activeRenderer is not null && Draws(_activeRenderer)) return _activeRenderer;
-        return _renderers.Concat(BuiltInRenderers).FirstOrDefault(Draws);
+        if (ActiveRenderer is { } active && Draws(active)) return active;
+        return Renderers.Concat(BuiltInRenderers).FirstOrDefault(Draws);
     }
 }
 

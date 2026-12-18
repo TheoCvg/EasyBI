@@ -150,8 +150,7 @@ Add as many models as you need; the designer lets users pick one, and each visua
 ```csharp
 EasyBIContext.Create()
     .AddModel(salesModel)
-    .AddModel(stockModel)
-    .UseRenderer(new LiveCharts2Renderer());
+    .AddModel(stockModel);
 ```
 
 ## When the data changes

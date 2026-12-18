@@ -1047,4 +1047,10 @@
   <data name="TimeOutputIsChangeHint" xml:space="preserve">
     <value>A KPI then shows its trend, colored by the favorable direction of the measure.</value>
   </data>
+  <data name="Scrollable" xml:space="preserve">
+    <value>Scroll bar</value>
+  </data>
+  <data name="ScrollableHint" xml:space="preserve">
+    <value>Shows a part of the categories, with a bar under the chart to scroll through them (the mouse wheel zooms)</value>
+  </data>
 </root>

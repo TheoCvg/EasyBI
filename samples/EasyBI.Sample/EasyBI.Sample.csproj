@@ -1,8 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\EasyBI.Renderers.LiveCharts2\EasyBI.Renderers.LiveCharts2.csproj" />
-    <ProjectReference Include="..\..\src\EasyBI.Renderers.OxyPlot\EasyBI.Renderers.OxyPlot.csproj" />
+    <ProjectReference Include="..\..\src\EasyBI.Wpf.OxyPlot\EasyBI.Wpf.OxyPlot.csproj" />
   </ItemGroup>
 
   <ItemGroup>

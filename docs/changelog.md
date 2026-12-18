@@ -82,6 +82,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `EasyBI.Themes.WpfUi` and `EasyBI.Themes.MaterialDesign` packages and their `using`s (kept, they would define a
   second `WpfUiTheme` or `MaterialDesignTheme` under the same `bi:` XAML namespace, an ambiguous type in XAML). They
   still follow the library's theme switches, found at run time.
+- **LiveCharts2 is part of `EasyBI.Wpf`**, which draws the charts with it by default: remove the
+  `EasyBI.Renderers.LiveCharts2` package; `.UseRenderer(new LiveCharts2Renderer())` is no longer needed, unless you plug
+  in other renderers too. The `EasyBI.Renderers.OxyPlot` package becomes `EasyBI.Wpf.OxyPlot`. Both renderers are in the
+  namespace `EasyBI.Wpf.Renderers`, which replaces `EasyBI.Renderers.LiveCharts2` and `EasyBI.Renderers.OxyPlot`.
+  `EasyBIContext.Renderers` and `ActiveRenderer` give the default renderer when none is plugged in, instead of nothing.
+  See [Choosing the connector](customization/connectors.md#choosing-the-connector).
 
 ## 0.6.0-beta.1 — 2026-10-28
 
