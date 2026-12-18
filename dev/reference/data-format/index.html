@@ -1929,6 +1929,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#comparisons-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparisons over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2142,6 +2153,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#comparisons-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparisons over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2230,7 +2252,8 @@
 
 <h1 id="data-format">Data format<a class="headerlink" href="#data-format" title="Permanent link">&para;</a></h1>
 <p>When a model is reached remotely, these travel between the application and the server: a model's metadata, the request
-of a visual, its data, the distinct values of a dimension, and the visual types. <code>DataSerializer</code> (EasyBI) writes and reads
+of a visual, its data, the distinct values of a dimension, the visual types, and the comparisons
+over time. <code>DataSerializer</code> (EasyBI) writes and reads
 them as plain JSON, so that the server can be written in .NET or in any other language. The transport is yours (see
 <a href="../../guide/semantic-model/#your-own-data-source">Your own data source</a>).</p>
 <table>
@@ -2271,6 +2294,11 @@ them as plain JSON, so that the server can be written in .NET or in any other la
 <td>Visual types</td>
 <td><code>Serialize(context.VisualTypes.Definitions)</code></td>
 <td><code>DeserializeVisualTypes(json)</code></td>
+</tr>
+<tr>
+<td>Comparisons over time</td>
+<td><code>Serialize(TimeCatalog)</code></td>
+<td><code>DeserializeTimeCatalog(json)</code></td>
 </tr>
 </tbody>
 </table>
@@ -2409,6 +2437,23 @@ of an option) can hold <code>types</code>, <code>axis</code>, <code>legend</code
 limit), <code>maxTop</code> and <code>content</code> (<code>Text</code>, <code>Image</code>, <code>Variable</code>); a visual matches when it meets all of them. A rule written
 in C# (<code>Validate</code>) does not travel. <code>type</code>, the <code>key</code> of an option, the <code>value</code> of a choice, and both parts of a rule are
 required; a missing caption or label reads as the id it names.</p>
+<h2 id="comparisons-over-time">Comparisons over time<a class="headerlink" href="#comparisons-over-time" title="Permanent link">&para;</a></h2>
+<p>A client offers the <a href="../../visuals/time-comparisons/">periods, presentations and accumulations</a> of a catalog, and the
+server computes them:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">"periods"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"lastYear"</span><span class="p">,</span><span class="w"> </span><span class="nt">"caption"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Same period last year"</span><span class="p">,</span><span class="w"> </span><span class="nt">"fr"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Même période l'an dernier"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">"shortCaption"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Y-1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"fr"</span><span class="p">:</span><span class="w"> </span><span class="s2">"N-1"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">"hasOffset"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">"outputs"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"acme.index"</span><span class="p">,</span><span class="w"> </span><span class="nt">"caption"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Index"</span><span class="p">,</span><span class="w"> </span><span class="nt">"columnCaption"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{0} index vs {1}"</span><span class="p">,</span><span class="w"> </span><span class="nt">"format"</span><span class="p">:</span><span class="w"> </span><span class="s2">"N0"</span><span class="p">,</span><span class="w"> </span><span class="nt">"isChange"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="nt">"accumulations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"acme.fiscal"</span><span class="p">,</span><span class="w"> </span><span class="nt">"caption"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Fiscal year to date"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="p">}</span>
+</code></pre></div>
+<p><code>id</code> is required. A period with <code>hasOffset</code> takes the <code>count</code> and the <code>unit</code> of the measure's <code>time</code>. <code>symbol</code> stands for
+a presentation on a chip. The C# code of an entry does not travel.</p>
 
 
 

@@ -2713,6 +2713,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   optional <code>Validate</code>, and travel as JSON (<code>DataSerializer.Serialize(context.VisualTypes.Definitions)</code>,
   <code>DeserializeVisualTypes</code>, <code>VisualTypeCatalog.From</code>). <code>LocalizedText</code> is a text in several languages, <code>VisualCondition</code> what a visual must be,
   and <code>VisualTypeDefinition.Rules</code> the rules of a type with their messages.</li>
+<li><strong>Comparisons over time as data</strong>: the entries of a <code>TimeCatalog</code> travel as JSON without their code
+  (<code>DataSerializer.Serialize(TimeCatalog)</code>, <code>DeserializeTimeCatalog</code>, <code>TimeCatalog.From</code>): an application offers those its
+  server computes.</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2831,7 +2834,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   labels and descriptions of <code>RendererOption</code> and <code>RendererChoice</code>, are <code>LocalizedText</code>s: <code>() =&gt; "Size"</code> becomes
   <code>"Size"</code>, <code>() =&gt; Texts.Size</code> becomes <code>LocalizedText.FromResources(Texts.ResourceManager, "Size", "fr")</code>, and reading
   one is <code>Caption.ToString()</code> instead of <code>Caption()</code>. <code>RendererOption.AppliesTo</code> is a <code>VisualCondition</code>:
-  <code>v =&gt; v.Type.IsCartesian()</code> becomes <code>VisualCondition.Cartesian</code>. EasyBI's types use <code>Rules</code>: their <code>Validate</code> is null.</p>
+  <code>v =&gt; v.Type.IsCartesian()</code> becomes <code>VisualCondition.Cartesian</code>. EasyBI's types use <code>Rules</code>: their <code>Validate</code> is null.
+- The captions of <code>ComparisonPeriod</code>, <code>ComparisonOutput</code> and <code>Accumulation</code> are <code>LocalizedText</code>s too. Their code can be
+  null (<code>Shift</code>, <code>Compute</code>, <code>Start</code>), on an entry received from a server. <code>ComparisonPeriod.ShortCaption</code> is a text: the code of
+  one that depends on the visual goes to <code>ShortCaptionFor</code>, which comes first (set it to null to give another short
+  caption to EasyBI's previous period), and a period with an offset and no short caption shows its
+  offset (« M-3 »).</p>
 <h2 id="060-beta1-2026-10-28">0.6.0-beta.1 — 2026-10-28<a class="headerlink" href="#060-beta1-2026-10-28" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
 <ul>
