@@ -312,6 +312,8 @@ internal static class Strings
     public static string TimeUnitMonth => Get();
     public static string TimeUnitQuarter => Get();
     public static string TimeUnitYear => Get();
+    public static string Scrollable => Get();
+    public static string ScrollableHint => Get();
 
     /// <summary>A text whose key is built (OperatorAdd, FormulaKeywordAND...).</summary>
     public static string Named(string key) => Get(key);

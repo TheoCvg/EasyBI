@@ -1,9 +1,6 @@
-using System.Collections;
-using System.Globalization;
-using System.Resources;
 using System.Windows;
 using System.Windows.Controls;
-using EasyBI.Renderers.LiveCharts2;
+using EasyBI.Wpf.Renderers;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.WPF;
 
@@ -159,18 +156,4 @@ public class LiveCharts2OptionsTests
     {
         Assert.IsType<CartesianChart>(new LiveCharts2Renderer().Render(Request(Bars, 50)));
     });
-
-    [Fact]
-    public void French_resources_of_the_connector_define_every_neutral_key()
-    {
-        var resources = new ResourceManager("EasyBI.Renderers.LiveCharts2.Resources.Strings", typeof(LiveCharts2Renderer).Assembly);
-
-        var neutral = Keys(resources.GetResourceSet(CultureInfo.InvariantCulture, true, false)!);
-        var french = Keys(resources.GetResourceSet(CultureInfo.GetCultureInfo("fr"), true, false)!);
-
-        Assert.NotEmpty(neutral);
-        Assert.Equal(neutral.Order(), french.Order());
-    }
-
-    private static IEnumerable<string> Keys(ResourceSet set) => set.Cast<DictionaryEntry>().Select(e => (string)e.Key).ToArray();
 }

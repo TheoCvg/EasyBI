@@ -1,7 +1,7 @@
-# Writing a connector
+# Chart connectors
 
 A connector draws EasyBI's visuals with a charting library. EasyBI comes with two, which draw the same visual their own
-way:
+way: LiveCharts2, the default one, and OxyPlot.
 
 <div class="grid" markdown>
 
@@ -10,6 +10,23 @@ way:
 ![Revenue by region and channel drawn by OxyPlot](../images/customization/renderer-oxyplot.png)
 
 </div>
+
+## Choosing the connector
+
+Without any setting, `EasyBI.Wpf` draws the charts with LiveCharts2. To draw them with OxyPlot, add the
+`EasyBI.Wpf.OxyPlot` package and plug its renderer in (namespace `EasyBI.Wpf.Renderers`, like `LiveCharts2Renderer`):
+
+```csharp
+EasyBIContext.Create()
+    .AddModel(model)
+    .UseRenderer(new OxyPlotRenderer());
+```
+
+`UseRenderer` replaces the default: only the renderers you plug in, and EasyBI's built-in ones (KPI, gauge, table,
+matrix, text, image), draw. Plug in several, `LiveCharts2Renderer` among them if you want it, to switch at run time with
+`EasyBIContext.ActiveRenderer`; the first one plugged in is active.
+
+## Writing a connector
 
 | EasyBI does | The connector does |
 |---|---|
@@ -75,8 +92,8 @@ axis.Labels = [.. request.Chart.Categories.Select((c, i) => i % fit.LabelStep ==
 ```
 
 `EasyBIContext.ResolveRenderer` negotiates capabilities: the active renderer if it supports every type the
-visual uses (the visual's and its measures'), otherwise another plugged-in renderer, otherwise a built-in one. The designer disables
-the types that no renderer can draw.
+visual uses (the visual's and its measures'), otherwise another one of `EasyBIContext.Renderers`, otherwise a built-in
+one. The designer disables the types that no renderer can draw.
 
 ## Renderer options
 

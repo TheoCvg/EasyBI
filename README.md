@@ -37,7 +37,6 @@ and dashboards by drag-and-drop, and rendering is delegated to interchangeable *
 
 ```
 dotnet add package EasyBI.Wpf
-dotnet add package EasyBI.Renderers.LiveCharts2   # and/or EasyBI.Renderers.OxyPlot
 ```
 
 Declare what can be analyzed, then show the designer:
@@ -49,9 +48,7 @@ var model = SemanticModel.For(dbContext.Sales, "sales", "Sales")
     .Measure(s => s.Amount, "Revenue", format: "#,##0 €")
     .Count("Number of sales");
 
-Context = EasyBIContext.Create()
-    .AddModel(model)
-    .UseRenderer(new LiveCharts2Renderer());
+Context = EasyBIContext.Create().AddModel(model);
 ```
 
 ```xml
@@ -70,9 +67,8 @@ dotnet run --project samples/EasyBI.Sample
 
 | Package | Role |
 |---|---|
-| `EasyBI.Wpf` | The designer, visuals, dashboard and filter bar, and themes following WPF UI or Material Design (brings `EasyBI`: the model, the query engine and the JSON) |
-| `EasyBI.Renderers.LiveCharts2` | Charts drawn with LiveCharts2 |
-| `EasyBI.Renderers.OxyPlot` | Charts drawn with OxyPlot |
+| `EasyBI.Wpf` | The designer, visuals, dashboard and filter bar, charts drawn with LiveCharts2, and themes following WPF UI or Material Design (brings `EasyBI`: the model, the query engine and the JSON) |
+| `EasyBI.Wpf.OxyPlot` | Optional: charts drawn with OxyPlot instead |
 
 ## Contributing
 

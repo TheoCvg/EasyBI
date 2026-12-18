@@ -14,7 +14,8 @@ public class DesignerPropertiesTests
             SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales")
                 .Dimension(s => s.Region, "Region")
                 .Dimension(s => s.Date, "Date")
-                .Measure(s => s.Amount, "Amount")));
+                .Measure(s => s.Amount, "Amount"))
+            .UseRenderer(new FakeRenderer("bars", VisualType.Bar))); // without options of its own
         designer.Load(new VisualDefinition { Model = "sales", Title = "Sales", Axis = [new("Region")], Values = [new("Amount")] });
         return designer;
     }
@@ -181,7 +182,7 @@ public class DesignerPropertiesTests
     [Fact]
     public void A_type_no_renderer_draws_cannot_be_chosen()
     {
-        var designer = Designer(); // no renderer in this context
+        var designer = Designer(); // its renderer draws bars only
         var pie = designer.TypeOptions.Single(o => o.Type == VisualType.Pie);
         Assert.False(pie.IsAvailable);
 

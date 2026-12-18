@@ -31,10 +31,12 @@ public static class BusinessTypes
 var context = EasyBIContext.Create()
     .AddModel(sales)
     .AddVisualType(BusinessTypes.TreemapDefinition)
-    .UseRenderer(new LiveCharts2Renderer())
+    .UseRenderer(new LiveCharts2Renderer())                           // EasyBI's charts: see below
     .UseRenderer(new TreemapRenderer());
 ```
 
+- **Plugging in a renderer replaces the default one**: plug in `LiveCharts2Renderer` (or another connector) as well, and
+  first, to keep EasyBI's own charts.
 - **The id has a prefix** (`barista.treemap`), so that it never takes the name of a type EasyBI adds later:
   `AddVisualType` refuses an id without one. The id is what the report saves (`"type": "barista.treemap"`): keep it
   stable.
@@ -51,7 +53,7 @@ var context = EasyBIContext.Create()
 
 ## Drawing it
 
-A renderer draws the type when its capabilities list it, like any type (see [Writing a connector](connectors.md)). It
+A renderer draws the type when its capabilities list it, like any type (see [Writing a connector](connectors.md#writing-a-connector)). It
 receives the usual `RenderRequest`: the query result (`Result`) and the pivoted data (`Chart`: one category per axis
 value, one series per measure and legend value). It reports clicks with `request.Select(new CategorySelection(...))`,
 which cross-filters the other visuals, and shows tooltips with `request.TooltipFor(category, series)`.

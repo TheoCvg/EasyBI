@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
-using EasyBI.Renderers.LiveCharts2;
-using EasyBI.Renderers.OxyPlot;
+using EasyBI.Wpf.Renderers;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.WPF;
 using OxyPlot.Wpf;

@@ -26,9 +26,7 @@ drag and drop, inside your application.
 === "2. Create the context"
 
     ```csharp
-    Context = EasyBIContext.Create()
-        .AddModel(model)
-        .UseRenderer(new LiveCharts2Renderer());
+    Context = EasyBIContext.Create().AddModel(model);
     ```
 
 === "3. Show the designer"
@@ -105,9 +103,8 @@ flowchart LR
 
 | Package | Role |
 |---|---|
-| `EasyBI.Wpf` | The controls: designer, visual, dashboard, filter bar, field list; themes following WPF UI or Material Design. Brings `EasyBI` (the records, the query engine, the JSON). |
-| `EasyBI.Renderers.LiveCharts2` | Draws the charts with LiveCharts2. |
-| `EasyBI.Renderers.OxyPlot` | Draws the same charts with OxyPlot. |
+| `EasyBI.Wpf` | The controls: designer, visual, dashboard, filter bar, field list; charts drawn with LiveCharts2; themes following WPF UI or Material Design. Brings `EasyBI` (the records, the query engine, the JSON). |
+| `EasyBI.Wpf.OxyPlot` | Optional: draws the same charts with OxyPlot. |
 
 !!! note "Versions"
     This site documents every published version: pick one in the selector at the top of the page. **dev** is the

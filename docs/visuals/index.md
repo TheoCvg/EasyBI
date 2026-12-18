@@ -1,7 +1,7 @@
 # Visual types
 
 A visual is a `VisualDefinition`: a model, a type, and fields in its wells. Every type below is offered in the
-designer's gallery and drawn by the connector you plug in (LiveCharts2 or OxyPlot), except the KPI, the gauge, the
+designer's gallery and drawn by the chart connector (LiveCharts2 by default, or OxyPlot), except the KPI, the gauge, the
 table, the matrix, the text and the image, which EasyBI draws itself whatever the connector.
 
 ```csharp
