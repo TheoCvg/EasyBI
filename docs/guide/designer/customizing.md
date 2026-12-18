@@ -44,7 +44,7 @@ FieldPanel ─ Fields               Header ─ Title, VisualTypes          Prope
 ```
 
 !!! info "Data context of a slot"
-    The content of a designer slot takes the designer's `ViewModel` as data context: `{Binding Visual.Title}` works in
+    The content of a designer slot takes the designer's `Designer` as data context: `{Binding Visual.Title}` works in
     it. To bind to your window's view-model, go through the window:
     `{Binding DataContext.PublishCommand, RelativeSource={RelativeSource AncestorType=Window}}`.
 
@@ -69,9 +69,9 @@ The panel is rebuilt from **sections** of **properties** each time the selection
 add, remove or reorder them. Here, a *Notes* section for the measures:
 
 ```csharp
-designer.ViewModel!.PropertiesBuilding += (_, e) =>
+designer.Designer!.PropertiesBuilding += (_, e) =>
 {
-    if (e.Selection is ShelfItemViewModel { IsValue: true } chip)
+    if (e.Selection is ShelfItem { IsValue: true } chip)
         e.Sections.Insert(0, new DesignerPropertySection(
             "Notes", () => "Notes",
             [
@@ -101,8 +101,8 @@ In the application, `visual.GetRendererOption<string>("notes", "comment")` (Easy
 
 | `e.Selection` | Selected |
 |---|---|
-| `ShelfItemViewModel` | A chip of the axis, legend, values or tooltip (`IsValue`: a measure in the values) |
-| `FilterItemViewModel` | A chip of the filters |
+| `ShelfItem` | A chip of the axis, legend, values or tooltip (`IsValue`: a measure in the values) |
+| `FilterItem` | A chip of the filters |
 | `null` | Nothing: the visual's settings |
 
 Properties come in six kinds, each with its editor:

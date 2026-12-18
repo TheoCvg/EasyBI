@@ -58,7 +58,7 @@ public class NewVisualTypesTests
     [Fact]
     public void The_designer_offers_the_donut_with_a_category_and_a_value()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().UseRenderer(new LiveCharts2Renderer()));
+        var designer = new DesignerContext(EasyBIContext.Create().UseRenderer(new LiveCharts2Renderer()));
 
         designer.SelectedType = VisualType.Donut;
 
@@ -111,7 +111,7 @@ public class NewVisualTypesTests
     [Fact]
     public void The_designer_edits_the_scale_of_a_gauge_and_keeps_it_for_gauges_only()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new { Region = "Nord", Amount = 1m } }, "sales").Dimension(s => s.Region, "Région").Measure(s => s.Amount, "CA")));
         designer.Load(new VisualDefinition { Model = "sales", Type = VisualType.Gauge, Values = [new("Amount")] });
         Assert.Equal((false, false), (designer.AxisWell.IsUsed, designer.LegendWell.IsUsed));
@@ -186,7 +186,7 @@ public class NewVisualTypesTests
     [Fact]
     public void The_designer_offers_the_waterfall_with_an_axis_and_a_value()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().UseRenderer(new LiveCharts2Renderer()));
+        var designer = new DesignerContext(EasyBIContext.Create().UseRenderer(new LiveCharts2Renderer()));
 
         designer.SelectedType = VisualType.Waterfall;
 

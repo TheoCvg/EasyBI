@@ -157,7 +157,7 @@ public class CalculatedMeasureUiTests
     {
         var context = EasyBIContext.Create().AddModel(Model());
         context.Measures.Set(Rate());
-        var designer = new DesignerViewModel(context);
+        var designer = new DesignerContext(context);
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount"), new("calc_rate")] });
         Assert.False(designer.Values[1].HasAggregation);
 
@@ -232,7 +232,7 @@ public class CalculatedMeasureUiTests
     {
         var context = EasyBIContext.Create().AddModel(Model());
         context.Measures.Set(Redefinition("[Amount]"));
-        var designer = new DesignerViewModel(context);
+        var designer = new DesignerContext(context);
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount")] });
 
         Assert.Equal(("Ventes", true), (designer.Values[0].Caption, designer.Values[0].HasAggregation));

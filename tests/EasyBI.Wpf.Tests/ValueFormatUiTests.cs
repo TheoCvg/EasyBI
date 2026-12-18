@@ -96,7 +96,7 @@ public class ValueFormatUiTests
     [Fact]
     public void The_designer_edits_the_format_of_a_measure_and_saves_it_with_the_visual()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(Model()));
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(Model()));
         designer.Load(new VisualDefinition { Model = "sales", Type = VisualType.Table, Axis = [new("Region")], Values = [new("Amount")] });
         var amount = designer.Values.Single();
         designer.SelectedItem = amount;
@@ -107,7 +107,7 @@ public class ValueFormatUiTests
         format.IsBold = true;
         format.AddRuleCommand.Execute(null);
         var rule = format.Rules.Single();
-        rule.Condition = FormatRuleViewModel.Conditions.Single(c => c.Value == FilterOperator.Range);
+        rule.Condition = FormatRuleEditor.Conditions.Single(c => c.Value == FilterOperator.Range);
         rule.Number = "10";
         rule.SecondNumber = "1,000";
         rule.Background.Selected = rule.Background.Options.Single(o => o.Value == ThemeColors.Warning);
@@ -129,7 +129,7 @@ public class ValueFormatUiTests
     public void A_custom_color_counts_once_it_is_a_valid_hexadecimal_color()
     {
         var changes = 0;
-        var color = new ColorChoiceViewModel(null, () => changes++);
+        var color = new ColorChoice(null, () => changes++);
 
         color.Selected = color.Options.Last(); // custom
         color.Hex = "#12";
@@ -137,13 +137,13 @@ public class ValueFormatUiTests
         color.Hex = "#123456";
 
         Assert.Equal("#123456", color.Value);
-        Assert.True(new ColorChoiceViewModel("#ABCDEF", () => { }).IsCustom);
+        Assert.True(new ColorChoice("#ABCDEF", () => { }).IsCustom);
     }
 
     [Fact]
     public void Only_measures_on_the_values_well_have_a_format() => Sta.Run(() =>
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(Model()));
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(Model()));
         designer.Load(new VisualDefinition { Model = "sales", Type = VisualType.Table, Axis = [new("Region")], Values = [new("Amount")] });
 
         designer.SelectedItem = designer.Axis.Single();

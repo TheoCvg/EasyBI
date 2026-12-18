@@ -3,7 +3,7 @@
                     xmlns:bi="clr-namespace:EasyBI.Wpf"
                     xmlns:designer="clr-namespace:EasyBI.Wpf.Designer">
 
-    <!-- The content of a filter's popup (DataContext: a FilterItemViewModel), in the designer and in the filter bar -->
+    <!-- The content of a filter's popup (DataContext: a FilterItem), in the designer and in the filter bar -->
     <Style TargetType="designer:FilterEditor">
         <Style.Resources>
             <BooleanToVisibilityConverter x:Key="Visible" />

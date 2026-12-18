@@ -15,10 +15,10 @@ public class PeriodFilterUiTests
             .Dimension(s => s.Date, "Date")
             .Measure(s => s.Amount, "CA");
 
-    private static FilterItemViewModel DateFilter(Action? changed = null, FilterSpec? loaded = null)
+    private static FilterItem DateFilter(Action? changed = null, FilterSpec? loaded = null)
     {
         var model = Model();
-        return new FilterItemViewModel(model.Metadata.GetField("Date"), model, changed ?? (() => { }),
+        return new FilterItem(model.Metadata.GetField("Date"), model, changed ?? (() => { }),
             loaded?.Values, loaded?.Operator ?? FilterOperator.In, loaded?.Grain ?? DateGrain.None);
     }
 
@@ -73,7 +73,7 @@ public class PeriodFilterUiTests
     [Fact]
     public void The_designer_takes_date_filters_and_keeps_their_period()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(Model()));
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(Model()));
         var period = PeriodFilters.Relative("Date", FilterOperator.Current, DateGrain.Year);
         designer.Load(new VisualDefinition
         {

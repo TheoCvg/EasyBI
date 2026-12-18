@@ -9,7 +9,7 @@ namespace EasyBI.Wpf.Designer;
 public enum Shelf { Axis, Legend, Values, Tooltip, Filters }
 
 /// <summary>A field dropped on the Axis, Legend, Values or Tooltip shelf.</summary>
-public sealed class ShelfItemViewModel : ObservableObject
+public sealed class ShelfItem : ObservableObject
 {
     public static IReadOnlyList<Option<DateGrain>> GrainOptions { get; } =
         Compat.GetValues<DateGrain>().Select(g => new Option<DateGrain>(g, () => DateGrains.Caption(g))).ToArray();
@@ -53,12 +53,12 @@ public sealed class ShelfItemViewModel : ObservableObject
     ];
 
     private readonly Action _changed;
-    private ValueFormatViewModel? _format;
+    private ValueFormatSettings? _format;
     private bool _isSelected;
     private ListSortDirection? _sortDirection;
     private DateGrain _grain;
     private IReadOnlyDictionary<string, string>? _labels;
-    private ValueLabelsViewModel? _valueLabels;
+    private ValueLabelsEditor? _valueLabels;
     private MeasureTime? _time;
     private Favorable? _favorable;
     private Aggregation _aggregation;
@@ -67,7 +67,7 @@ public sealed class ShelfItemViewModel : ObservableObject
     private bool _showSeriesOptions;
     private string? _set;
 
-    public ShelfItemViewModel(FieldDescriptor field, Shelf shelf, Action changed)
+    public ShelfItem(FieldDescriptor field, Shelf shelf, Action changed)
     {
         Field = field;
         Shelf = shelf;
@@ -125,7 +125,7 @@ public sealed class ShelfItemViewModel : ObservableObject
 
     public bool HasGrain => Field.Kind == FieldKind.Dimension && Field.DataType == DataType.Date;
 
-    /// <summary>True while the chip is the designer's <see cref="DesignerViewModel.SelectedItem"/>.</summary>
+    /// <summary>True while the chip is the designer's <see cref="DesignerContext.SelectedItem"/>.</summary>
     public bool IsSelected
     {
         get => _isSelected;
@@ -329,7 +329,7 @@ public sealed class ShelfItemViewModel : ObservableObject
     public bool HasValueLabels => Field.Kind == FieldKind.Dimension && Field.DataType != DataType.Date;
 
     /// <summary>The editor of <see cref="Labels"/> (the field's values, loaded once from the model).</summary>
-    internal ValueLabelsViewModel ValueLabels(ISemanticModel model) => _valueLabels ??= new ValueLabelsViewModel(this, model);
+    internal ValueLabelsEditor ValueLabels(ISemanticModel model) => _valueLabels ??= new ValueLabelsEditor(this, model);
 
     /// <summary>Shows <paramref name="text"/> instead of <paramref name="value"/>; a blank text shows the value again.</summary>
     public void SetLabel(object? value, string? text)
@@ -339,10 +339,10 @@ public sealed class ShelfItemViewModel : ObservableObject
     }
 
     /// <summary>The format of this measure's values (Values shelf), edited in the properties panel.</summary>
-    public ValueFormatViewModel Format => _format ??= new ValueFormatViewModel(null, _changed);
+    public ValueFormatSettings Format => _format ??= new ValueFormatSettings(null, _changed);
 
     /// <summary>Starts from a saved format (when a visual is loaded).</summary>
-    internal void LoadFormat(ValueFormat? format) => _format = new ValueFormatViewModel(format, _changed);
+    internal void LoadFormat(ValueFormat? format) => _format = new ValueFormatSettings(format, _changed);
 
     public MeasureRef ToMeasureRef() => new(Field.Name, HasAggregation && Aggregation != Field.DefaultAggregation ? Aggregation : null)
     {
@@ -366,7 +366,7 @@ public sealed class SortOption(ListSortDirection? direction, string symbol, Func
 /// shorter list: "one of" the checked values (In) or "all except" the others (NotIn). A date dimension filters on a
 /// period instead: between two dates, or relative to today (the current, last or previous months...).
 /// </summary>
-public sealed class FilterItemViewModel : ObservableObject
+public sealed class FilterItem : ObservableObject
 {
     private readonly Action _changed;
     private readonly ISemanticModel _model;
@@ -380,7 +380,7 @@ public sealed class FilterItemViewModel : ObservableObject
     private int _count = 12;
     private Option<DateGrain> _unit;
     private string _search = "";
-    private IReadOnlyList<FilterValueViewModel>? _visibleValues;
+    private IReadOnlyList<FilterValue>? _visibleValues;
     private bool _addToFilter;
     // Checking several values at once changes the filter once
     private bool _toggling;
@@ -398,7 +398,7 @@ public sealed class FilterItemViewModel : ObservableObject
     /// <summary>A list of values shows a search box from this number of values on.</summary>
     public const int SearchThreshold = 8;
 
-    public FilterItemViewModel(
+    public FilterItem(
         FieldDescriptor field,
         ISemanticModel model,
         Action changed,
@@ -485,7 +485,7 @@ public sealed class FilterItemViewModel : ObservableObject
         }
     }
 
-    /// <summary>True while the filter is the designer's <see cref="DesignerViewModel.SelectedItem"/>.</summary>
+    /// <summary>True while the filter is the designer's <see cref="DesignerContext.SelectedItem"/>.</summary>
     public bool IsSelected
     {
         get => _isSelected;
@@ -549,13 +549,13 @@ public sealed class FilterItemViewModel : ObservableObject
 
     public bool ShowSecondNumber => Condition?.Value == FilterOperator.Range;
 
-    public ObservableCollection<FilterValueViewModel> Values { get; } = [];
+    public ObservableCollection<FilterValue> Values { get; } = [];
 
     /// <summary>
     /// The <see cref="Values"/> matching <see cref="Search"/>, computed once per search: the values that do not match
     /// keep their state until a value found is checked or unchecked (see <see cref="AddToFilter"/>).
     /// </summary>
-    public IReadOnlyList<FilterValueViewModel> VisibleValues => _visibleValues ??= Values.Where(v => TextMatch.Matches(v.Label, _search)).ToArray();
+    public IReadOnlyList<FilterValue> VisibleValues => _visibleValues ??= Values.Where(v => TextMatch.Matches(v.Label, _search)).ToArray();
 
     /// <summary>Text searched in the values (see <see cref="TextMatch"/>).</summary>
     public string Search
@@ -784,14 +784,14 @@ public sealed class FilterItemViewModel : ObservableObject
             // Without a filter, every value is checked; "one of" leaves out the others, "all except" keeps them
             _othersChecked = _pendingSelection is null || Operator == FilterOperator.NotIn;
             foreach (var value in found.Values)
-                Values.Add(new FilterValueViewModel(value, ValueFormatter.Display(value), IsCheckedByFilter(value), OnValueToggled));
+                Values.Add(new FilterValue(value, ValueFormatter.Display(value), IsCheckedByFilter(value), OnValueToggled));
             // A truncated list may miss values of the filter: listed too, so that a change keeps them
             if (found.IsTruncated && _pendingSelection is { } pending)
             {
                 var listed = Values.Select(v => InvariantValue.Format(v.Value)).ToHashSet();
                 var type = Field.DataType switch { DataType.Number => typeof(double), DataType.Boolean => typeof(bool), _ => typeof(string) };
                 foreach (var value in pending.Where(t => !listed.Contains(t)).Select(t => InvariantValue.Parse(t, type)))
-                    Insert(new FilterValueViewModel(value, ValueFormatter.Display(value), IsCheckedByFilter(value), OnValueToggled));
+                    Insert(new FilterValue(value, ValueFormatter.Display(value), IsCheckedByFilter(value), OnValueToggled));
             }
         }
         finally
@@ -807,7 +807,7 @@ public sealed class FilterItemViewModel : ObservableObject
         _pendingSelection is not { } pending || pending.Contains(InvariantValue.Format(value)) != (Operator == FilterOperator.NotIn);
 
     // In the order of the values, as the model gives them
-    private void Insert(FilterValueViewModel item)
+    private void Insert(FilterValue item)
     {
         var index = 0;
         while (index < Values.Count && Compare(Values[index].Value, item.Value) <= 0) index++;
@@ -840,7 +840,7 @@ public sealed class FilterItemViewModel : ObservableObject
             try
             {
                 foreach (var value in found.Values.Where(v => !listed.Contains(InvariantValue.Format(v))))
-                    Insert(new FilterValueViewModel(value, ValueFormatter.Display(value), _othersChecked, OnValueToggled));
+                    Insert(new FilterValue(value, ValueFormatter.Display(value), _othersChecked, OnValueToggled));
             }
             finally
             {
@@ -897,7 +897,7 @@ public sealed class FilterItemViewModel : ObservableObject
     }
 }
 
-public sealed class FilterValueViewModel(object? value, string label, bool isChecked, Action toggled) : ObservableObject
+public sealed class FilterValue(object? value, string label, bool isChecked, Action toggled) : ObservableObject
 {
     private bool _isChecked = isChecked;
 

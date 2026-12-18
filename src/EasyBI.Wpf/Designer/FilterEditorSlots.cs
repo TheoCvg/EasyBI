@@ -2,7 +2,7 @@ namespace EasyBI.Wpf.Designer;
 
 /// <summary>
 /// Names of the <see cref="Slot"/>s of a <see cref="FilterEditor"/>, the popup of a filter in the designer and in the
-/// filter bar. Their content takes the <see cref="FilterItemViewModel"/> as data context; the editor is repeated for
+/// filter bar. Their content takes the <see cref="FilterItem"/> as data context; the editor is repeated for
 /// each filter, so the slots take a <see cref="Slot.ContentTemplate"/>. Both are vertical.
 /// </summary>
 public static class FilterEditorSlots

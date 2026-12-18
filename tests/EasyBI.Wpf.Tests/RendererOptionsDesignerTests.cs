@@ -31,9 +31,9 @@ public class RendererOptionsDesignerTests
         public FrameworkElement Render(RenderRequest request) => new Border();
     }
 
-    private static DesignerViewModel Designer()
+    private static DesignerContext Designer()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create()
+        var designer = new DesignerContext(EasyBIContext.Create()
             .AddModel(SemanticModel.For(new[] { new Sale("Nord", 1m) }, "sales")
                 .Dimension(s => s.Region, "Region")
                 .Measure(s => s.Amount, "Amount"))
@@ -42,7 +42,7 @@ public class RendererOptionsDesignerTests
         return designer;
     }
 
-    private static RendererOptionViewModel Option(DesignerViewModel designer, string key) =>
+    private static RendererOptionEditor Option(DesignerContext designer, string key) =>
         designer.RendererOptions.Single(o => o.Option.Key == key);
 
     [Fact]
@@ -185,7 +185,7 @@ public class RendererOptionsDesignerTests
 
         using (TestCulture.Use("fr-FR"))
         {
-            Assert.Contains(nameof(RendererOptionViewModel.Label), changed);
+            Assert.Contains(nameof(RendererOptionEditor.Label), changed);
             Assert.Equal("Défilement", scrollable.Label);
         }
     }
@@ -203,7 +203,7 @@ public class RendererOptionsDesignerTests
         designer.Arrange(new Rect(0, 0, 1200, 800));
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle); // bindings
 
-        var options = Assert.Single(designer.ViewModel!.Properties, s => s.Key == DesignerPropertySections.Options);
+        var options = Assert.Single(designer.Designer!.Properties, s => s.Key == DesignerPropertySections.Options);
         Assert.Equal(["scrollable", "style", "size", "caption"], options.Properties.Select(p => p.Key));
         // One editor per kind of option: a check box, a list, a number box
         var panel = (FrameworkElement)designer.Template.FindName("PropertiesPanel", designer);

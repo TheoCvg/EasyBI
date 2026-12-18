@@ -8,19 +8,19 @@ namespace EasyBI.Wpf.Designer;
 /// the labels already given, and a value to pick among the others (a dimension can have many) with its text. Edited in
 /// the properties panel of the dimension's chip.
 /// </summary>
-public sealed class ValueLabelsViewModel : ObservableObject
+public sealed class ValueLabelsEditor : ObservableObject
 {
-    private readonly ShelfItemViewModel _chip;
+    private readonly ShelfItem _chip;
     private readonly List<ValueOption> _values = [];
     private ValueOption? _newValue;
     private string _newText = "";
     private bool _isLoading = true;
 
-    internal ValueLabelsViewModel(ShelfItemViewModel chip, ISemanticModel model)
+    internal ValueLabelsEditor(ShelfItem chip, ISemanticModel model)
     {
         _chip = chip;
         AddCommand = new RelayCommand(Add, () => _newValue is not null && !string.IsNullOrWhiteSpace(_newText));
-        RemoveCommand = new RelayCommand<ValueLabelViewModel>(Remove);
+        RemoveCommand = new RelayCommand<ValueLabelItem>(Remove);
         Loaded = LoadAsync(model);
     }
 
@@ -34,7 +34,7 @@ public sealed class ValueLabelsViewModel : ObservableObject
     }
 
     /// <summary>The labels given so far, each editable.</summary>
-    public ObservableCollection<ValueLabelViewModel> Labels { get; } = [];
+    public ObservableCollection<ValueLabelItem> Labels { get; } = [];
 
     /// <summary>The values without a label, to pick the next one from.</summary>
     public ObservableCollection<ValueOption> AvailableValues { get; } = [];
@@ -75,7 +75,7 @@ public sealed class ValueLabelsViewModel : ObservableObject
                 var option = new ValueOption(value, ValueFormatter.Display(value));
                 _values.Add(option);
                 if (labels.TryGetValue(InvariantValue.Format(value) ?? "", out var text))
-                    Labels.Add(new ValueLabelViewModel(option, text, _chip.SetLabel));
+                    Labels.Add(new ValueLabelItem(option, text, _chip.SetLabel));
                 else
                     AvailableValues.Add(option);
             }
@@ -90,13 +90,13 @@ public sealed class ValueLabelsViewModel : ObservableObject
     {
         if (_newValue is not { } option || string.IsNullOrWhiteSpace(_newText)) return;
         _chip.SetLabel(option.Value, _newText);
-        Labels.Add(new ValueLabelViewModel(option, _newText.Trim(), _chip.SetLabel));
+        Labels.Add(new ValueLabelItem(option, _newText.Trim(), _chip.SetLabel));
         AvailableValues.Remove(option);
         NewValue = null;
         NewText = "";
     }
 
-    private void Remove(ValueLabelViewModel label)
+    private void Remove(ValueLabelItem label)
     {
         _chip.SetLabel(label.Option.Value, null);
         Labels.Remove(label);
@@ -114,7 +114,7 @@ public sealed record ValueOption(object? Value, string Label)
 }
 
 /// <summary>A label given to a value of a dimension: the value, and the text the visual shows instead.</summary>
-public sealed class ValueLabelViewModel(ValueOption option, string text, Action<object?, string?> changed) : ObservableObject
+public sealed class ValueLabelItem(ValueOption option, string text, Action<object?, string?> changed) : ObservableObject
 {
     private string _text = text;
 

@@ -15,7 +15,7 @@ public class ComboChartDesignerTests
     [Fact]
     public void Each_measure_can_choose_its_chart_type_and_axis()
     {
-        var designer = new DesignerViewModel(Context());
+        var designer = new DesignerContext(Context());
         designer.AddToDefaultShelf(designer.Measures.First());
         designer.AddToDefaultShelf(designer.Measures.Last());
 
@@ -24,13 +24,13 @@ public class ComboChartDesignerTests
         units.SecondaryAxis = true;
 
         Assert.Equal([(null, false), (VisualType.Line, true)], designer.Visual!.Values.Select(v => (v.SeriesType, v.SecondaryAxis)));
-        Assert.Same(ShelfItemViewModel.SeriesTypeOptions[0], designer.Values[0].SeriesTypeOption); // "as the visual"
+        Assert.Same(ShelfItem.SeriesTypeOptions[0], designer.Values[0].SeriesTypeOption); // "as the visual"
     }
 
     [Fact]
     public void Chart_type_options_only_show_for_cartesian_charts()
     {
-        var designer = new DesignerViewModel(Context());
+        var designer = new DesignerContext(Context());
         designer.AddToDefaultShelf(designer.Measures.First());
         Assert.True(designer.Values[0].ShowSeriesOptions);
 
@@ -44,7 +44,7 @@ public class ComboChartDesignerTests
     [Fact]
     public void Editing_a_combined_chart_keeps_the_chart_types_of_its_measures()
     {
-        var designer = new DesignerViewModel(Context());
+        var designer = new DesignerContext(Context());
         designer.Load(new VisualDefinition
         {
             Model = "sales",

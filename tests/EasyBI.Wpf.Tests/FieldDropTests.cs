@@ -110,7 +110,7 @@ public class FieldDropTests
     public void The_designer_takes_fields_of_its_model_from_a_field_list()
     {
         var context = EasyBIContext.Create().AddModel(Model).AddModel(Sales("other"));
-        var designer = new DesignerViewModel(context);
+        var designer = new DesignerContext(context);
         var handler = (IDropHandler)designer;
         var region = new ModelField(Model, Field("Region"));
         var foreign = new ModelField(context.GetModel("other"), context.GetModel("other").Metadata.GetField("Region"));

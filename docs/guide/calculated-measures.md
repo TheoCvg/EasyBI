@@ -120,7 +120,7 @@ context sees them.
 
 ??? info "Your own formula editor"
     `FormulaEditing` (`Tokenize`, `Calls`, `CallAt`, `CompletionAt`, `ContextAt`) and `MeasureFormula.Check` (the problem
-    and where it is written) give the same help as EasyBI's editor. `CalculatedMeasureEditor` exposes it as a
-    view-model: `Tabs`, `Search`, `OperatorGroups`, `Suggest`, `Accept`, `Insert`, `CurrentCall`, `Problem`.
+    and where it is written) give the same help as EasyBI's editor. `CalculatedMeasureEditor` exposes it as
+    bindable properties and methods: `Tabs`, `Search`, `OperatorGroups`, `Suggest`, `Accept`, `Insert`, `CurrentCall`, `Problem`.
     `MeasureContext` gives `MeasuresOf`, `GetField`, `Definition`, `Needed`, `UsedBy`, `Using`; `MeasureFormula`
     `Validate`, `Check`, `ToDisplay` and `Rename`.

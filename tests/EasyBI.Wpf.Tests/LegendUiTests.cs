@@ -144,7 +144,7 @@ public class LegendUiTests
     [Fact]
     public void The_designer_chooses_the_legend_position_of_charts()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Vélo", 1m) }, "sales")
                 .Dimension(s => s.Region, "Region")
                 .Dimension(s => s.Product, "Product")

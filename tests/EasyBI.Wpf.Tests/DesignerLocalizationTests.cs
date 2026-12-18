@@ -39,7 +39,7 @@ public class DesignerLocalizationTests
             .Dimension(s => s.Region, "Region")
             .Measure(s => s.Amount, "Amount")
             .Localize(new FrenchCaptions());
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(model));
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(model));
         designer.Load(new VisualDefinition { Title = "T", Model = "sales", Axis = [new("Region")], Values = [new("Amount")] });
         var visualId = designer.Visual!.Id;
         var bars = designer.TypeOptions.Single(o => o.Type == VisualType.Bar);
@@ -52,10 +52,10 @@ public class DesignerLocalizationTests
         using (TestCulture.Use("fr-FR"))
         {
             Assert.Equal("Barres", bars.Label);
-            Assert.Contains(nameof(VisualTypeOptionViewModel.Label), notified);
+            Assert.Contains(nameof(VisualTypeOption.Label), notified);
             Assert.Equal("Ventes", designer.Models.Single().Label);
             Assert.Equal("Région", designer.Axis.Single().Caption);
-            Assert.Equal("Somme", ShelfItemViewModel.AggregationOptions[0].Label);
+            Assert.Equal("Somme", ShelfItem.AggregationOptions[0].Label);
             Assert.Equal(visualId, designer.Visual!.Id);
             Assert.Equal("T", designer.Visual.Title);
         }

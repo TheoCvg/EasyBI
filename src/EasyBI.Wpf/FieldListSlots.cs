@@ -2,7 +2,7 @@ namespace EasyBI.Wpf;
 
 /// <summary>
 /// Names of the <see cref="Slot"/>s of a <see cref="FieldList"/>. Their content takes the data context of the field
-/// list (the <see cref="Designer.DesignerViewModel"/> in a designer, the application's elsewhere). The sections are
+/// list (the <see cref="Designer.DesignerContext"/> in a designer, the application's elsewhere). The sections are
 /// vertical: before is above them, after below them.
 /// </summary>
 public static class FieldListSlots

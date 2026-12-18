@@ -9,9 +9,9 @@ public class ValueLabelsUiTests
 {
     private sealed record Sale(string Region, DateTime Date, decimal Amount);
 
-    private static DesignerViewModel Designer()
+    private static DesignerContext Designer()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Île-de-France", new(2024, 1, 1), 1m), new Sale("Nord", new(2024, 2, 1), 2m) }, "sales")
                 .Dimension(s => s.Region, "Region")
                 .Dimension(s => s.Date, "Date")
@@ -27,7 +27,7 @@ public class ValueLabelsUiTests
         designer.SelectedItem = designer.Axis.Single();
 
         var section = designer.Properties.Single(s => s.Key == DesignerPropertySections.ValueLabels);
-        var editor = Assert.IsType<ValueLabelsViewModel>(section["Labels"]!.Value);
+        var editor = Assert.IsType<ValueLabelsEditor>(section["Labels"]!.Value);
         await editor.Loaded;
         Assert.Empty(editor.Labels);
         Assert.Equal(["Île-de-France", "Nord"], editor.AvailableValues.Select(v => v.Label));
@@ -58,7 +58,7 @@ public class ValueLabelsUiTests
         designer.Load(designer.Visual!);
         designer.SelectedItem = designer.Axis.Single();
 
-        var editor = (ValueLabelsViewModel)designer.Properties.Single(s => s.Key == DesignerPropertySections.ValueLabels)["Labels"]!.Value!;
+        var editor = (ValueLabelsEditor)designer.Properties.Single(s => s.Key == DesignerPropertySections.ValueLabels)["Labels"]!.Value!;
         await editor.Loaded;
 
         Assert.Equal(("Nord", "N"), (Assert.Single(editor.Labels).Original, editor.Labels[0].Text));

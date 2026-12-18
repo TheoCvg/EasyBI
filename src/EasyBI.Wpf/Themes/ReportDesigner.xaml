@@ -66,25 +66,25 @@
         </Setter>
     </Style>
 
-    <!-- The template takes the designer's view-model (DesignerViewModel) as data context, and so do its slots -->
+    <!-- The template takes the state of the designer (DesignerContext) as data context, and so do its slots -->
     <Style TargetType="local:ReportDesigner">
         <Style.Resources>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
             <local:DesignerPropertyTemplateSelector x:Key="PropertyEditors" />
 
             <!-- The selected filter is edited in the properties panel -->
-            <DataTemplate DataType="{x:Type local:FilterItemViewModel}">
+            <DataTemplate DataType="{x:Type local:FilterItem}">
                 <local:FilterEditor />
             </DataTemplate>
 
             <!-- And the labels of the selected dimension's values, added one at a time: those given, then a value to pick -->
-            <DataTemplate DataType="{x:Type local:ValueLabelsViewModel}">
+            <DataTemplate DataType="{x:Type local:ValueLabelsEditor}">
                 <StackPanel>
                     <TextBlock Text="{bi:Localize ValueLabelsHint}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6"
                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                     <ItemsControl x:Name="Given" ItemsSource="{Binding Labels}" Focusable="False">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type local:ValueLabelViewModel}">
+                            <DataTemplate DataType="{x:Type local:ValueLabelItem}">
                                 <Grid Margin="0,2">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -128,7 +128,7 @@
             </DataTemplate>
 
             <!-- So is the format of the selected measure -->
-            <DataTemplate DataType="{x:Type local:ValueFormatViewModel}">
+            <DataTemplate DataType="{x:Type local:ValueFormatSettings}">
                 <local:ValueFormatEditor />
             </DataTemplate>
 
@@ -190,7 +190,7 @@
                 <Setter Property="Margin" Value="4,0,0,0" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
-                <Setter Property="Command" Value="{Binding ViewModel.RemoveCommand, RelativeSource={RelativeSource AncestorType=local:ReportDesigner}}" />
+                <Setter Property="Command" Value="{Binding Designer.RemoveCommand, RelativeSource={RelativeSource AncestorType=local:ReportDesigner}}" />
                 <Setter Property="CommandParameter" Value="{Binding}" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -216,7 +216,7 @@
             </DataTemplate>
 
             <!-- A chip: its caption and the marks of its settings; a click selects it (its settings are in the properties panel) -->
-            <DataTemplate DataType="{x:Type local:ShelfItemViewModel}">
+            <DataTemplate DataType="{x:Type local:ShelfItem}">
                 <Border x:Name="Chip" Background="{DynamicResource {x:Static bi:EasyBITheme.AccentSoftBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.AccentSoftBorderBrushKey}}"
                         BorderThickness="1" CornerRadius="13" Padding="10,3,4,3" Margin="3" Cursor="Hand">
                     <Border.InputBindings>
@@ -242,7 +242,7 @@
             </DataTemplate>
 
             <!-- A filter: its caption and what it keeps; a click selects it, its editor is in the properties panel -->
-            <DataTemplate x:Key="FilterChipTemplate" DataType="{x:Type local:FilterItemViewModel}">
+            <DataTemplate x:Key="FilterChipTemplate" DataType="{x:Type local:FilterItem}">
                 <Border x:Name="Chip" Background="{DynamicResource {x:Static bi:EasyBITheme.SecondarySoftBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.SecondarySoftBorderBrushKey}}"
                         BorderThickness="1" CornerRadius="13" Padding="10,3,4,3" Margin="3" Cursor="Hand">
                     <Border.InputBindings>
@@ -263,7 +263,7 @@
 
             <!-- A well: its name for the visual type, its chips, a hint while it is empty; during a drag, whether it accepts the dragged item -->
             <local:WellItemTemplateSelector x:Key="WellItems" FilterTemplate="{StaticResource FilterChipTemplate}" />
-            <DataTemplate x:Key="WellTemplate" DataType="{x:Type local:ShelfViewModel}">
+            <DataTemplate x:Key="WellTemplate" DataType="{x:Type local:ShelfWell}">
                 <Grid x:Name="Well" Margin="0,3">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="80" />
@@ -343,7 +343,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="local:ReportDesigner">
                     <!-- Three zones: the fields, the visual being built (wells and preview), its properties -->
-                    <Grid DataContext="{Binding ViewModel, RelativeSource={RelativeSource TemplatedParent}}" Background="{TemplateBinding Background}">
+                    <Grid DataContext="{Binding Designer, RelativeSource={RelativeSource TemplatedParent}}" Background="{TemplateBinding Background}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -399,12 +399,12 @@
                                                         BorderThickness="1" CornerRadius="6" Padding="10,4,10,10" Margin="0,4,0,0">
                                                     <ItemsControl ItemsSource="{Binding TypeGroups}" Focusable="False">
                                                         <ItemsControl.ItemTemplate>
-                                                            <DataTemplate DataType="{x:Type local:VisualTypeGroupViewModel}">
+                                                            <DataTemplate DataType="{x:Type local:VisualTypeOptionGroup}">
                                                                 <StackPanel>
                                                                     <TextBlock Text="{Binding Label}" Style="{StaticResource SectionHeader}" Margin="2,8,0,4" />
                                                                     <ItemsControl ItemsSource="{Binding Options}" ItemsPanel="{StaticResource WrapItems}" Focusable="False">
                                                                         <ItemsControl.ItemTemplate>
-                                                                            <DataTemplate DataType="{x:Type local:VisualTypeOptionViewModel}">
+                                                                            <DataTemplate DataType="{x:Type local:VisualTypeOption}">
                                                                                 <Button x:Name="Type" Command="{Binding ChooseCommand}" IsEnabled="{Binding IsAvailable}"
                                                                                         Width="84" Margin="2" Padding="4,6" Cursor="Hand" ToolTipService.ShowOnDisabled="True">
                                                                                     <StackPanel>
@@ -439,7 +439,7 @@
                                 </DockPanel>
                             </bi:SlotHost>
 
-                            <!-- Why the last change was refused (DesignerViewModel.Rules) -->
+                            <!-- Why the last change was refused (DesignerContext.Rules) -->
                             <TextBlock Grid.Row="1" Text="{Binding Refusal}" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Foreground="{DynamicResource {x:Static bi:EasyBITheme.WarningBrushKey}}">
                                 <TextBlock.Style>
@@ -507,7 +507,7 @@
                         <Trigger Property="IsPropertiesPanelOpen" Value="False">
                             <Setter TargetName="PropertiesPanel" Property="Visibility" Value="Collapsed" />
                         </Trigger>
-                        <DataTrigger Binding="{Binding ViewModel.SelectedItem, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+                        <DataTrigger Binding="{Binding Designer.SelectedItem, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
                             <Setter TargetName="SelectHint" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                     </ControlTemplate.Triggers>

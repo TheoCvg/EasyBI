@@ -10,12 +10,12 @@ namespace EasyBI.Wpf.Designer;
 /// for a pie, "Rows" and "Columns" for a matrix), whether the type uses it, the hint of an empty well, and whether the item being
 /// dragged can be dropped on it.
 /// </summary>
-public sealed class ShelfViewModel : ObservableObject
+public sealed class ShelfWell : ObservableObject
 {
     private readonly INotifyCollectionChanged _items;
     private bool? _isDropAllowed;
 
-    internal ShelfViewModel(DesignerViewModel designer, Shelf kind, IEnumerable items)
+    internal ShelfWell(DesignerContext designer, Shelf kind, IEnumerable items)
     {
         Designer = designer;
         Kind = kind;
@@ -26,7 +26,7 @@ public sealed class ShelfViewModel : ObservableObject
     }
 
     /// <summary>The designer, which decides what the well accepts (its drop handler).</summary>
-    public DesignerViewModel Designer { get; }
+    public DesignerContext Designer { get; }
 
     public Shelf Kind { get; }
 

@@ -25,7 +25,7 @@ Source (IQueryable) ─▶ Semantic model ─▶ AnalyticQuery ─▶ ResultSet 
 | `src/EasyBI.Wpf.OxyPlot` | The OxyPlot connector; another charting library gets a package of its own the same way | Wpf + that library |
 | `samples/EasyBI.Sample` | Demo application | everything |
 | `tests/EasyBI.Tests` | Engine, filtering, serialization tests (`net8.0`, `net48`) | EasyBI |
-| `tests/EasyBI.Wpf.Tests` | Designer view-model tests (`net8.0-windows`, `net48`) | Wpf |
+| `tests/EasyBI.Wpf.Tests` | Designer, dashboard and renderer tests (`net8.0-windows`, `net48`) | Wpf |
 
 Architecture rules:
 
@@ -84,7 +84,8 @@ Follow the style already in the codebase:
   *why*, not *what*; keep them short.
 - One main type per file; small closely related types (records, enums) may share a file.
 - No new third-party dependency in `EasyBI` without discussing it first.
-- WPF: keep logic in view-models or `EasyBI`, not in code-behind; update UI only on the dispatcher.
+- WPF: keep logic in `EasyBI` or in bindable state classes (`DesignerContext`, `ShelfItem`...), not in code-behind;
+  update UI only on the dispatcher. Name classes after what they are: none is called `...ViewModel`.
 - WPF: no hard-coded colors. Draw with the `EasyBITheme` keys, as `DynamicResource` (`SetResourceReference` in code)
   so that theme changes apply at runtime; add a key to `EasyBITheme`, `Light.xaml` and `Dark.xaml` when none fits
   (a test checks that both themes define every key). Do not give standard controls an explicit style without

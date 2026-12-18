@@ -33,5 +33,5 @@ public sealed class MyViewModel : IDropHandler
   `DropTarget.InsertionLineStyleKey` (a `Border`) and `DropTarget.RefusalStyleKey` (a `ContentControl` holding the reason).
 
 In the designer, fields are dropped between chips, chips are reordered within a shelf, and dimensions move between
-Axis and Legend keeping their granularity. A refused field says why (`DesignerViewModel.RefusalReason`): only measures
+Axis and Legend keeping their granularity. A refused field says why (`DesignerContext.RefusalReason`): only measures
 in Values, only dimensions elsewhere, a field already on the shelf, a full axis, a field of another model.

@@ -12,7 +12,7 @@ public class TimeCalculationUiTests
     [Fact]
     public void Measures_of_the_values_shelf_are_seen_through_time_in_the_designer()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", DateTime.Today, 1m) }, "sales")
                 .Dimension(s => s.Region, "Région")
                 .Dimension(s => s.Date, "Date")
@@ -35,7 +35,7 @@ public class TimeCalculationUiTests
 
     private sealed record Spending(DateTime Date, decimal Amount, decimal Cost);
 
-    private static (DesignerViewModel Designer, DesignerPropertySection Time) TimeForm(TimeCatalog? catalog = null)
+    private static (DesignerContext Designer, DesignerPropertySection Time) TimeForm(TimeCatalog? catalog = null)
     {
         var context = EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Spending(DateTime.Today, 1m, 1m) }, "sales")
@@ -43,7 +43,7 @@ public class TimeCalculationUiTests
                 .Measure(s => s.Amount, "CA")
                 .Measure(s => s.Cost, "Coûts", favorable: Favorable.Lower));
         if (catalog is not null) context.Time = catalog;
-        var designer = new DesignerViewModel(context);
+        var designer = new DesignerContext(context);
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Date", DateGrain.Month)], Values = [new("Amount"), new("Cost")] });
         designer.SelectedItem = designer.Values[0];
         return (designer, designer.Properties.Single(s => s.Key == DesignerPropertySections.Time));
@@ -87,7 +87,7 @@ public class TimeCalculationUiTests
 
     // --- Entries of the report
 
-    private static DesignerPropertySection Section(DesignerViewModel designer) =>
+    private static DesignerPropertySection Section(DesignerContext designer) =>
         designer.Properties.Single(s => s.Key == DesignerPropertySections.Time);
 
     [Fact]

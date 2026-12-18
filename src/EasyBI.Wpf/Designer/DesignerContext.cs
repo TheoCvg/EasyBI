@@ -10,13 +10,13 @@ using EasyBI.Wpf.Resources;
 
 namespace EasyBI.Wpf.Designer;
 
-public sealed class VisualTypeOptionViewModel : Option<VisualType>
+public sealed class VisualTypeOption : Option<VisualType>
 {
     private bool _isAvailable = true;
     private string? _unavailableReason;
     private bool _isSelected;
 
-    public VisualTypeOptionViewModel(VisualType type, VisualTypeGroup group, Func<string> label) : base(type, label)
+    public VisualTypeOption(VisualType type, VisualTypeGroup group, Func<string> label) : base(type, label)
     {
         Group = group;
         ChooseCommand = new RelayCommand<object?>(_ => { if (IsAvailable) Choosing?.Invoke(Type); });
@@ -54,9 +54,9 @@ public sealed class VisualTypeOptionViewModel : Option<VisualType>
 }
 
 /// <summary>A group of the visual type gallery.</summary>
-public sealed class VisualTypeGroupViewModel(VisualTypeGroup group, IReadOnlyList<VisualTypeOptionViewModel> options) : Option<VisualTypeGroup>(group, () => Caption(group))
+public sealed class VisualTypeOptionGroup(VisualTypeGroup group, IReadOnlyList<VisualTypeOption> options) : Option<VisualTypeGroup>(group, () => Caption(group))
 {
-    public IReadOnlyList<VisualTypeOptionViewModel> Options { get; } = options;
+    public IReadOnlyList<VisualTypeOption> Options { get; } = options;
 
     private static string Caption(VisualTypeGroup group) => group switch
     {
@@ -72,7 +72,7 @@ public sealed class VisualTypeGroupViewModel(VisualTypeGroup group, IReadOnlyLis
 /// the only object passed to the preview (and saved). As the shelves' <see cref="IDropHandler"/>, it accepts fields
 /// from the field lists and chips moved within or between shelves.
 /// </summary>
-public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
+public sealed partial class DesignerContext : ObservableObject, IDropHandler
 {
     private ISemanticModel? _selectedModel;
     private string _title = "";
@@ -105,14 +105,14 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     private IReadOnlyDictionary<string, string>? _extensions;
     private IReadOnlyList<FilterSpec> _hiddenFilters = [];
 
-    public DesignerViewModel(EasyBIContext context)
+    public DesignerContext(EasyBIContext context)
     {
         Context = context;
         TypeOptions = context.VisualTypes.Definitions
             .Where(d => d.Group is not null)
-            .Select(d => new VisualTypeOptionViewModel(d.Type, d.Group!.Value, d.Caption))
+            .Select(d => new VisualTypeOption(d.Type, d.Group!.Value, d.Caption))
             .ToArray();
-        TypeGroups = TypeOptions.GroupBy(o => o.Group).Select(g => new VisualTypeGroupViewModel(g.Key, g.ToArray())).ToArray();
+        TypeGroups = TypeOptions.GroupBy(o => o.Group).Select(g => new VisualTypeOptionGroup(g.Key, g.ToArray())).ToArray();
         foreach (var option in TypeOptions) option.Choosing = type =>
         {
             SelectedType = type;
@@ -134,14 +134,14 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         WeakEventManager<ComparisonContext, EventArgs>.AddHandler(context.Comparisons, nameof(ComparisonContext.Changed), OnComparisonsChanged);
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
         foreach (var chips in new[] { Axis, Legend, Values, TooltipValues }) chips.CollectionChanged += OnChipsChanged;
-        AxisWell = new ShelfViewModel(this, Shelf.Axis, Axis);
-        LegendWell = new ShelfViewModel(this, Shelf.Legend, Legend);
-        ValuesWell = new ShelfViewModel(this, Shelf.Values, Values);
-        TooltipWell = new ShelfViewModel(this, Shelf.Tooltip, TooltipValues);
-        FiltersWell = new ShelfViewModel(this, Shelf.Filters, Filters);
+        AxisWell = new ShelfWell(this, Shelf.Axis, Axis);
+        LegendWell = new ShelfWell(this, Shelf.Legend, Legend);
+        ValuesWell = new ShelfWell(this, Shelf.Values, Values);
+        TooltipWell = new ShelfWell(this, Shelf.Tooltip, TooltipValues);
+        FiltersWell = new ShelfWell(this, Shelf.Filters, Filters);
         Filters.CollectionChanged += (_, e) =>
         {
-            foreach (var filter in e.NewItems?.OfType<FilterItemViewModel>() ?? []) filter.Selecting = item => SelectedItem = item;
+            foreach (var filter in e.NewItems?.OfType<FilterItem>() ?? []) filter.Selecting = item => SelectedItem = item;
         };
         Rules.CollectionChanged += (_, _) => RefreshAvailability();
         RefreshAvailability();
@@ -176,13 +176,13 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
 
     public IReadOnlyList<Option<ISemanticModel>> Models { get; }
 
-    public IReadOnlyList<VisualTypeOptionViewModel> TypeOptions { get; }
+    public IReadOnlyList<VisualTypeOption> TypeOptions { get; }
 
     /// <summary>The <see cref="TypeOptions"/> by group, as the visual type gallery shows them.</summary>
-    public IReadOnlyList<VisualTypeGroupViewModel> TypeGroups { get; }
+    public IReadOnlyList<VisualTypeOptionGroup> TypeGroups { get; }
 
     /// <summary>The option of the <see cref="SelectedType"/> (shown on the button opening the gallery).</summary>
-    public VisualTypeOptionViewModel SelectedTypeOption => TypeOptions.FirstOrDefault(o => o.Type == _selectedType) ?? TypeOptions[0];
+    public VisualTypeOption SelectedTypeOption => TypeOptions.FirstOrDefault(o => o.Type == _selectedType) ?? TypeOptions[0];
 
     /// <summary>Whether the visual type gallery is open.</summary>
     public bool IsTypeGalleryOpen
@@ -191,33 +191,33 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         set => SetProperty(ref _isTypeGalleryOpen, value);
     }
 
-    public ObservableCollection<ShelfItemViewModel> Axis { get; } = [];
+    public ObservableCollection<ShelfItem> Axis { get; } = [];
 
-    public ObservableCollection<ShelfItemViewModel> Legend { get; } = [];
+    public ObservableCollection<ShelfItem> Legend { get; } = [];
 
-    public ObservableCollection<ShelfItemViewModel> Values { get; } = [];
+    public ObservableCollection<ShelfItem> Values { get; } = [];
 
     /// <summary>The measures shown in the tooltips of a chart, besides its values.</summary>
-    public ObservableCollection<ShelfItemViewModel> TooltipValues { get; } = [];
+    public ObservableCollection<ShelfItem> TooltipValues { get; } = [];
 
-    public ObservableCollection<FilterItemViewModel> Filters { get; } = [];
+    public ObservableCollection<FilterItem> Filters { get; } = [];
 
-    /// <summary>The wells as the visual type sees them (names, use, hints, see <see cref="ShelfViewModel"/>).</summary>
-    public ShelfViewModel AxisWell { get; }
+    /// <summary>The wells as the visual type sees them (names, use, hints, see <see cref="ShelfWell"/>).</summary>
+    public ShelfWell AxisWell { get; }
 
-    public ShelfViewModel LegendWell { get; }
+    public ShelfWell LegendWell { get; }
 
-    public ShelfViewModel ValuesWell { get; }
+    public ShelfWell ValuesWell { get; }
 
-    public ShelfViewModel TooltipWell { get; }
+    public ShelfWell TooltipWell { get; }
 
-    public ShelfViewModel FiltersWell { get; }
+    public ShelfWell FiltersWell { get; }
 
-    private IEnumerable<ShelfViewModel> Wells => [AxisWell, LegendWell, ValuesWell, TooltipWell, FiltersWell];
+    private IEnumerable<ShelfWell> Wells => [AxisWell, LegendWell, ValuesWell, TooltipWell, FiltersWell];
 
     /// <summary>
     /// The item being dragged (a field or a chip), set by the designer's view while a drag is in progress: each well
-    /// tells whether it accepts it (<see cref="ShelfViewModel.IsDropAllowed"/>).
+    /// tells whether it accepts it (<see cref="ShelfWell.IsDropAllowed"/>).
     /// </summary>
     public object? DraggedItem
     {
@@ -230,7 +230,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     }
 
     /// <summary>Options of the renderer that draws the visual (<see cref="RendererCapabilities.Options"/>) that apply to it.</summary>
-    public ObservableCollection<RendererOptionViewModel> RendererOptions { get; } = [];
+    public ObservableCollection<RendererOptionEditor> RendererOptions { get; } = [];
 
     public bool HasRendererOptions => RendererOptions.Count > 0;
 
@@ -253,7 +253,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     public ICommand SelectCommand { get; }
 
     /// <summary>
-    /// The selected chip (a <see cref="ShelfItemViewModel"/> or a <see cref="FilterItemViewModel"/>), or null when the
+    /// The selected chip (a <see cref="ShelfItem"/> or a <see cref="FilterItem"/>), or null when the
     /// visual itself is: the properties panel shows its settings (<see cref="Properties"/>).
     /// </summary>
     public object? SelectedItem
@@ -316,7 +316,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         }
     }
 
-    private ShelfViewModel WellOf(Shelf shelf) => shelf switch
+    private ShelfWell WellOf(Shelf shelf) => shelf switch
     {
         Shelf.Axis => AxisWell,
         Shelf.Legend => LegendWell,
@@ -465,7 +465,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     public bool CanDrop(FieldDescriptor field, Shelf shelf) => Accepts(field, shelf) && DropRefusal(field, shelf) is null;
 
     // What the wells take, before the rules
-    private bool Accepts(FieldDescriptor field, Shelf shelf) => ShelfViewModel.IsUsedBy(shelf, SelectedType, Context.VisualTypes) && shelf switch
+    private bool Accepts(FieldDescriptor field, Shelf shelf) => ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes) && shelf switch
     {
         Shelf.Values => field.Kind == FieldKind.Measure && Values.Count < Limit(shelf),
         Shelf.Tooltip => field.Kind == FieldKind.Measure && TooltipValues.All(t => t.Field != field),
@@ -485,19 +485,19 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     /// </summary>
     public bool CanDrop(object item, Shelf shelf) => Accepts(item, shelf) && DropRefusal(item, shelf) is null;
 
-    private bool Accepts(object item, Shelf shelf) => ShelfViewModel.IsUsedBy(shelf, SelectedType, Context.VisualTypes) && Unwrap(item) switch
+    private bool Accepts(object item, Shelf shelf) => ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes) && Unwrap(item) switch
     {
         FieldDescriptor field => Accepts(field, shelf),
         // A chip of another designer (or already removed) is not ours to move
-        ShelfItemViewModel chip when !Collection(chip.Shelf).Contains(chip) => false,
-        ShelfItemViewModel chip when chip.Shelf == shelf => true,
-        ShelfItemViewModel chip => (chip.Shelf, shelf) switch
+        ShelfItem chip when !Collection(chip.Shelf).Contains(chip) => false,
+        ShelfItem chip when chip.Shelf == shelf => true,
+        ShelfItem chip => (chip.Shelf, shelf) switch
         {
             (Shelf.Legend, Shelf.Axis) => Accepts(chip.Field, Shelf.Axis),
             (Shelf.Axis, Shelf.Legend) => true,
             _ => false,
         },
-        FilterItemViewModel filter => shelf == Shelf.Filters && Filters.Contains(filter),
+        FilterItem filter => shelf == Shelf.Filters && Filters.Contains(filter),
         // A set: like its dimension, once per well
         VariableItem set => SetField(set) is not null && shelf switch
         {
@@ -520,25 +520,25 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         switch (item)
         {
             case FieldDescriptor field when shelf == Shelf.Filters:
-                Insert(Filters, index, new FilterItemViewModel(field, _selectedModel, Rebuild));
+                Insert(Filters, index, new FilterItem(field, _selectedModel, Rebuild));
                 break;
             case VariableItem set when shelf == Shelf.Filters:
-                Insert(Filters, index, new FilterItemViewModel(SetField(set)!, _selectedModel, Rebuild, set: set.Variable.Name));
+                Insert(Filters, index, new FilterItem(SetField(set)!, _selectedModel, Rebuild, set: set.Variable.Name));
                 break;
             case VariableItem set:
-                Insert(Collection(shelf), index, new ShelfItemViewModel(SetField(set)!, shelf, Rebuild) { Set = set.Variable.Name });
+                Insert(Collection(shelf), index, new ShelfItem(SetField(set)!, shelf, Rebuild) { Set = set.Variable.Name });
                 break;
             case FieldDescriptor field:
-                Insert(Collection(shelf), index, new ShelfItemViewModel(field, shelf, Rebuild));
+                Insert(Collection(shelf), index, new ShelfItem(field, shelf, Rebuild));
                 break;
-            case ShelfItemViewModel chip when chip.Shelf == shelf:
+            case ShelfItem chip when chip.Shelf == shelf:
                 Move(Collection(shelf), chip, index);
                 break;
-            case ShelfItemViewModel chip:
+            case ShelfItem chip:
                 Collection(chip.Shelf).Remove(chip);
-                Insert(Collection(shelf), index, new ShelfItemViewModel(chip.Field, shelf, Rebuild) { Grain = chip.Grain, SortDirection = chip.SortDirection, Labels = chip.Labels, Set = chip.Set });
+                Insert(Collection(shelf), index, new ShelfItem(chip.Field, shelf, Rebuild) { Grain = chip.Grain, SortDirection = chip.SortDirection, Labels = chip.Labels, Set = chip.Set });
                 break;
-            case FilterItemViewModel filter:
+            case FilterItem filter:
                 Move(Filters, filter, index);
                 break;
         }
@@ -578,15 +578,15 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     public string? RefusalReason(object item, Shelf shelf)
     {
         if (Accepts(item, shelf)) return DropRefusal(item, shelf);
-        if (!ShelfViewModel.IsUsedBy(shelf, SelectedType, Context.VisualTypes)) return Strings.Format(Strings.DropNotUsed, WellOf(shelf).Label);
+        if (!ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes)) return Strings.Format(Strings.DropNotUsed, WellOf(shelf).Label);
         if (item is ModelField field && field.Model != _selectedModel)
             return Strings.Format(Strings.DropOtherModel, field.Caption, field.Model.Metadata.Caption);
         return Unwrap(item) switch
         {
             FieldDescriptor descriptor => FieldRefusal(descriptor, shelf),
-            ShelfItemViewModel chip when Collection(chip.Shelf).Contains(chip) => FieldRefusal(chip.Field, shelf)
+            ShelfItem chip when Collection(chip.Shelf).Contains(chip) => FieldRefusal(chip.Field, shelf)
                 ?? (shelf == Shelf.Filters ? Strings.Format(Strings.DropFilterFromList, chip.Caption) : null),
-            FilterItemViewModel => Strings.DropFilterStays,
+            FilterItem => Strings.DropFilterStays,
             VariableItem { IsSet: false } value => Strings.Format(Strings.DropVariableValue, value.Variable.Name),
             VariableItem set when set.Variable.Model != _selectedModel?.Metadata.Name => Strings.DropSetOtherModel,
             VariableItem set when shelf is Shelf.Values or Shelf.Tooltip => Strings.DropMeasuresOnly,
@@ -613,7 +613,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     }
 
     // The fields the visual type takes in a well
-    private int Limit(Shelf shelf) => ShelfViewModel.DefinitionOf(shelf, SelectedType, Context.VisualTypes)?.MaxFields ?? int.MaxValue;
+    private int Limit(Shelf shelf) => ShelfWell.DefinitionOf(shelf, SelectedType, Context.VisualTypes)?.MaxFields ?? int.MaxValue;
 
     private string WellFull(Shelf shelf) => Limit(shelf) == 1
         ? Strings.Format(Strings.DropWellSingleField, ShelfName(shelf))
@@ -625,7 +625,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     /// <summary>The field of a <see cref="ModelField"/> of the selected model; other models' fields are refused (null).</summary>
     private object? Unwrap(object? item) => item is ModelField field ? field.Model == _selectedModel ? field.Field : null : item;
 
-    private ObservableCollection<ShelfItemViewModel> Collection(Shelf shelf) => shelf switch
+    private ObservableCollection<ShelfItem> Collection(Shelf shelf) => shelf switch
     {
         Shelf.Axis => Axis,
         Shelf.Legend => Legend,
@@ -634,14 +634,14 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         _ => throw new ArgumentOutOfRangeException(nameof(shelf)),
     };
 
-    private void Insert(ObservableCollection<ShelfItemViewModel> items, int index, ShelfItemViewModel item)
+    private void Insert(ObservableCollection<ShelfItem> items, int index, ShelfItem item)
     {
         // Legend shows one field: a new one replaces it
         if (items == Legend) items.Clear();
         items.Insert(Compat.Clamp(index, 0, items.Count), item);
     }
 
-    private static void Insert(ObservableCollection<FilterItemViewModel> items, int index, FilterItemViewModel item) =>
+    private static void Insert(ObservableCollection<FilterItem> items, int index, FilterItem item) =>
         items.Insert(Compat.Clamp(index, 0, items.Count), item);
 
     // The index is a position among the items before the move, the moved one included
@@ -727,7 +727,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         foreach (var v in visual.Values)
         {
             var field = Context.GetField(model, v.Measure);
-            var chip = new ShelfItemViewModel(field, Shelf.Values, Rebuild)
+            var chip = new ShelfItem(field, Shelf.Values, Rebuild)
             {
                 Aggregation = v.Aggregation ?? field.DefaultAggregation ?? Aggregation.Sum,
                 SeriesType = v.SeriesType,
@@ -741,7 +741,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         foreach (var t in visual.Tooltip?.Values ?? [])
         {
             var field = Context.GetField(model, t.Measure);
-            TooltipValues.Add(new ShelfItemViewModel(field, Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? field.DefaultAggregation ?? Aggregation.Sum });
+            TooltipValues.Add(new ShelfItem(field, Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? field.DefaultAggregation ?? Aggregation.Sum });
         }
         // A sort on a column that is not displayed is dropped, as the query could not sort on it
         if (visual.Sort is { } sort && Axis.Concat(Legend).Concat(Values).FirstOrDefault(c => c.Key == sort.Key) is { } sorted)
@@ -767,11 +767,11 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     {
         switch (item)
         {
-            case ShelfItemViewModel s when s.Shelf == Shelf.Axis: Axis.Remove(s); break;
-            case ShelfItemViewModel s when s.Shelf == Shelf.Legend: Legend.Remove(s); break;
-            case ShelfItemViewModel s when s.Shelf == Shelf.Tooltip: TooltipValues.Remove(s); break;
-            case ShelfItemViewModel s: Values.Remove(s); break;
-            case FilterItemViewModel f: Filters.Remove(f); break;
+            case ShelfItem s when s.Shelf == Shelf.Axis: Axis.Remove(s); break;
+            case ShelfItem s when s.Shelf == Shelf.Legend: Legend.Remove(s); break;
+            case ShelfItem s when s.Shelf == Shelf.Tooltip: TooltipValues.Remove(s); break;
+            case ShelfItem s: Values.Remove(s); break;
+            case FilterItem f: Filters.Remove(f); break;
         }
         Rebuild();
     }
@@ -802,8 +802,8 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     /// The visual the designer shows with these chips and this type: what <see cref="Rebuild"/> makes, and what the
     /// rules are asked about before the user makes a change.
     /// </summary>
-    private VisualDefinition? Build(VisualType type, IEnumerable<ShelfItemViewModel> axisChips, IEnumerable<ShelfItemViewModel> legendChips,
-        IEnumerable<ShelfItemViewModel> valueChips, IEnumerable<ShelfItemViewModel> tooltipChips, IEnumerable<FilterItemViewModel> filters)
+    private VisualDefinition? Build(VisualType type, IEnumerable<ShelfItem> axisChips, IEnumerable<ShelfItem> legendChips,
+        IEnumerable<ShelfItem> valueChips, IEnumerable<ShelfItem> tooltipChips, IEnumerable<FilterItem> filters)
     {
         if (_selectedModel is null) return null;
         // Saved only when it differs from the default; kept for when the user comes back to a chart
@@ -852,14 +852,14 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         switch (Unwrap(item))
         {
             case FieldDescriptor field:
-                lists[shelf].Add(new ShelfItemViewModel(field, shelf, () => { }));
+                lists[shelf].Add(new ShelfItem(field, shelf, () => { }));
                 break;
             case VariableItem set:
-                lists[shelf].Add(new ShelfItemViewModel(SetField(set)!, shelf, () => { }) { Set = set.Variable.Name });
+                lists[shelf].Add(new ShelfItem(SetField(set)!, shelf, () => { }) { Set = set.Variable.Name });
                 break;
-            case ShelfItemViewModel chip when chip.Shelf != shelf:
+            case ShelfItem chip when chip.Shelf != shelf:
                 lists[chip.Shelf].Remove(chip);
-                lists[shelf].Add(new ShelfItemViewModel(chip.Field, shelf, () => { }) { Grain = chip.Grain, Labels = chip.Labels, Set = chip.Set });
+                lists[shelf].Add(new ShelfItem(chip.Field, shelf, () => { }) { Grain = chip.Grain, Labels = chip.Labels, Set = chip.Set });
                 break;
             default:
                 return null;
@@ -872,12 +872,12 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     {
         if (Rules.Count == 0) return null;
         var lists = Lists();
-        if (item is ShelfItemViewModel chip) lists[chip.Shelf].Remove(chip);
+        if (item is ShelfItem chip) lists[chip.Shelf].Remove(chip);
         return Try(Build(SelectedType, lists[Shelf.Axis], lists[Shelf.Legend], lists[Shelf.Values], lists[Shelf.Tooltip],
-            item is FilterItemViewModel filter ? Filters.Where(f => f != filter) : Filters));
+            item is FilterItem filter ? Filters.Where(f => f != filter) : Filters));
     }
 
-    private Dictionary<Shelf, List<ShelfItemViewModel>> Lists() => new()
+    private Dictionary<Shelf, List<ShelfItem>> Lists() => new()
     {
         [Shelf.Axis] = [.. Axis],
         [Shelf.Legend] = [.. Legend],
@@ -889,15 +889,15 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
 
     private bool Contains(object item) => item switch
     {
-        ShelfItemViewModel chip => Collection(chip.Shelf).Contains(chip),
-        FilterItemViewModel filter => Filters.Contains(filter),
+        ShelfItem chip => Collection(chip.Shelf).Contains(chip),
+        FilterItem filter => Filters.Contains(filter),
         _ => false,
     };
 
     private static void SetSelected(object? item, bool selected)
     {
-        if (item is ShelfItemViewModel chip) chip.IsSelected = selected;
-        else if (item is FilterItemViewModel filter) filter.IsSelected = selected;
+        if (item is ShelfItem chip) chip.IsSelected = selected;
+        else if (item is FilterItem filter) filter.IsSelected = selected;
     }
 
     /// <summary>
@@ -914,7 +914,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         }
         // Only charts have a tooltips section
         var shape = (_selectedItem, Options: RendererOptions.ToArray(), Tooltips: Tooltips.Has(SelectedType, Context.VisualTypes));
-        if (_propertiesShape is ValueTuple<object?, RendererOptionViewModel[], bool> previous
+        if (_propertiesShape is ValueTuple<object?, RendererOptionEditor[], bool> previous
             && Equals(previous.Item1, shape._selectedItem) && previous.Item2.SequenceEqual(shape.Options) && previous.Item3 == shape.Tooltips)
         {
             foreach (var property in Properties.SelectMany(s => s.Properties)) property.Refresh();
@@ -938,18 +938,18 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         var sections = new List<DesignerPropertySection>();
         switch (selection)
         {
-            case ShelfItemViewModel chip:
+            case ShelfItem chip:
                 sections.Add(new DesignerPropertySection(DesignerPropertySections.Field, () => chip.Caption,
                 [
-                    DesignerProperty.Choice("Aggregation", () => Strings.PropertyAggregation, ShelfItemViewModel.AggregationOptions,
+                    DesignerProperty.Choice("Aggregation", () => Strings.PropertyAggregation, ShelfItem.AggregationOptions,
                         () => chip.Aggregation, v => chip.Aggregation = v, () => chip.HasAggregation),
-                    DesignerProperty.Choice("Grain", () => Strings.PropertyGrain, ShelfItemViewModel.GrainOptions,
+                    DesignerProperty.Choice("Grain", () => Strings.PropertyGrain, ShelfItem.GrainOptions,
                         () => chip.Grain, v => chip.Grain = v, () => chip.HasGrain),
-                    DesignerProperty.Choice("SeriesType", () => Strings.PropertySeriesMark, ShelfItemViewModel.SeriesTypeOptions,
+                    DesignerProperty.Choice("SeriesType", () => Strings.PropertySeriesMark, ShelfItem.SeriesTypeOptions,
                         () => chip.SeriesType, v => chip.SeriesType = v, () => chip.ShowSeriesOptions, () => Strings.SeriesMarkHint),
                     DesignerProperty.Toggle("SecondaryAxis", () => Strings.PropertySecondaryAxis,
                         () => chip.SecondaryAxis, v => chip.SecondaryAxis = v, () => chip.ShowSeriesOptions, () => Strings.SecondaryAxisHint),
-                    DesignerProperty.Choice("Sort", () => Strings.Sort, ShelfItemViewModel.SortOptions,
+                    DesignerProperty.Choice("Sort", () => Strings.Sort, ShelfItem.SortOptions,
                         () => chip.SortDirection, v => chip.SortDirection = v, () => chip.CanSort, () => Strings.SortHint),
                 ]));
                 if (chip.IsValue) sections.Add(TimeSection(chip));
@@ -958,12 +958,12 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
                         [DesignerProperty.Custom("Labels", () => Strings.PropertiesValueLabels, chip.ValueLabels(model))]));
                 if (chip.IsValue)
                 {
-                    chip.Format.Target = ValueFormatViewModel.TargetOf(SelectedType, Context.VisualTypes);
+                    chip.Format.Target = ValueFormatSettings.TargetOf(SelectedType, Context.VisualTypes);
                     sections.Add(new DesignerPropertySection(DesignerPropertySections.Formatting, () => Strings.PropertiesFormatting,
                         [DesignerProperty.Custom("Format", () => Strings.PropertiesFormatting, chip.Format)]));
                 }
                 break;
-            case FilterItemViewModel filter:
+            case FilterItem filter:
                 sections.Add(new DesignerPropertySection(DesignerPropertySections.Filter, () => filter.Caption,
                     [DesignerProperty.Custom("Editor", () => filter.Caption, filter)]));
                 break;
@@ -1000,7 +1000,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
 
     private bool IsGauge() => SelectedType == VisualType.Gauge;
 
-    private static DesignerProperty OptionProperty(RendererOptionViewModel option) => option.Option.Kind switch
+    private static DesignerProperty OptionProperty(RendererOptionEditor option) => option.Option.Kind switch
     {
         RendererOptionKind.Toggle => DesignerProperty.Toggle(option.Option.Key, () => option.Label, () => option.IsOn, v => option.IsOn = v,
             description: () => option.Description ?? ""),
@@ -1014,19 +1014,19 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
 
     private void OnChipsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        foreach (var chip in e.NewItems?.OfType<ShelfItemViewModel>() ?? [])
+        foreach (var chip in e.NewItems?.OfType<ShelfItem>() ?? [])
         {
             chip.PropertyChanged += OnChipPropertyChanged;
             chip.Selecting = item => SelectedItem = item;
             chip.TimeCatalog = Context.ReportTime;
         }
-        foreach (var chip in e.OldItems?.OfType<ShelfItemViewModel>() ?? []) chip.PropertyChanged -= OnChipPropertyChanged;
+        foreach (var chip in e.OldItems?.OfType<ShelfItem>() ?? []) chip.PropertyChanged -= OnChipPropertyChanged;
     }
 
     // The visual has one sort: sorting on a field removes the sort on the others
     private void OnChipPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(ShelfItemViewModel.SortDirection) || sender is not ShelfItemViewModel { SortDirection: not null } sorted) return;
+        if (e.PropertyName != nameof(ShelfItem.SortDirection) || sender is not ShelfItem { SortDirection: not null } sorted) return;
         var suspended = _suspended;
         _suspended = true;
         foreach (var chip in Axis.Concat(Legend).Concat(Values).Where(c => c != sorted)) chip.SortDirection = null;
@@ -1078,7 +1078,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         Rebuild();
     }
 
-    private void OnRendererOptionChanged(RendererOptionViewModel option)
+    private void OnRendererOptionChanged(RendererOptionEditor option)
     {
         // The default value is not stored: the renderer's default applies, even if it changes in a later version
         var value = Equals(option.Value, option.Option.Default) ? null : option.Value;
@@ -1169,7 +1169,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         SelectedItem = items.Count == 0 ? null : items[Math.Min(index, items.Count - 1)];
     }
 
-    private static Shelf ShelfOf(object item) => item is ShelfItemViewModel chip ? chip.Shelf : Shelf.Filters;
+    private static Shelf ShelfOf(object item) => item is ShelfItem chip ? chip.Shelf : Shelf.Filters;
 
     // --- History ---
 
@@ -1234,8 +1234,8 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
     {
         (Shelf Shelf, int Index)? selection = _selectedItem switch
         {
-            ShelfItemViewModel chip => (chip.Shelf, Collection(chip.Shelf).IndexOf(chip)),
-            FilterItemViewModel filter => (Shelf.Filters, Filters.IndexOf(filter)),
+            ShelfItem chip => (chip.Shelf, Collection(chip.Shelf).IndexOf(chip)),
+            FilterItem filter => (Shelf.Filters, Filters.IndexOf(filter)),
             _ => null,
         };
         _historyHold++;
@@ -1266,7 +1266,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IDropHandler
         if (AxisWell is null) return;
         foreach (var well in Wells) well.Refresh();
         // The format editors show what the new type uses
-        foreach (var chip in Values) chip.Format.Target = ValueFormatViewModel.TargetOf(_selectedType, Context.VisualTypes);
+        foreach (var chip in Values) chip.Format.Target = ValueFormatSettings.TargetOf(_selectedType, Context.VisualTypes);
     }
 
     private void RefreshAvailability()

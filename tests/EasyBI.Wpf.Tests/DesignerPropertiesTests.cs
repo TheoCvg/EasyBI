@@ -8,9 +8,9 @@ public class DesignerPropertiesTests
 {
     private sealed record Sale(string Region, DateTime Date, decimal Amount);
 
-    private static DesignerViewModel Designer()
+    private static DesignerContext Designer()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales")
                 .Dimension(s => s.Region, "Region")
                 .Dimension(s => s.Date, "Date")
@@ -116,7 +116,7 @@ public class DesignerPropertiesTests
         designer.PropertiesBuilding += (_, e) =>
         {
             e.Sections.Add(new DesignerPropertySection("Notes", () => "Notes", [DesignerProperty.Info("Help", () => "Help", () => "Drag fields")]));
-            if (e.Selection is ShelfItemViewModel) e.Sections[0].Properties.Remove(e.Sections[0]["Time"]!);
+            if (e.Selection is ShelfItem) e.Sections[0].Properties.Remove(e.Sections[0]["Time"]!);
         };
 
         designer.SelectedItem = designer.Values.Single();
@@ -216,7 +216,7 @@ public class DesignerPropertiesTests
         Assert.True(designer.FiltersWell.IsUsed);
     }
 
-    private static string? Used(ShelfViewModel well) => well.IsUsed ? well.Label : null;
+    private static string? Used(ShelfWell well) => well.IsUsed ? well.Label : null;
 
     [Fact]
     public void A_well_the_type_does_not_use_refuses_fields_and_stays_shown_while_it_holds_some()
@@ -320,7 +320,7 @@ public class DesignerPropertiesTests
 
     // --- Keyboard ---
 
-    private static DesignerViewModel Filled()
+    private static DesignerContext Filled()
     {
         var designer = Designer(); // Region on the axis, Amount in the values
         designer.Drop(designer.Dimensions.Single(d => d.Name == "Date"), Shelf.Axis);
@@ -330,8 +330,8 @@ public class DesignerPropertiesTests
 
     private static string Caption(object? chip) => chip switch
     {
-        ShelfItemViewModel c => c.Caption,
-        FilterItemViewModel f => "filter " + f.Caption,
+        ShelfItem c => c.Caption,
+        FilterItem f => "filter " + f.Caption,
         _ => "visual",
     };
 
@@ -382,7 +382,7 @@ public class DesignerPropertiesTests
         window.Show();
         try
         {
-            var designer = control.ViewModel!;
+            var designer = control.Designer!;
             designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount")] });
             bool Press(System.Windows.Input.Key key, System.Windows.IInputElement? source = null)
             {
@@ -423,7 +423,7 @@ public class DesignerPropertiesTests
         window.Show();
         try
         {
-            var designer = control.ViewModel!;
+            var designer = control.Designer!;
             designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Date", DateGrain.Month)], Values = [new("Amount")] });
             designer.SelectedItem = designer.Axis[0];
             control.UpdateLayout();
@@ -463,7 +463,7 @@ public class DesignerPropertiesTests
     {
         var control = new ReportDesigner { Context = EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Dimension(s => s.Region, "Region").Measure(s => s.Amount, "Amount")) };
-        var designer = control.ViewModel!;
+        var designer = control.Designer!;
         designer.Drop(designer.Measures.Single(), Shelf.Values);
         control.IsPropertiesPanelOpen = false;
 

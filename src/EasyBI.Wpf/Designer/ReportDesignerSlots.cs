@@ -2,7 +2,7 @@ namespace EasyBI.Wpf.Designer;
 
 /// <summary>
 /// Names of the <see cref="Slot"/>s of a <see cref="ReportDesigner"/>. Their content takes the
-/// <see cref="DesignerViewModel"/> as data context.
+/// <see cref="DesignerContext"/> as data context.
 /// </summary>
 public static class ReportDesignerSlots
 {
@@ -41,7 +41,7 @@ public static class ReportDesignerSlots
 
     /// <summary>
     /// The properties panel, on the right (vertical): the settings of the selected chip, then the visual's and its
-    /// renderer's options (see <see cref="DesignerViewModel.Properties"/>).
+    /// renderer's options (see <see cref="DesignerContext.Properties"/>).
     /// </summary>
     public const string Properties = "ReportDesigner.Properties";
 

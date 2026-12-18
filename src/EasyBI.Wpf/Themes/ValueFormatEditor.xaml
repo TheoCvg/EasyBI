@@ -3,14 +3,14 @@
                     xmlns:bi="clr-namespace:EasyBI.Wpf"
                     xmlns:designer="clr-namespace:EasyBI.Wpf.Designer">
 
-    <!-- The format of a measure, in the designer's properties panel (DataContext: a ValueFormatViewModel). Standard
+    <!-- The format of a measure, in the designer's properties panel (DataContext: a ValueFormatSettings). Standard
          controls take no style, so that the application's control library still applies -->
     <Style TargetType="designer:ValueFormatEditor">
         <Style.Resources>
             <BooleanToVisibilityConverter x:Key="Visible" />
 
             <!-- A color: a theme color, none, or a custom #RRGGBB typed below -->
-            <DataTemplate DataType="{x:Type designer:ColorChoiceViewModel}">
+            <DataTemplate DataType="{x:Type designer:ColorChoice}">
                 <StackPanel>
                     <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Label" />
                     <TextBox Margin="0,4,0,0" Padding="4,2" Text="{Binding Hex, UpdateSourceTrigger=PropertyChanged}"
@@ -52,14 +52,14 @@
                         </StackPanel>
                         <DockPanel Margin="0,6,0,0" Visibility="{Binding ShowAlignment, Converter={StaticResource Visible}}">
                             <TextBlock Text="{bi:Localize FormatAlignment}" Style="{StaticResource Label}" />
-                            <ComboBox ItemsSource="{x:Static designer:ValueFormatViewModel.Alignments}" SelectedItem="{Binding Alignment}" DisplayMemberPath="Label" />
+                            <ComboBox ItemsSource="{x:Static designer:ValueFormatSettings.Alignments}" SelectedItem="{Binding Alignment}" DisplayMemberPath="Label" />
                         </DockPanel>
 
                         <!-- Rules -->
                         <TextBlock Text="{bi:Localize FormatRules}" Style="{StaticResource Heading}" TextWrapping="Wrap" />
                         <ItemsControl ItemsSource="{Binding Rules}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type designer:FormatRuleViewModel}">
+                                <DataTemplate DataType="{x:Type designer:FormatRuleEditor}">
                                     <Border Margin="0,0,0,6" Padding="6" CornerRadius="4" BorderThickness="1"
                                             BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}">
                                         <StackPanel>
@@ -67,7 +67,7 @@
                                                 <Button DockPanel.Dock="Right" Content="✕" Padding="6,0" Margin="6,0,0,0" ToolTip="{bi:Localize RemoveRule}"
                                                         Command="{Binding DataContext.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                         CommandParameter="{Binding}" />
-                                                <ComboBox ItemsSource="{x:Static designer:FormatRuleViewModel.Conditions}" SelectedItem="{Binding Condition}" DisplayMemberPath="Label" />
+                                                <ComboBox ItemsSource="{x:Static designer:FormatRuleEditor.Conditions}" SelectedItem="{Binding Condition}" DisplayMemberPath="Label" />
                                             </DockPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                                 <TextBox Width="90" Padding="4,2" ToolTip="{bi:Localize ConditionNumber}"
@@ -137,7 +137,7 @@
                         <StackPanel Visibility="{Binding ShowIcons, Converter={StaticResource Visible}}">
                             <CheckBox Content="{bi:Localize FormatIcons}" IsChecked="{Binding HasIcons}" Margin="0,12,0,0" FontWeight="SemiBold" />
                             <StackPanel Margin="0,4,0,0" Visibility="{Binding HasIcons, Converter={StaticResource Visible}}">
-                                <ComboBox ItemsSource="{x:Static designer:ValueFormatViewModel.IconKinds}" SelectedItem="{Binding IconStyle}" DisplayMemberPath="Label" />
+                                <ComboBox ItemsSource="{x:Static designer:ValueFormatSettings.IconKinds}" SelectedItem="{Binding IconStyle}" DisplayMemberPath="Label" />
                                 <DockPanel Margin="0,4,0,0">
                                     <TextBlock Text="{bi:Localize IconHigh}" Style="{StaticResource Label}" />
                                     <TextBox Padding="4,2" Text="{Binding High, UpdateSourceTrigger=PropertyChanged}" />

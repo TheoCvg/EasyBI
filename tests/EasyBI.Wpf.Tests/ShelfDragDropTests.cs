@@ -8,7 +8,7 @@ public class ShelfDragDropTests
 {
     private sealed record Sale(string Region, string Channel, string Product, string Store, DateTime Date, decimal Amount, int Quantity);
 
-    private static DesignerViewModel Designer() =>
+    private static DesignerContext Designer() =>
         new(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("North", "Web", "A", "S1", new(2024, 1, 1), 1m, 1) }, "sales")
                 .Dimension(s => s.Region, "Region")
@@ -19,12 +19,12 @@ public class ShelfDragDropTests
                 .Measure(s => s.Amount, "Revenue")
                 .Measure(s => s.Quantity, "Units")));
 
-    private static FieldDescriptor Field(DesignerViewModel designer, string name) =>
+    private static FieldDescriptor Field(DesignerContext designer, string name) =>
         designer.Dimensions.Concat(designer.Measures).Single(f => f.Name == name);
 
-    private static string[] Names(IEnumerable<ShelfItemViewModel> items) => items.Select(i => i.Field.Name).ToArray();
+    private static string[] Names(IEnumerable<ShelfItem> items) => items.Select(i => i.Field.Name).ToArray();
 
-    private static DragDropEffects DragOver(DesignerViewModel designer, object item, Shelf shelf, int index = 0) =>
+    private static DragDropEffects DragOver(DesignerContext designer, object item, Shelf shelf, int index = 0) =>
         ((IDropHandler)designer).DragOver(new DropInfo { Item = item, Key = shelf, Index = index });
 
     [Fact]
@@ -139,7 +139,7 @@ public class ShelfDragDropTests
         Assert.Equal(DragDropEffects.None, DragOver(designer, other.Axis[0], Shelf.Axis));
     }
 
-    private static string? Refusal(DesignerViewModel designer, object item, Shelf shelf) =>
+    private static string? Refusal(DesignerContext designer, object item, Shelf shelf) =>
         ((IDropHandler)designer).RefusalReason(new DropInfo { Item = item, Key = shelf });
 
     [Fact]

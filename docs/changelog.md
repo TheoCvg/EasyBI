@@ -10,7 +10,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 - **Text renderer options**: `RendererOption.Text` offers a text, edited in a text box of the properties panel and saved
   with the visual like the other options.
-- **Settings of the application saved with the visual**: `DesignerViewModel.GetSetting` and `SetSetting` read and write
+- **Settings of the application saved with the visual**: `DesignerContext.GetSetting` and `SetSetting` read and write
   values of the application's own properties in `VisualDefinition.Extensions`, under a name of its own; setting one can be
   undone and refused by a rule. `RendererSettings.GetRendererOption` also reads a dictionary of extensions.
 - **Comparisons over time made of catalogs**: a measure is compared with the previous period (the month before each
@@ -70,7 +70,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `Amount.PreviousYear`); a report's sort on a time column is read with its new key.
 - `VisualPipeline.PrepareAsync` takes the report's `ComparisonContext` before the cancellation token: a call passing
   the token by position names it (`cancellationToken: token`).
-- `ShelfItemViewModel.TimeOptions` is replaced by the entries of the context's catalog, and the chip's time settings
+- `ShelfItem.TimeOptions` (`ShelfItemViewModel` until now) is replaced by the entries of the context's catalog, and the chip's time settings
   move from the *Field* section to the *Time* section of the properties panel.
 - **`EasyBI.Abstractions` and `EasyBI.Core` are merged into one package, `EasyBI`**, whose public types are all in
   the `EasyBI` namespace: replace `using EasyBI.Abstractions;` and `using EasyBI.Core;` with `using EasyBI;` (code in
@@ -88,6 +88,25 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   namespace `EasyBI.Wpf.Renderers`, which replaces `EasyBI.Renderers.LiveCharts2` and `EasyBI.Renderers.OxyPlot`.
   `EasyBIContext.Renderers` and `ActiveRenderer` give the default renderer when none is plugged in, instead of nothing.
   See [Choosing the connector](customization/connectors.md#choosing-the-connector).
+- **No class is called `...ViewModel` any more**; only the names change:
+
+    | Before | Now |
+    |---|---|
+    | `ReportDesigner.ViewModel`, `ViewModelProperty` | `ReportDesigner.Designer`, `DesignerProperty` |
+    | `DesignerViewModel` | `DesignerContext` |
+    | `ShelfViewModel` | `ShelfWell` |
+    | `ShelfItemViewModel` | `ShelfItem` |
+    | `FilterItemViewModel` | `FilterItem` |
+    | `FilterValueViewModel` | `FilterValue` |
+    | `SlicerViewModel` | `Slicer` |
+    | `VisualTypeOptionViewModel` | `VisualTypeOption` |
+    | `VisualTypeGroupViewModel` | `VisualTypeOptionGroup` |
+    | `RendererOptionViewModel` | `RendererOptionEditor` |
+    | `ValueFormatViewModel` | `ValueFormatSettings` |
+    | `FormatRuleViewModel` | `FormatRuleEditor` |
+    | `ColorChoiceViewModel` | `ColorChoice` |
+    | `ValueLabelsViewModel` | `ValueLabelsEditor` |
+    | `ValueLabelViewModel` | `ValueLabelItem` |
 
 ## 0.6.0-beta.1 — 2026-10-28
 

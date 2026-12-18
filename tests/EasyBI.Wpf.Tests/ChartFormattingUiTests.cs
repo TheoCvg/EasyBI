@@ -98,7 +98,7 @@ public class ChartFormattingUiTests
     [Fact]
     public void The_format_editor_only_shows_what_the_visual_type_uses()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new { Region = "Nord", Amount = 1m } }, "sales").Dimension(s => s.Region, "Région").Measure(s => s.Amount, "CA")));
         designer.Load(new VisualDefinition { Model = "sales", Type = VisualType.Bar, Axis = [new("Region")], Values = [new("Amount")] });
         var chip = designer.Values.Single();
@@ -123,14 +123,14 @@ public class ChartFormattingUiTests
     [Fact]
     public void A_rule_shown_on_charts_is_saved_from_the_designer()
     {
-        var format = new ValueFormatViewModel(null, () => { });
+        var format = new ValueFormatSettings(null, () => { });
         format.AddRuleCommand.Execute(null);
 
         format.Rules[0].ShowOnChart = true;
         format.Rules[0].Number = "3";
 
         Assert.True(format.ToFormat()!.Rules[0].ShowOnChart);
-        Assert.True(new ValueFormatViewModel(format.ToFormat(), () => { }).Rules[0].ShowOnChart);
+        Assert.True(new ValueFormatSettings(format.ToFormat(), () => { }).Rules[0].ShowOnChart);
     }
 
     [Fact]

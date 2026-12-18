@@ -164,9 +164,9 @@ public class ChartTooltipTests
 
     // --- Designer ---
 
-    private static DesignerViewModel Designer()
+    private static DesignerContext Designer()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Web", 1m, 1) }, "sales")
                 .Dimension(s => s.Region, "Region")
                 .Dimension(s => s.Channel, "Channel")
@@ -176,7 +176,7 @@ public class ChartTooltipTests
         return designer;
     }
 
-    private static FieldDescriptor Field(DesignerViewModel designer, string name) =>
+    private static FieldDescriptor Field(DesignerContext designer, string name) =>
         designer.Dimensions.Concat(designer.Measures).Single(f => f.Name == name);
 
     [Fact]
