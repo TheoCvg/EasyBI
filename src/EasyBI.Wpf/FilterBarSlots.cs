@@ -13,7 +13,7 @@ public static class FilterBarSlots
     public const string Label = "FilterBar.Label";
 
     /// <summary>
-    /// A global filter, repeated for each one: its data context is the <see cref="Slicer"/>, so the slot
+    /// A global filter, repeated for each one: its data context is the <see cref="EasyBI.Wpf.Slicer"/>, so the slot
     /// takes a <see cref="Slot.ContentTemplate"/>.
     /// </summary>
     public const string Slicer = "FilterBar.Slicer";

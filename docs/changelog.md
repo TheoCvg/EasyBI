@@ -108,6 +108,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
     | `ValueLabelsViewModel` | `ValueLabelsEditor` |
     | `ValueLabelViewModel` | `ValueLabelItem` |
 
+  The compiler does not report the bindings of your XAML (`{Binding ViewModel.UndoCommand, ElementName=...}`, your own
+  template of `ReportDesigner`): search them for `ViewModel`.
+
 ## 0.6.0-beta.1 — 2026-10-28
 
 ### Added

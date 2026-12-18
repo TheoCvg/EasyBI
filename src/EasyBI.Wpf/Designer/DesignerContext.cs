@@ -1035,7 +1035,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     /// <summary>
     /// Shows the options of the visual's type (saved under its id), then those of the renderer resolved for it (saved
-    /// under its name). The option view-models are kept while the same options apply, so that editing one (typing a
+    /// under its name). The option editors are kept while the same options apply, so that editing one (typing a
     /// number) is not interrupted by the visual it updates.
     /// </summary>
     private void RefreshRendererOptions()
