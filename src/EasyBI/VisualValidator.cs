@@ -7,7 +7,7 @@ public static class VisualValidator
 {
     /// <summary>
     /// Checks a visual against the definition of its type in <paramref name="types"/> (EasyBI's types when null): its
-    /// rule, then the number of fields of each well.
+    /// rules, then the number of fields of each well.
     /// </summary>
     /// <returns>A message for the end user, or null when the visual can be displayed.</returns>
     public static string? Validate(VisualDefinition visual, VisualTypeCatalog? types = null)
@@ -16,7 +16,8 @@ public static class VisualValidator
             return Strings.ValidationSeriesMark;
         var definition = (types ?? VisualTypeCatalog.Default).Get(visual.Type);
         if (definition.Values.MinFields > 0 && visual.Values.Count == 0) return Strings.ValidationNoMeasure;
-        return definition.Validate?.Invoke(visual)
+        return definition.Rules.FirstOrDefault(r => !r.Requires.Matches(visual))?.Message.ToString()
+            ?? definition.Validate?.Invoke(visual)
             ?? Check(definition.Axis, visual.Axis.Count, Strings.WellAxis)
             ?? Check(definition.Legend, visual.Legend is null ? 0 : 1, Strings.WellLegend)
             ?? Check(definition.Values, visual.Values.Count, Strings.WellValues);
@@ -24,7 +25,7 @@ public static class VisualValidator
 
     private static string? Check(VisualWell well, int count, string name)
     {
-        var caption = well.Caption?.Invoke() ?? name;
+        var caption = well.Caption?.ToString() ?? name;
         if (!well.IsUsed) return count > 0 ? Strings.Format(Strings.ValidationWellUnused, caption) : null;
         if (count < well.MinFields)
             return well.MinFields == 1 ? Strings.Format(Strings.ValidationWellMissing, caption) : Strings.Format(Strings.ValidationWellMinimum, caption, well.MinFields);

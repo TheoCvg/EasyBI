@@ -1,7 +1,7 @@
 # Data format
 
-When a model is reached remotely, four things travel between the application and the server: a model's metadata, the
-request of a visual, its data, and the distinct values of a dimension. `DataSerializer` (EasyBI) writes and reads
+When a model is reached remotely, these travel between the application and the server: a model's metadata, the request
+of a visual, its data, the distinct values of a dimension, and the visual types. `DataSerializer` (EasyBI) writes and reads
 them as plain JSON, so that the server can be written in .NET or in any other language. The transport is yours (see
 [Your own data source](../guide/semantic-model.md#your-own-data-source)).
 
@@ -12,6 +12,7 @@ them as plain JSON, so that the server can be written in .NET or in any other la
 | Data of a visual | `Serialize(VisualData)` | `DeserializeData(json)` |
 | Distinct values asked by a filter | `Serialize(DistinctValuesRequest)` | `DeserializeValuesRequest(json)` |
 | Distinct values | `Serialize(DistinctValues)` | `DeserializeValues(json, dataType)` |
+| Visual types | `Serialize(context.VisualTypes.Definitions)` | `DeserializeVisualTypes(json)` |
 
 `DataSerializer.Options` reads and writes the same JSON with `JsonSerializer` directly: on a stream, with ASP.NET Core's
 `Results.Json`, `HttpClient`'s `ReadFromJsonAsync`...
@@ -124,3 +125,29 @@ tells whether there were more than the limit:
 
 Like the report format, this format only grows with optional properties: a reader ignores properties it does not know
 and uses defaults for the missing ones, so that an application and its server can be updated one after the other.
+
+## Visual types
+
+A client offers and checks the [visual types](../customization/visual-types.md) from their definitions:
+
+```json
+[
+  {
+    "type": "barista.treemap",
+    "caption": { "default": "Treemap", "fr": "Carte proportionnelle" },
+    "group": "Composition",
+    "axis": { "isUsed": true, "minFields": 1, "maxFields": 2, "caption": "Groups" },
+    "legend": { "isUsed": false, "minFields": 0 },
+    "values": { "isUsed": true, "minFields": 1, "maxFields": 1, "caption": "Size" },
+    "hasTooltips": true,
+    "format": "Chart",
+    "options": [ { "key": "labels", "kind": "Toggle", "label": "Show labels", "default": true, "choices": [] } ],
+    "rules": [ { "requires": { "maxTop": 50 }, "message": "A treemap shows at most 50 rectangles." } ]
+  }
+]
+```
+
+A text is a string, or an object with its `default` and its translations. A condition (`requires` of a rule, `appliesTo`
+of an option) can hold `types`, `axis`, `legend`, `values` and `fields` (each `{"min":1,"max":3}`, without `max` for no
+limit), `maxTop` and `content` (`Text`, `Image`, `Variable`); a visual matches when it meets all of them. A rule written
+in C# (`Validate`) does not travel.

@@ -13,14 +13,14 @@ public class CustomVisualTypeTests
 
     private static readonly VisualType TreemapType = new("test.treemap");
 
-    private static VisualTypeDefinition Treemap() => new(TreemapType, () => "Treemap")
+    private static VisualTypeDefinition Treemap() => new(TreemapType, "Treemap")
     {
         Group = VisualTypeGroup.Composition,
-        Axis = new() { MinFields = 1, MaxFields = 2, Caption = () => "Groups" },
+        Axis = new() { MinFields = 1, MaxFields = 2, Caption = "Groups" },
         Legend = VisualWell.Unused,
-        Values = new() { MinFields = 1, MaxFields = 1, Caption = () => "Size" },
+        Values = new() { MinFields = 1, MaxFields = 1, Caption = "Size" },
         HasTooltips = true,
-        Options = [RendererOption.Toggle("labels", () => "Labels", @default: true)],
+        Options = [RendererOption.Toggle("labels", "Labels", @default: true)],
     };
 
     private sealed class TreemapRenderer(params VisualTypeDefinition[] brings) : IVisualRenderer
@@ -66,7 +66,7 @@ public class CustomVisualTypeTests
     {
         var context = Context().UseRenderer(new TreemapRenderer(Treemap()));
 
-        Assert.Equal("Treemap", context.VisualTypes.Get(TreemapType).Caption());
+        Assert.Equal("Treemap", context.VisualTypes.Get(TreemapType).Caption.ToString());
         Assert.Same(context.Renderers[0], context.ResolveRenderer(TreemapType));
 
         // Plugged in again (another engine around it): declared once

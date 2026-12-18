@@ -38,9 +38,9 @@ public sealed class ShelfWell : ObservableObject
     /// <summary>The name of the well for the visual type.</summary>
     public string Label => Kind switch
     {
-        Shelf.Axis => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.Invoke() ?? Strings.Axis,
-        Shelf.Legend => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.Invoke() ?? Strings.Legend,
-        Shelf.Values => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.Invoke() ?? Strings.Values,
+        Shelf.Axis => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.ToString() ?? Strings.Axis,
+        Shelf.Legend => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.ToString() ?? Strings.Legend,
+        Shelf.Values => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.ToString() ?? Strings.Values,
         Shelf.Tooltip => Strings.WellTooltip,
         _ => Strings.Filters,
     };

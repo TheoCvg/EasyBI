@@ -32,8 +32,8 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     {
         Options =
         [
-            RendererOption.Toggle(ScrollableOption, () => Strings.Scrollable, appliesTo: v => v.Type.IsCartesian())
-                with { Description = () => Strings.ScrollableHint },
+            RendererOption.Toggle(ScrollableOption, Strings.Localized(nameof(Strings.Scrollable)), appliesTo: VisualCondition.Cartesian)
+                with { Description = Strings.Localized(nameof(Strings.ScrollableHint)) },
         ],
     };
 

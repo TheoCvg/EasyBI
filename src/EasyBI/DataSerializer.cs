@@ -7,8 +7,8 @@ namespace EasyBI;
 
 /// <summary>
 /// Transport-neutral JSON of what travels between an application and a data source it reaches remotely: the
-/// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/> and
-/// the distinct values of a dimension. How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
+/// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/>, the
+/// distinct values of a dimension and the visual types (<see cref="VisualTypeDefinition"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
 /// Values keep their type through the trip: dates, date periods, numbers, texts and booleans.
 /// </summary>
 public static class DataSerializer
@@ -49,6 +49,15 @@ public static class DataSerializer
 
     public static ModelMetadata DeserializeMetadata(string json) =>
         JsonSerializer.Deserialize<ModelMetadata>(json, Options) ?? throw new JsonException("Empty metadata.");
+
+    /// <summary>
+    /// The visual types of an application (<see cref="VisualTypeCatalog.Definitions"/>), for a client that offers and
+    /// checks them: what describes them travels, in every language, their <see cref="VisualTypeDefinition.Validate"/> does not.
+    /// </summary>
+    public static string Serialize(IReadOnlyList<VisualTypeDefinition> types) => JsonSerializer.Serialize(types, Options);
+
+    public static IReadOnlyList<VisualTypeDefinition> DeserializeVisualTypes(string json) =>
+        JsonSerializer.Deserialize<IReadOnlyList<VisualTypeDefinition>>(json, Options) ?? throw new JsonException("Empty visual types.");
 
     /// <summary>What a filter asks of a dimension (<see cref="ISemanticModel.GetDistinctValuesAsync"/>).</summary>
     public static string Serialize(DistinctValuesRequest request) => JsonSerializer.Serialize(request, Options);

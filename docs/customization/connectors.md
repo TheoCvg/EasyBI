@@ -106,10 +106,10 @@ public RendererCapabilities Capabilities { get; } = new(marks)
 {
     Options =
     [
-        RendererOption.Toggle("scrollable", () => Strings.Scrollable, appliesTo: v => v.Type.IsCartesian()),
-        RendererOption.Choice("curve", () => Strings.Curve, [new("straight", () => Strings.Straight), new("smooth", () => Strings.Smooth)]),
-        RendererOption.Number("barWidth", () => Strings.BarWidth, 48, minimum: 4, maximum: 120),
-        RendererOption.Text("watermark", () => Strings.Watermark),
+        RendererOption.Toggle("scrollable", new("Scroll bar", ("fr", "Barre de défilement")), appliesTo: VisualCondition.Cartesian),
+        RendererOption.Choice("curve", "Curve", [new("straight", "Straight"), new("smooth", "Smooth")]),
+        RendererOption.Number("barWidth", "Bar width", 48, minimum: 4, maximum: 120),
+        RendererOption.Text("watermark", "Watermark"),
     ],
 };
 
@@ -120,7 +120,10 @@ public FrameworkElement Render(RenderRequest request)
 }
 ```
 
-- Labels are functions, read when shown, so that they follow the EasyBI language (`EasyBILocalization.UICulture`).
+- Labels are `LocalizedText`s: a string, or a text and its translations, which follow the EasyBI language (see
+  [Localization](localization.md#texts-described-as-data)).
+- `appliesTo` is a `VisualCondition`: `VisualCondition.Cartesian`, `VisualCondition.OfType(VisualType.Pie)`, or a number
+  of fields (`new() { Legend = FieldCount.AtLeast(1) }`).
 - Values are stored in `VisualDefinition.Extensions`, one JSON object per renderer under its name
   (`"LiveCharts2": "{\"scrollable\":true}"`); a value equal to the option's default is not stored. The settings of a
   renderer are kept while another one draws the visual. `WithRendererOption` sets one in code.

@@ -15,16 +15,16 @@ public static class BusinessTypes
 {
     public static readonly VisualType Treemap = new("barista.treemap");
 
-    public static VisualTypeDefinition TreemapDefinition { get; } = new(Treemap, () => Texts.Treemap)
+    public static VisualTypeDefinition TreemapDefinition { get; } = new(Treemap, new("Treemap", ("fr", "Carte proportionnelle")))
     {
         Group = VisualTypeGroup.Composition,                          // section of the gallery; null: not offered
-        Axis = new() { MinFields = 1, MaxFields = 2, Caption = () => Texts.Groups },
+        Axis = new() { MinFields = 1, MaxFields = 2, Caption = "Groups" },
         Legend = VisualWell.Unused,
-        Values = new() { MinFields = 1, MaxFields = 1, Caption = () => Texts.Size },
+        Values = new() { MinFields = 1, MaxFields = 1, Caption = "Size" },
         HasTooltips = true,                                           // the tooltip well, and its measures queried
         Format = FormatTarget.Chart,                                  // the format settings of its values
-        Options = [RendererOption.Toggle("labels", () => Texts.ShowLabels, @default: true)],
-        Validate = v => v.Top is > 50 ? Texts.TooManyRectangles : null,
+        Options = [RendererOption.Toggle("labels", "Show labels", @default: true)],
+        Rules = [new(new() { MaxTop = 50 }, "A treemap shows at most 50 rectangles.")],
     };
 }
 
@@ -40,13 +40,18 @@ var context = EasyBIContext.Create()
 - **The id has a prefix** (`barista.treemap`), so that it never takes the name of a type EasyBI adds later:
   `AddVisualType` refuses an id without one. The id is what the report saves (`"type": "barista.treemap"`): keep it
   stable.
-- **Captions** are functions, read each time, so that they follow the language of EasyBI (see
-  [Localization](localization.md)).
+- **Captions** are `LocalizedText`s: a string, or a default text and its translations, which follow the language of
+  EasyBI. `LocalizedText.FromResources` reads them from a .resx (see [Localization](localization.md#texts-described-as-data)).
 - **Wells**: `IsUsed` (a well the type does not use refuses fields), `MinFields`, `MaxFields` (null: no limit) and the
   name the designer gives the well (null: Axis, Legend or Values). The designer refuses a field beyond `MaxFields`, and
   the visual tells what is missing or too much. By default a type takes up to three axis fields, one legend and at least
   one measure.
-- **`Validate`** is a rule of the type, checked before the wells, so that its message, more precise, comes first.
+- **`Rules`** say what a visual of the type must be (`VisualCondition`: the number of fields of each well or of all of
+  them, the largest Top N, the types, a content) and the message shown otherwise. They are checked before the wells, so
+  that their messages, more precise, come first. For a rule they cannot describe, `Validate` takes code:
+  `Validate = v => v.Title is null ? "Name the treemap" : null`.
+- **A definition is data**: `DataSerializer.Serialize(context.VisualTypes.Definitions)` sends the types to a remote
+  client, in every language. Only `Validate` stays in the application that declares the type.
 - **`Options`** are settings of the type, shown in the *Options* section of the properties panel whatever the renderer
   drawing it, and saved in the visual's `Extensions` under the type's id. The renderer reads them with
   `visual.GetTypeOption<bool>("labels", true)`.
@@ -100,7 +105,7 @@ The catalog of the context changes EasyBI's types too, before the designer shows
 ```csharp
 var types = context.VisualTypes;
 types.Hide(VisualType.Waterfall);                                     // out of the gallery; its visuals still show
-types.Replace(types.Get(VisualType.Bar) with { Caption = () => Texts.Columns });
+types.Replace(types.Get(VisualType.Bar) with { Caption = "Columns" });
 ```
 
 ??? example "Keep only a few types"

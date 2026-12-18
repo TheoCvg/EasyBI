@@ -23,8 +23,8 @@ public class LiveCharts2OptionsTests
         var option = new LiveCharts2Renderer().Capabilities.Options.Single(o => o.Key == LiveCharts2Renderer.ScrollableOption);
 
         Assert.Equal(RendererOptionKind.Toggle, option.Kind);
-        Assert.True(option.AppliesTo!(Bars));
-        Assert.False(option.AppliesTo!(new VisualDefinition { Type = VisualType.Pie }));
+        Assert.True(option.AppliesTo!.Matches(Bars));
+        Assert.False(option.AppliesTo!.Matches(new VisualDefinition { Type = VisualType.Pie }));
     }
 
     [Fact]

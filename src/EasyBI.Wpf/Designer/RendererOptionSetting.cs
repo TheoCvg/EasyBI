@@ -18,7 +18,7 @@ public sealed class RendererOptionSetting : ObservableObject
         Option = option;
         _value = value;
         _changed = changed;
-        Choices = option.Choices.Select(c => new Option<string>(c.Value, c.Label)).ToArray();
+        Choices = option.Choices.Select(c => new Option<string>(c.Value, c.Label.ToString)).ToArray();
         // Weak subscription: options are rebuilt with the visual, the shared string source lives on
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
     }
@@ -28,9 +28,9 @@ public sealed class RendererOptionSetting : ObservableObject
 
     public RendererOption Option { get; }
 
-    public string Label => Option.Label();
+    public string Label => Option.Label.ToString();
 
-    public string? Description => Option.Description?.Invoke();
+    public string? Description => Option.Description?.ToString();
 
     public bool IsToggle => Option.Kind == RendererOptionKind.Toggle;
 

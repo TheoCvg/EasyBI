@@ -57,7 +57,7 @@ public class VisualTypeTests
     {
         var definition = VisualTypeCatalog.Default.Get(new("other.app"));
 
-        Assert.Equal("other.app", definition.Caption());
+        Assert.Equal("other.app", definition.Caption.ToString());
         Assert.Null(definition.Group);
         Assert.Equal((true, 3), (definition.Axis.IsUsed, definition.Axis.MaxFields));
         Assert.Equal(1, definition.Values.MinFields);
@@ -86,11 +86,11 @@ public class VisualTypeTests
 
     // --- Types declared by an application ---
 
-    private static VisualTypeDefinition Treemap() => new(new VisualType("test.treemap"), () => "Treemap")
+    private static VisualTypeDefinition Treemap() => new(new VisualType("test.treemap"), "Treemap")
     {
-        Axis = new() { MinFields = 1, MaxFields = 2, Caption = () => "Groups" },
+        Axis = new() { MinFields = 1, MaxFields = 2, Caption = "Groups" },
         Legend = VisualWell.Unused,
-        Values = new() { MinFields = 1, MaxFields = 1, Caption = () => "Size" },
+        Values = new() { MinFields = 1, MaxFields = 1, Caption = "Size" },
         HasTooltips = true,
     };
 
@@ -100,7 +100,7 @@ public class VisualTypeTests
     [InlineData(".treemap")]
     [InlineData("test.")]
     public void A_declared_type_has_an_id_with_a_prefix(string id) =>
-        Assert.Throws<ArgumentException>(() => new VisualTypeCatalog().Add(new(new VisualType(id), () => id)));
+        Assert.Throws<ArgumentException>(() => new VisualTypeCatalog().Add(new(new VisualType(id), id)));
 
     [Fact]
     public void A_type_is_declared_once_and_the_default_catalog_does_not_change()
@@ -119,12 +119,12 @@ public class VisualTypeTests
     {
         var catalog = new VisualTypeCatalog();
 
-        catalog.Replace(catalog.Get(VisualType.Bar) with { Caption = () => "Columns" });
+        catalog.Replace(catalog.Get(VisualType.Bar) with { Caption = "Columns" });
         catalog.Hide(VisualType.Waterfall);
 
-        Assert.Equal("Columns", catalog.Get(VisualType.Bar).Caption());
+        Assert.Equal("Columns", catalog.Get(VisualType.Bar).Caption.ToString());
         Assert.Null(catalog.Get(VisualType.Waterfall).Group);
-        Assert.NotNull(catalog.Get(VisualType.Waterfall).Validate); // its rules stay
+        Assert.NotEmpty(catalog.Get(VisualType.Waterfall).Rules); // its rules stay
         Assert.Throws<InvalidOperationException>(() => catalog.Replace(Treemap()));
     }
 

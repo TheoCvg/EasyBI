@@ -19,14 +19,14 @@ public sealed class RankingRenderer : IVisualRenderer
     /// <summary>A setting of the type: saved with the visual under the type's id, whatever renderer draws it.</summary>
     public const string ShareOption = "share";
 
-    public static VisualTypeDefinition Definition { get; } = new(Ranking, () => App.Texts["Ranking"])
+    public static VisualTypeDefinition Definition { get; } = new(Ranking, App.Localized("Ranking"))
     {
         Group = VisualTypeGroup.Comparison,
-        Axis = new() { MinFields = 1, MaxFields = 1, Caption = () => App.Texts["RankingItems"] },
+        Axis = new() { MinFields = 1, MaxFields = 1, Caption = App.Localized("RankingItems") },
         Legend = VisualWell.Unused,
-        Values = new() { MinFields = 1, MaxFields = 1, Caption = () => App.Texts["RankingBy"] },
+        Values = new() { MinFields = 1, MaxFields = 1, Caption = App.Localized("RankingBy") },
         HasTooltips = true,
-        Options = [RendererOption.Toggle(ShareOption, () => App.Texts["RankingShare"])],
+        Options = [RendererOption.Toggle(ShareOption, App.Localized("RankingShare"))],
     };
 
     public string Name => "Ranking";

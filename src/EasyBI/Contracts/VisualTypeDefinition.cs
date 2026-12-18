@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace EasyBI;
 
 /// <summary>The sections of the designer's gallery of visual types, by what a visual shows.</summary>
@@ -27,15 +29,16 @@ public sealed record VisualWell
     public int? MaxFields { get; init; }
 
     /// <summary>The name of the well for the type; null for its usual name (Axis, Legend, Values).</summary>
-    public Func<string>? Caption { get; init; }
+    public LocalizedText? Caption { get; init; }
 }
 
 /// <summary>
 /// Everything EasyBI needs to know about a <see cref="VisualType"/> besides drawing it (a renderer's job): its name, the
 /// fields it takes, its settings and its rules. The icon the designer shows for it is a WPF resource (EasyBI.Wpf's
-/// <c>VisualTypeIcons</c>).
+/// <c>VisualTypeIcons</c>). It is plain data, which travels as JSON (<see cref="DataSerializer"/>), except
+/// <see cref="Validate"/>.
 /// </summary>
-public sealed record VisualTypeDefinition(VisualType Type, Func<string> Caption)
+public sealed record VisualTypeDefinition(VisualType Type, LocalizedText Caption)
 {
     /// <summary>The section of the designer's gallery offering the type; null when the gallery does not offer it.</summary>
     public VisualTypeGroup? Group { get; init; }
@@ -62,8 +65,16 @@ public sealed record VisualTypeDefinition(VisualType Type, Func<string> Caption)
     public IReadOnlyList<RendererOption> Options { get; init; } = [];
 
     /// <summary>
-    /// A rule of the type: a message for the end user, or null when the visual can be drawn. It is checked before the
-    /// number of fields of each well, so that its message, more precise, comes first.
+    /// The rules of the type. The first one the visual breaks gives the message for the end user. They are checked before
+    /// the number of fields of each well, so that their messages, more precise, come first.
     /// </summary>
+    public IReadOnlyList<VisualRule> Rules { get; init; } = [];
+
+    /// <summary>
+    /// A rule the <see cref="Rules"/> cannot describe, in code: a message for the end user, or null when the visual can be
+    /// drawn. It is checked after them, only in the application that declares the type: it does not travel with the
+    /// definition.
+    /// </summary>
+    [JsonIgnore]
     public Func<VisualDefinition, string?>? Validate { get; init; }
 }

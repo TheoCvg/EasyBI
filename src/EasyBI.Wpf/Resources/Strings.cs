@@ -318,6 +318,9 @@ internal static class Strings
     /// <summary>A text whose key is built (OperatorAdd, FormulaKeywordAND...).</summary>
     public static string Named(string key) => Get(key);
 
+    /// <summary>A text in every language EasyBI ships, for what is described as data.</summary>
+    public static LocalizedText Localized(string key) => LocalizedText.FromResources(ResourceManager, key, "fr");
+
     public static string Format(string format, params object?[] args) =>
         string.Format(EasyBILocalization.FormatCulture, format, args);
 
