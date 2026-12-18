@@ -31,5 +31,5 @@ measure, or from the latest date). Whatever the setting, an axis keeps its categ
 
 ??? info "For connector authors"
     `X.Kind` of the description is `Date` or `Number`, and each point tells where it stands (`PointDescription.X`): for a
-    date, milliseconds since 1970 (`DatePosition`). `ChartFitting.DateTicks` gives the labels of the dates for the part of
-    the axis that shows, `ChartFitting.CategoryWidth` the room of the bars.
+    date, milliseconds since 1970 (`DatePosition`). `ChartFitting.ScaleTicks` gives the labels for the part of the axis
+    that shows, `ChartFitting.CategoryWidth` the room of the bars.

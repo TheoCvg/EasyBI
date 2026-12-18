@@ -40,6 +40,10 @@ internal sealed record ContinuousAxis(AxisKind Kind, DateGrain? Grain, int[] Ord
         && (visual.Sort is null || visual.Sort.Key == visual.Axis[0].Key && !visual.Sort.Descending);
 
     private static bool IsNumber(object? value) => value is byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal;
+
+    /// <summary>True for a number without decimals, whatever its type.</summary>
+    internal static bool IsWhole(object? value) =>
+        IsNumber(value) && Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture) is var number && Math.Floor(number) == number;
 }
 
 /// <summary>Where a date stands on an axis (<see cref="PointDescription.X"/>): milliseconds since 1970-01-01, without time zone.</summary>

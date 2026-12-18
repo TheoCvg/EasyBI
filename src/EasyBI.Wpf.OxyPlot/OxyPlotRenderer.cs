@@ -196,6 +196,14 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         (DataSelection Point, double Distance)? closest = null;
         for (var s = 0; s < model.Series.Count; s++)
         {
+            if (model.Series[s] is ScatterSeries { XAxis: not null, YAxis: not null } scatter)
+            {
+                // Each point with its own size: a large one is still under the pointer when the center of a small one is closer
+                foreach (var point in scatter.Points)
+                    if (point.Tag is int category)
+                        Closer(category, Math.Max(tolerance, double.IsNaN(point.Size) ? 0 : point.Size), scatter.Transform(point.X, point.Y));
+                continue;
+            }
             var hit = model.Series[s].GetNearestPoint(position, false);
             if (hit is null) continue;
             switch (model.Series[s])
@@ -207,17 +215,14 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                 // A step of a waterfall; its total (the last item) is no category
                 case IntervalBarSeries steps when withTotal || (int)hit.Index < steps.Items.Count - 1:
                     return new CategorySelection((int)hit.Index);
-                case ScatterSeries when hit.Item is ScatterPoint { Tag: int category } point:
-                    Closer(category, Math.Max(tolerance, double.IsNaN(point.Size) ? 0 : point.Size));
-                    break;
                 case LineSeries:
-                    Closer(CategoryAt(visual.Series[s], hit.DataPoint.X), tolerance);
+                    Closer(CategoryAt(visual.Series[s], hit.DataPoint.X), tolerance, hit.Position);
                     break;
             }
 
-            void Closer(int category, double reach)
+            void Closer(int category, double reach, ScreenPoint center)
             {
-                var distance = hit.Position.DistanceTo(position);
+                var distance = center.DistanceTo(position);
                 if (distance <= reach && !(distance >= closest?.Distance)) closest = (new CategorySelection(category, s), distance);
             }
         }
@@ -354,8 +359,9 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             // The bars at both ends show whole
             if (hasBars && positions.Count > 0) (Minimum, Maximum) = (positions.Min() - categoryWidth / 2, positions.Max() + categoryWidth / 2);
             else MinimumPadding = MaximumPadding = visual.Size is null ? 0.03 : PointPadding;
-            LabelFormatter = value => _axis.Kind == AxisKind.Date
-                ? _ticks.FirstOrDefault(t => Math.Abs(t.Position - value) < 1)?.Label ?? ""
+            // The numbers of a measure keep OxyPlot's own places
+            LabelFormatter = value => _axis.MeasureKey is null
+                ? _ticks.FirstOrDefault(t => Math.Abs(t.Position - value) <= Math.Abs(value) * 1e-12)?.Label ?? ""
                 : ValueFormatter.Format(value, _axis.Format);
         }
 
@@ -364,8 +370,8 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         public override void GetTickValues(out IList<double> majorLabelValues, out IList<double> majorTickValues, out IList<double> minorTickValues)
         {
             base.GetTickValues(out majorLabelValues, out majorTickValues, out minorTickValues);
-            if (_axis.Kind != AxisKind.Date) return;
-            _ticks = ChartFitting.DateTicks(_axis, ActualMinimum, ActualMaximum, PlotWidth);
+            if (_axis.MeasureKey is not null) return;
+            _ticks = ChartFitting.ScaleTicks(_axis, ActualMinimum, ActualMaximum, PlotWidth);
             majorLabelValues = [.. _ticks.Select(t => t.Position)];
             majorTickValues = [.. majorLabelValues];
             minorTickValues = [];

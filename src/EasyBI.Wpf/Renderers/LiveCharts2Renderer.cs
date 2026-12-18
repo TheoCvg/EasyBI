@@ -196,10 +196,12 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             ? FindingStrategy.ExactMatch
             : FindingStrategy.CompareOnlyXTakeClosest;
         view.Tooltip = new EasyBITooltip(view, host, points =>
-            // Points placed by a measure: each one is another category
-            IsPlacedByMeasure(visual) && Nearest(points, view.FindingStrategy, System.Windows.Input.Mouse.GetPosition(view)) is { } nearest
-                ? (nearest.Index, [Math.Max(0, Array.IndexOf(series, nearest.Context.Series))])
-            : points.FirstOrDefault() is { } first ? (first.Index, [.. points.Select(p => Array.IndexOf(series, p.Context.Series)).Where(i => i >= 0)]) : null);
+        {
+            if (Nearest(points, view.FindingStrategy, System.Windows.Input.Mouse.GetPosition(view)) is not { } nearest) return null;
+            // Points placed by a measure: each one is another category. Otherwise every series of the category.
+            var shown = IsPlacedByMeasure(visual) ? [nearest] : points.Where(p => p.Index == nearest.Index);
+            return (nearest.Index, [.. shown.Select(p => Array.IndexOf(series, p.Context.Series)).Where(i => i >= 0)]);
+        });
 
         Interact(view, view.FindingStrategy, host, point =>
         {
@@ -211,7 +213,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
 
     // The points of a scatter chart with a measure on X: its categories are only what the points stand for
     private static bool IsPlacedByMeasure(VisualDescription visual) =>
-        visual.X is { Kind: AxisKind.Number } && visual.Series.All(s => s.Type == VisualType.Scatter);
+        visual.X is { Kind: AxisKind.Number, MeasureKey: not null };
 
     /// <summary>The room of a category along the horizontal axis: around it, the pointer finds its points.</summary>
     private static double UnitWidth(VisualDescription visual)
@@ -235,24 +237,24 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         return (positions.Min() - margin, positions.Max() + margin);
     }
 
-    /// <summary>A horizontal axis of numbers or dates. The labels of dates follow the size of the chart (<see cref="FitCartesian"/>).</summary>
+    /// <summary>A horizontal axis of numbers or dates. Its labels follow the size of the chart (<see cref="FitCartesian"/>).</summary>
     private static Axis ScaleAxis(VisualDescription visual, BiTheme theme)
     {
         var x = visual.X!;
         var axis = Themed(new Axis { Name = x.Caption, NameTextSize = 13, TextSize = 12, UnitWidth = UnitWidth(visual) }, theme);
-        if (x.Kind == AxisKind.Number) axis.Labeler = value => ValueFormatter.Format(value, x.Format);
-        else FitDates(axis, visual, 600);
+        if (IsPlacedByMeasure(visual)) axis.Labeler = value => ValueFormatter.Format(value, x.Format);
+        else FitScale(axis, visual, 600);
         return axis;
     }
 
-    // Round dates of the part of the axis that shows, as many as fit
-    private static void FitDates(Axis axis, VisualDescription visual, double width)
+    // Round dates or numbers of the part of the axis that shows, as many as fit
+    private static void FitScale(Axis axis, VisualDescription visual, double width)
     {
         var (first, last) = Range(visual);
-        var ticks = ChartFitting.DateTicks(visual.X!, axis.MinLimit ?? first, axis.MaxLimit ?? last, width);
+        var ticks = ChartFitting.ScaleTicks(visual.X!, axis.MinLimit ?? first, axis.MaxLimit ?? last, width);
         double[] positions = [.. ticks.Select(t => t.Position)];
         if (axis.CustomSeparators is { } current && current.SequenceEqual(positions)) return;
-        axis.Labeler = value => ticks.FirstOrDefault(t => Math.Abs(t.Position - value) < 1)?.Label ?? "";
+        axis.Labeler = value => ticks.FirstOrDefault(t => Math.Abs(t.Position - value) <= Math.Abs(value) * 1e-12)?.Label ?? "";
         axis.CustomSeparators = positions;
     }
 
@@ -409,7 +411,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         ShowLegendPage(view.Series.Take(visual.Series.Count), ChartFitting.LegendEntries(fit, pager));
         if (x.Kind != AxisKind.Category)
         {
-            if (x.Kind == AxisKind.Date) FitDates(categoryAxis, visual, fit.PlotWidth);
+            if (!IsPlacedByMeasure(visual)) FitScale(categoryAxis, visual, fit.PlotWidth);
             var caption = fit.ShowAxisTitles ? x.Caption : null;
             if (categoryAxis.Name != caption) categoryAxis.Name = caption;
             return;
@@ -752,13 +754,20 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     }
 
     /// <summary>
-    /// The point the user means among those found under the pointer. Points free on both axes can cover each other, and
-    /// LiveCharts2 finds one per series: the closest to the pointer. Otherwise the first one, as it gives them.
+    /// The point the user means among those found under the pointer, of which LiveCharts2 gives one per series, in the order
+    /// of the series. Points free on both axes can cover each other: the closest one. Found by their place on the
+    /// horizontal axis, those of different series can be different categories (a series without a value for a date close
+    /// to others): the first one of the closest category. Otherwise the first one.
     /// </summary>
-    internal static ChartPoint? Nearest(IEnumerable<ChartPoint> found, FindingStrategy strategy, Point pointer) =>
-        strategy != FindingStrategy.ExactMatchTakeClosest
-            ? found.FirstOrDefault()
-            : found.OrderBy(p => p.Context.HoverArea?.DistanceTo(new LvcPoint((float)pointer.X, (float)pointer.Y), strategy) ?? double.MaxValue).FirstOrDefault();
+    internal static ChartPoint? Nearest(IEnumerable<ChartPoint> found, FindingStrategy strategy, Point pointer)
+    {
+        ChartPoint[] points = [.. found];
+        if (strategy == FindingStrategy.ExactMatchTakeClosest)
+            return points.OrderBy(p => p.Context.HoverArea?.DistanceTo(new LvcPoint((float)pointer.X, (float)pointer.Y), strategy) ?? double.MaxValue).FirstOrDefault();
+        if (strategy != FindingStrategy.CompareOnlyXTakeClosest) return points.FirstOrDefault();
+        var closest = points.OrderBy(p => p.Context.HoverArea is LiveChartsCore.Kernel.Drawing.RectangleHoverArea area ? Math.Abs(area.X + area.Width / 2 - pointer.X) : double.MaxValue).FirstOrDefault();
+        return points.FirstOrDefault(p => p.Index == closest!.Index);
+    }
 
     private static void OnPointClicked<TView>(TView view, FindingStrategy strategy, Action<ChartPoint> clicked)
         where TView : Control, LiveChartsCore.Kernel.Sketches.IChartView

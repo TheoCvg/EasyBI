@@ -221,6 +221,7 @@ A visual ready to draw, as a [connector](../customization/connectors.md#the-desc
   with them: a .NET client reads a date as its text, which filters the same.
 - On a horizontal axis of `kind` `Number` or `Date`, each point has its place, `x`: a number, or milliseconds since
   1970-01-01 without time zone. An axis of dates has the `grain` its labels name (`Month`...), none for dates with a time.
+  `measureKey` names the measure that places the points of a scatter chart, missing for a dimension.
   In a scatter chart, `size` tells what the `size` of the points stands for, from its `minimum` to its `maximum`.
 - A **color** is the name of a theme color (`accent`, `success`, `warning`, `error`, `muted`) or `"#RRGGBB"`; between two
   others, in a color scale, it is `{ "color": "error", "toward": "success", "ratio": 0.4 }`.

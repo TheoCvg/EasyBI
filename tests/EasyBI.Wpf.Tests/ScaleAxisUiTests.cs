@@ -63,6 +63,103 @@ public class ScaleAxisUiTests
         }
     }
 
+    // LiveCharts2 measures a chart on its own time, once it is shown: until then, its points are nowhere
+    private static void Measured(CartesianChart view, Action check)
+    {
+        var isMeasured = false;
+        view.UpdateFinished += _ => isMeasured = true;
+        Shown(view, () =>
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (!isMeasured && DateTime.UtcNow < deadline)
+            {
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+                Thread.Sleep(5);
+            }
+            Assert.True(isMeasured);
+            check();
+        });
+    }
+
+    [Fact]
+    public void LiveCharts2_finds_the_date_under_the_pointer_when_another_series_has_none() => Sta.Run(() =>
+    {
+        // Close dates then a distant one: around each of them, the pointer finds its neighbours too
+        var chart = Charts.Describe(
+            new VisualDefinition { Type = VisualType.Line, Axis = [new("Date", DateGrain.Month)], Values = [new("Amount"), new("Cost")] },
+            [[Month(1)], [Month(2)], [Month(3)], [Month(12)]], new Charts.Measure([10, null, 30, 40]), new Charts.Measure([null, 20, null, null]));
+        var view = (CartesianChart)new LiveCharts2Renderer().Draw(chart);
+
+        Measured(view, () =>
+        {
+            foreach (var (s, category) in new[] { (1, 1), (0, 0), (0, 2) })
+            {
+                var pixels = view.ScaleDataToPixels(new LvcPointD(chart.Series[s].Points[category].X!.Value, 20));
+                var found = view.GetPointsAt(pixels, view.FindingStrategy).ToArray();
+                var nearest = LiveCharts2Renderer.Nearest(found, view.FindingStrategy, new Point(pixels.X, pixels.Y))!;
+                Assert.Equal((view.Series.ElementAt(s), category), (nearest.Context.Series, nearest.Index));
+            }
+        });
+    });
+
+    [Fact]
+    public void Both_connectors_label_a_dimension_of_numbers_with_round_ones() => Sta.Run(() =>
+    {
+        var chart = Charts.Describe(
+            new VisualDefinition { Type = VisualType.Line, AxisScale = AxisScale.Continuous, Axis = [new("Year")], Values = [new("Amount")] },
+            [[2021], [2022], [2024]], new Charts.Measure([1, 2, 3]));
+        var liveCharts = (CartesianChart)new LiveCharts2Renderer().Draw(chart);
+        var oxyPlot = (PlotView)new OxyPlotRenderer().Draw(chart);
+
+        Shown(liveCharts, () =>
+        {
+            var axis = (LiveChartsCore.SkiaSharpView.Axis)Assert.Single(liveCharts.XAxes);
+            Assert.Equal(["2021", "2022", "2023", "2024"], axis.CustomSeparators!.Select(axis.Labeler));
+        });
+        Shown(oxyPlot, () =>
+        {
+            var axis = oxyPlot.Model.Axes.Single(a => a.Position == AxisPosition.Bottom);
+            axis.GetTickValues(out var labels, out _, out _);
+            Assert.Equal(["2021", "2022", "2023", "2024"], labels.Select(axis.FormatValue));
+        });
+    });
+
+    [Fact]
+    public void Points_over_a_dimension_of_numbers_still_scroll() => Sta.Run(() =>
+    {
+        var renderer = new LiveCharts2Renderer();
+        var visual = new VisualDefinition { Type = VisualType.Scatter, AxisScale = AxisScale.Continuous, Axis = [new("Age")], Values = [new("Amount")] }
+            .WithRendererOption(renderer.Name, LiveCharts2Renderer.ScrollableOption, true);
+
+        Assert.IsType<Grid>(renderer.Draw(Charts.Describe(visual, [[20], [30], [45]], new Charts.Measure([1, 2, 3]))));
+    });
+
+    [Fact]
+    public void OxyPlot_finds_a_large_point_under_the_pointer_when_a_small_one_has_a_closer_center() => Sta.Run(() =>
+    {
+        var visual = new VisualDefinition { Type = VisualType.Scatter, Axis = [new("Client")], X = new("Amount"), Values = [new("Cost")], Size = new("Count") };
+        var chart = VisualPipeline.Describe(visual, new VisualData(new ResultSet(
+            [
+                new("Client", "Client", FieldKind.Dimension, DataType.Text), new("Cost", "Cost", FieldKind.Measure, DataType.Number),
+                new("Amount", "Amount", FieldKind.Measure, DataType.Number), new("Count", "Count", FieldKind.Measure, DataType.Number),
+            ],
+            [["Large", 50d, 500d, 100d], ["Small", 50d, 535d, 1d], ["Far", 90d, 1000d, 1d], ["Origin", 10d, 0d, 1d]])));
+        DataSelection? selected = null;
+        var view = (PlotView)new OxyPlotRenderer().Render(chart, new VisualHost(chart) { Selected = s => selected = s });
+
+        Shown(view, () =>
+        {
+            var (x, y) = (view.Model.Axes.Single(a => a.Position == AxisPosition.Bottom), view.Model.Axes.Single(a => a.Position == AxisPosition.Left));
+            var (large, small) = (x.Transform(500, 50, y), x.Transform(535, 50, y));
+            // Inside the large one (radius 20), above the reach (12) of the small one, whose center is closer
+            var pointer = new ScreenPoint(small.X - 4, small.Y - 13);
+            Assert.True(pointer.DistanceTo(small) is > 12 && pointer.DistanceTo(small) < pointer.DistanceTo(large) && pointer.DistanceTo(large) < 20,
+                $"{pointer.DistanceTo(small)} {pointer.DistanceTo(large)}");
+            view.ActualController.HandleMouseDown(view, new OxyMouseDownEventArgs { Position = pointer, ChangedButton = OxyMouseButton.Left, ClickCount = 1 });
+            Assert.Equal(new CategorySelection(0, 0), selected);
+        });
+    });
+
     [Fact]
     public void LiveCharts2_places_the_points_of_a_line_along_the_dates_with_round_labels() => Sta.Run(() =>
     {
@@ -123,15 +220,13 @@ public class ScaleAxisUiTests
         var chart = Scatter();
         var view = (CartesianChart)new LiveCharts2Renderer().Draw(chart);
 
-        Shown(view, () =>
+        Measured(view, () =>
         {
             var series = view.Series.Cast<LiveChartsCore.SkiaSharpView.ScatterSeries<WeightedPoint>>().ToArray();
             Assert.Equal(["Web", "Shop"], series.Select(s => s.Name));
             Assert.All(series, s => Assert.Equal((10d, 40d), (s.MinGeometrySize, s.GeometrySize)));
             Assert.Equal([10d, 20d], new[] { series[0].Values!.First().Weight, series[1].Values!.ElementAt(1).Weight });
 
-            // A new frame is only measured once shown
-            view.CoreChart.Update(new LiveChartsCore.Kernel.ChartUpdateParams { IsAutomaticUpdate = false, Throttling = false });
             foreach (var (s, category) in new[] { (0, 0), (1, 1), (0, 2) })
             {
                 var point = chart.Series[s].Points[category];

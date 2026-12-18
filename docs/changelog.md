@@ -70,7 +70,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   empty, with round dates as labels (`VisualDefinition.AxisScale`, **Horizontal axis** in the designer). See
   [Dates and numbers on the axis](visuals/axis-scale.md).
 - For connectors, `AxisDescription.Kind` can be `Date` or `Number` on X, with the place and the size of each point
-  (`PointDescription.X`, `Size`); `ChartFitting.DateTicks`, `PointSize` and `CategoryWidth`, `DatePosition` and
+  (`PointDescription.X`, `Size`); `ChartFitting.ScaleTicks`, `PointSize` and `CategoryWidth`, `DatePosition` and
   `ChartFit.PlotWidth` help drawing them.
 
 ### Fixed

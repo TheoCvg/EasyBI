@@ -29,8 +29,8 @@ public sealed record ChartFit
     public bool ShowAxisTitles { get; init; } = true;
 
     /// <summary>
-    /// The width left for the plot of a cartesian chart, about: what the labels of a scale of dates are chosen for
-    /// (<see cref="ChartFitting.DateTicks"/>).
+    /// The width left for the plot of a cartesian chart, about: what the labels of a scale are chosen for
+    /// (<see cref="ChartFitting.ScaleTicks"/>).
     /// </summary>
     public double PlotWidth { get; init; }
 
@@ -155,8 +155,8 @@ public static partial class ChartFitting
     {
         var preferred = chart.Legend?.Position ?? ChartLegend.Auto;
         // The labels under the axis: those of the innermost field when it has several
-        // A scale of numbers or dates has its own ones, which take a row
-        IReadOnlyList<string> categories = chart.X is { Kind: AxisKind.Category } axis ? axis.Levels?.Labels ?? axis.Categories : [];
+        // (on a scale too, for a connector that draws its categories side by side)
+        var categories = chart.X?.Levels?.Labels ?? chart.X?.Categories ?? [];
         var entries = chart.Series.Select(s => s.Name).ToArray();
         // Without a choice, a single series needs no legend; a legend on a side only when the plot keeps a comfortable
         // width (a chosen side: a smaller one)
@@ -171,6 +171,8 @@ public static partial class ChartFitting
         var plotWidth = Math.Max(40, width - axes * ValueAxisWidth - (side != ChartLegend.Hidden ? legendWidth : 0));
         var perLabel = plotWidth / Math.Max(1, categories.Count);
         var (rotation, step, length, labelsHeight) = Labels(categories, perLabel, height - MinPlotHeight);
+        // The labels of a scale (ScaleTicks) take a row
+        if (chart.X is { Kind: not AxisKind.Category }) labelsHeight = HorizontalLabelsHeight;
 
         // Above or below the plot, the legend (one row, by pages) and the axis title only take height the plot can spare
         var spare = height - labelsHeight - MinPlotHeight;

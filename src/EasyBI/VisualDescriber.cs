@@ -126,6 +126,7 @@ internal static class VisualDescriber
                 Caption = x >= 0 ? result.Columns[x].Caption : axis.Length == 0 ? null : string.Join(" / ", axis.Select(i => result.Columns[i].Caption)),
                 Format = x >= 0 ? result.Columns[x].Format : scale is null ? null : result.Columns[axis[0]].Format,
                 Grain = scale?.Grain,
+                MeasureKey = x >= 0 ? visual.X!.Key : null,
                 Categories = [.. labels.Select(c => c.Count == 0 ? Strings.Total : string.Join(" / ", c))],
                 CategoryValues = categories,
                 Levels = x >= 0 ? null : CategoryLevels.Of(categories, labels),

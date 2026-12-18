@@ -124,13 +124,13 @@ axis.Labels = [.. visual.X!.Categories.Select((c, i) => i % fit.LabelStep == 0 ?
 When `X.Kind` is not `Category`, each point stands at its `X` instead of its index: a number, or for a date a number of
 milliseconds since 1970 (`DatePosition.ToDate`). Indexes still name the elements: `host.Select` and `host.TooltipFor` take
 the place of the point in its series. A connector that ignores `Kind` still draws a readable chart, its categories side by
-side, except for a [scatter chart](../visuals/scatter.md) with a measure on X.
+side, except for a [scatter chart](../visuals/scatter.md) with a measure on X (`X.MeasureKey` names it).
 
 ```csharp
 var place = point.X ?? index;                                          // the same code for categories and scales
 var diameter = ChartFitting.PointSize(visual.Size, point.Size);        // the area follows the value
 var barRoom = ChartFitting.CategoryWidth(visual);                      // 1 on categories
-var labels = ChartFitting.DateTicks(visual.X, from, to, fit.PlotWidth); // round dates, as many as fit
+var labels = ChartFitting.ScaleTicks(visual.X, from, to, fit.PlotWidth); // round dates or numbers, as many as fit
 ```
 
 Ask for the labels again when the chart is resized or zoomed.

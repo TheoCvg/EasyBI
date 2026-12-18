@@ -118,7 +118,7 @@ public class ContinuousAxisTests
     }
 
     private static string[] Labels(DateGrain? grain, DateTime from, DateTime to, double width) =>
-        [.. ChartFitting.DateTicks(new AxisDescription(AxisKind.Date) { Grain = grain }, DatePosition.Of(from), DatePosition.Of(to), width).Select(t => t.Label)];
+        [.. ChartFitting.ScaleTicks(new AxisDescription(AxisKind.Date) { Grain = grain }, DatePosition.Of(from), DatePosition.Of(to), width).Select(t => t.Label)];
 
     [Fact]
     public void The_labels_of_dates_are_round_ones_as_close_as_they_fit()
@@ -137,6 +137,39 @@ public class ContinuousAxisTests
         Assert.Equal(["2022", "2023", "2024"], Labels(DateGrain.Year, new(2022, 1, 1), new(2024, 1, 1), 5000));
         Assert.Equal(["2024-01", "2024-02"], Labels(DateGrain.Month, new(2024, 1, 1), new(2024, 2, 1), 5000));
         Assert.Equal(["01/01/2024", "01/02/2024"], Labels(DateGrain.Day, new(2024, 1, 1), new(2024, 1, 2), 5000));
+    }
+
+    [Fact]
+    public void A_short_range_in_a_narrow_chart_has_labels_even_without_a_round_date()
+    {
+        // From a Monday at noon to the next Sunday at noon: labels of a week would all be out of it
+        var labels = Labels(DateGrain.Day, new(2024, 1, 1, 12, 0, 0), new(2024, 1, 7, 12, 0, 0), 190);
+
+        Assert.Equal(2, labels.Length);
+        for (var width = 40; width < 1200; width += 20)
+            for (var days = 1; days < 120; days += 3)
+            {
+                var (from, to) = (new DateTime(2024, 1, 1, 12, 0, 0), new DateTime(2024, 1, 1, 12, 0, 0).AddDays(days));
+                var ticks = ChartFitting.ScaleTicks(new AxisDescription(AxisKind.Date) { Grain = DateGrain.Day }, DatePosition.Of(from), DatePosition.Of(to), width);
+                Assert.NotEmpty(ticks);
+                // They never overlap
+                var room = ticks.Zip(ticks.Skip(1), (a, b) => (b.Position - a.Position) / (DatePosition.Of(to) - DatePosition.Of(from)) * width);
+                Assert.All(room, r => Assert.True(r >= ticks[0].Label.Length * 5.5, $"{r} px for {ticks[0].Label} ({days} days, {width} px)"));
+            }
+    }
+
+    private static string[] NumberLabels(double from, double to, double width, string? format, params object?[] values) =>
+        [.. ChartFitting.ScaleTicks(new AxisDescription(AxisKind.Number) { Format = format, CategoryValues = [.. values.Select(v => new[] { v })] }, from, to, width).Select(t => t.Label)];
+
+    [Fact]
+    public void The_labels_of_numbers_are_round_ones_written_like_the_categories()
+    {
+        Assert.Equal(["2021", "2022", "2023", "2024"], NumberLabels(2020.5, 2024.5, 2000, null, 2021, 2022, 2023, 2024));
+        Assert.Equal(["0", "5", "10"], NumberLabels(-0.2, 10, 100, null, 1.5, 9));
+        Assert.Equal(["0.1", "0.2", "0.3"], NumberLabels(0.05, 0.35, 150, null, 0.1, 0.3));
+        Assert.Equal(["2,000", "4,000"], NumberLabels(1000, 5000, 150, "N0", 1000, 5000));
+        Assert.NotEmpty(NumberLabels(1.2, 1.9, 40, null, 1.2, 1.9));
+        Assert.Equal(["7"], NumberLabels(7, 7, 300, null, 7));
     }
 
     [Fact]
@@ -160,7 +193,7 @@ public class ContinuousAxisTests
     public void Labels_exist_at_the_ends_of_the_calendar(double width)
     {
         Assert.NotEmpty(Labels(DateGrain.Year, DateTime.MinValue, DateTime.MaxValue, width));
-        Assert.Empty(ChartFitting.DateTicks(new AxisDescription(AxisKind.Date), double.NaN, double.NaN, width));
+        Assert.Empty(ChartFitting.ScaleTicks(new AxisDescription(AxisKind.Date), double.NaN, double.NaN, width));
     }
 
     [Fact]
@@ -173,13 +206,16 @@ public class ContinuousAxisTests
     }
 
     [Fact]
-    public void Labels_of_a_scale_take_a_row_whatever_the_number_of_dates()
+    public void The_fit_of_a_scale_also_suits_connectors_drawing_its_categories_side_by_side()
     {
         object[] days = [.. Enumerable.Range(0, 400).Select(i => (object)new DateTime(2024, 1, 1).AddDays(i))];
 
         var fit = ChartFitting.Cartesian(Describe(ByMonth(VisualType.Line), days), 500, 300);
 
-        Assert.Equal((0d, 1, 0), (fit.LabelRotation, fit.LabelStep, fit.LabelLength));
+        // Not 400 labels on top of each other, for a connector that does not read the kind of the axis
+        Assert.True(fit.LabelStep > 1);
+        // The labels of the scale take a single row, which leaves the title its room
+        Assert.True(fit.ShowAxisTitles);
         Assert.Equal(430, fit.PlotWidth);
     }
 

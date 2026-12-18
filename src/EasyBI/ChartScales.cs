@@ -51,15 +51,23 @@ public static partial class ChartFitting
     }
 
     /// <summary>
-    /// The labels of an axis of dates showing <paramref name="minimum"/> to <paramref name="maximum"/> over
-    /// <paramref name="width"/> pixels: at round dates (the first of a month, of a quarter, of a year...), as close as they
-    /// fit without overlapping, and never closer than the periods of the axis (<see cref="AxisDescription.Grain"/>). A
+    /// The labels of a horizontal axis of dates or numbers (<see cref="AxisDescription.Kind"/>) showing
+    /// <paramref name="minimum"/> to <paramref name="maximum"/> over <paramref name="width"/> pixels: round dates (the first
+    /// of a month, of a quarter, of a year...) or numbers, as close as they fit without overlapping, and never closer than
+    /// the periods of the axis (<see cref="AxisDescription.Grain"/>) or, when its values are whole numbers, than 1. A
     /// connector asks for them with the actual size of its chart, and again when it is resized or zoomed.
     /// </summary>
-    public static IReadOnlyList<AxisTick> DateTicks(AxisDescription axis, double minimum, double maximum, double width)
+    public static IReadOnlyList<AxisTick> ScaleTicks(AxisDescription axis, double minimum, double maximum, double width) =>
+        !(maximum >= minimum) || !Compat.IsFinite(minimum) || !Compat.IsFinite(maximum) ? []
+        : axis.Kind switch
+        {
+            AxisKind.Date => DateTicks(axis, DatePosition.ToDate(minimum), DatePosition.ToDate(maximum), width),
+            AxisKind.Number => NumberTicks(axis, minimum, maximum, width),
+            _ => [],
+        };
+
+    private static IReadOnlyList<AxisTick> DateTicks(AxisDescription axis, DateTime first, DateTime last, double width)
     {
-        if (!(maximum >= minimum)) return [];
-        var (first, last) = (DatePosition.ToDate(minimum), DatePosition.ToDate(maximum));
         var finest = axis.Grain switch
         {
             DateGrain.Year => TickUnit.Year,
@@ -68,15 +76,77 @@ public static partial class ChartFitting
             DateGrain.Day => TickUnit.Day,
             _ => TickUnit.Minute,
         };
-        var steps = TickSteps.Where(s => s.Unit >= finest && (s.Unit != TickUnit.Quarter || finest == TickUnit.Quarter)).ToList();
-        var step = steps.FindIndex(s => (last - first).Ticks / (double)s.Length.Ticks * LabelWidth(TickLabel(first.Date, s.Unit)) <= width);
-        var (unit, count, _) = steps[step < 0 ? steps.Count - 1 : step];
+        var steps = TickSteps.Where(s => s.Unit >= finest && (s.Unit != TickUnit.Quarter || finest == TickUnit.Quarter))
+            .Select(s => new TickStep(s.Length.Ticks, LabelWidth(TickLabel(first.Date, s.Unit)), () => Dates(s.Unit, s.Count)))
+            .ToList();
+        double span = (last - first).Ticks;
+        var closest = steps.FindIndex(s => s.Every(span, width) == 1);
+        return Ticks(steps.Take(closest < 0 ? steps.Count : closest + 1).Reverse(), span, width);
 
-        var ticks = new List<AxisTick>();
-        for (DateTime? date = TickBefore(first, unit, count); date is { } tick && tick <= last; date = NextTick(tick, unit, count))
-            if (tick >= first) ticks.Add(new(DatePosition.Of(tick), TickLabel(tick, unit)));
-        return ticks;
+        IEnumerable<AxisTick> Dates(TickUnit unit, int count)
+        {
+            for (DateTime? date = TickBefore(first, unit, count); date is { } tick && tick <= last; date = NextTick(tick, unit, count))
+                if (tick >= first) yield return new(DatePosition.Of(tick), TickLabel(tick, unit));
+        }
     }
+
+    private static IReadOnlyList<AxisTick> NumberTicks(AxisDescription axis, double minimum, double maximum, double width)
+    {
+        var span = maximum - minimum;
+        if (span <= 0) return [new(minimum, NumberLabel(axis, minimum))];
+        var isWhole = axis.CategoryValues.Count > 0 && axis.CategoryValues.All(c => c.Count == 1 && ContinuousAxis.IsWhole(c[0]));
+        // 1, 2 or 5 times a power of ten, from the closest labels that fit to finer ones
+        var exponent = (int)Math.Ceiling(Math.Log10(span * LabelWidth(NumberLabel(axis, Math.Round(maximum))) / Math.Max(1, width))) + 1;
+        var lengths = Enumerable.Range(0, 7).SelectMany(i => new[] { 10d, 5d, 2d }.Select(n => n * Math.Pow(10, exponent - 1 - i)))
+            .Where(length => !isWhole || length >= 1)
+            .ToList();
+        if (lengths.Count == 0) lengths.Add(1);
+        var steps = lengths.Select(length => new TickStep(length, Longest(length), () => Numbers(length))).ToList();
+        var closest = steps.FindLastIndex(s => s.Every(span, width) == 1);
+        return Ticks(steps.Skip(Math.Max(0, closest)), span, width);
+
+        // Two labels in a row have the decimals of the step, the last one the most digits
+        double Longest(double length) => new[] { Math.Ceiling(minimum / length), Math.Ceiling(minimum / length) + 1, Math.Floor(maximum / length) }
+            .Max(n => LabelWidth(NumberLabel(axis, n * length)));
+
+        IEnumerable<AxisTick> Numbers(double length)
+        {
+            var (first, count) = (Math.Ceiling(minimum / length), Math.Floor(maximum / length) - Math.Ceiling(minimum / length));
+            for (var i = 0; i <= count; i++)
+            {
+                // No "-0"
+                var value = first + i == 0 ? 0 : (first + i) * length;
+                yield return new(value, NumberLabel(axis, value));
+            }
+        }
+    }
+
+    /// <summary>Labels at a regular distance: how far from each other, about how wide each one is, and those in the range.</summary>
+    private sealed record TickStep(double Length, double LabelWidth, Func<IEnumerable<AxisTick>> Ticks)
+    {
+        /// <summary>One label out of how many has the room to show.</summary>
+        public double Every(double span, double width) => Math.Max(1, Math.Ceiling(span / Length * LabelWidth / Math.Max(1, width) - 1e-9));
+    }
+
+    // The first steps can miss a short range (no Monday in it): the next finer one gives dates less round, one out of a few
+    private static IReadOnlyList<AxisTick> Ticks(IEnumerable<TickStep> coarsestFirst, double span, double width)
+    {
+        IReadOnlyList<AxisTick> best = [];
+        foreach (var step in coarsestFirst)
+        {
+            var every = step.Every(span, width);
+            AxisTick[] ticks = [.. step.Ticks().Where((_, i) => i % every == 0)];
+            if (ticks.Length > best.Count) best = ticks;
+            if (best.Count >= (2 * step.LabelWidth <= width ? 2 : 1)) break;
+        }
+        return best;
+    }
+
+    // A dimension without a format is written as its categories are (a year has no thousands separator)
+    private static string NumberLabel(AxisDescription axis, double value) =>
+        axis.MeasureKey is null && string.IsNullOrEmpty(axis.Format)
+            ? value.ToString("G15", EasyBILocalization.FormatCulture)
+            : ValueFormatter.Format(value, axis.Format);
 
     private static double LabelWidth(string label) => label.Length * CharWidth + 16;
 

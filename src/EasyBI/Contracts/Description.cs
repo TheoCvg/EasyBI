@@ -99,9 +99,15 @@ public sealed record AxisDescription(AxisKind Kind)
 
     /// <summary>
     /// For dates, the period each one stands for (a month: its first day), which the labels of the axis name; null for
-    /// plain dates. <see cref="ChartFitting.DateTicks"/> gives these labels.
+    /// plain dates. <see cref="ChartFitting.ScaleTicks"/> gives these labels.
     /// </summary>
     public DateGrain? Grain { get; init; }
+
+    /// <summary>
+    /// The <see cref="MeasureRef.Key"/> of the measure placing the points of a scatter chart along a horizontal axis
+    /// (<see cref="VisualDefinition.X"/>); null when the axis shows the visual's dimensions.
+    /// </summary>
+    public string? MeasureKey { get; init; }
 
     /// <summary>
     /// The text of each category: the n-th point of a series is the one of the n-th category, whatever the kind of the

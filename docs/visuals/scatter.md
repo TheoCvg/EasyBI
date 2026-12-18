@@ -43,6 +43,6 @@ This is also how a measure is drawn as points in a [combined chart](combined-cha
 are all points: their categories have no order to draw a line along.
 
 ??? info "For connector authors"
-    `X.Kind` of the description is `Number`, and each point has its place (`PointDescription.X`) and its `Size`.
+    `X.Kind` of the description is `Number`, `X.MeasureKey` names the measure, and each point has its place (`PointDescription.X`) and its `Size`.
     `ChartFitting.PointSize(visual.Size, point.Size)` gives its diameter. The n-th point of a series is still the one
     of the n-th category, which names it: `host.Select` and `host.TooltipFor` take its index.
