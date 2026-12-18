@@ -35,6 +35,21 @@ public class DefaultRendererTests
     }
 
     [Fact]
+    public void Assigning_the_default_renderer_back_changes_nothing_and_a_renderer_plugged_in_later_replaces_it()
+    {
+        var context = EasyBIContext.Create();
+        var changes = 0;
+        context.Changed += (_, _) => changes++;
+
+        context.ActiveRenderer = context.ActiveRenderer; // what a picker bound to it does
+        Assert.Equal(0, changes);
+
+        var bars = new FakeRenderer("bars", VisualType.Bar);
+        context.UseRenderer(bars);
+        Assert.Same(bars, context.ActiveRenderer);
+    }
+
+    [Fact]
     public void LiveCharts2_plugged_in_with_another_renderer_draws_what_the_other_cannot()
     {
         var bars = new FakeRenderer("bars", VisualType.Bar);

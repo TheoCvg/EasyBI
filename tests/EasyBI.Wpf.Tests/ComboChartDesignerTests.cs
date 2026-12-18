@@ -1,4 +1,3 @@
-using System.Windows;
 using EasyBI.Wpf.Designer;
 
 namespace EasyBI.Wpf.Tests;

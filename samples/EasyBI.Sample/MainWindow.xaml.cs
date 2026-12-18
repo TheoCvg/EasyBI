@@ -31,7 +31,7 @@ public partial class MainWindow : Window
             QueryStatus.Text = string.Format(EasyBILocalization.FormatCulture, Text("LastRefresh"),
                 batch.Queries, batch.Duration.TotalMilliseconds, batch.Slowest.TotalMilliseconds));
 
-        // --- All the WPF developer has to write: a model + renderers ---
+        // --- A model is all the WPF developer has to write; the renderers are here to switch libraries and draw the ranking ---
         Context = EasyBIContext.Create()
             .AddModel(_sales)
             .UseRenderer(new LiveCharts2Renderer())

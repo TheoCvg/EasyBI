@@ -125,8 +125,10 @@ public sealed class EasyBIContext
         get => _activeRenderer ?? Renderers[0];
         set
         {
-            if (_activeRenderer == value) return;
-            _activeRenderer = value;
+            var previous = ActiveRenderer;
+            // The default is never chosen explicitly, so that a renderer plugged in later still replaces it
+            _activeRenderer = value == _defaultRenderer ? null : value;
+            if (ActiveRenderer == previous) return;
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -166,7 +168,6 @@ public sealed class EasyBIContext
         foreach (var definition in renderer.Capabilities.VisualTypes.Where(d => !VisualTypes.Contains(d.Type)))
             VisualTypes.Add(definition);
         _renderers.Add(renderer);
-        _activeRenderer ??= renderer;
         return this;
     }
 
