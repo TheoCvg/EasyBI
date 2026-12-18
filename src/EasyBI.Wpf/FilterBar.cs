@@ -37,20 +37,20 @@ public class FilterBar : Control
     /// <summary>Opens the menu of the dimensions to filter on, under the command source.</summary>
     public static RoutedCommand AddFilterCommand { get; } = new(nameof(AddFilterCommand), typeof(FilterBar));
 
-    /// <summary>Removes a global filter: the parameter (or the data context of the source) is its <see cref="SlicerViewModel"/>.</summary>
+    /// <summary>Removes a global filter: the parameter (or the data context of the source) is its <see cref="Slicer"/>.</summary>
     public static RoutedCommand RemoveFilterCommand { get; } = new(nameof(RemoveFilterCommand), typeof(FilterBar));
 
     /// <summary>Clears the current selection (cross-filter).</summary>
     public static RoutedCommand ClearSelectionCommand { get; } = new(nameof(ClearSelectionCommand), typeof(FilterBar));
 
-    private readonly ObservableCollection<SlicerViewModel> _slicers = [];
+    private readonly ObservableCollection<Slicer> _slicers = [];
 
     static FilterBar() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(FilterBar), new FrameworkPropertyMetadata(typeof(FilterBar)));
 
     public FilterBar()
     {
-        Slicers = new ReadOnlyObservableCollection<SlicerViewModel>(_slicers);
+        Slicers = new ReadOnlyObservableCollection<Slicer>(_slicers);
         CommandBindings.Add(new CommandBinding(AddFilterCommand,
             (_, e) => OpenAddMenu(e.OriginalSource as UIElement ?? this),
             (_, e) => e.CanExecute = FilterContext is not null && Context is not null));
@@ -85,7 +85,7 @@ public class FilterBar : Control
     }
 
     /// <summary>The global filters shown, an empty one included until it is removed.</summary>
-    public ReadOnlyObservableCollection<SlicerViewModel> Slicers { get; }
+    public ReadOnlyObservableCollection<Slicer> Slicers { get; }
 
     /// <summary>The current selection (cross-filter) in words, or null when nothing is selected.</summary>
     public string? SelectionDescription => (string?)GetValue(SelectionDescriptionProperty);
@@ -143,16 +143,16 @@ public class FilterBar : Control
         }
     }
 
-    private SlicerViewModel CreateSlicer(ISemanticModel model, FieldDescriptor field, IEnumerable<string?>? values, FilterOperator @operator, DateGrain grain = DateGrain.None)
+    private Slicer CreateSlicer(ISemanticModel model, FieldDescriptor field, IEnumerable<string?>? values, FilterOperator @operator, DateGrain grain = DateGrain.None)
     {
-        SlicerViewModel? slicer = null;
+        Slicer? slicer = null;
         var caption = Context!.Models.Count > 1 ? $"{model.Metadata.Caption} › {field.Caption}" : field.Caption;
-        slicer = new SlicerViewModel(model.Metadata.Name, caption,
-            new FilterItemViewModel(field, model, () => Apply(slicer!), values, @operator, grain));
+        slicer = new Slicer(model.Metadata.Name, caption,
+            new FilterItem(field, model, () => Apply(slicer!), values, @operator, grain));
         return slicer;
     }
 
-    private void Apply(SlicerViewModel slicer)
+    private void Apply(Slicer slicer)
     {
         var filters = FilterContext;
         if (filters is null) return;
@@ -183,16 +183,16 @@ public class FilterBar : Control
         menu.IsOpen = true;
     }
 
-    private void Remove(SlicerViewModel slicer)
+    private void Remove(Slicer slicer)
     {
         _slicers.Remove(slicer);
         FilterContext?.RemoveFilter(slicer.Model, slicer.Filter.Field.Name);
     }
 
-    private static SlicerViewModel? SlicerOf(RoutedEventArgs e) =>
-        (e as ExecutedRoutedEventArgs)?.Parameter as SlicerViewModel
-        ?? (e as CanExecuteRoutedEventArgs)?.Parameter as SlicerViewModel
-        ?? (e.OriginalSource as FrameworkElement)?.DataContext as SlicerViewModel;
+    private static Slicer? SlicerOf(RoutedEventArgs e) =>
+        (e as ExecutedRoutedEventArgs)?.Parameter as Slicer
+        ?? (e as CanExecuteRoutedEventArgs)?.Parameter as Slicer
+        ?? (e.OriginalSource as FrameworkElement)?.DataContext as Slicer;
 
     private static bool Same(ReportFilter a, ReportFilter b) =>
         a.Model == b.Model && a.Filter.Field == b.Filter.Field && a.Filter.Operator == b.Filter.Operator
@@ -200,13 +200,13 @@ public class FilterBar : Control
 }
 
 /// <summary>A global filter of the bar: a field of a model and its checked values.</summary>
-public sealed class SlicerViewModel(string model, string caption, FilterItemViewModel filter)
+public sealed class Slicer(string model, string caption, FilterItem filter)
 {
     public string Model { get; } = model;
 
     public string Caption { get; } = caption;
 
-    public FilterItemViewModel Filter { get; } = filter;
+    public FilterItem Filter { get; } = filter;
 
     public ReportFilter? ToReportFilter() => Filter.ToFilterSpec() is { } spec ? new ReportFilter(Model, spec) : null;
 }

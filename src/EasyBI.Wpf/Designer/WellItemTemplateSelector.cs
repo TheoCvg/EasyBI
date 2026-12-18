@@ -12,5 +12,5 @@ public sealed class WellItemTemplateSelector : DataTemplateSelector
     public DataTemplate? FilterTemplate { get; set; }
 
     public override DataTemplate? SelectTemplate(object item, DependencyObject container) =>
-        item is FilterItemViewModel ? FilterTemplate : base.SelectTemplate(item, container);
+        item is FilterItem ? FilterTemplate : base.SelectTemplate(item, container);
 }

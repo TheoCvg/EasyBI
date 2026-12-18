@@ -12,7 +12,7 @@ namespace EasyBI.Wpf.Designer;
 /// <summary>
 /// Self-service designer: the user drags fields onto shelves (or double-clicks them), reorders or moves the chips,
 /// picks a visual type and sees a live preview. Drag and drop goes through <see cref="DragAndDrop.DragSource"/> and
-/// <see cref="DragAndDrop.DropTarget"/>, the view-model deciding what each shelf accepts.
+/// <see cref="DragAndDrop.DropTarget"/>, the <see cref="DesignerContext"/> deciding what each shelf accepts.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,7 +21,7 @@ namespace EasyBI.Wpf.Designer;
 /// <see cref="Rules"/> its changes must pass are added in code or declared as behaviors (<see cref="DesignerRuleBehavior"/>).
 /// </para>
 /// <para>
-/// Lookless: the default template (in <c>Themes/ReportDesigner.xaml</c>) takes the <see cref="ViewModel"/> as data
+/// Lookless: the default template (in <c>Themes/ReportDesigner.xaml</c>) takes the <see cref="State"/> as data
 /// context, and so do its <see cref="ReportDesignerSlots"/>.
 /// </para>
 /// </remarks>
@@ -40,10 +40,10 @@ public class ReportDesigner : Control
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
             (d, e) => ((ReportDesigner)d).OnVisualChanged((VisualDefinition?)e.NewValue)));
 
-    private static readonly DependencyPropertyKey ViewModelPropertyKey = DependencyProperty.RegisterReadOnly(
-        nameof(ViewModel), typeof(DesignerViewModel), typeof(ReportDesigner), new PropertyMetadata(null));
+    private static readonly DependencyPropertyKey StatePropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(State), typeof(DesignerContext), typeof(ReportDesigner), new PropertyMetadata(null));
 
-    public static readonly DependencyProperty ViewModelProperty = ViewModelPropertyKey.DependencyProperty;
+    public static readonly DependencyProperty StateProperty = StatePropertyKey.DependencyProperty;
 
     /// <summary>Whether the field panel, on the left, is shown (two-way; true by default).</summary>
     public static readonly DependencyProperty IsFieldPanelOpenProperty = DependencyProperty.Register(
@@ -62,8 +62,8 @@ public class ReportDesigner : Control
     {
         Rules.CollectionChanged += OnRulesChanged;
         // Undo and redo the changes of the visual (a text box being edited keeps its own)
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => ViewModel?.Undo(), (_, e) => e.CanExecute = ViewModel?.CanUndo == true));
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => ViewModel?.Redo(), (_, e) => e.CanExecute = ViewModel?.CanRedo == true));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => State?.Undo(), (_, e) => e.CanExecute = State?.CanUndo == true));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => State?.Redo(), (_, e) => e.CanExecute = State?.CanRedo == true));
         InputBindings.Add(new KeyBinding(ApplicationCommands.Redo, Key.Z, ModifierKeys.Control | ModifierKeys.Shift));
         PreviewKeyDown += OnPreviewKeyDown;
         // A click in the wells (on a chip...) gives the designer the keyboard, for the shortcuts
@@ -91,7 +91,7 @@ public class ReportDesigner : Control
     /// </summary>
     protected virtual void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (ViewModel is not { } designer || TakesTyping(e.OriginalSource as DependencyObject)) return;
+        if (State is not { } designer || TakesTyping(e.OriginalSource as DependencyObject)) return;
         var control = ModifierKeysState.Ctrl;
         switch (e.Key)
         {
@@ -135,12 +135,12 @@ public class ReportDesigner : Control
 
     private void OnDragStarted(object? sender, DragAndDrop.DragStartedEventArgs e)
     {
-        if (ViewModel is { } designer) designer.DraggedItem = e.Item;
+        if (State is { } designer) designer.DraggedItem = e.Item;
     }
 
     private void OnDragEnded(object? sender, EventArgs e)
     {
-        if (ViewModel is { } designer) designer.DraggedItem = null;
+        if (State is { } designer) designer.DraggedItem = null;
     }
 
     public bool IsFieldPanelOpen
@@ -168,7 +168,7 @@ public class ReportDesigner : Control
     }
 
     /// <summary>
-    /// The rules every change of the visual must pass (see <see cref="DesignerViewModel.Rules"/>): each returns null to
+    /// The rules every change of the visual must pass (see <see cref="DesignerContext.Rules"/>): each returns null to
     /// accept the change, or the message telling why it is refused. They stay when the <see cref="Context"/> changes.
     /// </summary>
     public ObservableCollection<Func<VisualChange, string?>> Rules { get; } = [];
@@ -177,26 +177,26 @@ public class ReportDesigner : Control
     /// The state of the designer, created for the <see cref="Context"/> (read-only): the data context of the template,
     /// for what the control does not expose itself (undo, selection, properties panel...).
     /// </summary>
-    public DesignerViewModel? ViewModel => (DesignerViewModel?)GetValue(ViewModelProperty);
+    public DesignerContext? State => (DesignerContext?)GetValue(StateProperty);
 
     private void OnContextChanged(EasyBIContext? context)
     {
-        if (ViewModel is { } old) old.PropertyChanged -= OnViewModelPropertyChanged;
-        var designer = context is null ? null : new DesignerViewModel(context);
-        SetValue(ViewModelPropertyKey, designer);
+        if (State is { } old) old.PropertyChanged -= OnStatePropertyChanged;
+        var designer = context is null ? null : new DesignerContext(context);
+        SetValue(StatePropertyKey, designer);
         if (designer is null) return;
         foreach (var rule in Rules) designer.Rules.Add(rule);
         Load(designer, Visual);
-        designer.PropertyChanged += OnViewModelPropertyChanged;
+        designer.PropertyChanged += OnStatePropertyChanged;
     }
 
     private void OnVisualChanged(VisualDefinition? visual)
     {
-        if (!_syncing && ViewModel is { } designer) Load(designer, visual);
+        if (!_syncing && State is { } designer) Load(designer, visual);
     }
 
-    // The visual given is the one designed: the view-model's rebuilt copy of it is not pushed back
-    private void Load(DesignerViewModel designer, VisualDefinition? visual)
+    // The visual given is the one designed: the DesignerContext's rebuilt copy of it is not pushed back
+    private void Load(DesignerContext designer, VisualDefinition? visual)
     {
         _syncing = true;
         try
@@ -212,19 +212,19 @@ public class ReportDesigner : Control
 
     private void OnRulesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (ViewModel is not { } designer) return;
+        if (State is not { } designer) return;
         designer.Rules.Clear();
         foreach (var rule in Rules) designer.Rules.Add(rule);
     }
 
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(DesignerViewModel.Visual) && !_syncing)
+        if (e.PropertyName == nameof(DesignerContext.Visual) && !_syncing)
         {
             _syncing = true;
             try
             {
-                SetCurrentValue(VisualProperty, ViewModel?.Visual);
+                SetCurrentValue(VisualProperty, State?.Visual);
             }
             finally
             {
@@ -232,7 +232,7 @@ public class ReportDesigner : Control
             }
         }
         // Selecting a chip shows its settings: the properties panel opens if it was folded
-        else if (e.PropertyName == nameof(DesignerViewModel.SelectedItem) && ViewModel?.SelectedItem is not null)
+        else if (e.PropertyName == nameof(DesignerContext.SelectedItem) && State?.SelectedItem is not null)
             SetCurrentValue(IsPropertiesPanelOpenProperty, true);
     }
 }

@@ -4,7 +4,7 @@ using EasyBI.Wpf.Resources;
 namespace EasyBI.Wpf.Designer;
 
 // The "Over time" section of a measure: the catalog's entries, and those the end user adds to the report
-public sealed partial class DesignerViewModel
+public sealed partial class DesignerContext
 {
     // Picked in a list, these create an entry of the report and select it
     private const string NewPeriod = "\u0001newPeriod";
@@ -32,7 +32,7 @@ public sealed partial class DesignerViewModel
     /// compared with a period (how far back, for an offset) and what the comparison shows, and which way its changes are
     /// good. A period or a presentation of the report is edited here, for every visual using it.
     /// </summary>
-    private DesignerPropertySection TimeSection(ShelfItemViewModel chip)
+    private DesignerPropertySection TimeSection(ShelfItem chip)
     {
         var time = Context.ReportTime;
         var comparisons = Context.Comparisons;
@@ -61,7 +61,7 @@ public sealed partial class DesignerViewModel
                 () => chip.TimePeriod, v => chip.TimePeriod = v == NewPeriod ? AddPeriod() : v, description: () => Strings.TimeHint),
             DesignerProperty.Number("Count", () => Strings.PropertyTimeCount, () => chip.TimeCount, v => chip.TimeCount = (int)Math.Round(v ?? 1),
                 () => chip.HasTimeOffset, () => Strings.TimeOffsetHint),
-            DesignerProperty.Choice("Unit", () => Strings.PropertyTimeUnit, ShelfItemViewModel.TimeUnitOptions,
+            DesignerProperty.Choice("Unit", () => Strings.PropertyTimeUnit, ShelfItem.TimeUnitOptions,
                 () => chip.TimeUnit, v => chip.TimeUnit = v, () => chip.HasTimeOffset),
 
             // A period of the report: changed for every visual comparing with it
@@ -69,7 +69,7 @@ public sealed partial class DesignerViewModel
                 v => Change(Period(), p => p with { Caption = v }), () => Period() is not null, () => Strings.TimeReportEntryHint),
             DesignerProperty.Number("PeriodCount", () => Strings.PropertyTimeCount, () => Period()?.Count,
                 v => Change(Period(), p => p with { Count = Math.Max(1, (int)Math.Round(v ?? 1)) }), () => Period() is not null, () => Strings.TimeOffsetHint),
-            DesignerProperty.Choice("PeriodUnit", () => Strings.PropertyTimeUnit, ShelfItemViewModel.TimeUnitOptions,
+            DesignerProperty.Choice("PeriodUnit", () => Strings.PropertyTimeUnit, ShelfItem.TimeUnitOptions,
                 () => Period()?.Unit ?? TimeUnit.Year, v => Change(Period(), p => p with { Unit = v }), () => Period() is not null),
             DesignerProperty.Custom("RemovePeriod", () => Strings.TimeRemovePeriod,
                 new DesignerAction(() => Strings.TimeRemovePeriod, () => Remove(Period()?.Id, () => chip.TimePeriod = null)), () => Period() is not null),
@@ -90,7 +90,7 @@ public sealed partial class DesignerViewModel
             DesignerProperty.Custom("RemoveOutput", () => Strings.TimeRemoveOutput,
                 new DesignerAction(() => Strings.TimeRemoveOutput, () => Remove(Output()?.Id, () => chip.TimeShow = TimeIds.Value)), () => Output() is not null),
 
-            DesignerProperty.Choice("Favorable", () => Strings.PropertyFavorable, ShelfItemViewModel.FavorableOptions,
+            DesignerProperty.Choice("Favorable", () => Strings.PropertyFavorable, ShelfItem.FavorableOptions,
                 () => chip.Favorable ?? chip.Field.Favorable, v => chip.Favorable = v, description: () => Strings.FavorableHint),
         ]);
     }

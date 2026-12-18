@@ -98,7 +98,7 @@ public class MatrixUiTests
     [Fact]
     public void The_designer_offers_the_matrix_with_rows_and_columns()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(Model()));
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(Model()));
 
         designer.SelectedType = VisualType.Matrix;
 

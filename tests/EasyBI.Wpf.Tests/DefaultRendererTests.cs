@@ -20,7 +20,7 @@ public class DefaultRendererTests
     [Fact]
     public void Without_a_plugged_in_renderer_the_designer_offers_every_type()
     {
-        Assert.All(new DesignerViewModel(EasyBIContext.Create()).TypeOptions, o => Assert.True(o.IsAvailable, o.Label));
+        Assert.All(new DesignerContext(EasyBIContext.Create()).TypeOptions, o => Assert.True(o.IsAvailable, o.Label));
     }
 
     [Fact]

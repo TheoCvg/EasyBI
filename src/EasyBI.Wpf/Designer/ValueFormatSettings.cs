@@ -6,14 +6,14 @@ using EasyBI.Wpf.Resources;
 namespace EasyBI.Wpf.Designer;
 
 /// <summary>A color of a format: one of the theme's (<see cref="ThemeColors"/>), a custom #RRGGBB, or none when allowed.</summary>
-public sealed class ColorChoiceViewModel : ObservableObject
+public sealed class ColorChoice : ObservableObject
 {
     private const string Custom = "custom";
     private readonly Action _changed;
     private Option<string?> _selected;
     private string _hex = "#";
 
-    public ColorChoiceViewModel(string? color, Action changed, bool allowsNone = true)
+    public ColorChoice(string? color, Action changed, bool allowsNone = true)
     {
         _changed = changed;
         Options =
@@ -61,7 +61,7 @@ public sealed class ColorChoiceViewModel : ObservableObject
 }
 
 /// <summary>A rule of a format: a comparison with numbers, and the style of the values that match it.</summary>
-public sealed class FormatRuleViewModel : ObservableObject
+public sealed class FormatRuleSettings : ObservableObject
 {
     private readonly Action _changed;
     private Option<FilterOperator> _condition;
@@ -71,16 +71,16 @@ public sealed class FormatRuleViewModel : ObservableObject
     private bool _showOnChart;
     private FormatTarget _target;
 
-    public FormatRuleViewModel(FormatRule rule, Action changed, FormatTarget target = FormatTarget.Grid)
+    public FormatRuleSettings(FormatRule rule, Action changed, FormatTarget target = FormatTarget.Grid)
     {
         _changed = changed;
         _condition = Conditions.FirstOrDefault(c => c.Value == rule.Operator) ?? Conditions[0];
-        (_number, _secondNumber) = (ValueFormatViewModel.Show(rule.Value), ValueFormatViewModel.Show(rule.Maximum));
+        (_number, _secondNumber) = (ValueFormatSettings.Show(rule.Value), ValueFormatSettings.Show(rule.Maximum));
         _isBold = rule.IsBold;
         _showOnChart = rule.ShowOnChart;
         _target = target;
-        Color = new ColorChoiceViewModel(rule.Color, changed);
-        Background = new ColorChoiceViewModel(rule.Background, changed);
+        Color = new ColorChoice(rule.Color, changed);
+        Background = new ColorChoice(rule.Background, changed);
     }
 
     public static IReadOnlyList<Option<FilterOperator>> Conditions { get; } =
@@ -146,15 +146,15 @@ public sealed class FormatRuleViewModel : ObservableObject
         set { if (SetProperty(ref _showOnChart, value)) _changed(); }
     }
 
-    public ColorChoiceViewModel Color { get; }
+    public ColorChoice Color { get; }
 
-    public ColorChoiceViewModel Background { get; }
+    public ColorChoice Background { get; }
 
     public FormatRule ToRule() => new()
     {
         Operator = Condition.Value,
-        Value = ValueFormatViewModel.Parse(Number),
-        Maximum = ShowSecondNumber ? ValueFormatViewModel.Parse(SecondNumber) : null,
+        Value = ValueFormatSettings.Parse(Number),
+        Maximum = ShowSecondNumber ? ValueFormatSettings.Parse(SecondNumber) : null,
         Color = Color.Value,
         Background = Background.Value,
         IsBold = IsBold,
@@ -166,7 +166,7 @@ public sealed class FormatRuleViewModel : ObservableObject
 /// The editor of a measure's <see cref="ValueFormat"/> in the designer's properties panel: fixed style, rules,
 /// color scale, data bars and icons. Every change calls back the chip, which rebuilds the visual.
 /// </summary>
-public sealed class ValueFormatViewModel : ObservableObject
+public sealed class ValueFormatSettings : ObservableObject
 {
     private readonly Action _changed;
     private bool _isBold;
@@ -180,34 +180,34 @@ public sealed class ValueFormatViewModel : ObservableObject
     private string _high;
     private FormatTarget _target;
 
-    public ValueFormatViewModel(ValueFormat? format, Action changed)
+    public ValueFormatSettings(ValueFormat? format, Action changed)
     {
         _changed = changed;
         format ??= new ValueFormat();
-        Color = new ColorChoiceViewModel(format.Color, changed);
+        Color = new ColorChoice(format.Color, changed);
         _isBold = format.IsBold;
         _isItalic = format.IsItalic;
         _alignment = Alignments.First(a => a.Value == format.Alignment);
-        foreach (var rule in format.Rules) Rules.Add(new FormatRuleViewModel(rule, changed));
+        foreach (var rule in format.Rules) Rules.Add(new FormatRuleSettings(rule, changed));
         Rules.CollectionChanged += (_, _) => _changed();
 
         var scale = format.Scale ?? new ColorScale();
         _hasScale = format.Scale is not null;
-        ScaleMinimum = new ColorChoiceViewModel(scale.Minimum, changed, allowsNone: false);
-        ScaleMiddle = new ColorChoiceViewModel(scale.Middle, changed);
-        ScaleMaximum = new ColorChoiceViewModel(scale.Maximum, changed, allowsNone: false);
+        ScaleMinimum = new ColorChoice(scale.Minimum, changed, allowsNone: false);
+        ScaleMiddle = new ColorChoice(scale.Middle, changed);
+        ScaleMaximum = new ColorChoice(scale.Maximum, changed, allowsNone: false);
 
         var bar = format.Bar ?? new DataBar();
         _hasBar = format.Bar is not null;
-        BarColor = new ColorChoiceViewModel(bar.Color, changed, allowsNone: false);
-        BarNegativeColor = new ColorChoiceViewModel(bar.NegativeColor, changed, allowsNone: false);
+        BarColor = new ColorChoice(bar.Color, changed, allowsNone: false);
+        BarNegativeColor = new ColorChoice(bar.NegativeColor, changed, allowsNone: false);
 
         _hasIcons = format.Icons is not null;
         _iconStyle = IconKinds.First(k => k.Value == (format.Icons?.Kind ?? EasyBI.IconKind.Arrows));
         (_low, _high) = (Show(format.Icons?.Low), Show(format.Icons?.High));
 
-        AddRuleCommand = new RelayCommand(() => Rules.Add(new FormatRuleViewModel(new FormatRule(), _changed, Target)), () => true);
-        RemoveRuleCommand = new RelayCommand<FormatRuleViewModel>(rule => Rules.Remove(rule));
+        AddRuleCommand = new RelayCommand(() => Rules.Add(new FormatRuleSettings(new FormatRule(), _changed, Target)), () => true);
+        RemoveRuleCommand = new RelayCommand<FormatRuleSettings>(rule => Rules.Remove(rule));
     }
 
     public static IReadOnlyList<Option<TextAlign?>> Alignments { get; } =
@@ -254,7 +254,7 @@ public sealed class ValueFormatViewModel : ObservableObject
 
     public bool ShowIcons => Target != FormatTarget.Chart;
 
-    public ColorChoiceViewModel Color { get; }
+    public ColorChoice Color { get; }
 
     public bool IsBold
     {
@@ -274,7 +274,7 @@ public sealed class ValueFormatViewModel : ObservableObject
         set { if (value is not null && SetProperty(ref _alignment, value)) _changed(); }
     }
 
-    public ObservableCollection<FormatRuleViewModel> Rules { get; } = [];
+    public ObservableCollection<FormatRuleSettings> Rules { get; } = [];
 
     public ICommand AddRuleCommand { get; }
 
@@ -287,11 +287,11 @@ public sealed class ValueFormatViewModel : ObservableObject
         set { if (SetProperty(ref _hasScale, value)) _changed(); }
     }
 
-    public ColorChoiceViewModel ScaleMinimum { get; }
+    public ColorChoice ScaleMinimum { get; }
 
-    public ColorChoiceViewModel ScaleMiddle { get; }
+    public ColorChoice ScaleMiddle { get; }
 
-    public ColorChoiceViewModel ScaleMaximum { get; }
+    public ColorChoice ScaleMaximum { get; }
 
     public bool HasBar
     {
@@ -299,9 +299,9 @@ public sealed class ValueFormatViewModel : ObservableObject
         set { if (SetProperty(ref _hasBar, value)) _changed(); }
     }
 
-    public ColorChoiceViewModel BarColor { get; }
+    public ColorChoice BarColor { get; }
 
-    public ColorChoiceViewModel BarNegativeColor { get; }
+    public ColorChoice BarNegativeColor { get; }
 
     public bool HasIcons
     {

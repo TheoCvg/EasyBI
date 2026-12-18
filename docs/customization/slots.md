@@ -54,10 +54,10 @@ Your content takes the data context of the place it shows in:
 
 | Where | Data context |
 |---|---|
-| The designer | Its `DesignerViewModel` (`{Binding Visual.Title}`...) |
+| The designer | Its `DesignerContext` (`{Binding Visual.Title}`...) |
 | The filter bar, the field list | The application's |
-| `FilterBarSlots.Slicer` | The `SlicerViewModel` of a global filter |
-| The filter editor | The `FilterItemViewModel` |
+| `FilterBarSlots.Slicer` | The `Slicer` of a global filter |
+| The filter editor | The `FilterItem` |
 | The dashboard item slots | The `DashboardItem` (`DashboardCommands` act on it) |
 
 To reach your window's view-model from the designer: `{Binding DataContext.MyCommand, RelativeSource={RelativeSource AncestorType=Window}}`.
@@ -85,7 +85,7 @@ yours keeps the slots it hosts. A template works with the components' read-only 
 
 | Component | For templates |
 |---|---|
-| `ReportDesigner` | Its `ViewModel` (`DesignerViewModel`), the template's data context |
+| `ReportDesigner` | Its `State` (`DesignerContext`), the template's data context |
 | `FieldList` | `ModelOptions`, `Dimensions`, `Measures`, `CanAddMeasure`, `AddMeasureCommand`, `EditMeasureCommand`, `DeleteMeasureCommand`, `ResetMeasureCommand` (with `ModelField.IsEditable`, `IsReportMeasure`, `IsRedefined`) |
 | `FilterBar` | `Slicers`, `SelectionDescription`, `AddFilterCommand`, `RemoveFilterCommand` (on the slicer of its data context), `ClearSelectionCommand` |
 | `DashboardView` | `Panel`, `DashboardCommands` |

@@ -17,12 +17,12 @@ public class FilterValueListTests
 
     private static string Name(int i) => $"Supplier {i:00000}";
 
-    private static FilterItemViewModel Filter(
+    private static FilterItem Filter(
         Action? changed = null, int suppliers = 10, IEnumerable<string?>? selection = null, FilterOperator @operator = FilterOperator.In)
     {
         var model = Model(suppliers);
         // Created outside xUnit's synchronization context: the values load on the thread pool, not in a busy test slot
-        var filter = Task.Run(() => new FilterItemViewModel(model.Metadata.GetField("Supplier"), model, changed ?? (() => { }), selection, @operator)).Result;
+        var filter = Task.Run(() => new FilterItem(model.Metadata.GetField("Supplier"), model, changed ?? (() => { }), selection, @operator)).Result;
         Assert.True(SpinWait.SpinUntil(() => !filter.IsLoading, TimeSpan.FromSeconds(5)));
         return filter;
     }

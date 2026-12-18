@@ -120,7 +120,7 @@ public class LooklessControlTests
         Layout(designer);
 
         var probe = Descendants(designer).OfType<TextBlock>().Single(t => Equals(t.Tag, "probe"));
-        Assert.Same(designer.ViewModel, probe.DataContext);
+        Assert.Same(designer.State, probe.DataContext);
     });
 
     [Fact]

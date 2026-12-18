@@ -32,9 +32,9 @@ public class NumericFilterUiTests
             .Dimension(s => s.Quantity, "Quantité")
             .Measure(s => s.Amount, "CA", format: "N0"));
 
-    private static FilterItemViewModel Filter(ISemanticModel model, string field, FilterSpec? loaded = null, Action? changed = null) =>
+    private static FilterItem Filter(ISemanticModel model, string field, FilterSpec? loaded = null, Action? changed = null) =>
         // Created on the thread pool: its values load asynchronously, which xUnit's context could starve
-        Task.Run(() => new FilterItemViewModel(model.Metadata.GetField(field), model, changed ?? (() => { }),
+        Task.Run(() => new FilterItem(model.Metadata.GetField(field), model, changed ?? (() => { }),
             loaded?.Values, loaded?.Operator ?? FilterOperator.In)).Result;
 
     private static void AssertSame(FilterSpec expected, FilterSpec? actual)
@@ -115,7 +115,7 @@ public class NumericFilterUiTests
     public void The_designer_takes_a_measure_as_filter_and_keeps_its_comparison()
     {
         var model = Model();
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(model));
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(model));
         var comparison = NumericFilters.Compare("Amount", FilterOperator.LessThan, 15);
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount")], Filters = [comparison] });
 

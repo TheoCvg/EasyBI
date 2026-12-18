@@ -15,11 +15,11 @@ public class DesignerSearchTests
             .Measure(s => s.Amount, "Chiffre d'affaires")
             .Measure(s => s.Margin, "Marge");
 
-    private static FilterItemViewModel Filter(string field, IEnumerable<string?>? checkedValues = null)
+    private static FilterItem Filter(string field, IEnumerable<string?>? checkedValues = null)
     {
         var model = Model();
         // Created outside xUnit's synchronization context: the values load on the thread pool, not in a busy test slot
-        var filter = Task.Run(() => new FilterItemViewModel(model.Metadata.GetField(field), model, () => { }, checkedValues)).Result;
+        var filter = Task.Run(() => new FilterItem(model.Metadata.GetField(field), model, () => { }, checkedValues)).Result;
         Assert.True(SpinWait.SpinUntil(() => !filter.IsLoading, TimeSpan.FromSeconds(5)));
         return filter;
     }

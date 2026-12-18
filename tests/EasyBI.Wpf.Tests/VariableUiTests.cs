@@ -272,7 +272,7 @@ public class VariableUiTests
         var (context, model) = Context(N(2), TopRegions());
         var list = new FieldList { Context = context };
         var set = list.Variables.Single(v => v.IsSet);
-        var designer = new DesignerViewModel(context);
+        var designer = new DesignerContext(context);
         designer.Drop(new ModelField(model, model.Metadata.GetField("Amount")), Shelf.Values);
 
         designer.Drop(set, Shelf.Axis);
@@ -290,7 +290,7 @@ public class VariableUiTests
         Assert.Contains("[@N]", designer.RefusalReason(value, Shelf.Axis));
 
         // Loaded back, the filter is the set's
-        var loaded = new DesignerViewModel(context);
+        var loaded = new DesignerContext(context);
         loaded.Load(designer.Visual);
         Assert.Equal(("TopRegions", true), (loaded.Filters.Single().Set, loaded.Filters.Single().ExcludeSet));
         Assert.Equal("TopRegions", loaded.Axis.Single().Set);
@@ -344,7 +344,7 @@ public class VariableUiTests
     public void The_designer_takes_its_top_from_a_number_variable() => Sta.Run(() =>
     {
         var (context, _) = Context(N(2), TopRegions());
-        var designer = new DesignerViewModel(context);
+        var designer = new DesignerContext(context);
         designer.Load(ByRegion() with { TopVariable = "N" });
 
         Assert.Equal("N", designer.Visual!.TopVariable);

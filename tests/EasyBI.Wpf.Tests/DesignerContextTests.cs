@@ -3,11 +3,11 @@ using EasyBI.Wpf.Designer;
 
 namespace EasyBI.Wpf.Tests;
 
-public class DesignerViewModelTests
+public class DesignerContextTests
 {
     private sealed record Sale(string Region, string Channel, DateTime Date, decimal Amount);
 
-    private static DesignerViewModel Designer() =>
+    private static DesignerContext Designer() =>
         new(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Web", new(2024, 1, 1), 1m) }, "sales")
                 .Dimension(s => s.Region, "Région")
@@ -114,7 +114,7 @@ public class DesignerViewModelTests
     [Fact]
     public void Calculated_measures_offer_no_aggregation_and_save_none()
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Web", new(2024, 1, 1), 1m) }, "sales")
                 .Dimension(s => s.Region, "Région")
                 .Measure(s => s.Amount, "CA")

@@ -9,9 +9,9 @@ public class DesignerRuleTests
 {
     private sealed record Sale(string Region, string Channel, decimal Amount, int Quantity);
 
-    private static DesignerViewModel Designer(params Func<VisualChange, string?>[] rules)
+    private static DesignerContext Designer(params Func<VisualChange, string?>[] rules)
     {
-        var designer = new DesignerViewModel(EasyBIContext.Create().AddModel(
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Web", 1m, 1) }, "sales")
                 .Dimension(s => s.Region, "Region")
                 .Dimension(s => s.Channel, "Channel")
@@ -32,7 +32,7 @@ public class DesignerRuleTests
 
     private static string? FixedFields(VisualChange change) => change.FieldsChanged ? "Fixed fields" : null;
 
-    private FieldDescriptor Field(DesignerViewModel designer, string name) =>
+    private FieldDescriptor Field(DesignerContext designer, string name) =>
         designer.Dimensions.Concat(designer.Measures).Single(f => f.Name == name);
 
     [Fact]
@@ -121,13 +121,13 @@ public class DesignerRuleTests
         var behavior = new LockVisualTypeBehavior { Message = "Kept" };
 
         Interaction.GetBehaviors(control).Add(behavior);
-        control.ViewModel!.SelectedType = VisualType.Line;
-        Assert.Equal(("Kept", VisualType.Bar), (control.ViewModel.Refusal, control.Visual!.Type));
+        control.State!.SelectedType = VisualType.Line;
+        Assert.Equal(("Kept", VisualType.Bar), (control.State.Refusal, control.Visual!.Type));
 
         // It leaves when detached
         Interaction.GetBehaviors(control).Remove(behavior);
         Assert.Empty(control.Rules);
-        Assert.Empty(control.ViewModel.Rules);
+        Assert.Empty(control.State.Rules);
     });
 
     [Fact]
@@ -135,19 +135,19 @@ public class DesignerRuleTests
     {
         var control = Control();
         control.Rules.Add(FixedType);
-        var first = control.ViewModel!;
+        var first = control.State!;
 
         control.Context = Designer().Context;
 
-        Assert.NotSame(first, control.ViewModel);
-        Assert.Equal([FixedType], control.ViewModel!.Rules);
+        Assert.NotSame(first, control.State);
+        Assert.Equal([FixedType], control.State!.Rules);
     });
 
     [Fact]
     public void The_rules_given_by_easybi_say_why_in_the_users_language() => Sta.Run(() =>
     {
         var control = Control();
-        var designer = control.ViewModel!;
+        var designer = control.State!;
         Interaction.GetBehaviors(control).Add(new LockFieldsBehavior());
         Interaction.GetBehaviors(control).Add(new ReadOnlyDesignerBehavior());
 

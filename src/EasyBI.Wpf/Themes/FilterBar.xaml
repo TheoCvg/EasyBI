@@ -29,7 +29,7 @@
                 </Setter>
             </Style>
 
-            <DataTemplate x:Key="SlicerTemplate" DataType="{x:Type bi:SlicerViewModel}">
+            <DataTemplate x:Key="SlicerTemplate" DataType="{x:Type bi:Slicer}">
                 <bi:SlotHost Slot="{x:Static bi:FilterBarSlots.Slicer}">
                     <Border Background="{DynamicResource {x:Static bi:EasyBITheme.SecondarySoftBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.SecondarySoftBorderBrushKey}}" BorderThickness="1" CornerRadius="13" Padding="10,3,4,3" Margin="3">
                         <StackPanel Orientation="Horizontal">

@@ -40,9 +40,9 @@ public class CustomVisualTypeTests
             .Measure(s => s.Amount, "Amount")
             .Measure(s => s.Quantity, "Quantity"));
 
-    private static DesignerViewModel Designer(EasyBIContext context)
+    private static DesignerContext Designer(EasyBIContext context)
     {
-        var designer = new DesignerViewModel(context);
+        var designer = new DesignerContext(context);
         designer.Load(new VisualDefinition { Model = "sales", Type = TreemapType, Axis = [new("Region")], Values = [new("Amount")] });
         return designer;
     }
@@ -50,14 +50,14 @@ public class CustomVisualTypeTests
     [Fact]
     public void A_declared_type_is_offered_in_its_section_of_the_gallery_and_greyed_without_a_renderer()
     {
-        var designer = new DesignerViewModel(Context().AddVisualType(Treemap()));
+        var designer = new DesignerContext(Context().AddVisualType(Treemap()));
 
         var option = designer.TypeOptions.Single(o => o.Type == TreemapType);
         Assert.Equal("Treemap", option.Label);
         Assert.Contains(option, designer.TypeGroups.Single(g => g.Value == VisualTypeGroup.Composition).Options);
         Assert.False(option.IsAvailable);
 
-        var drawn = new DesignerViewModel(Context().AddVisualType(Treemap()).UseRenderer(new TreemapRenderer()));
+        var drawn = new DesignerContext(Context().AddVisualType(Treemap()).UseRenderer(new TreemapRenderer()));
         Assert.True(drawn.TypeOptions.Single(o => o.Type == TreemapType).IsAvailable);
     }
 
@@ -80,8 +80,8 @@ public class CustomVisualTypeTests
         var context = Context();
         context.VisualTypes.Hide(VisualType.Waterfall);
 
-        Assert.DoesNotContain(new DesignerViewModel(context).TypeOptions, o => o.Type == VisualType.Waterfall);
-        Assert.Contains(new DesignerViewModel(Context()).TypeOptions, o => o.Type == VisualType.Waterfall);
+        Assert.DoesNotContain(new DesignerContext(context).TypeOptions, o => o.Type == VisualType.Waterfall);
+        Assert.Contains(new DesignerContext(Context()).TypeOptions, o => o.Type == VisualType.Waterfall);
     }
 
     [Fact]

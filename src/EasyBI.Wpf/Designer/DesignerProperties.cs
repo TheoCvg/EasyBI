@@ -217,11 +217,11 @@ public static class DesignerPropertySections
 /// The sections the properties panel is about to show for a selection, which an application (or a renderer's
 /// integration) can change: add sections, add or remove properties, reorder them.
 /// </summary>
-public sealed class DesignerPropertiesEventArgs(DesignerViewModel designer, object? selection, IList<DesignerPropertySection> sections) : EventArgs
+public sealed class DesignerPropertiesEventArgs(DesignerContext designer, object? selection, IList<DesignerPropertySection> sections) : EventArgs
 {
-    public DesignerViewModel Designer { get; } = designer;
+    public DesignerContext Designer { get; } = designer;
 
-    /// <summary>The selected chip (<see cref="ShelfItemViewModel"/> or <see cref="FilterItemViewModel"/>), or null when the visual itself is.</summary>
+    /// <summary>The selected chip (<see cref="ShelfItem"/> or <see cref="FilterItem"/>), or null when the visual itself is.</summary>
     public object? Selection { get; } = selection;
 
     public IList<DesignerPropertySection> Sections { get; } = sections;

@@ -118,9 +118,9 @@ Modelled on Power BI:
 
 - Controls (`ReportEditor`/`ReportView`, `VisualView`, filters pane...) with dependency properties, routed events and
   commands.
-- Classes are named after what they are, like WPF's `ListBoxItem`: `ShelfItemViewModel` → `ShelfItem` (or `FieldWellItem`,
-  Power BI's term), `FilterItemViewModel` → `FilterItem`, `DesignerViewModel` → a name to choose (`DesignerContext`
-  clashes with `EasyBIContext`). Only what developers need stays public.
+- Classes are named after what they are, like WPF's `ListBoxItem`: `ShelfItem`, `FilterItem`, `DesignerContext` (the
+  state of a designer, `ReportDesigner.State`; `EasyBIContext` is what the application configures). Only what
+  developers need stays public.
 - The editing state (fields, wells, declarative rules) lives in `EasyBI`, without WPF, so that every client uses it.
 - Everything stays customizable: catalogs developers and users extend, no closed lists.
 
@@ -223,3 +223,4 @@ Nothing is dropped without a replacement:
 | 2026-12-17 | Power BI is the reference; one default chart library (LiveCharts2) reached through a chart description; no SQL-like syntax required from end users; navigation is not a package; no `...ViewModel` classes, API centered on controls. |
 | 2026-12-17 | Several models combined on common fields; drill-down and navigation both, on one context; `Abstractions` and `Core` merged into `EasyBI`; no DAX; schema `easybi/v2` without migration; grid and free layout both; every contract serializable for a web port. |
 | 2026-12-17 | Report editor validated on the mockup, panes collapsible; roadmap in six phases, betas after phases 3 and 4 only; developer customization at three levels (engine, described, platform), Power BI Embedded is not a model for it; report theme in JSON; security and permissions out of scope. |
+| 2026-12-18 | `UseRenderer` replaces the default LiveCharts2 connector, without falling back to it, so that an application never mixes two chart libraries by surprise; the `...ViewModel` classes renamed, `DesignerViewModel` to `DesignerContext`. |
