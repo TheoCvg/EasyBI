@@ -382,7 +382,7 @@ public class DesignerPropertiesTests
         window.Show();
         try
         {
-            var designer = control.Designer!;
+            var designer = control.State!;
             designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount")] });
             bool Press(System.Windows.Input.Key key, System.Windows.IInputElement? source = null)
             {
@@ -423,7 +423,7 @@ public class DesignerPropertiesTests
         window.Show();
         try
         {
-            var designer = control.Designer!;
+            var designer = control.State!;
             designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Date", DateGrain.Month)], Values = [new("Amount")] });
             designer.SelectedItem = designer.Axis[0];
             control.UpdateLayout();
@@ -463,7 +463,7 @@ public class DesignerPropertiesTests
     {
         var control = new ReportDesigner { Context = EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Dimension(s => s.Region, "Region").Measure(s => s.Amount, "Amount")) };
-        var designer = control.Designer!;
+        var designer = control.State!;
         designer.Drop(designer.Measures.Single(), Shelf.Values);
         control.IsPropertiesPanelOpen = false;
 

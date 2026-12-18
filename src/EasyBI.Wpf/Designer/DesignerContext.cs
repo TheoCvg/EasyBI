@@ -230,7 +230,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     }
 
     /// <summary>Options of the renderer that draws the visual (<see cref="RendererCapabilities.Options"/>) that apply to it.</summary>
-    public ObservableCollection<RendererOptionEditor> RendererOptions { get; } = [];
+    public ObservableCollection<RendererOptionSetting> RendererOptions { get; } = [];
 
     public bool HasRendererOptions => RendererOptions.Count > 0;
 
@@ -914,7 +914,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         }
         // Only charts have a tooltips section
         var shape = (_selectedItem, Options: RendererOptions.ToArray(), Tooltips: Tooltips.Has(SelectedType, Context.VisualTypes));
-        if (_propertiesShape is ValueTuple<object?, RendererOptionEditor[], bool> previous
+        if (_propertiesShape is ValueTuple<object?, RendererOptionSetting[], bool> previous
             && Equals(previous.Item1, shape._selectedItem) && previous.Item2.SequenceEqual(shape.Options) && previous.Item3 == shape.Tooltips)
         {
             foreach (var property in Properties.SelectMany(s => s.Properties)) property.Refresh();
@@ -1000,7 +1000,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     private bool IsGauge() => SelectedType == VisualType.Gauge;
 
-    private static DesignerProperty OptionProperty(RendererOptionEditor option) => option.Option.Kind switch
+    private static DesignerProperty OptionProperty(RendererOptionSetting option) => option.Option.Kind switch
     {
         RendererOptionKind.Toggle => DesignerProperty.Toggle(option.Option.Key, () => option.Label, () => option.IsOn, v => option.IsOn = v,
             description: () => option.Description ?? ""),
@@ -1035,7 +1035,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     /// <summary>
     /// Shows the options of the visual's type (saved under its id), then those of the renderer resolved for it (saved
-    /// under its name). The option editors are kept while the same options apply, so that editing one (typing a
+    /// under its name). The option settings are kept while the same options apply, so that editing one (typing a
     /// number) is not interrupted by the visual it updates.
     /// </summary>
     private void RefreshRendererOptions()
@@ -1078,7 +1078,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         Rebuild();
     }
 
-    private void OnRendererOptionChanged(RendererOptionEditor option)
+    private void OnRendererOptionChanged(RendererOptionSetting option)
     {
         // The default value is not stored: the renderer's default applies, even if it changes in a later version
         var value = Equals(option.Value, option.Option.Default) ? null : option.Value;

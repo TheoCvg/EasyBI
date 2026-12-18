@@ -8,7 +8,7 @@ namespace EasyBI.Wpf.Designer;
 /// the labels already given, and a value to pick among the others (a dimension can have many) with its text. Edited in
 /// the properties panel of the dimension's chip.
 /// </summary>
-public sealed class ValueLabelsEditor : ObservableObject
+public sealed class ValueLabelsSettings : ObservableObject
 {
     private readonly ShelfItem _chip;
     private readonly List<ValueOption> _values = [];
@@ -16,7 +16,7 @@ public sealed class ValueLabelsEditor : ObservableObject
     private string _newText = "";
     private bool _isLoading = true;
 
-    internal ValueLabelsEditor(ShelfItem chip, ISemanticModel model)
+    internal ValueLabelsSettings(ShelfItem chip, ISemanticModel model)
     {
         _chip = chip;
         AddCommand = new RelayCommand(Add, () => _newValue is not null && !string.IsNullOrWhiteSpace(_newText));

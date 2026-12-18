@@ -59,7 +59,7 @@
                         <TextBlock Text="{bi:Localize FormatRules}" Style="{StaticResource Heading}" TextWrapping="Wrap" />
                         <ItemsControl ItemsSource="{Binding Rules}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type designer:FormatRuleEditor}">
+                                <DataTemplate DataType="{x:Type designer:FormatRuleSettings}">
                                     <Border Margin="0,0,0,6" Padding="6" CornerRadius="4" BorderThickness="1"
                                             BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}">
                                         <StackPanel>
@@ -67,7 +67,7 @@
                                                 <Button DockPanel.Dock="Right" Content="✕" Padding="6,0" Margin="6,0,0,0" ToolTip="{bi:Localize RemoveRule}"
                                                         Command="{Binding DataContext.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                         CommandParameter="{Binding}" />
-                                                <ComboBox ItemsSource="{x:Static designer:FormatRuleEditor.Conditions}" SelectedItem="{Binding Condition}" DisplayMemberPath="Label" />
+                                                <ComboBox ItemsSource="{x:Static designer:FormatRuleSettings.Conditions}" SelectedItem="{Binding Condition}" DisplayMemberPath="Label" />
                                             </DockPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                                 <TextBox Width="90" Padding="4,2" ToolTip="{bi:Localize ConditionNumber}"

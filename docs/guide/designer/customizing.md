@@ -44,7 +44,7 @@ FieldPanel ─ Fields               Header ─ Title, VisualTypes          Prope
 ```
 
 !!! info "Data context of a slot"
-    The content of a designer slot takes the designer's `Designer` as data context: `{Binding Visual.Title}` works in
+    The content of a designer slot takes the designer's `State` as data context: `{Binding Visual.Title}` works in
     it. To bind to your window's view-model, go through the window:
     `{Binding DataContext.PublishCommand, RelativeSource={RelativeSource AncestorType=Window}}`.
 
@@ -69,7 +69,7 @@ The panel is rebuilt from **sections** of **properties** each time the selection
 add, remove or reorder them. Here, a *Notes* section for the measures:
 
 ```csharp
-designer.Designer!.PropertiesBuilding += (_, e) =>
+designer.State!.PropertiesBuilding += (_, e) =>
 {
     if (e.Selection is ShelfItem { IsValue: true } chip)
         e.Sections.Insert(0, new DesignerPropertySection(

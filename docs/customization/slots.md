@@ -85,7 +85,7 @@ yours keeps the slots it hosts. A template works with the components' read-only 
 
 | Component | For templates |
 |---|---|
-| `ReportDesigner` | Its `Designer` (`DesignerContext`), the template's data context |
+| `ReportDesigner` | Its `State` (`DesignerContext`), the template's data context |
 | `FieldList` | `ModelOptions`, `Dimensions`, `Measures`, `CanAddMeasure`, `AddMeasureCommand`, `EditMeasureCommand`, `DeleteMeasureCommand`, `ResetMeasureCommand` (with `ModelField.IsEditable`, `IsReportMeasure`, `IsRedefined`) |
 | `FilterBar` | `Slicers`, `SelectionDescription`, `AddFilterCommand`, `RemoveFilterCommand` (on the slicer of its data context), `ClearSelectionCommand` |
 | `DashboardView` | `Panel`, `DashboardCommands` |

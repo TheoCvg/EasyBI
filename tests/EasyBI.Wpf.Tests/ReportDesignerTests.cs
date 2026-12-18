@@ -26,12 +26,12 @@ public class ReportDesignerTests
     {
         var designer = new ReportDesigner { Context = Context(), Visual = Sales };
         Assert.Same(Sales, designer.Visual);
-        Assert.Equal("Sales", designer.Designer!.Title);
+        Assert.Equal("Sales", designer.State!.Title);
 
-        designer.Designer.Title = "Revenue";
+        designer.State.Title = "Revenue";
         Assert.Equal("Revenue", designer.Visual!.Title);
 
-        designer.Designer.Undo();
+        designer.State.Undo();
         Assert.Equal("Sales", designer.Visual!.Title);
     });
 
@@ -42,7 +42,7 @@ public class ReportDesignerTests
         var designer = new ReportDesigner { Visual = Sales };
         designer.Context = Context();
 
-        Assert.Equal(["Region"], designer.Designer!.Axis.Select(a => a.Field.Name));
+        Assert.Equal(["Region"], designer.State!.Axis.Select(a => a.Field.Name));
         Assert.Same(Sales, designer.Visual);
     });
 
@@ -53,8 +53,8 @@ public class ReportDesignerTests
 
         designer.Visual = null;
 
-        Assert.Empty(designer.Designer!.Axis);
-        Assert.False(designer.Designer.CanUndo);
+        Assert.Empty(designer.State!.Axis);
+        Assert.False(designer.State.CanUndo);
     });
 
     [Fact]
@@ -63,9 +63,9 @@ public class ReportDesignerTests
         var holder = new Holder { Visual = Sales };
         var designer = new ReportDesigner { Context = Context() };
         designer.SetBinding(ReportDesigner.VisualProperty, new Binding(nameof(Holder.Visual)) { Source = holder });
-        Assert.Equal("Sales", designer.Designer!.Title);
+        Assert.Equal("Sales", designer.State!.Title);
 
-        designer.Designer.Drop(designer.Designer.Dimensions.Single(d => d.Name == "Channel"), Shelf.Legend);
+        designer.State.Drop(designer.State.Dimensions.Single(d => d.Name == "Channel"), Shelf.Legend);
 
         Assert.Equal("Channel", holder.Visual!.Legend!.Field);
     });
@@ -76,8 +76,8 @@ public class ReportDesignerTests
         var designer = new ReportDesigner { Context = Context(), Visual = Sales };
         designer.Rules.Add(change => change.Changes(v => v.Title) ? "Fixed title" : null);
 
-        designer.Designer!.Title = "Revenue";
+        designer.State!.Title = "Revenue";
 
-        Assert.Equal(("Fixed title", "Sales"), (designer.Designer.Refusal, designer.Visual!.Title));
+        Assert.Equal(("Fixed title", "Sales"), (designer.State.Refusal, designer.Visual!.Title));
     });
 }

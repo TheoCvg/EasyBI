@@ -7,12 +7,12 @@ namespace EasyBI.Wpf.Designer;
 /// A <see cref="RendererOption"/> of the visual being designed, edited with a check box, a list, a number box or a text
 /// box depending on its kind. Changing its value reports it to the designer, which saves it with the visual.
 /// </summary>
-public sealed class RendererOptionEditor : ObservableObject
+public sealed class RendererOptionSetting : ObservableObject
 {
-    private readonly Action<RendererOptionEditor> _changed;
+    private readonly Action<RendererOptionSetting> _changed;
     private object? _value;
 
-    public RendererOptionEditor(string renderer, RendererOption option, object? value, Action<RendererOptionEditor> changed)
+    public RendererOptionSetting(string renderer, RendererOption option, object? value, Action<RendererOptionSetting> changed)
     {
         Renderer = renderer;
         Option = option;

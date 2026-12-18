@@ -107,7 +107,7 @@ public class ValueFormatUiTests
         format.IsBold = true;
         format.AddRuleCommand.Execute(null);
         var rule = format.Rules.Single();
-        rule.Condition = FormatRuleEditor.Conditions.Single(c => c.Value == FilterOperator.Range);
+        rule.Condition = FormatRuleSettings.Conditions.Single(c => c.Value == FilterOperator.Range);
         rule.Number = "10";
         rule.SecondNumber = "1,000";
         rule.Background.Selected = rule.Background.Options.Single(o => o.Value == ThemeColors.Warning);

@@ -82,11 +82,11 @@ designer.Visual = null;                  // (2)!
 | `Visual` | The visual being designed (two-way). `null`: a new visual. |
 | `Rules` | What the end user may change: see [Rules](rules.md). |
 | `IsFieldPanelOpen`, `IsPropertiesPanelOpen` | Whether the side panels are shown (two-way). Selecting a chip opens the properties. |
-| `Designer` | The designer's state (`DesignerContext`, read-only): selection, undo history, properties panel. |
+| `State` | The designer's state (`DesignerContext`, read-only): selection, undo history, properties panel. |
 
 ??? info "The designer's state, for advanced use"
     The control creates a `DesignerContext` for its `Context` and gives it to its template as data context, so the
-    content of its [slots](customizing.md#add-your-own-buttons) binds to it too. Reach it through `designer.Designer`
+    content of its [slots](customizing.md#add-your-own-buttons) binds to it too. Reach it through `designer.State`
     for what the control does not expose: `SelectedItem`, `CanUndo`, `Refusal`, `PropertiesBuilding`...
 
 ## Next

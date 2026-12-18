@@ -121,13 +121,13 @@ public class DesignerRuleTests
         var behavior = new LockVisualTypeBehavior { Message = "Kept" };
 
         Interaction.GetBehaviors(control).Add(behavior);
-        control.Designer!.SelectedType = VisualType.Line;
-        Assert.Equal(("Kept", VisualType.Bar), (control.Designer.Refusal, control.Visual!.Type));
+        control.State!.SelectedType = VisualType.Line;
+        Assert.Equal(("Kept", VisualType.Bar), (control.State.Refusal, control.Visual!.Type));
 
         // It leaves when detached
         Interaction.GetBehaviors(control).Remove(behavior);
         Assert.Empty(control.Rules);
-        Assert.Empty(control.Designer.Rules);
+        Assert.Empty(control.State.Rules);
     });
 
     [Fact]
@@ -135,19 +135,19 @@ public class DesignerRuleTests
     {
         var control = Control();
         control.Rules.Add(FixedType);
-        var first = control.Designer!;
+        var first = control.State!;
 
         control.Context = Designer().Context;
 
-        Assert.NotSame(first, control.Designer);
-        Assert.Equal([FixedType], control.Designer!.Rules);
+        Assert.NotSame(first, control.State);
+        Assert.Equal([FixedType], control.State!.Rules);
     });
 
     [Fact]
     public void The_rules_given_by_easybi_say_why_in_the_users_language() => Sta.Run(() =>
     {
         var control = Control();
-        var designer = control.Designer!;
+        var designer = control.State!;
         Interaction.GetBehaviors(control).Add(new LockFieldsBehavior());
         Interaction.GetBehaviors(control).Add(new ReadOnlyDesignerBehavior());
 

@@ -27,7 +27,7 @@ public class ValueLabelsUiTests
         designer.SelectedItem = designer.Axis.Single();
 
         var section = designer.Properties.Single(s => s.Key == DesignerPropertySections.ValueLabels);
-        var editor = Assert.IsType<ValueLabelsEditor>(section["Labels"]!.Value);
+        var editor = Assert.IsType<ValueLabelsSettings>(section["Labels"]!.Value);
         await editor.Loaded;
         Assert.Empty(editor.Labels);
         Assert.Equal(["Île-de-France", "Nord"], editor.AvailableValues.Select(v => v.Label));
@@ -58,7 +58,7 @@ public class ValueLabelsUiTests
         designer.Load(designer.Visual!);
         designer.SelectedItem = designer.Axis.Single();
 
-        var editor = (ValueLabelsEditor)designer.Properties.Single(s => s.Key == DesignerPropertySections.ValueLabels)["Labels"]!.Value!;
+        var editor = (ValueLabelsSettings)designer.Properties.Single(s => s.Key == DesignerPropertySections.ValueLabels)["Labels"]!.Value!;
         await editor.Loaded;
 
         Assert.Equal(("Nord", "N"), (Assert.Single(editor.Labels).Original, editor.Labels[0].Text));

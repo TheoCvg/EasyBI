@@ -61,7 +61,7 @@ public sealed class ColorChoice : ObservableObject
 }
 
 /// <summary>A rule of a format: a comparison with numbers, and the style of the values that match it.</summary>
-public sealed class FormatRuleEditor : ObservableObject
+public sealed class FormatRuleSettings : ObservableObject
 {
     private readonly Action _changed;
     private Option<FilterOperator> _condition;
@@ -71,7 +71,7 @@ public sealed class FormatRuleEditor : ObservableObject
     private bool _showOnChart;
     private FormatTarget _target;
 
-    public FormatRuleEditor(FormatRule rule, Action changed, FormatTarget target = FormatTarget.Grid)
+    public FormatRuleSettings(FormatRule rule, Action changed, FormatTarget target = FormatTarget.Grid)
     {
         _changed = changed;
         _condition = Conditions.FirstOrDefault(c => c.Value == rule.Operator) ?? Conditions[0];
@@ -188,7 +188,7 @@ public sealed class ValueFormatSettings : ObservableObject
         _isBold = format.IsBold;
         _isItalic = format.IsItalic;
         _alignment = Alignments.First(a => a.Value == format.Alignment);
-        foreach (var rule in format.Rules) Rules.Add(new FormatRuleEditor(rule, changed));
+        foreach (var rule in format.Rules) Rules.Add(new FormatRuleSettings(rule, changed));
         Rules.CollectionChanged += (_, _) => _changed();
 
         var scale = format.Scale ?? new ColorScale();
@@ -206,8 +206,8 @@ public sealed class ValueFormatSettings : ObservableObject
         _iconStyle = IconKinds.First(k => k.Value == (format.Icons?.Kind ?? EasyBI.IconKind.Arrows));
         (_low, _high) = (Show(format.Icons?.Low), Show(format.Icons?.High));
 
-        AddRuleCommand = new RelayCommand(() => Rules.Add(new FormatRuleEditor(new FormatRule(), _changed, Target)), () => true);
-        RemoveRuleCommand = new RelayCommand<FormatRuleEditor>(rule => Rules.Remove(rule));
+        AddRuleCommand = new RelayCommand(() => Rules.Add(new FormatRuleSettings(new FormatRule(), _changed, Target)), () => true);
+        RemoveRuleCommand = new RelayCommand<FormatRuleSettings>(rule => Rules.Remove(rule));
     }
 
     public static IReadOnlyList<Option<TextAlign?>> Alignments { get; } =
@@ -274,7 +274,7 @@ public sealed class ValueFormatSettings : ObservableObject
         set { if (value is not null && SetProperty(ref _alignment, value)) _changed(); }
     }
 
-    public ObservableCollection<FormatRuleEditor> Rules { get; } = [];
+    public ObservableCollection<FormatRuleSettings> Rules { get; } = [];
 
     public ICommand AddRuleCommand { get; }
 

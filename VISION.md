@@ -119,7 +119,7 @@ Modelled on Power BI:
 - Controls (`ReportEditor`/`ReportView`, `VisualView`, filters pane...) with dependency properties, routed events and
   commands.
 - Classes are named after what they are, like WPF's `ListBoxItem`: `ShelfItem`, `FilterItem`, `DesignerContext` (the
-  state of a designer, `ReportDesigner.Designer`; `EasyBIContext` is what the application configures). Only what
+  state of a designer, `ReportDesigner.State`; `EasyBIContext` is what the application configures). Only what
   developers need stays public.
 - The editing state (fields, wells, declarative rules) lives in `EasyBI`, without WPF, so that every client uses it.
 - Everything stays customizable: catalogs developers and users extend, no closed lists.

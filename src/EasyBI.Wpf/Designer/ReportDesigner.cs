@@ -21,7 +21,7 @@ namespace EasyBI.Wpf.Designer;
 /// <see cref="Rules"/> its changes must pass are added in code or declared as behaviors (<see cref="DesignerRuleBehavior"/>).
 /// </para>
 /// <para>
-/// Lookless: the default template (in <c>Themes/ReportDesigner.xaml</c>) takes the <see cref="Designer"/> as data
+/// Lookless: the default template (in <c>Themes/ReportDesigner.xaml</c>) takes the <see cref="State"/> as data
 /// context, and so do its <see cref="ReportDesignerSlots"/>.
 /// </para>
 /// </remarks>
@@ -40,10 +40,10 @@ public class ReportDesigner : Control
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
             (d, e) => ((ReportDesigner)d).OnVisualChanged((VisualDefinition?)e.NewValue)));
 
-    private static readonly DependencyPropertyKey DesignerPropertyKey = DependencyProperty.RegisterReadOnly(
-        nameof(Designer), typeof(DesignerContext), typeof(ReportDesigner), new PropertyMetadata(null));
+    private static readonly DependencyPropertyKey StatePropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(State), typeof(DesignerContext), typeof(ReportDesigner), new PropertyMetadata(null));
 
-    public static readonly DependencyProperty DesignerProperty = DesignerPropertyKey.DependencyProperty;
+    public static readonly DependencyProperty StateProperty = StatePropertyKey.DependencyProperty;
 
     /// <summary>Whether the field panel, on the left, is shown (two-way; true by default).</summary>
     public static readonly DependencyProperty IsFieldPanelOpenProperty = DependencyProperty.Register(
@@ -62,8 +62,8 @@ public class ReportDesigner : Control
     {
         Rules.CollectionChanged += OnRulesChanged;
         // Undo and redo the changes of the visual (a text box being edited keeps its own)
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => Designer?.Undo(), (_, e) => e.CanExecute = Designer?.CanUndo == true));
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => Designer?.Redo(), (_, e) => e.CanExecute = Designer?.CanRedo == true));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => State?.Undo(), (_, e) => e.CanExecute = State?.CanUndo == true));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => State?.Redo(), (_, e) => e.CanExecute = State?.CanRedo == true));
         InputBindings.Add(new KeyBinding(ApplicationCommands.Redo, Key.Z, ModifierKeys.Control | ModifierKeys.Shift));
         PreviewKeyDown += OnPreviewKeyDown;
         // A click in the wells (on a chip...) gives the designer the keyboard, for the shortcuts
@@ -91,7 +91,7 @@ public class ReportDesigner : Control
     /// </summary>
     protected virtual void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (Designer is not { } designer || TakesTyping(e.OriginalSource as DependencyObject)) return;
+        if (State is not { } designer || TakesTyping(e.OriginalSource as DependencyObject)) return;
         var control = ModifierKeysState.Ctrl;
         switch (e.Key)
         {
@@ -135,12 +135,12 @@ public class ReportDesigner : Control
 
     private void OnDragStarted(object? sender, DragAndDrop.DragStartedEventArgs e)
     {
-        if (Designer is { } designer) designer.DraggedItem = e.Item;
+        if (State is { } designer) designer.DraggedItem = e.Item;
     }
 
     private void OnDragEnded(object? sender, EventArgs e)
     {
-        if (Designer is { } designer) designer.DraggedItem = null;
+        if (State is { } designer) designer.DraggedItem = null;
     }
 
     public bool IsFieldPanelOpen
@@ -177,22 +177,22 @@ public class ReportDesigner : Control
     /// The state of the designer, created for the <see cref="Context"/> (read-only): the data context of the template,
     /// for what the control does not expose itself (undo, selection, properties panel...).
     /// </summary>
-    public DesignerContext? Designer => (DesignerContext?)GetValue(DesignerProperty);
+    public DesignerContext? State => (DesignerContext?)GetValue(StateProperty);
 
     private void OnContextChanged(EasyBIContext? context)
     {
-        if (Designer is { } old) old.PropertyChanged -= OnDesignerPropertyChanged;
+        if (State is { } old) old.PropertyChanged -= OnStatePropertyChanged;
         var designer = context is null ? null : new DesignerContext(context);
-        SetValue(DesignerPropertyKey, designer);
+        SetValue(StatePropertyKey, designer);
         if (designer is null) return;
         foreach (var rule in Rules) designer.Rules.Add(rule);
         Load(designer, Visual);
-        designer.PropertyChanged += OnDesignerPropertyChanged;
+        designer.PropertyChanged += OnStatePropertyChanged;
     }
 
     private void OnVisualChanged(VisualDefinition? visual)
     {
-        if (!_syncing && Designer is { } designer) Load(designer, visual);
+        if (!_syncing && State is { } designer) Load(designer, visual);
     }
 
     // The visual given is the one designed: the DesignerContext's rebuilt copy of it is not pushed back
@@ -212,19 +212,19 @@ public class ReportDesigner : Control
 
     private void OnRulesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (Designer is not { } designer) return;
+        if (State is not { } designer) return;
         designer.Rules.Clear();
         foreach (var rule in Rules) designer.Rules.Add(rule);
     }
 
-    private void OnDesignerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(DesignerContext.Visual) && !_syncing)
         {
             _syncing = true;
             try
             {
-                SetCurrentValue(VisualProperty, Designer?.Visual);
+                SetCurrentValue(VisualProperty, State?.Visual);
             }
             finally
             {
@@ -232,7 +232,7 @@ public class ReportDesigner : Control
             }
         }
         // Selecting a chip shows its settings: the properties panel opens if it was folded
-        else if (e.PropertyName == nameof(DesignerContext.SelectedItem) && Designer?.SelectedItem is not null)
+        else if (e.PropertyName == nameof(DesignerContext.SelectedItem) && State?.SelectedItem is not null)
             SetCurrentValue(IsPropertiesPanelOpenProperty, true);
     }
 }

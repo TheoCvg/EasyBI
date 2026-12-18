@@ -58,7 +58,7 @@ public sealed class ShelfItem : ObservableObject
     private ListSortDirection? _sortDirection;
     private DateGrain _grain;
     private IReadOnlyDictionary<string, string>? _labels;
-    private ValueLabelsEditor? _valueLabels;
+    private ValueLabelsSettings? _valueLabels;
     private MeasureTime? _time;
     private Favorable? _favorable;
     private Aggregation _aggregation;
@@ -329,7 +329,7 @@ public sealed class ShelfItem : ObservableObject
     public bool HasValueLabels => Field.Kind == FieldKind.Dimension && Field.DataType != DataType.Date;
 
     /// <summary>The editor of <see cref="Labels"/> (the field's values, loaded once from the model).</summary>
-    internal ValueLabelsEditor ValueLabels(ISemanticModel model) => _valueLabels ??= new ValueLabelsEditor(this, model);
+    internal ValueLabelsSettings ValueLabels(ISemanticModel model) => _valueLabels ??= new ValueLabelsSettings(this, model);
 
     /// <summary>Shows <paramref name="text"/> instead of <paramref name="value"/>; a blank text shows the value again.</summary>
     public void SetLabel(object? value, string? text)

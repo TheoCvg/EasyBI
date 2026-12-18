@@ -42,7 +42,7 @@ public class RendererOptionsDesignerTests
         return designer;
     }
 
-    private static RendererOptionEditor Option(DesignerContext designer, string key) =>
+    private static RendererOptionSetting Option(DesignerContext designer, string key) =>
         designer.RendererOptions.Single(o => o.Option.Key == key);
 
     [Fact]
@@ -185,7 +185,7 @@ public class RendererOptionsDesignerTests
 
         using (TestCulture.Use("fr-FR"))
         {
-            Assert.Contains(nameof(RendererOptionEditor.Label), changed);
+            Assert.Contains(nameof(RendererOptionSetting.Label), changed);
             Assert.Equal("Défilement", scrollable.Label);
         }
     }
@@ -203,7 +203,7 @@ public class RendererOptionsDesignerTests
         designer.Arrange(new Rect(0, 0, 1200, 800));
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle); // bindings
 
-        var options = Assert.Single(designer.Designer!.Properties, s => s.Key == DesignerPropertySections.Options);
+        var options = Assert.Single(designer.State!.Properties, s => s.Key == DesignerPropertySections.Options);
         Assert.Equal(["scrollable", "style", "size", "caption"], options.Properties.Select(p => p.Key));
         // One editor per kind of option: a check box, a list, a number box
         var panel = (FrameworkElement)designer.Template.FindName("PropertiesPanel", designer);

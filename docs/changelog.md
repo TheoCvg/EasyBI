@@ -92,7 +92,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
     | Before | Now |
     |---|---|
-    | `ReportDesigner.ViewModel`, `ViewModelProperty` | `ReportDesigner.Designer`, `DesignerProperty` |
+    | `ReportDesigner.ViewModel`, `ViewModelProperty` | `ReportDesigner.State`, `StateProperty` |
     | `DesignerViewModel` | `DesignerContext` |
     | `ShelfViewModel` | `ShelfWell` |
     | `ShelfItemViewModel` | `ShelfItem` |
@@ -101,11 +101,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
     | `SlicerViewModel` | `Slicer` |
     | `VisualTypeOptionViewModel` | `VisualTypeOption` |
     | `VisualTypeGroupViewModel` | `VisualTypeOptionGroup` |
-    | `RendererOptionViewModel` | `RendererOptionEditor` |
+    | `RendererOptionViewModel` | `RendererOptionSetting` |
     | `ValueFormatViewModel` | `ValueFormatSettings` |
-    | `FormatRuleViewModel` | `FormatRuleEditor` |
+    | `FormatRuleViewModel` | `FormatRuleSettings` |
     | `ColorChoiceViewModel` | `ColorChoice` |
-    | `ValueLabelsViewModel` | `ValueLabelsEditor` |
+    | `ValueLabelsViewModel` | `ValueLabelsSettings` |
     | `ValueLabelViewModel` | `ValueLabelItem` |
 
   The compiler does not report the bindings of your XAML (`{Binding ViewModel.UndoCommand, ElementName=...}`, your own

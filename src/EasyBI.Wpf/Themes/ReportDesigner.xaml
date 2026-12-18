@@ -78,7 +78,7 @@
             </DataTemplate>
 
             <!-- And the labels of the selected dimension's values, added one at a time: those given, then a value to pick -->
-            <DataTemplate DataType="{x:Type local:ValueLabelsEditor}">
+            <DataTemplate DataType="{x:Type local:ValueLabelsSettings}">
                 <StackPanel>
                     <TextBlock Text="{bi:Localize ValueLabelsHint}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6"
                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
@@ -190,7 +190,7 @@
                 <Setter Property="Margin" Value="4,0,0,0" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
-                <Setter Property="Command" Value="{Binding Designer.RemoveCommand, RelativeSource={RelativeSource AncestorType=local:ReportDesigner}}" />
+                <Setter Property="Command" Value="{Binding State.RemoveCommand, RelativeSource={RelativeSource AncestorType=local:ReportDesigner}}" />
                 <Setter Property="CommandParameter" Value="{Binding}" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -343,7 +343,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="local:ReportDesigner">
                     <!-- Three zones: the fields, the visual being built (wells and preview), its properties -->
-                    <Grid DataContext="{Binding Designer, RelativeSource={RelativeSource TemplatedParent}}" Background="{TemplateBinding Background}">
+                    <Grid DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}" Background="{TemplateBinding Background}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -507,7 +507,7 @@
                         <Trigger Property="IsPropertiesPanelOpen" Value="False">
                             <Setter TargetName="PropertiesPanel" Property="Visibility" Value="Collapsed" />
                         </Trigger>
-                        <DataTrigger Binding="{Binding Designer.SelectedItem, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+                        <DataTrigger Binding="{Binding State.SelectedItem, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
                             <Setter TargetName="SelectHint" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                     </ControlTemplate.Triggers>
