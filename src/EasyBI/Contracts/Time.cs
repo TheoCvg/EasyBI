@@ -125,11 +125,14 @@ public sealed record ComparisonPeriod(string Id, LocalizedText Caption)
 
     /// <summary>
     /// The period in a column's caption and on a chip ("Y-1"). When null: the offset of a period that takes one ("M-3"),
-    /// otherwise <see cref="Caption"/>.
+    /// otherwise <see cref="Caption"/>. <see cref="ShortCaptionFor"/>, where there is one, comes first.
     /// </summary>
     public LocalizedText? ShortCaption { get; init; }
 
-    /// <summary>The short caption of a period for which it depends on the visual; null for <see cref="ShortCaption"/>.</summary>
+    /// <summary>
+    /// The short caption of a period for which it depends on the visual, used instead of <see cref="ShortCaption"/>: EasyBI's
+    /// previous period has one ("M-1" on months), to set to null when giving it another short caption.
+    /// </summary>
     [JsonIgnore]
     public Func<TimeComparisonContext, string>? ShortCaptionFor { get; init; }
 

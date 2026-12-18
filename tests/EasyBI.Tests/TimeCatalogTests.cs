@@ -256,6 +256,21 @@ public class TimeCatalogTests
         Assert.DoesNotContain("shift", json);
     }
 
+    [Fact]
+    public void A_catalog_is_read_with_the_options_of_the_format_too()
+    {
+        var catalog = Extended();
+        catalog.RemoveAccumulation(TimeIds.Running);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(catalog, DataSerializer.Options);
+        var received = System.Text.Json.JsonSerializer.Deserialize<TimeCatalog>(json, DataSerializer.Options)!;
+
+        Assert.Equal(DataSerializer.Serialize(catalog), json);
+        Assert.Equal(catalog.Periods.Select(p => p.Id), received.Periods.Select(p => p.Id));
+        Assert.Null(received.Accumulation(TimeIds.Running));
+        Assert.All(received.Periods, p => Assert.Null(p.Shift));
+    }
+
     [Theory]
     [InlineData("en-US")]
     [InlineData("fr-FR")]

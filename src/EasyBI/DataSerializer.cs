@@ -16,7 +16,8 @@ public static class DataSerializer
 {
     /// <summary>
     /// The options of this format, to read and write it with <see cref="JsonSerializer"/> directly (a stream, an
-    /// <c>HttpContent</c>...): <see cref="VisualDataRequest"/>, <see cref="VisualData"/> and <see cref="ModelMetadata"/>.
+    /// <c>HttpContent</c>...): <see cref="VisualDataRequest"/>, <see cref="VisualData"/>, <see cref="ModelMetadata"/>,
+    /// <see cref="TimeCatalog"/>...
     /// </summary>
     public static JsonSerializerOptions Options { get; } = new()
     {
@@ -24,7 +25,7 @@ public static class DataSerializer
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         // An empty ratio can be NaN: it travels as "NaN" instead of failing
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-        Converters = { new JsonStringEnumConverter(), new ResultSetConverter(), new ValueConverter() },
+        Converters = { new JsonStringEnumConverter(), new ResultSetConverter(), new TimeCatalogConverter(), new ValueConverter() },
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteTodayAsDate } },
     };
 
@@ -88,33 +89,15 @@ public static class DataSerializer
     /// The comparisons over time an application offers, for a client: what describes them travels, in every language, their
     /// code does not.
     /// </summary>
-    public static string Serialize(TimeCatalog catalog) =>
-        JsonSerializer.Serialize(new TimeEntries(catalog.Periods, catalog.Outputs, catalog.Accumulations), Options);
+    public static string Serialize(TimeCatalog catalog) => JsonSerializer.Serialize(catalog, Options);
 
     /// <summary>
     /// Reads a catalog written by <see cref="Serialize(TimeCatalog)"/>. Its entries are offered (<c>EasyBIContext.Time</c>)
     /// and computed by the server that sent them. A missing caption reads as the id.
     /// </summary>
     /// <exception cref="JsonException">An entry has no id, or the id of another one.</exception>
-    public static TimeCatalog DeserializeTimeCatalog(string json)
-    {
-        var entries = JsonSerializer.Deserialize<TimeEntries>(json, Options) ?? throw new JsonException("Empty time catalog.");
-        try
-        {
-            return TimeCatalog.From(
-                (entries.Periods ?? []).Select(p => p?.Id is { } id ? p with { Caption = p.Caption ?? id } : throw NoId()),
-                (entries.Outputs ?? []).Select(o => o?.Id is { } id ? o with { Caption = o.Caption ?? id } : throw NoId()),
-                (entries.Accumulations ?? []).Select(a => a?.Id is { } id ? a with { Caption = a.Caption ?? id } : throw NoId()));
-        }
-        catch (ArgumentException ex)
-        {
-            throw new JsonException(ex.Message, ex);
-        }
-
-        static JsonException NoId() => new("An entry of the time catalog has no \"id\".");
-    }
-
-    private sealed record TimeEntries(IReadOnlyList<ComparisonPeriod>? Periods, IReadOnlyList<ComparisonOutput>? Outputs, IReadOnlyList<Accumulation>? Accumulations);
+    public static TimeCatalog DeserializeTimeCatalog(string json) =>
+        JsonSerializer.Deserialize<TimeCatalog>(json, Options) ?? throw new JsonException("Empty time catalog.");
 
     /// <summary>What a filter asks of a dimension (<see cref="ISemanticModel.GetDistinctValuesAsync"/>).</summary>
     public static string Serialize(DistinctValuesRequest request) => JsonSerializer.Serialize(request, Options);
@@ -258,6 +241,33 @@ public static class DataSerializer
         }
 
         public override void Write(Utf8JsonWriter writer, object? value, JsonSerializerOptions options) => WriteValue(writer, value, options);
+    }
+
+    /// <summary>The lists of a catalog, which is not made of EasyBI's entries when it is read.</summary>
+    private sealed class TimeCatalogConverter : JsonConverter<TimeCatalog>
+    {
+        public override TimeCatalog Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var entries = JsonSerializer.Deserialize<Entries>(ref reader, options) ?? throw new JsonException("Empty time catalog.");
+            try
+            {
+                return TimeCatalog.From(
+                    (entries.Periods ?? []).Select(p => p?.Id is { } id ? p with { Caption = p.Caption ?? id } : throw NoId()),
+                    (entries.Outputs ?? []).Select(o => o?.Id is { } id ? o with { Caption = o.Caption ?? id } : throw NoId()),
+                    (entries.Accumulations ?? []).Select(a => a?.Id is { } id ? a with { Caption = a.Caption ?? id } : throw NoId()));
+            }
+            catch (ArgumentException ex)
+            {
+                throw new JsonException(ex.Message, ex);
+            }
+
+            static JsonException NoId() => new("An entry of the time catalog has no \"id\".");
+        }
+
+        public override void Write(Utf8JsonWriter writer, TimeCatalog value, JsonSerializerOptions options) =>
+            JsonSerializer.Serialize(writer, new Entries(value.Periods, value.Outputs, value.Accumulations), options);
+
+        private sealed record Entries(IReadOnlyList<ComparisonPeriod>? Periods, IReadOnlyList<ComparisonOutput>? Outputs, IReadOnlyList<Accumulation>? Accumulations);
     }
 
     private sealed class DayConverter : JsonConverter<DateTime>

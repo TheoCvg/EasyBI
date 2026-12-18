@@ -33,8 +33,9 @@ public static LocalizedStrings Texts { get; } = new(MyStrings.ResourceManager);
 
 ## Texts described as data
 
-The names of visual types, of their wells and of renderer options are `LocalizedText`s, which hold every language, so
-that they can be sent to a client that is not written in .NET:
+The names of visual types, of their wells, of renderer options and of [comparisons over
+time](../visuals/time-comparisons.md) are `LocalizedText`s, which hold every language, so that they can be sent to a
+client that is not written in .NET:
 
 ```csharp
 LocalizedText same = "Treemap";                                          // the same in every language

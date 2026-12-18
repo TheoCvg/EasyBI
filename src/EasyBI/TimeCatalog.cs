@@ -128,7 +128,10 @@ public sealed class TimeCatalog
     /// <inheritdoc cref="Add(ComparisonPeriod)"/>
     public TimeCatalog Add(Accumulation accumulation) => Do(() => _accumulations.Add(accumulation, accumulation.Start));
 
-    /// <summary>Changes an entry, EasyBI's or the application's, found by its id.</summary>
+    /// <summary>
+    /// Changes an entry, EasyBI's or the application's, found by its id: start from the one of the catalog
+    /// (<c>catalog.Period(id)! with { ... }</c>) to keep its code, without which its values are empty.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The catalog does not have the id.</exception>
     public TimeCatalog Replace(ComparisonPeriod period) => Do(() => _periods.Replace(period));
 
