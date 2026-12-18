@@ -66,17 +66,28 @@ public class ScaleAxisUiTests
     // LiveCharts2 measures a chart on its own time, once it is shown: until then, its points are nowhere
     private static void Measured(CartesianChart view, Action check)
     {
-        var isMeasured = false;
-        view.UpdateFinished += _ => isMeasured = true;
+        // Its UpdateFinished can come from a first, empty pass: only the axes tell
+        bool IsMeasured()
+        {
+            try
+            {
+                view.ScaleDataToPixels(new LvcPointD(0, 0));
+                return true;
+            }
+            catch (IndexOutOfRangeException)
+            {
+                return false;
+            }
+        }
         Shown(view, () =>
         {
             var deadline = DateTime.UtcNow.AddSeconds(20);
-            while (!isMeasured && DateTime.UtcNow < deadline)
+            while (!IsMeasured() && DateTime.UtcNow < deadline)
             {
                 Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
                 Thread.Sleep(5);
             }
-            Assert.True(isMeasured);
+            Assert.True(IsMeasured());
             check();
         });
     }
