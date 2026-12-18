@@ -1574,6 +1574,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Localization
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -1589,6 +1606,37 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#texts-described-as-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Texts described as data
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -1928,6 +1976,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -1939,6 +1992,25 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#texts-described-as-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Texts described as data
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -2052,6 +2124,14 @@ back to the caption itself).</p>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">&lt;Button</span><span class="w"> </span><span class="na">Content=</span><span class="s">"{bi:Localize Save, Source={x:Static local:App.Texts}}"</span><span class="w"> </span><span class="nt">/&gt;</span>
 </code></pre></div>
+<h2 id="texts-described-as-data">Texts described as data<a class="headerlink" href="#texts-described-as-data" title="Permanent link">&para;</a></h2>
+<p>The names of visual types, of their wells and of renderer options are <code>LocalizedText</code>s, which hold every language, so
+that they can be sent to a client that is not written in .NET:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">LocalizedText</span><span class="w"> </span><span class="n">same</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Treemap"</span><span class="p">;</span><span class="w">                                          </span><span class="c1">// the same in every language</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kt">var</span><span class="w"> </span><span class="n">translated</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">LocalizedText</span><span class="p">(</span><span class="s">"Groups"</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="s">"fr"</span><span class="p">,</span><span class="w"> </span><span class="s">"Groupes"</span><span class="p">));</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kt">var</span><span class="w"> </span><span class="n">fromResx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LocalizedText</span><span class="p">.</span><span class="n">FromResources</span><span class="p">(</span><span class="n">MyStrings</span><span class="p">.</span><span class="n">ResourceManager</span><span class="p">,</span><span class="w"> </span><span class="s">"Groups"</span><span class="p">,</span><span class="w"> </span><span class="s">"fr"</span><span class="p">,</span><span class="w"> </span><span class="s">"de"</span><span class="p">);</span><span class="w">   </span><span class="c1">// your languages</span>
+</code></pre></div>
+<p>In JSON, it is a string, or <code>{"default":"Groups","fr":"Groupes"}</code>.</p>
 <p>Visual and report titles are user content: they are stored as typed and not translated.</p>
 
 

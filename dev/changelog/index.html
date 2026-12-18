@@ -2709,6 +2709,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   that restore a report as the user left it, in four classes over the public API
   (<code>samples/EasyBI.Sample/Navigation</code>). EasyBI ships the building blocks, not the navigation. See
   <a href="../dashboard/navigation/">Tutorial: navigation between reports</a>.</li>
+<li><strong>Visual types and options as data</strong>: a <code>VisualTypeDefinition</code> and its <code>RendererOption</code>s hold no more code than an
+  optional <code>Validate</code>, and travel as JSON (<code>DataSerializer.Serialize(context.VisualTypes.Definitions)</code>,
+  <code>DeserializeVisualTypes</code>, <code>VisualTypeCatalog.From</code>). <code>LocalizedText</code> is a text in several languages, <code>VisualCondition</code> what a visual must be,
+  and <code>VisualTypeDefinition.Rules</code> the rules of a type with their messages.</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2822,7 +2826,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 </li>
 </ul>
 <p>The compiler does not report the bindings of your XAML (<code>{Binding ViewModel.UndoCommand, ElementName=...}</code>, your own
-  template of <code>ReportDesigner</code>): search them for <code>ViewModel</code>.</p>
+  template of <code>ReportDesigner</code>): search them for <code>ViewModel</code>.
+- <strong>Texts and conditions are data instead of functions</strong>: the captions of <code>VisualTypeDefinition</code> and <code>VisualWell</code>, and the
+  labels and descriptions of <code>RendererOption</code> and <code>RendererChoice</code>, are <code>LocalizedText</code>s: <code>() =&gt; "Size"</code> becomes
+  <code>"Size"</code>, <code>() =&gt; Texts.Size</code> becomes <code>LocalizedText.FromResources(Texts.ResourceManager, "Size", "fr")</code>, and reading
+  one is <code>Caption.ToString()</code> instead of <code>Caption()</code>. <code>RendererOption.AppliesTo</code> is a <code>VisualCondition</code>:
+  <code>v =&gt; v.Type.IsCartesian()</code> becomes <code>VisualCondition.Cartesian</code>. EasyBI's types use <code>Rules</code>: their <code>Validate</code> is null.</p>
 <h2 id="060-beta1-2026-10-28">0.6.0-beta.1 — 2026-10-28<a class="headerlink" href="#060-beta1-2026-10-28" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
 <ul>
