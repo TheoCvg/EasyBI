@@ -1594,7 +1594,7 @@
   <span class="md-ellipsis">
     
   
-  Writing a connector
+  Chart connectors
 
     
   </span>
@@ -2741,6 +2741,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   <code>EasyBI.Themes.WpfUi</code> and <code>EasyBI.Themes.MaterialDesign</code> packages and their <code>using</code>s (kept, they would define a
   second <code>WpfUiTheme</code> or <code>MaterialDesignTheme</code> under the same <code>bi:</code> XAML namespace, an ambiguous type in XAML). They
   still follow the library's theme switches, found at run time.</li>
+<li><strong>LiveCharts2 is part of <code>EasyBI.Wpf</code></strong>, which draws the charts with it by default: remove the
+  <code>EasyBI.Renderers.LiveCharts2</code> package; <code>.UseRenderer(new LiveCharts2Renderer())</code> is no longer needed, unless you plug
+  in other renderers too. The <code>EasyBI.Renderers.OxyPlot</code> package becomes <code>EasyBI.Wpf.OxyPlot</code>. Both renderers are in the
+  namespace <code>EasyBI.Wpf.Renderers</code>, which replaces <code>EasyBI.Renderers.LiveCharts2</code> and <code>EasyBI.Renderers.OxyPlot</code>.
+  <code>EasyBIContext.Renderers</code> and <code>ActiveRenderer</code> give the default renderer when none is plugged in, instead of nothing.
+  See <a href="../customization/connectors/#choosing-the-connector">Choosing the connector</a>.</li>
 </ul>
 <h2 id="060-beta1-2026-10-28">0.6.0-beta.1 — 2026-10-28<a class="headerlink" href="#060-beta1-2026-10-28" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>

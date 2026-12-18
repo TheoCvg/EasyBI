@@ -1599,7 +1599,7 @@
   <span class="md-ellipsis">
     
   
-  Writing a connector
+  Chart connectors
 
     
   </span>
@@ -2220,10 +2220,12 @@ dropped on a dashboard, cross-filtering and tooltips.</p>
 <a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="kt">var</span><span class="w"> </span><span class="n">context</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EasyBIContext</span><span class="p">.</span><span class="n">Create</span><span class="p">()</span>
 <a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="p">.</span><span class="n">AddModel</span><span class="p">(</span><span class="n">sales</span><span class="p">)</span>
 <a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">    </span><span class="p">.</span><span class="n">AddVisualType</span><span class="p">(</span><span class="n">BusinessTypes</span><span class="p">.</span><span class="n">TreemapDefinition</span><span class="p">)</span>
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="p">.</span><span class="n">UseRenderer</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">LiveCharts2Renderer</span><span class="p">())</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="p">.</span><span class="n">UseRenderer</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">LiveCharts2Renderer</span><span class="p">())</span><span class="w">                           </span><span class="c1">// EasyBI's charts: see below</span>
 <a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="p">.</span><span class="n">UseRenderer</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">TreemapRenderer</span><span class="p">());</span>
 </code></pre></div>
 <ul>
+<li><strong>Plugging in a renderer replaces the default one</strong>: plug in <code>LiveCharts2Renderer</code> (or another connector) as well, and
+  first, to keep EasyBI's own charts.</li>
 <li><strong>The id has a prefix</strong> (<code>barista.treemap</code>), so that it never takes the name of a type EasyBI adds later:
   <code>AddVisualType</code> refuses an id without one. The id is what the report saves (<code>"type": "barista.treemap"</code>): keep it
   stable.</li>
@@ -2239,7 +2241,7 @@ dropped on a dashboard, cross-filtering and tooltips.</p>
   <code>visual.GetTypeOption&lt;bool&gt;("labels", true)</code>.</li>
 </ul>
 <h2 id="drawing-it">Drawing it<a class="headerlink" href="#drawing-it" title="Permanent link">&para;</a></h2>
-<p>A renderer draws the type when its capabilities list it, like any type (see <a href="../connectors/">Writing a connector</a>). It
+<p>A renderer draws the type when its capabilities list it, like any type (see <a href="../connectors/#writing-a-connector">Writing a connector</a>). It
 receives the usual <code>RenderRequest</code>: the query result (<code>Result</code>) and the pivoted data (<code>Chart</code>: one category per axis
 value, one series per measure and legend value). It reports clicks with <code>request.Select(new CategorySelection(...))</code>,
 which cross-filters the other visuals, and shows tooltips with <code>request.TooltipFor(category, series)</code>.</p>
@@ -2335,7 +2337,7 @@ that no renderer draws it.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../connectors/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Writing a connector">
+          <a href="../connectors/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Chart connectors">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2345,7 +2347,7 @@ that no renderer draws it.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Writing a connector
+                Chart connectors
               </div>
             </div>
           </a>

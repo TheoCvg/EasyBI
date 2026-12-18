@@ -1685,7 +1685,7 @@
   <span class="md-ellipsis">
     
   
-  Writing a connector
+  Chart connectors
 
     
   </span>
@@ -2124,9 +2124,7 @@ drag and drop, inside your application.</p>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">Context</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EasyBIContext</span><span class="p">.</span><span class="n">Create</span><span class="p">()</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="p">.</span><span class="n">AddModel</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="p">.</span><span class="n">UseRenderer</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">LiveCharts2Renderer</span><span class="p">());</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">Context</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EasyBIContext</span><span class="p">.</span><span class="n">Create</span><span class="p">().</span><span class="n">AddModel</span><span class="p">(</span><span class="n">model</span><span class="p">);</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -2194,15 +2192,11 @@ drag and drop, inside your application.</p>
 <tbody>
 <tr>
 <td><code>EasyBI.Wpf</code></td>
-<td>The controls: designer, visual, dashboard, filter bar, field list; themes following WPF UI or Material Design. Brings <code>EasyBI</code> (the records, the query engine, the JSON).</td>
+<td>The controls: designer, visual, dashboard, filter bar, field list; charts drawn with LiveCharts2; themes following WPF UI or Material Design. Brings <code>EasyBI</code> (the records, the query engine, the JSON).</td>
 </tr>
 <tr>
-<td><code>EasyBI.Renderers.LiveCharts2</code></td>
-<td>Draws the charts with LiveCharts2.</td>
-</tr>
-<tr>
-<td><code>EasyBI.Renderers.OxyPlot</code></td>
-<td>Draws the same charts with OxyPlot.</td>
+<td><code>EasyBI.Wpf.OxyPlot</code></td>
+<td>Optional: draws the same charts with OxyPlot.</td>
 </tr>
 </tbody>
 </table>

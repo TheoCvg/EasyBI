@@ -1754,7 +1754,7 @@
   <span class="md-ellipsis">
     
   
-  Writing a connector
+  Chart connectors
 
     
   </span>
@@ -2476,8 +2476,7 @@ when the visual queries.</p>
 <p>Add as many models as you need; the designer lets users pick one, and each visual uses a single model.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">EasyBIContext</span><span class="p">.</span><span class="n">Create</span><span class="p">()</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="p">.</span><span class="n">AddModel</span><span class="p">(</span><span class="n">salesModel</span><span class="p">)</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="p">.</span><span class="n">AddModel</span><span class="p">(</span><span class="n">stockModel</span><span class="p">)</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="p">.</span><span class="n">UseRenderer</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">LiveCharts2Renderer</span><span class="p">());</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="p">.</span><span class="n">AddModel</span><span class="p">(</span><span class="n">stockModel</span><span class="p">);</span>
 </code></pre></div>
 <h2 id="when-the-data-changes">When the data changes<a class="headerlink" href="#when-the-data-changes" title="Permanent link">&para;</a></h2>
 <p>Visuals cache their last result and query again only when their own query changes. When the rows change (an import,
