@@ -91,7 +91,13 @@ public sealed class VisualTypeCatalog
 
         yield return Chart(VisualType.Bar, nameof(Strings.VisualTypeBar), VisualTypeGroup.Comparison);
         yield return Chart(VisualType.StackedBar, nameof(Strings.VisualTypeStackedBar), VisualTypeGroup.Comparison);
-        yield return Chart(VisualType.Scatter, nameof(Strings.VisualTypeScatter), VisualTypeGroup.Comparison);
+        yield return Chart(VisualType.Scatter, nameof(Strings.VisualTypeScatter), VisualTypeGroup.Comparison) with
+        {
+            Axis = new() { MaxFields = 3, Caption = Text(nameof(Strings.WellDetail)) },
+            Values = new() { MinFields = 1, Caption = Text(nameof(Strings.WellY)) },
+            X = new() { MaxFields = 1 },
+            Size = new() { MaxFields = 1 },
+        };
         yield return Chart(VisualType.Line, nameof(Strings.VisualTypeLine), VisualTypeGroup.Trend);
         yield return Chart(VisualType.Area, nameof(Strings.VisualTypeArea), VisualTypeGroup.Trend);
         foreach (var (type, caption) in new (VisualType, string)[]

@@ -132,6 +132,13 @@ public static class VisualTransfer
         // A sort key starts with the measure's name ("calc_x", "calc_x.Sum"...)
         if (sort is not null && renamed.FirstOrDefault(r => r.Key.Model == visual.Model && (sort.Key == r.Key.Name || sort.Key.StartsWith(r.Key.Name + "."))) is { Value: { } name } match)
             sort = sort with { Key = name + sort.Key[match.Key.Name.Length..] };
-        return visual with { Values = visual.Values.Select(v => v with { Measure = NameOf(v.Measure) }).ToArray(), Sort = sort };
+        MeasureRef Renamed(MeasureRef measure) => measure with { Measure = NameOf(measure.Measure) };
+        return visual with
+        {
+            Values = visual.Values.Select(Renamed).ToArray(),
+            X = visual.X is { } x ? Renamed(x) : null,
+            Size = visual.Size is { } size ? Renamed(size) : null,
+            Sort = sort,
+        };
     }
 }

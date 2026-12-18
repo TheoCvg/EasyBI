@@ -40,7 +40,7 @@ Several slots with the same name show in declaration order; the last `Replace` o
 
 | Component | `...Slots` |
 |---|---|
-| `ReportDesigner` | `FieldPanel`, `Fields`, `Header` (with `Title`, `VisualTypes`), `Shelves` (with `AxisShelf`, `LegendShelf`, `ValuesShelf`, `TooltipShelf`, `FiltersShelf`), `Preview`, `Properties` |
+| `ReportDesigner` | `FieldPanel`, `Fields`, `Header` (with `Title`, `VisualTypes`), `Shelves` (with `AxisShelf`, `LegendShelf`, `XShelf`, `ValuesShelf`, `SizeShelf`, `TooltipShelf`, `FiltersShelf`), `Preview`, `Properties` |
 | `FieldList` | `Model`, `Search`, `Dimensions`, `Measures`, `AddMeasureButton` |
 | `FilterBar` | `Filters`, `Label`, `Slicer`, `AddButton`, `Selection` |
 | `FilterEditor` | `Values`, `Period` |

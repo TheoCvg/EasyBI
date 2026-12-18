@@ -103,8 +103,8 @@ Modelled on Power BI:
   greys out the rest.
 - Built-in visuals (KPI, table, matrix, gauge, text, image) use the same description; on the web they become
   components of the web client.
-- Default library: **LiveCharts2**. Today's `VisualDescription` of a chart (categories × series) becomes a special case: scatter charts
-  and continuous axes must be expressible.
+- Default library: **LiveCharts2**. A chart of categories × series is one case of the `VisualDescription`: scatter charts and
+  continuous axes are others.
 
 ## Interactions: one context, passed along
 

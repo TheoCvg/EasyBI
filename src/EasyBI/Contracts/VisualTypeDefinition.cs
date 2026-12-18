@@ -12,7 +12,7 @@ public enum VisualTypeGroup { Comparison, Trend, Composition, IndicatorsAndTable
 public enum FormatTarget { Grid, Kpi, Chart }
 
 /// <summary>
-/// What a visual type takes in one of its wells (axis, legend or values): whether it uses it, how many fields, and the
+/// What a visual type takes in one of its wells (axis, legend, values, X or size): whether it uses it, how many fields, and the
 /// name the designer gives it.
 /// </summary>
 public sealed record VisualWell
@@ -28,7 +28,7 @@ public sealed record VisualWell
     /// <summary>The fields the type takes at most; null without limit.</summary>
     public int? MaxFields { get; init; }
 
-    /// <summary>The name of the well for the type; null for its usual name (Axis, Legend, Values).</summary>
+    /// <summary>The name of the well for the type; null for its usual name (Axis, Legend, Values, X, Size).</summary>
     public LocalizedText? Caption { get; init; }
 }
 
@@ -51,6 +51,12 @@ public sealed record VisualTypeDefinition(VisualType Type, LocalizedText Caption
 
     /// <summary>The measures: at least one by default.</summary>
     public VisualWell Values { get; init; } = new() { MinFields = 1 };
+
+    /// <summary>The measure placing the points horizontally (<see cref="VisualDefinition.X"/>): unused by default, one at most.</summary>
+    public VisualWell X { get; init; } = VisualWell.Unused;
+
+    /// <summary>The measure giving the size of the points (<see cref="VisualDefinition.Size"/>): unused by default, one at most.</summary>
+    public VisualWell Size { get; init; } = VisualWell.Unused;
 
     /// <summary>True when the type shows tooltips, which the end user can enrich with other measures.</summary>
     public bool HasTooltips { get; init; }

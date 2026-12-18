@@ -316,7 +316,7 @@
     <value>{0} belongs to the model “{1}”: choose this model first</value>
   </data>
   <data name="DropMeasuresOnly" xml:space="preserve">
-    <value>Only measures go in Values</value>
+    <value>Only measures go in {0}</value>
   </data>
   <data name="DropDimensionsOnly" xml:space="preserve">
     <value>Only dimensions go in {0}</value>
@@ -626,6 +626,27 @@
   </data>
   <data name="LegendLeft" xml:space="preserve">
     <value>Left</value>
+  </data>
+  <data name="WellX" xml:space="preserve">
+    <value>X axis</value>
+  </data>
+  <data name="WellSize" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="PropertyAxisScale" xml:space="preserve">
+    <value>Horizontal axis</value>
+  </data>
+  <data name="AxisScaleHint" xml:space="preserve">
+    <value>Categories: one place per value, side by side. Continuous: along a scale of dates or numbers, where the place of a missing month stays empty. Automatic: continuous for lines and areas over time.</value>
+  </data>
+  <data name="AxisScaleAuto" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="AxisScaleCategories" xml:space="preserve">
+    <value>Categories</value>
+  </data>
+  <data name="AxisScaleContinuous" xml:space="preserve">
+    <value>Continuous</value>
   </data>
   <data name="LegendHidden" xml:space="preserve">
     <value>Hidden</value>

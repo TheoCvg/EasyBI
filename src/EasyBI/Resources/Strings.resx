@@ -405,6 +405,18 @@
   <data name="WellValues" xml:space="preserve">
     <value>Values</value>
   </data>
+  <data name="WellDetail" xml:space="preserve">
+    <value>Detail</value>
+  </data>
+  <data name="WellX" xml:space="preserve">
+    <value>X axis</value>
+  </data>
+  <data name="WellY" xml:space="preserve">
+    <value>Y axis</value>
+  </data>
+  <data name="WellSize" xml:space="preserve">
+    <value>Size</value>
+  </data>
   <data name="ValidationWellUnused" xml:space="preserve">
     <value>{0} is not used by this type of visual</value>
   </data>

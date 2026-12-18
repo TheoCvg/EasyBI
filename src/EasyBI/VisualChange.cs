@@ -15,8 +15,8 @@ public sealed record VisualChange(VisualDefinition Before, VisualDefinition Afte
     public bool Changes<T>(Func<VisualDefinition, T> part) => Json(part(Before)) != Json(part(After));
 
     /// <summary>
-    /// True when the fields of the wells differ: one added, removed or moved on the axis, in the legend, the values, the
-    /// tooltip or the filters. Their settings (aggregation, format, date grain, filter values...) are not fields.
+    /// True when the fields of the wells differ: one added, removed or moved on the axis, in the legend, the values, X,
+    /// the size, the tooltip or the filters. Their settings (aggregation, format, date grain, filter values...) are not fields.
     /// </summary>
     public bool FieldsChanged => !Fields(Before).SequenceEqual(Fields(After));
 
@@ -25,6 +25,8 @@ public sealed record VisualChange(VisualDefinition Before, VisualDefinition Afte
         .. visual.Axis.Select(a => "axis:" + a.Field),
         .. visual.Legend is { } legend ? ["legend:" + legend.Field] : Array.Empty<string>(),
         .. visual.Values.Select(v => "value:" + v.Measure),
+        .. visual.X is { } x ? ["x:" + x.Measure] : Array.Empty<string>(),
+        .. visual.Size is { } size ? ["size:" + size.Measure] : Array.Empty<string>(),
         .. visual.Tooltip?.Values.Select(v => "tooltip:" + v.Measure) ?? [],
         .. visual.Filters.Select(f => "filter:" + f.Field),
     ];

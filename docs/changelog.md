@@ -62,6 +62,16 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   element the user points at (`DataSelection`) and its `InteractionContext`. A theme color stays a name (`ColorRef`)
   until the visual is drawn. `VisualPipeline.DescribeAsync` and `Describe` make it, `VisualHost` draws it without a
   view. See [Data format](reference/data-format.md#description).
+- **Scatter charts of two or three measures**: a measure on X (`VisualDefinition.X`), one on Y, one for the size of the
+  points (`Size`), a point per value of the detail and of the legend, with their wells in the designer
+  (`ReportDesignerSlots.XShelf`, `SizeShelf`). Without a measure on X, points stand on the categories as before. A type of
+  the application takes them by declaring `VisualTypeDefinition.X` and `Size`. See [Scatter charts](visuals/scatter.md).
+- **Axes of dates and numbers**: a horizontal axis can follow a scale, where the place of a month without data stays
+  empty, with round dates as labels (`VisualDefinition.AxisScale`, **Horizontal axis** in the designer). See
+  [Dates and numbers on the axis](visuals/axis-scale.md).
+- For connectors, `AxisDescription.Kind` can be `Date` or `Number` on X, with the place and the size of each point
+  (`PointDescription.X`, `Size`); `ChartFitting.DateTicks`, `PointSize` and `CategoryWidth`, `DatePosition` and
+  `ChartFit.PlotWidth` help drawing them.
 
 ### Fixed
 
@@ -76,6 +86,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   use them.
 - Columns of time calculations have shorter captions, which a KPI card shows whole: « Revenue Y-1 »,
   « Revenue Δ% vs Y-1 », « Revenue YTD » (« CA N-1 », « CA écart % vs N-1 », « CA cumul annuel » in French).
+- **Lines and areas over dates follow a scale of time**: a month without data keeps its place, and labels are round dates.
+  Set `AxisScale` to `Categories` (**Horizontal axis** in the designer) for the points side by side, as before.
+- The wells of the type Points are named *Detail* and *Y axis* instead of *Axis* and *Values*.
 - With OxyPlot, the right button opens the menu of the visual instead of panning the chart.
 
 ### Breaking changes
@@ -111,6 +124,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - The colors of a `ValueStyle`, a `ChartBand` and a `StackOutline` are `ColorRef`s, which `BiTheme.ColorOf` turns into
   `#RRGGBB`; `ValueStyler` takes no theme any more (`style.In(theme)`).
 - `TooltipOpeningEventArgs.Request` becomes `Description`.
+- The `Shelf` enum has `X` and `Size`, in the order of the wells: code compiled against the previous version must be
+  compiled again.
 - `ShelfItem.TimeOptions` (`ShelfItemViewModel` until now) is replaced by the entries of the context's catalog, and the chip's time settings
   move from the *Field* section to the *Time* section of the properties panel.
 - **`EasyBI.Abstractions` and `EasyBI.Core` are merged into one package, `EasyBI`**, whose public types are all in

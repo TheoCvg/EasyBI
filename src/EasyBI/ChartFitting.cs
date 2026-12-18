@@ -28,6 +28,12 @@ public sealed record ChartFit
     /// <summary>False when there is no room for the axis titles.</summary>
     public bool ShowAxisTitles { get; init; } = true;
 
+    /// <summary>
+    /// The width left for the plot of a cartesian chart, about: what the labels of a scale of dates are chosen for
+    /// (<see cref="ChartFitting.DateTicks"/>).
+    /// </summary>
+    public double PlotWidth { get; init; }
+
     /// <summary>Inner radius of a donut, in device-independent pixels (0 for a pie).</summary>
     public double InnerRadius { get; init; }
 }
@@ -57,7 +63,7 @@ public sealed record LegendPage(int First, int Count)
 /// than its room shows them by pages; category labels rotate (45°, then upright), are shortened, then skip; axis titles
 /// are dropped; a donut keeps its proportions. A connector calls them with the actual size of its chart (and again when it changes).
 /// </summary>
-public static class ChartFitting
+public static partial class ChartFitting
 {
     /// <summary>Approximate width of a character of the chart texts (12-13 px fonts).</summary>
     private const double CharWidth = 7;
@@ -149,7 +155,8 @@ public static class ChartFitting
     {
         var preferred = chart.Legend?.Position ?? ChartLegend.Auto;
         // The labels under the axis: those of the innermost field when it has several
-        var categories = chart.X?.Levels?.Labels ?? chart.X?.Categories ?? [];
+        // A scale of numbers or dates has its own ones, which take a row
+        IReadOnlyList<string> categories = chart.X is { Kind: AxisKind.Category } axis ? axis.Levels?.Labels ?? axis.Categories : [];
         var entries = chart.Series.Select(s => s.Name).ToArray();
         // Without a choice, a single series needs no legend; a legend on a side only when the plot keeps a comfortable
         // width (a chosen side: a smaller one)
@@ -176,6 +183,7 @@ public static class ChartFitting
         {
             Legend = legend,
             LegendPages = LegendPages(entries, legend, width, height, metrics),
+            PlotWidth = plotWidth,
             LabelRotation = rotation,
             LabelStep = step,
             LabelLength = length,

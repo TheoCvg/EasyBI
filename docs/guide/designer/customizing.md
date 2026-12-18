@@ -37,8 +37,8 @@ The slots of the designer:
 
 ```
 FieldPanel ─ Fields               Header ─ Title, VisualTypes          Properties
-                                  Shelves ─ AxisShelf, LegendShelf,
-                                            ValuesShelf, TooltipShelf,
+                                  Shelves ─ AxisShelf, LegendShelf, XShelf,
+                                            ValuesShelf, SizeShelf, TooltipShelf,
                                             FiltersShelf
                                   Preview
 ```

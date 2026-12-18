@@ -20,7 +20,9 @@ public static class VisualValidator
             ?? definition.Validate?.Invoke(visual)
             ?? Check(definition.Axis, visual.Axis.Count, Strings.WellAxis)
             ?? Check(definition.Legend, visual.Legend is null ? 0 : 1, Strings.WellLegend)
-            ?? Check(definition.Values, visual.Values.Count, Strings.WellValues);
+            ?? Check(definition.Values, visual.Values.Count, Strings.WellValues)
+            ?? Check(definition.X, visual.X is null ? 0 : 1, Strings.WellX)
+            ?? Check(definition.Size, visual.Size is null ? 0 : 1, Strings.WellSize);
     }
 
     private static string? Check(VisualWell well, int count, string name)

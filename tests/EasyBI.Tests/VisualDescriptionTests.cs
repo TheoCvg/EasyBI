@@ -54,6 +54,8 @@ public class VisualDescriptionTests
             Tooltip = new() { ShowPercent = true, Template = "{category}", Values = [new("Amount", Aggregation.Max)] },
         } },
         { "a line by day", ByRegion with { Type = VisualType.Line, Axis = [new("Date")] } },
+        { "bars along a scale of months", ByRegion with { Axis = [new("Date", DateGrain.Month)], AxisScale = AxisScale.Continuous } },
+        { "a scatter", ByRegion with { Type = VisualType.Scatter, X = new("Amount", Aggregation.Average), Size = new("Amount", Aggregation.Max), Legend = new("Channel") } },
         { "a donut", ByRegion with { Type = VisualType.Donut, LegendPosition = ChartLegend.Left } },
         { "a waterfall", ByRegion with { Type = VisualType.Waterfall } },
         { "a KPI", ByRegion with { Type = VisualType.Kpi, Axis = [] } },

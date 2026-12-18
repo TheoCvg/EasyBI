@@ -463,9 +463,17 @@
                                                  Visibility="{Binding LegendWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
                                         <ContentControl Content="{Binding LegendWell}" ContentTemplate="{StaticResource WellTemplate}" Focusable="False" />
                                     </bi:SlotHost>
+                                    <bi:SlotHost Slot="{x:Static local:ReportDesignerSlots.XShelf}"
+                                                 Visibility="{Binding XWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                        <ContentControl Content="{Binding XWell}" ContentTemplate="{StaticResource WellTemplate}" Focusable="False" />
+                                    </bi:SlotHost>
                                     <bi:SlotHost Slot="{x:Static local:ReportDesignerSlots.ValuesShelf}"
                                                  Visibility="{Binding ValuesWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
                                         <ContentControl Content="{Binding ValuesWell}" ContentTemplate="{StaticResource WellTemplate}" Focusable="False" />
+                                    </bi:SlotHost>
+                                    <bi:SlotHost Slot="{x:Static local:ReportDesignerSlots.SizeShelf}"
+                                                 Visibility="{Binding SizeWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                        <ContentControl Content="{Binding SizeWell}" ContentTemplate="{StaticResource WellTemplate}" Focusable="False" />
                                     </bi:SlotHost>
                                     <bi:SlotHost Slot="{x:Static local:ReportDesignerSlots.TooltipShelf}"
                                                  Visibility="{Binding TooltipWell.IsVisible, Converter={StaticResource BoolToVisibility}}">

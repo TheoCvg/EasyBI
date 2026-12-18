@@ -65,7 +65,7 @@ public static class Tooltips
 
     /// <summary>The fields a template can use for a visual: category, series, value, percent and its measures' names.</summary>
     public static IReadOnlyList<string> Fields(VisualDefinition visual) =>
-        ["category", "series", "value", "percent", .. visual.Values.Concat(visual.Tooltip?.Values ?? []).Select(v => v.Measure).Distinct()];
+        ["category", "series", "value", "percent", .. visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(v => v.Measure).Distinct()];
 
     // {field} is replaced by its value; an unknown field stays as typed
     private static string Fill(string template, IReadOnlyDictionary<string, string> fields) =>
