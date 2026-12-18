@@ -56,8 +56,32 @@ public static class DataSerializer
     /// </summary>
     public static string Serialize(IReadOnlyList<VisualTypeDefinition> types) => JsonSerializer.Serialize(types, Options);
 
-    public static IReadOnlyList<VisualTypeDefinition> DeserializeVisualTypes(string json) =>
-        JsonSerializer.Deserialize<IReadOnlyList<VisualTypeDefinition>>(json, Options) ?? throw new JsonException("Empty visual types.");
+    /// <summary>
+    /// Reads visual types written by <see cref="Serialize(IReadOnlyList{VisualTypeDefinition})"/>, or by a server in another
+    /// language: <see cref="VisualTypeCatalog.From"/> makes a catalog of them. A missing text reads as the id it names.
+    /// </summary>
+    /// <exception cref="JsonException">A type has no id, an option no key, a choice no value, or a rule no condition or message.</exception>
+    public static IReadOnlyList<VisualTypeDefinition> DeserializeVisualTypes(string json)
+    {
+        var types = JsonSerializer.Deserialize<IReadOnlyList<VisualTypeDefinition?>>(json, Options) ?? throw new JsonException("Empty visual types.");
+        return [.. types.Select(Complete)];
+
+        // The constructor of a record takes null for what the JSON does not have
+        static VisualTypeDefinition Complete(VisualTypeDefinition? definition)
+        {
+            if (definition?.Type is not { } type) throw new JsonException("A visual type has a \"type\": its id.");
+            if (definition.Rules.Any(r => r?.Requires is null || r.Message is null))
+                throw new JsonException($"A rule of the visual type '{type}' has no \"requires\" or no \"message\".");
+            return definition with { Caption = definition.Caption ?? type.Id, Options = [.. definition.Options.Select(o => CompleteOption(type, o))] };
+        }
+
+        static RendererOption CompleteOption(VisualType type, RendererOption? option)
+        {
+            if (option?.Key is not { } key || option.Choices.Any(c => c?.Value is null))
+                throw new JsonException($"An option of the visual type '{type}' has no \"key\", or a choice without \"value\".");
+            return option with { Label = option.Label ?? key, Choices = [.. option.Choices.Select(c => c with { Label = c.Label ?? c.Value })] };
+        }
+    }
 
     /// <summary>What a filter asks of a dimension (<see cref="ISemanticModel.GetDistinctValuesAsync"/>).</summary>
     public static string Serialize(DistinctValuesRequest request) => JsonSerializer.Serialize(request, Options);

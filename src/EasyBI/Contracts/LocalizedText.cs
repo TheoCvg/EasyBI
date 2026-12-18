@@ -33,14 +33,28 @@ public sealed class LocalizedText : IEquatable<LocalizedText>
 
     /// <summary>
     /// The text under <paramref name="key"/> in the resources of an application (its .resx): the neutral one, and its
-    /// translation in each of <paramref name="cultures"/>. A missing key reads as the key itself.
+    /// translation in each of <paramref name="cultures"/>. A missing key reads as the key itself, and a culture .NET does not
+    /// know (none but the invariant one in globalization-invariant mode, as in Alpine containers) has no translation.
     /// </summary>
     public static LocalizedText FromResources(ResourceManager resources, string key, params string[] cultures)
     {
         var text = resources.GetString(key, CultureInfo.InvariantCulture) ?? key;
         return new(text, [.. cultures
-            .Select(c => (Culture: c, Text: resources.GetString(key, CultureInfo.GetCultureInfo(c)) ?? text))
-            .Where(t => t.Text != text)]);
+            .Select(c => (Culture: c, Text: Translation(c) ?? text))
+            // The default text says the same, unless the translation of its language (fr for fr-CA) would come first
+            .Where(t => t.Text != text || cultures.Any(c => t.Culture.StartsWith(c + "-", StringComparison.OrdinalIgnoreCase)))]);
+
+        string? Translation(string culture)
+        {
+            try
+            {
+                return resources.GetString(key, CultureInfo.GetCultureInfo(culture));
+            }
+            catch (CultureNotFoundException)
+            {
+                return null;
+            }
+        }
     }
 
     /// <summary>The text in a culture: its translation, or the one of its language (<c>fr</c> for <c>fr-CA</c>), or the default text.</summary>

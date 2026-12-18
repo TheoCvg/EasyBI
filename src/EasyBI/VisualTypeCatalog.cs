@@ -23,6 +23,18 @@ public sealed class VisualTypeCatalog
         _isReadOnly = isReadOnly;
     }
 
+    /// <summary>
+    /// A catalog of these types only, such as those a server sends (<see cref="DataSerializer.DeserializeVisualTypes"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">A type is there twice.</exception>
+    public static VisualTypeCatalog From(IEnumerable<VisualTypeDefinition> definitions)
+    {
+        var catalog = new VisualTypeCatalog(definitions, isReadOnly: false);
+        if (catalog._definitions.GroupBy(d => d.Type).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            throw new ArgumentException($"The visual type '{twice.Key}' is declared twice.", nameof(definitions));
+        return catalog;
+    }
+
     /// <summary>EasyBI's own types, read-only: what is used without an application's catalog.</summary>
     public static VisualTypeCatalog Default { get; } = new(BuiltIn(), isReadOnly: true);
 

@@ -99,4 +99,74 @@ public class VisualConditionTests
         Assert.Null(received.Validate);
         Assert.DoesNotContain("validate", json, StringComparison.OrdinalIgnoreCase);
     }
+
+    private const string Pie = "A pie or a donut needs one category and a single value.";
+    private const string Waterfall = "A waterfall needs an axis and a single value, without legend.";
+    private const string Kpi = "A KPI only shows values: remove the fields of the other wells.";
+    private const string Gauge = "A gauge shows a single value, without axis or legend.";
+
+    [Theory]
+    [InlineData("Pie", 1, 0, 1, null)]
+    [InlineData("Pie", 0, 0, 1, Pie)]
+    [InlineData("Donut", 2, 0, 1, Pie)]
+    [InlineData("Donut", 1, 1, 1, Pie)]
+    [InlineData("Donut", 1, 0, 2, Pie)]
+    [InlineData("Waterfall", 3, 0, 1, null)]
+    [InlineData("Waterfall", 0, 0, 1, Waterfall)]
+    [InlineData("Waterfall", 1, 1, 1, Waterfall)]
+    [InlineData("Waterfall", 1, 0, 2, Waterfall)]
+    [InlineData("Kpi", 0, 0, 3, null)]
+    [InlineData("Kpi", 1, 0, 1, Kpi)]
+    [InlineData("Kpi", 0, 1, 1, Kpi)]
+    [InlineData("Gauge", 0, 0, 1, null)]
+    [InlineData("Gauge", 1, 0, 1, Gauge)]
+    [InlineData("Gauge", 0, 0, 2, Gauge)]
+    [InlineData("Table", 1, 0, 0, null)]
+    [InlineData("Table", 0, 0, 1, null)]
+    [InlineData("Table", 0, 0, 0, "Drop fields to build the table.")]
+    [InlineData("Image", 0, 0, 0, "Choose an image to show.")]
+    [InlineData("Variable", 0, 0, 0, "Choose the variable to show")]
+    public void The_types_of_easybi_check_their_fields(string type, int axis, int legend, int values, string? expected)
+    {
+        var visual = new VisualDefinition
+        {
+            Type = new(type),
+            Axis = [.. Enumerable.Range(0, axis).Select(i => new FieldRef($"D{i}"))],
+            Legend = legend == 0 ? null : new("Legend"),
+            Values = [.. Enumerable.Range(0, values).Select(i => new MeasureRef($"M{i}"))],
+        };
+
+        Assert.Equal(expected, VisualValidator.Validate(visual));
+    }
+
+    [Fact]
+    public void A_catalog_is_made_of_the_types_a_server_sends()
+    {
+        var sent = new VisualTypeCatalog().Definitions.Where(d => d.Type != VisualType.Pie).ToList();
+
+        var catalog = VisualTypeCatalog.From(DataSerializer.DeserializeVisualTypes(DataSerializer.Serialize(sent)));
+
+        Assert.False(catalog.Contains(VisualType.Pie));
+        Assert.Null(catalog.Hide(VisualType.Bar).Get(VisualType.Bar).Group); // it can change
+        Assert.Throws<ArgumentException>(() => VisualTypeCatalog.From([sent[0], sent[0]]));
+    }
+
+    [Fact]
+    public void A_missing_text_reads_as_the_id_it_names()
+    {
+        var type = Assert.Single(DataSerializer.DeserializeVisualTypes(
+            """[{ "type": "a.b", "options": [{ "key": "style", "kind": "Choice", "choices": [{ "value": "flat" }] }] }]"""));
+
+        Assert.Equal(("a.b", "style", "flat"), (type.Caption.Default, type.Options[0].Label.Default, type.Options[0].Choices[0].Label.Default));
+        Assert.Equal((3, 1), (type.Axis.MaxFields, type.Values.MinFields)); // the defaults of a definition
+    }
+
+    [Theory]
+    [InlineData("""[{ "caption": "No id" }]""")]
+    [InlineData("""[null]""")]
+    [InlineData("""[{ "type": "a.b", "rules": [{ "message": "No condition" }] }]""")]
+    [InlineData("""[{ "type": "a.b", "rules": [{ "requires": { "maxTop": 5 } }] }]""")]
+    [InlineData("""[{ "type": "a.b", "options": [{ "kind": "Toggle", "label": "No key" }] }]""")]
+    public void An_incomplete_visual_type_is_refused(string json) =>
+        Assert.Throws<System.Text.Json.JsonException>(() => DataSerializer.DeserializeVisualTypes(json));
 }

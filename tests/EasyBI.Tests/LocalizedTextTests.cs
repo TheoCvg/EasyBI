@@ -37,6 +37,29 @@ public class LocalizedTextTests
     }
 
     [Fact]
+    public void A_culture_dotnet_does_not_know_has_no_translation() // every culture in globalization-invariant mode
+    {
+        var resources = new ResourceManager("EasyBI.Resources.Strings", typeof(SemanticModel).Assembly);
+
+        Assert.Empty(LocalizedText.FromResources(resources, "VisualTypeBar", "not a culture").Translations);
+    }
+
+    private sealed class RegionalResources : ResourceManager
+    {
+        public override string? GetString(string name, CultureInfo? culture) => culture?.Name == "fr" ? "Barres" : "Bars";
+    }
+
+    [Fact]
+    public void A_regional_text_equal_to_the_default_is_kept_when_its_language_has_another()
+    {
+        var text = LocalizedText.FromResources(new RegionalResources(), "Bars", "fr", "fr-CA", "de");
+
+        Assert.Equal("Bars", text.In(CultureInfo.GetCultureInfo("fr-CA")));
+        Assert.Equal("Barres", text.In(CultureInfo.GetCultureInfo("fr-FR")));
+        Assert.DoesNotContain("de", text.Translations.Keys); // the default text says it
+    }
+
+    [Fact]
     public void A_text_is_written_as_a_string_or_with_its_translations()
     {
         Assert.Equal("\"Size\"", JsonSerializer.Serialize<LocalizedText>("Size"));

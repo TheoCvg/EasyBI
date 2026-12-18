@@ -52,7 +52,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   [Tutorial: navigation between reports](dashboard/navigation.md).
 - **Visual types and options as data**: a `VisualTypeDefinition` and its `RendererOption`s hold no more code than an
   optional `Validate`, and travel as JSON (`DataSerializer.Serialize(context.VisualTypes.Definitions)`,
-  `DeserializeVisualTypes`). `LocalizedText` is a text in several languages, `VisualCondition` what a visual must be,
+  `DeserializeVisualTypes`, `VisualTypeCatalog.From`). `LocalizedText` is a text in several languages, `VisualCondition` what a visual must be,
   and `VisualTypeDefinition.Rules` the rules of a type with their messages.
 
 ### Changed

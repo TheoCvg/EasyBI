@@ -51,7 +51,9 @@ var context = EasyBIContext.Create()
   that their messages, more precise, come first. For a rule they cannot describe, `Validate` takes code:
   `Validate = v => v.Title is null ? "Name the treemap" : null`.
 - **A definition is data**: `DataSerializer.Serialize(context.VisualTypes.Definitions)` sends the types to a remote
-  client, in every language. Only `Validate` stays in the application that declares the type.
+  client, in every language. A .NET client makes its catalog of them:
+  `context.VisualTypes = VisualTypeCatalog.From(DataSerializer.DeserializeVisualTypes(json))`. Only `Validate` stays in the
+  application that declares the type.
 - **`Options`** are settings of the type, shown in the *Options* section of the properties panel whatever the renderer
   drawing it, and saved in the visual's `Extensions` under the type's id. The renderer reads them with
   `visual.GetTypeOption<bool>("labels", true)`.

@@ -150,4 +150,5 @@ A client offers and checks the [visual types](../customization/visual-types.md) 
 A text is a string, or an object with its `default` and its translations. A condition (`requires` of a rule, `appliesTo`
 of an option) can hold `types`, `axis`, `legend`, `values` and `fields` (each `{"min":1,"max":3}`, without `max` for no
 limit), `maxTop` and `content` (`Text`, `Image`, `Variable`); a visual matches when it meets all of them. A rule written
-in C# (`Validate`) does not travel.
+in C# (`Validate`) does not travel. `type`, the `key` of an option, the `value` of a choice, and both parts of a rule are
+required; a missing caption or label reads as the id it names.
