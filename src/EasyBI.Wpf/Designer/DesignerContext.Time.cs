@@ -37,17 +37,17 @@ public sealed partial class DesignerContext
         var time = Context.ReportTime;
         var comparisons = Context.Comparisons;
         _comparisonIds = ComparisonIds();
-        IReadOnlyList<Option<string?>> accumulations = [new(null, () => Strings.TimeNoAccumulation), .. time.Accumulations.Select(a => new Option<string?>(a.Id, a.Caption))];
+        IReadOnlyList<Option<string?>> accumulations = [new(null, () => Strings.TimeNoAccumulation), .. time.Accumulations.Select(a => new Option<string?>(a.Id, a.Caption.ToString))];
         IReadOnlyList<Option<string?>> periods =
         [
             new(null, () => Strings.TimeNoComparison),
             // An entry of the report is shown by its current name: renaming it does not rebuild the list
-            .. time.Periods.Select(p => new Option<string?>(p.Id, () => comparisons.Periods.FirstOrDefault(r => r.Id == p.Id)?.Caption ?? p.Caption())),
+            .. time.Periods.Select(p => new Option<string?>(p.Id, () => comparisons.Periods.FirstOrDefault(r => r.Id == p.Id)?.Caption ?? p.Caption.ToString())),
             new(NewPeriod, () => Strings.TimeNewPeriod),
         ];
         IReadOnlyList<Option<string>> outputs =
         [
-            .. time.Outputs.Select(o => new Option<string>(o.Id, () => comparisons.Outputs.FirstOrDefault(r => r.Id == o.Id)?.Caption ?? o.Caption())),
+            .. time.Outputs.Select(o => new Option<string>(o.Id, () => comparisons.Outputs.FirstOrDefault(r => r.Id == o.Id)?.Caption ?? o.Caption.ToString())),
             new(NewOutput, () => Strings.TimeNewOutput),
         ];
         ReportComparisonPeriod? Period() => chip.TimePeriod is { } id ? comparisons.Periods.FirstOrDefault(p => p.Id == id) : null;

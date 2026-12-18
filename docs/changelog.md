@@ -54,6 +54,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   optional `Validate`, and travel as JSON (`DataSerializer.Serialize(context.VisualTypes.Definitions)`,
   `DeserializeVisualTypes`, `VisualTypeCatalog.From`). `LocalizedText` is a text in several languages, `VisualCondition` what a visual must be,
   and `VisualTypeDefinition.Rules` the rules of a type with their messages.
+- **Comparisons over time as data**: the entries of a `TimeCatalog` travel as JSON without their code
+  (`DataSerializer.Serialize(TimeCatalog)`, `DeserializeTimeCatalog`, `TimeCatalog.From`): an application offers those its
+  server computes.
 
 ### Changed
 
@@ -119,6 +122,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `"Size"`, `() => Texts.Size` becomes `LocalizedText.FromResources(Texts.ResourceManager, "Size", "fr")`, and reading
   one is `Caption.ToString()` instead of `Caption()`. `RendererOption.AppliesTo` is a `VisualCondition`:
   `v => v.Type.IsCartesian()` becomes `VisualCondition.Cartesian`. EasyBI's types use `Rules`: their `Validate` is null.
+- The captions of `ComparisonPeriod`, `ComparisonOutput` and `Accumulation` are `LocalizedText`s too. Their code can be
+  null (`Shift`, `Compute`, `Start`), on an entry received from a server. `ComparisonPeriod.ShortCaption` is a text: the code of
+  one that depends on the visual goes to `ShortCaptionFor`, which comes first (set it to null to give another short
+  caption to EasyBI's previous period), and a period with an offset and no short caption shows its
+  offset (« M-3 »).
 
 ## 0.6.0-beta.1 — 2026-10-28
 

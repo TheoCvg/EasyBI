@@ -1,7 +1,8 @@
 # Data format
 
 When a model is reached remotely, these travel between the application and the server: a model's metadata, the request
-of a visual, its data, the distinct values of a dimension, and the visual types. `DataSerializer` (EasyBI) writes and reads
+of a visual, its data, the distinct values of a dimension, the visual types, and the comparisons
+over time. `DataSerializer` (EasyBI) writes and reads
 them as plain JSON, so that the server can be written in .NET or in any other language. The transport is yours (see
 [Your own data source](../guide/semantic-model.md#your-own-data-source)).
 
@@ -13,6 +14,7 @@ them as plain JSON, so that the server can be written in .NET or in any other la
 | Distinct values asked by a filter | `Serialize(DistinctValuesRequest)` | `DeserializeValuesRequest(json)` |
 | Distinct values | `Serialize(DistinctValues)` | `DeserializeValues(json, dataType)` |
 | Visual types | `Serialize(context.VisualTypes.Definitions)` | `DeserializeVisualTypes(json)` |
+| Comparisons over time | `Serialize(TimeCatalog)` | `DeserializeTimeCatalog(json)` |
 
 `DataSerializer.Options` reads and writes the same JSON with `JsonSerializer` directly: on a stream, with ASP.NET Core's
 `Results.Json`, `HttpClient`'s `ReadFromJsonAsync`...
@@ -152,3 +154,25 @@ of an option) can hold `types`, `axis`, `legend`, `values` and `fields` (each `{
 limit), `maxTop` and `content` (`Text`, `Image`, `Variable`); a visual matches when it meets all of them. A rule written
 in C# (`Validate`) does not travel. `type`, the `key` of an option, the `value` of a choice, and both parts of a rule are
 required; a missing caption or label reads as the id it names.
+
+## Comparisons over time
+
+A client offers the [periods, presentations and accumulations](../visuals/time-comparisons.md) of a catalog, and the
+server computes them:
+
+```json
+{
+  "periods": [
+    { "id": "lastYear", "caption": { "default": "Same period last year", "fr": "Même période l'an dernier" }, "shortCaption": { "default": "Y-1", "fr": "N-1" }, "hasOffset": false }
+  ],
+  "outputs": [
+    { "id": "acme.index", "caption": "Index", "columnCaption": "{0} index vs {1}", "format": "N0", "isChange": false }
+  ],
+  "accumulations": [
+    { "id": "acme.fiscal", "caption": "Fiscal year to date" }
+  ]
+}
+```
+
+`id` is required. A period with `hasOffset` takes the `count` and the `unit` of the measure's `time`. `symbol` stands for
+a presentation on a chip. The C# code of an entry does not travel.

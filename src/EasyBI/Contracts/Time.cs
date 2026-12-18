@@ -102,31 +102,68 @@ public sealed record TimeComparisonContext(DateGrain AxisGrain, DateTime? From, 
 
 /// <summary>
 /// A period a measure can be compared with, such as the same period a year earlier: how far its dates move back
-/// (<see cref="Shift"/>, null when it cannot tell, the comparison then being empty).
+/// (<see cref="Shift"/>). What describes it travels as JSON (<see cref="DataSerializer"/>); its code stays in the
+/// application that computes.
 /// </summary>
 /// <param name="Id">Stored in the report: keep it stable. An application's has a prefix (<c>"retail.week364"</c>).</param>
-/// <param name="Caption">Shown in the designer, read each time so that it follows the EasyBI language.</param>
-/// <param name="Shift">How far back the period is, for a visual (null when it cannot tell).</param>
-public sealed record ComparisonPeriod(string Id, Func<string> Caption, Func<TimeComparisonContext, TimeShift?> Shift)
+/// <param name="Caption">Shown in the designer.</param>
+[method: JsonConstructor]
+public sealed record ComparisonPeriod(string Id, LocalizedText Caption)
 {
-    /// <summary>The period in a column's caption ("Y-1", "M-1"); <see cref="Caption"/> when null.</summary>
-    public Func<TimeComparisonContext, string>? ShortCaption { get; init; }
+    /// <param name="id"><see cref="Id"/></param>
+    /// <param name="caption"><see cref="Caption"/></param>
+    /// <param name="shift"><see cref="Shift"/></param>
+    public ComparisonPeriod(string id, LocalizedText caption, Func<TimeComparisonContext, TimeShift?> shift)
+        : this(id, caption) => Shift = shift;
+
+    /// <summary>
+    /// How far back the period is, for a visual: null when it cannot tell, the comparison then being empty, as it is for a
+    /// period without this code (received from a server, which computes).
+    /// </summary>
+    [JsonIgnore]
+    public Func<TimeComparisonContext, TimeShift?>? Shift { get; init; }
+
+    /// <summary>
+    /// The period in a column's caption and on a chip ("Y-1"). When null: the offset of a period that takes one ("M-3"),
+    /// otherwise <see cref="Caption"/>. <see cref="ShortCaptionFor"/>, where there is one, comes first.
+    /// </summary>
+    public LocalizedText? ShortCaption { get; init; }
+
+    /// <summary>
+    /// The short caption of a period for which it depends on the visual, used instead of <see cref="ShortCaption"/>: EasyBI's
+    /// previous period has one ("M-1" on months), to set to null when giving it another short caption.
+    /// </summary>
+    [JsonIgnore]
+    public Func<TimeComparisonContext, string>? ShortCaptionFor { get; init; }
 
     /// <summary>True when the user picks how far back (<see cref="MeasureTime.Count"/> and <see cref="MeasureTime.Unit"/>).</summary>
     public bool HasOffset { get; init; }
 }
 
-/// <summary>What a comparison shows from the value and the compared one, such as the change in %.</summary>
+/// <summary>
+/// What a comparison shows from the value and the compared one, such as the change in %. What describes it travels as
+/// JSON (<see cref="DataSerializer"/>); its code (<see cref="Compute"/>) stays in the application that computes.
+/// </summary>
 /// <param name="Id">Stored in the report: keep it stable. An application's has a prefix (<c>"acme.index"</c>).</param>
-/// <param name="Caption">Shown in the designer, read each time so that it follows the EasyBI language.</param>
-/// <param name="Compute">From the value and the compared one (null when missing).</param>
-public sealed record ComparisonOutput(string Id, Func<string> Caption, Func<double?, double?, double?> Compute)
+/// <param name="Caption">Shown in the designer.</param>
+[method: JsonConstructor]
+public sealed record ComparisonOutput(string Id, LocalizedText Caption)
 {
+    /// <param name="id"><see cref="Id"/></param>
+    /// <param name="caption"><see cref="Caption"/></param>
+    /// <param name="compute"><see cref="Compute"/></param>
+    public ComparisonOutput(string id, LocalizedText caption, Func<double?, double?, double?> compute)
+        : this(id, caption) => Compute = compute;
+
+    /// <summary>From the value and the compared one (null when missing). Without this code, the values are empty.</summary>
+    [JsonIgnore]
+    public Func<double?, double?, double?>? Compute { get; init; }
+
     /// <summary>
     /// The caption of the column: <c>{0}</c> the measure's, <c>{1}</c> the period's short caption ("{0} Δ% vs {1}");
     /// "{0} {1}" when null.
     /// </summary>
-    public Func<string>? ColumnCaption { get; init; }
+    public LocalizedText? ColumnCaption { get; init; }
 
     /// <summary>.NET format of the values ("P1"); null keeps the measure's.</summary>
     public string? Format { get; init; }
@@ -138,14 +175,30 @@ public sealed record ComparisonOutput(string Id, Func<string> Caption, Func<doub
     public string? Symbol { get; init; }
 }
 
-/// <summary>Values added up along the dates of the visual, starting again at <see cref="Start"/> of each period.</summary>
+/// <summary>
+/// Values added up along the dates of the visual, starting again at <see cref="Start"/> of each period. What describes
+/// it travels as JSON (<see cref="DataSerializer"/>); its code stays in the application that computes.
+/// </summary>
 /// <param name="Id">Stored in the report: keep it stable. An application's has a prefix (<c>"acme.fiscalYear"</c>).</param>
-/// <param name="Caption">Shown in the designer, read each time so that it follows the EasyBI language.</param>
-/// <param name="Start">The start of the period a date belongs to (<see cref="DateTime.MinValue"/> never starts again).</param>
-public sealed record Accumulation(string Id, Func<string> Caption, Func<DateTime, DateTime> Start)
+/// <param name="Caption">Shown in the designer.</param>
+[method: JsonConstructor]
+public sealed record Accumulation(string Id, LocalizedText Caption)
 {
+    /// <param name="id"><see cref="Id"/></param>
+    /// <param name="caption"><see cref="Caption"/></param>
+    /// <param name="start"><see cref="Start"/></param>
+    public Accumulation(string id, LocalizedText caption, Func<DateTime, DateTime> start)
+        : this(id, caption) => Start = start;
+
+    /// <summary>
+    /// The start of the period a date belongs to (<see cref="DateTime.MinValue"/> never starts again). Without this code,
+    /// the values are empty.
+    /// </summary>
+    [JsonIgnore]
+    public Func<DateTime, DateTime>? Start { get; init; }
+
     /// <summary>The caption of the column, <c>{0}</c> the measure's ("{0} YTD"); "{0}, Caption" when null.</summary>
-    public Func<string>? ColumnCaption { get; init; }
+    public LocalizedText? ColumnCaption { get; init; }
 }
 
 /// <summary>

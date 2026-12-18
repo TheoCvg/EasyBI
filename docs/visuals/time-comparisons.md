@@ -102,18 +102,18 @@ designer offers them next to EasyBI's, and models compute them.
 ```csharp
 TimeCatalog.Default
     // The same weekday last year: 52 weeks back
-    .Add(new ComparisonPeriod("retail.week364", () => Texts.SameWeekday, _ => new TimeShift(Months: 0, Days: -364))
+    .Add(new ComparisonPeriod("retail.week364", "Same weekday last year", _ => new TimeShift(Months: 0, Days: -364))
     {
-        ShortCaption = _ => "W-52",                             // in the column's caption
+        ShortCaption = "W-52",                                  // in the column's caption
     })
     // An index: 100 when the value equals the compared one
-    .Add(new ComparisonOutput("acme.index", () => Texts.Index, (value, compared) => compared is { } c && c != 0 ? value / c * 100 : null)
+    .Add(new ComparisonOutput("acme.index", "Index", (value, compared) => compared is { } c && c != 0 ? value / c * 100 : null)
     {
-        ColumnCaption = () => "{0} index vs {1}",               // {0}: the measure, {1}: the period
+        ColumnCaption = "{0} index vs {1}",                     // {0}: the measure, {1}: the period
         Format = "N0",
     })
     // A fiscal year starting in April
-    .Add(new Accumulation("acme.fiscal", () => Texts.FiscalYearToDate, d => new DateTime(d.Month >= 4 ? d.Year : d.Year - 1, 4, 1)));
+    .Add(new Accumulation("acme.fiscal", new("Fiscal year to date", ("fr", "Cumul de l'exercice")), d => new DateTime(d.Month >= 4 ? d.Year : d.Year - 1, 4, 1)));
 
 TimeCatalog.Default.RemoveAccumulation(TimeIds.Running);     // EasyBI's entries can be removed or replaced
 ```
@@ -124,12 +124,21 @@ TimeCatalog.Default.RemoveAccumulation(TimeIds.Running);     // EasyBI's entries
 - A **presentation** computes a value from the value and the compared one; `IsChange` makes a KPI show its trend and
   color, `Symbol` stands for it on the designer's chips ("Δ%").
 - An **accumulation** gives the start of the period a date belongs to: values add up from there.
-- Labels are functions, read when shown, so that they follow the EasyBI language.
+- Texts are `LocalizedText`s: a string, or a text and its translations, which follow the EasyBI language (see
+  [Localization](../customization/localization.md#texts-described-as-data)). `ShortCaptionFor` takes code for a short
+  caption that depends on the visual.
 
 The designer offers the entries of `EasyBIContext.Time`, and a model computes with those of `QuerySemanticModel.Time`:
 both are `TimeCatalog.Default` unless you give them another catalog. A model reached through a server computes with
-the server's catalog: declare your entries there too. A visual using an entry the catalog does not have shows it
-empty.
+the server's catalog: declare your entries there, and send them to the application, whose designer offers them without
+their code:
+
+```csharp
+var json = DataSerializer.Serialize(TimeCatalog.Default);             // on the server
+context.Time = DataSerializer.DeserializeTimeCatalog(json);           // in the application
+```
+
+A visual using an entry the catalog does not have, or has without its code, shows it empty.
 
 ## How another period is computed
 
