@@ -7,7 +7,7 @@ public class ValueFormatTests
     private static readonly BiTheme Theme = BiTheme.Default with { Success = "#00AA00", Warning = "#FFAA00", Error = "#CC0000" };
 
     // The values shown: 0 to 100
-    private static ValueStyle Style(ValueFormat format, double? value) => new ValueStyler(format, [0, 25, 50, 100, null], Theme).Style(value);
+    private static ValueStyle Style(ValueFormat format, double? value) => new ValueStyler(format, [0, 25, 50, 100, null]).Style(value).In(Theme);
 
     [Fact]
     public void The_first_matching_rule_styles_the_value_and_overrides_the_fixed_color()
@@ -24,10 +24,10 @@ public class ValueFormatTests
         };
 
         var low = Style(format, 5);
-        Assert.Equal(("#CC0000", (string?)null, true, true), (low.Foreground, low.Background, low.IsBold, low.IsItalic));
+        Assert.Equal(("#CC0000", (string?)null, true, true), (low.Foreground?.Color, low.Background?.Color, low.IsBold, low.IsItalic));
         var middle = Style(format, 30);
-        Assert.Equal((Theme.MutedForeground ?? "#6B7280", "#FFEEEE", false), (middle.Foreground, middle.Background, middle.IsBold));
-        Assert.Null(Style(format, 80).Background);
+        Assert.Equal((Theme.MutedForeground ?? "#6B7280", "#FFEEEE", false), (middle.Foreground?.Color, middle.Background?.Color, middle.IsBold));
+        Assert.Null(Style(format, 80).Background?.Color);
     }
 
     [Fact]
@@ -48,12 +48,12 @@ public class ValueFormatTests
     {
         var format = new ValueFormat { Scale = new ColorScale { Minimum = "#000000", Maximum = "#FFFFFF" } };
 
-        Assert.Equal("#000000", Style(format, 0).Background);
-        Assert.Equal("#808080", Style(format, 50).Background);
-        Assert.Equal("#FFFFFF", Style(format, 100).Background);
+        Assert.Equal("#000000", Style(format, 0).Background?.Color);
+        Assert.Equal("#808080", Style(format, 50).Background?.Color);
+        Assert.Equal("#FFFFFF", Style(format, 100).Background?.Color);
         // A rule's background comes first
         var withRule = format with { Rules = [new FormatRule { Operator = FilterOperator.GreaterThan, Value = 90, Background = ThemeColors.Success }] };
-        Assert.Equal(Soft("#00AA00"), Style(withRule, 100).Background);
+        Assert.Equal(Soft("#00AA00"), Style(withRule, 100).Background?.Color);
     }
 
     [Fact]
@@ -61,9 +61,9 @@ public class ValueFormatTests
     {
         var format = new ValueFormat { Scale = new ColorScale { Minimum = ThemeColors.Error, Middle = "#FFFFFF", Maximum = ThemeColors.Success } };
 
-        Assert.Equal(Soft("#CC0000"), Style(format, 0).Background);
-        Assert.Equal("#FFFFFF", Style(format, 50).Background);
-        Assert.Equal(Soft("#00AA00"), Style(format, 100).Background);
+        Assert.Equal(Soft("#CC0000"), Style(format, 0).Background?.Color);
+        Assert.Equal("#FFFFFF", Style(format, 50).Background?.Color);
+        Assert.Equal(Soft("#00AA00"), Style(format, 100).Background?.Color);
     }
 
     // A theme color used as a background is softened with the theme's (white here)
@@ -80,31 +80,32 @@ public class ValueFormatTests
                 new FormatRule { Operator = FilterOperator.LessThan, Value = 50, Background = "#FF0000" },
             ],
         };
-        var dark = new ValueStyler(format, [0, 100], Theme with { Background = "#000000" });
+        var dark = new ValueStyler(format, [0, 100]).Style(5).In(Theme with { Background = "#000000" });
 
-        Assert.Equal("#F0B2B2", Style(format, 5).Background);
-        Assert.Equal("#3D0000", dark.Style(5).Background);
-        Assert.Equal("#FF0000", Style(format, 30).Background);
+        Assert.Equal("#F0B2B2", Style(format, 5).Background?.Color);
+        Assert.Equal("#3D0000", dark.Background?.Color);
+        Assert.Equal("#FF0000", Style(format, 30).Background?.Color);
     }
 
     [Fact]
     public void Data_bars_compare_each_value_with_the_largest_one_and_show_negative_values_apart()
     {
         var format = new ValueFormat { Bar = new DataBar() };
-        var styler = new ValueStyler(format, [-50, 0, 100], Theme);
+        var styler = new ValueStyler(format, [-50, 0, 100]);
+        ValueStyle Style(double value) => styler.Style(value).In(Theme);
 
-        Assert.Equal((1d, Theme.ColorAt(0)), (styler.Style(100).Bar!.Value, styler.Style(100).BarColor));
-        Assert.Equal(0.25, styler.Style(25).Bar);
-        Assert.Equal((-0.5, "#CC0000"), (styler.Style(-50).Bar!.Value, styler.Style(-50).BarColor));
+        Assert.Equal((1d, Theme.ColorAt(0)), (Style(100).Bar!.Value, Style(100).BarColor?.Color));
+        Assert.Equal(0.25, Style(25).Bar);
+        Assert.Equal((-0.5, "#CC0000"), (Style(-50).Bar!.Value, Style(-50).BarColor?.Color));
     }
 
     [Fact]
     public void Icons_split_the_values_in_thirds_unless_thresholds_are_given()
     {
         var automatic = new ValueFormat { Icons = new IconSet { Kind = IconKind.Triangles } };
-        Assert.Equal(("▲", "#00AA00"), (Style(automatic, 90).Icon, Style(automatic, 90).IconColor));
-        Assert.Equal(("▬", "#FFAA00"), (Style(automatic, 50).Icon, Style(automatic, 50).IconColor));
-        Assert.Equal(("▼", "#CC0000"), (Style(automatic, 10).Icon, Style(automatic, 10).IconColor));
+        Assert.Equal(("▲", "#00AA00"), (Style(automatic, 90).Icon, Style(automatic, 90).IconColor?.Color));
+        Assert.Equal(("▬", "#FFAA00"), (Style(automatic, 50).Icon, Style(automatic, 50).IconColor?.Color));
+        Assert.Equal(("▼", "#CC0000"), (Style(automatic, 10).Icon, Style(automatic, 10).IconColor?.Color));
 
         var thresholds = new ValueFormat { Icons = new IconSet { Kind = IconKind.Arrows, Low = 5, High = 95 } };
         Assert.Equal("→", Style(thresholds, 90).Icon);
@@ -119,7 +120,7 @@ public class ValueFormatTests
         var style = Style(format, null);
 
         Assert.True(style.IsBold);
-        Assert.Equal((null, null, (string?)null), (style.Bar, style.Icon, style.Background));
+        Assert.Equal((null, null, (string?)null), (style.Bar, style.Icon, style.Background?.Color));
     }
 
     [Fact]

@@ -31,7 +31,7 @@ public static class ChartTooltips
 
 /// <summary>
 /// Shows tooltips over a chart, near the pointer: what a connector uses to show the content EasyBI gives it
-/// (<c>request.TooltipFor(category, series)</c>). The tooltip belongs to the chart, so it finds the chart's
+/// (<see cref="IVisualHost.TooltipFor"/>). The tooltip belongs to the chart, so it finds the chart's
 /// resources (theme, templates).
 /// </summary>
 public sealed class ChartTooltipHost

@@ -60,14 +60,14 @@ report = report with { Filters = filters.SavedFilters };     // what the user ha
 
 ## In a connector
 
-A renderer reports a right click through `RenderRequest.OpenMenu`, with the element under the pointer (null for
+A renderer reports a right click through `IVisualHost.OpenMenu`, with the element under the pointer (null for
 none). EasyBI's renderers do it; one that does not still gets the menu of the visual as a whole.
 
 ```csharp
-if (request.OpenMenu is { } openMenu)
+if (host.HasMenu)
     chart.MouseRightButtonUp += (_, e) =>
     {
-        openMenu(ElementAt(e.GetPosition(chart)));         // CategorySelection, RowSelection... or null
+        host.OpenMenu(ElementAt(e.GetPosition(chart)));    // CategorySelection, RowSelection... or null
         e.Handled = true;
     };
 ```

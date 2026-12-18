@@ -9,7 +9,7 @@ namespace EasyBI.Wpf.Renderers;
 
 /// <summary>
 /// Built-in renderer of a <see cref="VisualType.Gauge"/>: a half circle from the minimum to the maximum
-/// (<see cref="GaugeScale"/>), filled up to the value, a mark at the target, the value and its measure below. The
+/// (<see cref="GaugeDescription"/>), filled up to the value, a mark at the target, the value and its measure below. The
 /// measure's format colors the value (a rule's color) and adds its icon.
 /// </summary>
 public sealed class GaugeRenderer : IVisualRenderer
@@ -21,15 +21,12 @@ public sealed class GaugeRenderer : IVisualRenderer
 
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Gauge });
 
-    public FrameworkElement Render(RenderRequest request)
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host)
     {
-        var series = request.Chart.Series.FirstOrDefault();
-        var value = series?.Values.FirstOrDefault();
-        var settings = request.Visual.Gauge;
-        var (minimum, maximum) = GaugeScale.Of(settings, value);
-        var format = series?.Format;
-        var style = ValueStyler.For(request.Visual.Values.FirstOrDefault(), [value], request.Theme)?.Style(value);
-        var color = FormattedValue.Brush(style?.Foreground) ?? FormattedValue.Brush(request.Theme.ColorAt(0))!;
+        var gauge = visual.Gauge ?? throw new ArgumentException("The description has no gauge.", nameof(visual));
+        var (value, minimum, maximum, format) = (gauge.Value.Value, gauge.Minimum, gauge.Maximum, gauge.Value.Format);
+        var style = gauge.Value.Style?.In(host.Theme);
+        var color = FormattedValue.Brush(style?.Foreground) ?? FormattedValue.Brush(host.Theme.ColorAt(0))!;
 
         var canvas = new Canvas { Width = Width, Height = Height };
         canvas.Children.Add(Arc(0, 1).Themed(Shape.StrokeProperty, EasyBITheme.GridLineBrushKey));
@@ -39,7 +36,7 @@ public sealed class GaugeRenderer : IVisualRenderer
             arc.Stroke = color;
             canvas.Children.Add(arc);
         }
-        if (settings?.Target is { } target)
+        if (gauge.Target is { } target)
             canvas.Children.Add(Tick(GaugeScale.Position(target, minimum, maximum)).Themed(Shape.StrokeProperty, EasyBITheme.ForegroundBrushKey));
         canvas.Children.Add(Label(ValueFormatter.Format(minimum, format), CenterX - Radius, HorizontalAlignment.Center));
         canvas.Children.Add(Label(ValueFormatter.Format(maximum, format), CenterX + Radius, HorizontalAlignment.Center));
@@ -50,7 +47,7 @@ public sealed class GaugeRenderer : IVisualRenderer
         text.Inlines.Add(new Run(value is { } shown ? ValueFormatter.Format(shown, format) : "—"));
         // A long number shrinks to stay inside the arc, narrower than the inner circle where the text stands
         var center = new StackPanel { Width = Width, Children = { new Viewbox { Child = text, MaxWidth = 2 * (Radius - Thickness) - 32, StretchDirection = StretchDirection.DownOnly } } };
-        if (settings?.Target is { } goal)
+        if (gauge.Target is { } goal)
         {
             center.Children.Add(new TextBlock
             {
@@ -61,7 +58,7 @@ public sealed class GaugeRenderer : IVisualRenderer
         }
         Canvas.SetTop(center, CenterY - 40);
         canvas.Children.Add(center);
-        var caption = new TextBlock { Text = series?.Name ?? "", FontSize = 13, Width = Width, TextAlignment = TextAlignment.Center }
+        var caption = new TextBlock { Text = gauge.Value.Caption, FontSize = 13, Width = Width, TextAlignment = TextAlignment.Center }
             .Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey);
         Canvas.SetTop(caption, CenterY + 26);
         canvas.Children.Add(caption);

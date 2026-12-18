@@ -1,4 +1,6 @@
+using System.Windows;
 using System.Windows.Controls;
+using EasyBI.Tests;
 using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.Renderers;
 
@@ -94,15 +96,15 @@ public class ValueLabelsUiTests
     {
         var field = new FieldRef("Region").WithLabel("Île-de-France", "IDF");
         var visual = new VisualDefinition { Type = VisualType.Table, Axis = [field], Values = [new("Amount")] };
-        var result = new ResultSet(
-            [new ResultColumn("Region", "Région", FieldKind.Dimension, DataType.Text), new ResultColumn("Amount", "CA", FieldKind.Measure, DataType.Number)],
-            [["Île-de-France", 1m], ["Nord", 2m]]);
-        var request = new RenderRequest(visual, result, ChartDataBuilder.Build(visual, result), BiTheme.Default);
 
-        var grid = (DataGrid)new TableRenderer().Render(request);
+        var grid = (DataGrid)new TableRenderer().Draw(Charts.Describe(visual, Charts.Keys("Île-de-France", "Nord"), new Charts.Measure([1, 2])));
+        var window = new Window { Content = grid, Width = 400, Height = 400, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        window.UpdateLayout();
 
-        var binding = (System.Windows.Data.Binding)((DataGridTextColumn)grid.Columns[0]).Binding;
-        Assert.Equal("IDF", binding.Converter.Convert("Île-de-France", typeof(string), null, System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal("Nord", binding.Converter.Convert("Nord", typeof(string), null, System.Globalization.CultureInfo.InvariantCulture));
+        string Cell(int row, int column) =>
+            ((TextBlock)grid.Columns[column].GetCellContent((DataGridRow)grid.ItemContainerGenerator.ContainerFromIndex(row))!).Text;
+        Assert.Equal(["IDF", "1", "Nord", "2"], [Cell(0, 0), Cell(0, 1), Cell(1, 0), Cell(1, 1)]);
+        window.Close();
     });
 }

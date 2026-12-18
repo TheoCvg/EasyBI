@@ -25,8 +25,8 @@ public class ValueFormatUiTests
         Rules = [new FormatRule { Operator = FilterOperator.LessThan, Value = 100, Color = ThemeColors.Error, IsBold = true }],
     };
 
-    private static RenderRequest Request(VisualDefinition visual) =>
-        Task.Run(() => VisualPipeline.PrepareAsync(Model(), visual, Theme)).Result;
+    private static FrameworkElement Draw(IVisualRenderer renderer, VisualDefinition visual) =>
+        renderer.Draw(Task.Run(() => VisualPipeline.DescribeAsync(Model(), visual)).Result, Theme);
 
     // The grid shown in a window away from the screen, so that its rows and cells exist
     private static DataGrid Shown(FrameworkElement element)
@@ -51,7 +51,7 @@ public class ValueFormatUiTests
     public void A_table_draws_the_values_of_a_formatted_measure_with_their_style() => Sta.Run(() =>
     {
         var visual = new VisualDefinition { Model = "sales", Type = VisualType.Table, Axis = [new("Region")], Values = [new("Amount") { Format = LowInRed }] };
-        var grid = Shown(new TableRenderer().Render(Request(visual)));
+        var grid = Shown(Draw(new TableRenderer(), visual));
 
         var sud = Formatted(grid, 1, 1); // 50
         Assert.Equal("50", sud.Text);
@@ -71,7 +71,7 @@ public class ValueFormatUiTests
             Legend = new("Channel"),
             Values = [new("Amount") { Format = new ValueFormat { Bar = new DataBar() } }],
         };
-        var grid = Shown(new MatrixRenderer().Render(Request(visual)));
+        var grid = Shown(Draw(new MatrixRenderer(), visual));
 
         // Nord: Shop 200 (the largest cell, not the total 210), Web 10
         Assert.Equal(1d, Formatted(grid, 0, 1).BarLength.Value);
@@ -86,7 +86,7 @@ public class ValueFormatUiTests
         var format = LowInRed with { Rules = [.. LowInRed.Rules], Icons = new IconSet { Kind = IconKind.Triangles, Low = 100, High = 1000 } };
         var visual = new VisualDefinition { Model = "sales", Type = VisualType.Kpi, Values = [new("Amount") { Format = format with { Rules = [new FormatRule { Operator = FilterOperator.LessThan, Value = 1000, Color = ThemeColors.Error }] } }] };
 
-        var card = (Viewbox)new KpiRenderer().Render(Request(visual));
+        var card = (Viewbox)Draw(new KpiRenderer(), visual);
 
         var value = ((StackPanel)((WrapPanel)card.Child).Children[0]).Children.OfType<TextBlock>().First();
         Assert.Equal(Color.FromRgb(0xCC, 0, 0), ColorOf(value.Foreground));

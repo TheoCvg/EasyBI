@@ -16,14 +16,12 @@ public sealed record CategoryGroup(string Label, int First, int Count)
 public sealed record CategoryLevels(IReadOnlyList<string> Labels, IReadOnlyList<IReadOnlyList<CategoryGroup>> Groups)
 {
     /// <summary>
-    /// The levels of a chart's categories; null when the axis has a single field, or when the categories are not
+    /// The levels of categories, from the values of their fields and their texts; null when the axis has a single field, or when the categories are not
     /// ordered by their outer fields (sorted on a measure: groups of one category each say nothing).
     /// </summary>
-    public static CategoryLevels? Of(ChartData chart)
+    internal static CategoryLevels? Of(IReadOnlyList<IReadOnlyList<object?>> keys, IReadOnlyList<IReadOnlyList<string>> texts)
     {
-        var keys = chart.CategoryValues;
-        if (keys.Count == 0 || keys.Count != chart.Categories.Count || keys[0].Count < 2 || keys.Any(k => k.Count != keys[0].Count))
-            return null;
+        if (keys.Count == 0 || keys[0].Count < 2) return null;
         var depth = keys[0].Count;
 
         // From the field just above the labels to the outermost; a group also ends where a group of an outer field ends
@@ -35,7 +33,7 @@ public sealed record CategoryLevels(IReadOnlyList<string> Labels, IReadOnlyList<
             for (var i = 1; i <= keys.Count; i++)
             {
                 if (i < keys.Count && Enumerable.Range(0, level + 1).All(l => Equals(keys[i][l], keys[first][l]))) continue;
-                runs.Add(new CategoryGroup(Text(chart, first, level), first, i - first));
+                runs.Add(new CategoryGroup(texts[first][level], first, i - first));
                 first = i;
             }
             groups.Add(runs);
@@ -43,12 +41,6 @@ public sealed record CategoryLevels(IReadOnlyList<string> Labels, IReadOnlyList<
         // Mostly groups of one category: not ordered by the outer fields
         if (groups[0].Count > keys.Count * 0.75) return null;
 
-        return new CategoryLevels([.. keys.Select((_, i) => Text(chart, i, depth - 1))], groups);
+        return new CategoryLevels([.. texts.Select(t => t[depth - 1])], groups);
     }
-
-    // The text of a category's value for a field, with the visual's labels when the chart has them
-    private static string Text(ChartData chart, int category, int level) =>
-        chart.CategoryLabels.Count > category && chart.CategoryLabels[category].Count > level
-            ? chart.CategoryLabels[category][level]
-            : ValueFormatter.Display(chart.CategoryValues[category][level]);
 }

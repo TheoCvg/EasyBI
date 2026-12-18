@@ -13,9 +13,9 @@ public sealed class ImageRenderer : IVisualRenderer
 
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Image });
 
-    public FrameworkElement Render(RenderRequest request)
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host)
     {
-        var image = request.Visual.Image;
+        var image = visual.Image;
         return new Image
         {
             Source = Decode(image),

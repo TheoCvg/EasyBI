@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using System.Windows.Media;
+using EasyBI.Tests;
 using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.Renderers;
 
@@ -203,8 +204,8 @@ public class TimeCalculationUiTests
     private static (string Text, Color Color, Border Host) Kpi(Favorable? change, double value)
     {
         var visual = new VisualDefinition { Type = VisualType.Kpi, Values = [new("Amount")] };
-        var request = new RenderRequest(visual, new ResultSet([], []), new ChartData(null, ["Total"], [new ChartSeries("CA", [value], "P1") { Change = change }]), BiTheme.Default);
-        var host = new Border { Child = new KpiRenderer().Render(request) };
+        var kpi = Charts.Describe(visual, [[]], new Charts.Measure([value], "CA", "P1", change));
+        var host = new Border { Child = new KpiRenderer().Draw(kpi) };
         host.Resources.MergedDictionaries.Add(new EasyBIThemeDictionary());
         var panel = (WrapPanel)((Viewbox)host.Child).Child;
         var text = (TextBlock)((StackPanel)panel.Children[0]).Children[0];

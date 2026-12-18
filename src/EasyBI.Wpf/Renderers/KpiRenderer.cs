@@ -11,33 +11,32 @@ public sealed class KpiRenderer : IVisualRenderer
 
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Kpi });
 
-    public FrameworkElement Render(RenderRequest request)
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host)
     {
         var panel = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        for (var i = 0; i < request.Chart.Series.Count; i++)
+        for (var i = 0; i < visual.Values.Count; i++)
         {
-            var series = request.Chart.Series[i];
-            var value = series.Values.FirstOrDefault();
-            var accent = (Color)ColorConverter.ConvertFromString(request.Theme.ColorAt(i));
+            var shown = visual.Values[i];
+            var value = shown.Value;
+            var accent = (Color)ColorConverter.ConvertFromString(host.Theme.ColorAt(i));
             var card = new StackPanel { Margin = new Thickness(24, 12, 24, 12) };
             var text = new TextBlock
             {
-                Text = value is null ? "—" : ValueFormatter.Format(value.Value, series.Format),
+                Text = value is null ? "—" : ValueFormatter.Format(value.Value, shown.Format),
                 FontSize = 40,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(accent),
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
             // A change shows its trend: in the measures' color when it goes the measure's favorable way, in the error color otherwise
-            var measure = request.Visual.Values.ElementAtOrDefault(i);
-            if (series.Change is { } favorable && value is { } change && change != 0)
+            if (shown.Change is { } favorable && value is { } change && change != 0)
             {
                 text.Text = (change > 0 ? "▲ " : "▼ ") + text.Text;
                 var good = change > 0 == (favorable == Favorable.Higher);
                 text.Themed(TextBlock.ForegroundProperty, good ? EasyBITheme.MeasureBrushKey : EasyBITheme.ErrorBrushKey);
             }
             // The measure's format: its color (a matching rule's first), weight and icon; scales and bars need several values
-            if (ValueStyler.For(measure, [value], request.Theme)?.Style(value) is { } style)
+            if (shown.Style?.In(host.Theme) is { } style)
             {
                 if (FormattedValue.Brush(style.Foreground) is { } foreground) text.Foreground = foreground;
                 if (style.IsBold) text.FontWeight = FontWeights.Bold;
@@ -46,13 +45,13 @@ public sealed class KpiRenderer : IVisualRenderer
                 {
                     text.Inlines.Clear();
                     text.Inlines.Add(new System.Windows.Documents.Run(icon + " ") { Foreground = FormattedValue.Brush(style.IconColor) });
-                    text.Inlines.Add(new System.Windows.Documents.Run(value is null ? "—" : ValueFormatter.Format(value.Value, series.Format)));
+                    text.Inlines.Add(new System.Windows.Documents.Run(value is null ? "—" : ValueFormatter.Format(value.Value, shown.Format)));
                 }
             }
             card.Children.Add(text);
             card.Children.Add(new TextBlock
             {
-                Text = series.Name,
+                Text = shown.Caption,
                 FontSize = 14,
                 HorizontalAlignment = HorizontalAlignment.Center,
             }.Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey));

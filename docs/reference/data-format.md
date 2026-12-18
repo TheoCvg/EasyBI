@@ -1,8 +1,8 @@
 # Data format
 
 When a model is reached remotely, these travel between the application and the server: a model's metadata, the request
-of a visual, its data, the distinct values of a dimension, the visual types, and the comparisons
-over time. `DataSerializer` (EasyBI) writes and reads
+of a visual, its data, the distinct values of a dimension, the visual types, the comparisons over time, and, for a
+client that only draws, the description of a visual and what the user points at in it. `DataSerializer` (EasyBI) writes and reads
 them as plain JSON, so that the server can be written in .NET or in any other language. The transport is yours (see
 [Your own data source](../guide/semantic-model.md#your-own-data-source)).
 
@@ -15,6 +15,8 @@ them as plain JSON, so that the server can be written in .NET or in any other la
 | Distinct values | `Serialize(DistinctValues)` | `DeserializeValues(json, dataType)` |
 | Visual types | `Serialize(context.VisualTypes.Definitions)` | `DeserializeVisualTypes(json)` |
 | Comparisons over time | `Serialize(TimeCatalog)` | `DeserializeTimeCatalog(json)` |
+| A visual ready to draw | `Serialize(VisualDescription)` | `DeserializeDescription(json)` |
+| What the user points at | `Serialize(InteractionContext)` | `DeserializeInteraction(json)` |
 
 `DataSerializer.Options` reads and writes the same JSON with `JsonSerializer` directly: on a stream, with ASP.NET Core's
 `Results.Json`, `HttpClient`'s `ReadFromJsonAsync`...
@@ -176,3 +178,51 @@ server computes them:
 
 `id` is required. A period with `hasOffset` takes the `count` and the `unit` of the measure's `time`. `symbol` stands for
 a presentation on a chip. The C# code of an entry does not travel.
+
+## Description
+
+A visual ready to draw, as a [connector](../customization/connectors.md#the-description) reads it
+(`VisualPipeline.DescribeAsync`):
+
+```json
+{
+  "type": "Bar",
+  "id": "regions",
+  "title": "Revenue by region",
+  "model": "sales",
+  "fields": [ { "field": "Region", "grain": "None" } ],
+  "x": {
+    "kind": "Category",
+    "caption": "Region",
+    "categories": [ "North", "South" ],
+    "categoryValues": [ [ "North" ], [ "South" ] ]
+  },
+  "y": [ { "kind": "Number", "format": "N0", "minimum": 0 } ],
+  "series": [
+    {
+      "name": "Revenue",
+      "type": "Bar",
+      "format": "N0",
+      "measureKey": "Amount",
+      "points": [ { "value": 2644164, "color": "success" }, { "value": 2124723.51 } ]
+    }
+  ],
+  "legend": { "position": "Auto" },
+  "bands": [ { "from": 2500000, "color": "success", "secondaryAxis": false, "label": "> 2,500,000" } ],
+  "tooltip": {}
+}
+```
+
+- The n-th point of a series stands on the n-th category. A part that does not concern the visual is missing: a table
+  has only its `table`, a KPI its `values`.
+- `categoryValues` holds the values behind the texts, `legendValue` the one behind a series: a click filters on them.
+- A **color** is the name of a theme color (`accent`, `success`, `warning`, `error`, `muted`) or `"#RRGGBB"`; between two
+  others, in a color scale, it is `{ "color": "error", "toward": "success", "ratio": 0.4 }`.
+
+The element the user points at is named by its place in the description:
+
+| Element | JSON |
+|---|---|
+| A category, and one of its series | `{ "kind": "category", "category": 1, "series": 0 }` |
+| A row of a table | `{ "kind": "row", "row": 3 }` |
+| A cell of a matrix, a row or a column (the other one missing) | `{ "kind": "cell", "row": 0, "column": 2 }` |

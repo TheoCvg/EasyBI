@@ -56,11 +56,12 @@ public class VisualDataSourceTests
         var matrix = new MatrixData(["Région"], null, [], [], []);
         var model = new AnsweringModel(new VisualData(new ResultSet(Columns, [["Nord", (object?)250m], ["Sud", 175m]])) { Matrix = matrix });
 
-        var request = await VisualPipeline.PrepareAsync(model, ByRegion);
+        var chart = await VisualPipeline.DescribeAsync(model, ByRegion);
 
-        Assert.Equal(["Nord", "Sud"], request.Chart.Categories);
-        Assert.Equal([250d, 175d], Assert.Single(request.Chart.Series).Values);
-        Assert.Same(matrix, request.Matrix);
+        Assert.Equal(["Nord", "Sud"], chart.X!.Categories);
+        Assert.Equal([250d, 175d], Assert.Single(chart.Series).Points.Select(p => p.Value));
+        var drawn = await VisualPipeline.DescribeAsync(model, ByRegion with { Type = VisualType.Matrix });
+        Assert.Same(matrix, drawn.Matrix!.Data);
     }
 
     [Fact]
@@ -70,8 +71,8 @@ public class VisualDataSourceTests
         var (doubled, quadrupled, unused) = (Measure("Doubled", "[Amount] * 2"), Measure("Quadrupled", "[Doubled] * 2"), Measure("Unused", "[Amount]"));
         var visual = ByRegion with { Values = [new("Quadrupled")] };
 
-        await VisualPipeline.PrepareAsync(model, visual, measures: [unused, doubled, quadrupled]);
-        await VisualPipeline.PrepareAsync(model, visual with { Type = VisualType.Table }, measures: [unused, doubled, quadrupled]);
+        await VisualPipeline.DescribeAsync(model, visual, measures: [unused, doubled, quadrupled]);
+        await VisualPipeline.DescribeAsync(model, visual with { Type = VisualType.Table }, measures: [unused, doubled, quadrupled]);
 
         var (chart, table) = (model.Requests[0], model.Requests[1]);
         Assert.Same(visual, chart.Visual);

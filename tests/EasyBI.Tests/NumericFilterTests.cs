@@ -35,8 +35,8 @@ public class NumericFilterTests
 
     private static async Task<Dictionary<string, double>> AmountsAsync(VisualDefinition visual, IEnumerable<CalculatedMeasure>? measures = null)
     {
-        var request = await VisualPipeline.PrepareAsync(Model(), visual, measures: measures);
-        return request.Chart.Categories.Select((c, i) => (c, request.Chart.Series[0].Values[i]!.Value)).ToDictionary(p => p.c, p => p.Item2);
+        var chart = await VisualPipeline.DescribeAsync(Model(), visual, measures: measures);
+        return chart.X!.Categories.Select((c, i) => (c, chart.Series[0].Points[i].Value!.Value)).ToDictionary(p => p.c, p => p.Item2);
     }
 
     [Fact]

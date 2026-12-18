@@ -39,11 +39,11 @@ public class FilteringTests
     public async Task Clicking_a_bar_filters_other_visuals_on_axis_and_legend()
     {
         var filters = new FilterContext();
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegionAndChannel);
-        var sud = request.Chart.Categories.ToList().IndexOf("Sud");
-        var web = request.Chart.Series.ToList().FindIndex(s => s.Name == "Web");
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegionAndChannel);
+        var sud = chart.X!.Categories.ToList().IndexOf("Sud");
+        var web = chart.Series.ToList().FindIndex(s => s.Name == "Web");
 
-        filters.Select(request, new CategorySelection(sud, web));
+        filters.Select(chart, new CategorySelection(sud, web));
 
         Assert.Equal("Région = Sud, Canal = Web", Assert.Single(filters.Selections).Describe(Model().Metadata));
         Assert.Equal(300m, await TotalAsync(filters));
@@ -57,10 +57,10 @@ public class FilteringTests
         var filters = new FilterContext();
         var changes = 0;
         filters.Changed += (_, _) => changes++;
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegionAndChannel);
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegionAndChannel);
 
-        filters.Select(request, new CategorySelection(0, 0));
-        filters.Select(request, new CategorySelection(0, 0));
+        filters.Select(chart, new CategorySelection(0, 0));
+        filters.Select(chart, new CategorySelection(0, 0));
 
         Assert.Empty(filters.Selections);
         Assert.Equal(2, changes);
@@ -72,9 +72,9 @@ public class FilteringTests
     {
         var filters = new FilterContext();
         var byQuarter = new VisualDefinition { Model = "sales", Type = VisualType.Line, Axis = [new("Date", DateGrain.Quarter)], Values = [new("Amount")] };
-        var request = await VisualPipeline.PrepareAsync(Model(), byQuarter);
+        var chart = await VisualPipeline.DescribeAsync(Model(), byQuarter);
 
-        filters.Select(request, new CategorySelection(request.Chart.Categories.ToList().IndexOf("2024 Q1")));
+        filters.Select(chart, new CategorySelection(chart.X!.Categories.ToList().IndexOf("2024 Q1")));
 
         var filter = Assert.Single(Assert.Single(filters.Selections).Filters);
         Assert.Equal(("Date", DateGrain.Quarter), (filter.Field, filter.Grain));
@@ -87,9 +87,9 @@ public class FilteringTests
     {
         var filters = new FilterContext();
         var table = ByRegionAndChannel with { Type = VisualType.Table };
-        var request = await VisualPipeline.PrepareAsync(Model(), table);
+        var chart = await VisualPipeline.DescribeAsync(Model(), table);
 
-        filters.Select(request, new RowSelection(0)); // Nord · Magasin
+        filters.Select(chart, new RowSelection(0)); // Nord · Magasin
 
         Assert.Equal(200m, await TotalAsync(filters));
     }
@@ -98,7 +98,7 @@ public class FilteringTests
     public async Task Kpi_selection_is_ignored()
     {
         var filters = new FilterContext();
-        filters.Select(await VisualPipeline.PrepareAsync(Model(), Total), new CategorySelection(0));
+        filters.Select(await VisualPipeline.DescribeAsync(Model(), Total), new CategorySelection(0));
         Assert.Empty(filters.Selections);
     }
 
@@ -136,10 +136,10 @@ public class FilteringTests
     {
         var filters = new FilterContext();
         filters.SetFilter("sales", new FilterSpec("Channel", FilterOperator.In, ["Web"]));
-        var request = await VisualPipeline.PrepareAsync(Model(), filters.Apply(ByRegionAndChannel with { Legend = null }));
-        Assert.Equal([100d, 300d], request.Chart.Series[0].Values);
+        var chart = await VisualPipeline.DescribeAsync(Model(), filters.Apply(ByRegionAndChannel with { Legend = null }));
+        Assert.Equal([100d, 300d], chart.Series[0].Points.Select(p => p.Value));
 
-        filters.Select(request, new CategorySelection(request.Chart.Categories.ToList().IndexOf("Nord")));
+        filters.Select(chart, new CategorySelection(chart.X!.Categories.ToList().IndexOf("Nord")));
 
         Assert.Equal(100m, await TotalAsync(filters));
     }

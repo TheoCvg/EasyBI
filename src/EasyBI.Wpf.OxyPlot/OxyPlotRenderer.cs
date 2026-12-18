@@ -8,7 +8,7 @@ using OxyPlot.Wpf;
 
 namespace EasyBI.Wpf.Renderers;
 
-/// <summary>OxyPlot connector: translates a <see cref="RenderRequest"/> into a PlotModel.</summary>
+/// <summary>OxyPlot connector: translates a <see cref="VisualDescription"/> into a PlotModel.</summary>
 public sealed class OxyPlotRenderer : IVisualRenderer
 {
     public string Name => "OxyPlot";
@@ -18,31 +18,29 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         VisualType.Bar, VisualType.StackedBar, VisualType.Line, VisualType.Area, VisualType.Scatter, VisualType.Pie, VisualType.Donut, VisualType.Waterfall,
     });
 
-    public FrameworkElement Render(RenderRequest request)
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host)
     {
-        // A waterfall is laid out as a chart with a last "Total" category
-        var fitted = request.Visual.Type == VisualType.Waterfall ? request with { Chart = Waterfall.Of(request.Chart).Chart } : request;
-        var model = request.Visual.Type switch
+        var model = visual.Type switch
         {
-            var type when type.IsCircular() => BuildPie(request),
-            var type when type == VisualType.Waterfall => BuildWaterfall(request),
-            var type when type.IsCartesian() => BuildCartesian(request),
-            _ => throw new NotSupportedException($"OxyPlotRenderer does not support '{request.Visual.Type}'."),
+            var type when type.IsCircular() => BuildPie(visual, host),
+            var type when type == VisualType.Waterfall => BuildWaterfall(visual, host),
+            var type when type.IsCartesian() => BuildCartesian(visual, host),
+            _ => throw new NotSupportedException($"OxyPlotRenderer does not support '{visual.Type}'."),
         };
         model.PlotAreaBorderThickness = new OxyThickness(0);
-        ApplyTheme(model, request.Theme);
+        ApplyTheme(model, host.Theme);
         var view = new PlotView { Model = model, Background = System.Windows.Media.Brushes.Transparent };
         // Legend, labels and axis title adapt to the room the chart actually gets
-        view.SizeChanged += (_, _) => Fit(view, model, fitted);
+        view.SizeChanged += (_, _) => Fit(view, model, visual, host.LegendPager);
         // The host's pager turns the pages of the legend
-        if (request.LegendPager is { } pager) pager.Changed += (_, _) => Fit(view, model, fitted);
-        view.Controller = Controller(model, request.Select, request.OpenMenu is not null);
+        if (host.LegendPager is { } pager) pager.Changed += (_, _) => Fit(view, model, visual, pager);
+        view.Controller = Controller(model, host);
         // A right click opens the menu for the element under the pointer
-        if (request.OpenMenu is { } openMenu)
+        if (host.HasMenu)
             view.PreviewMouseRightButtonUp += (_, e) =>
             {
                 var pointer = e.GetPosition(view);
-                openMenu(HitTest(model, new ScreenPoint(pointer.X, pointer.Y)));
+                host.OpenMenu(HitTest(model, new ScreenPoint(pointer.X, pointer.Y)));
                 e.Handled = true;
             };
         // EasyBI's tooltip over the element under the pointer, instead of OxyPlot's tracker
@@ -51,30 +49,25 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         {
             var pointer = e.GetPosition(view);
             tooltip.Show(HitTest(model, new ScreenPoint(pointer.X, pointer.Y), withTotal: true) is CategorySelection hovered
-                ? request.TooltipFor(hovered.Category, [hovered.Series ?? 0])
+                ? host.TooltipFor(hovered.Category, [hovered.Series ?? 0])
                 : null);
         };
-        if (request.Visual.Type != VisualType.Donut) return view;
+        if (visual.Type != VisualType.Donut) return view;
 
         // A donut shows its total in its hole, the middle of the plot area
-        var source = request.Chart.Series[0];
+        var source = visual.Series[0];
         return new ChartCenterLabel(view, () => model.PlotArea is { Width: > 0, Height: > 0 } area
                 ? new Rect(area.Left, area.Top, area.Width, area.Height)
                 : null,
-            ValueFormatter.Format(source.Values.OfType<double>().Sum(), source.Format), source.Name);
+            ValueFormatter.Format(source.Points.Select(p => p.Value).OfType<double>().Sum(), source.Format), source.Name);
     }
 
-    private static void Fit(PlotView view, PlotModel model, RenderRequest request)
+    private static void Fit(PlotView view, PlotModel model, VisualDescription visual, LegendPager? pager)
     {
         if (view.ActualWidth <= 0) return;
-        var preferred = request.Visual.LegendPosition;
-        var changed = request.Visual.Type switch
-        {
-            var type when type.IsCircular() => FitPie(model, ChartFitting.Pie(request.Chart, view.ActualWidth, view.ActualHeight, type == VisualType.Donut, preferred)),
-            // A waterfall has no legend: its colors are the direction of the steps
-            var type when type == VisualType.Waterfall => FitCartesian(model, request.Chart, ChartLegend.Hidden, view.ActualWidth, view.ActualHeight, null),
-            _ => FitCartesian(model, request.Chart, preferred, view.ActualWidth, view.ActualHeight, request.LegendPager),
-        };
+        var changed = visual.Type.IsCircular()
+            ? FitPie(model, ChartFitting.Pie(visual, view.ActualWidth, view.ActualHeight))
+            : FitCartesian(model, visual, view.ActualWidth, view.ActualHeight, pager);
         // Only redraw when something changed: SizeChanged fires continuously while a dashboard cell is resized
         if (changed) model.InvalidatePlot(false);
     }
@@ -84,20 +77,20 @@ public sealed class OxyPlotRenderer : IVisualRenderer
 
     private const double GroupRowHeight = 24;
 
-    private static bool FitCartesian(PlotModel model, ChartData chart, ChartLegend preferred, double width, double height, LegendPager? pager)
+    private static bool FitCartesian(PlotModel model, VisualDescription visual, double width, double height, LegendPager? pager)
     {
         // Several axis fields: the category labels are the innermost field's, each group axis below takes a row
         var groupAxes = model.Axes.OfType<GroupAxis>().OrderBy(a => a.PositionTier).ToArray();
-        var levels = groupAxes.Length > 0 ? CategoryLevels.Of(chart) : null;
-        var displayed = levels is null ? chart : chart with { Categories = levels.Labels };
-        var fit = ChartFitting.Cartesian(displayed, width, height - groupAxes.Length * GroupRowHeight, preferred, LegendSize);
+        var x = visual.X!;
+        var levels = x.Levels;
+        var fit = ChartFitting.Cartesian(visual, width, height - groupAxes.Length * GroupRowHeight, LegendSize);
 
         var changed = false;
         var axis = (CategoryAxis)model.Axes.First(a => a.Key == CategoryAxisKey);
         if (axis.Angle != fit.LabelRotation) (axis.Angle, changed) = (fit.LabelRotation, true);
         if (axis.MajorStep != fit.LabelStep) (axis.MajorStep, changed) = (fit.LabelStep, true);
         // Long labels shortened to their room (tooltips keep the whole category)
-        var texts = displayed.Categories.Select(c => ChartFitting.Shorten(c, fit)).ToList();
+        var texts = (levels?.Labels ?? x.Categories).Select(c => ChartFitting.Shorten(c, fit)).ToList();
         if (!axis.Labels.SequenceEqual(texts))
         {
             axis.Labels.Clear();
@@ -110,12 +103,12 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             var hidden = (double)levels.Labels.Count / levels.Groups[0].Count / fit.LabelStep < 2;
             if ((axis.LabelFormatter is not null) != hidden) (axis.LabelFormatter, changed) = (hidden ? _ => "" : null, true);
             // Every n-th group label when the groups are too narrow for them
-            var perCategory = Math.Max(1, width - 80) / Math.Max(1, chart.Categories.Count);
+            var perCategory = Math.Max(1, width - 80) / Math.Max(1, x.Categories.Count);
             foreach (var groups in groupAxes)
                 changed |= groups.Fit(perCategory);
         }
         // The axis title goes below everything: under the outermost group axis
-        var title = fit.ShowAxisTitles ? chart.CategoryCaption : null;
+        var title = fit.ShowAxisTitles ? x.Caption : null;
         var titled = groupAxes.LastOrDefault() ?? (Axis)axis;
         foreach (var bottom in groupAxes.Cast<Axis>().Append(axis))
         {
@@ -143,7 +136,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         }
         // The legend keeps OxyPlot's look: only the series of the page show in it (the model's first series are the chart's)
         var shown = ChartFitting.LegendEntries(fit, pager);
-        for (var i = 0; i < chart.Series.Count && i < model.Series.Count; i++)
+        for (var i = 0; i < visual.Series.Count && i < model.Series.Count; i++)
             if (model.Series[i].RenderInLegend != shown(i)) (model.Series[i].RenderInLegend, changed) = (shown(i), true);
         return changed;
     }
@@ -166,16 +159,16 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     /// Left click selects the element that was hit (OxyPlot's tracker gives way to EasyBI's tooltip). A binding only
     /// applies to its own modifier keys: Ctrl+click (adding to the selection) is bound too.
     /// </summary>
-    private static PlotController Controller(PlotModel model, Action<DataSelection>? select, bool hasMenu)
+    private static PlotController Controller(PlotModel model, IVisualHost host)
     {
         var controller = new PlotController();
         controller.UnbindMouseDown(OxyMouseButton.Left);
         // The right button opens the menu rather than panning
-        if (hasMenu) controller.UnbindMouseDown(OxyMouseButton.Right);
-        if (select is null) return controller;
+        if (host.HasMenu) controller.UnbindMouseDown(OxyMouseButton.Right);
+        if (!host.CanSelect) return controller;
         var click = new DelegatePlotCommand<OxyMouseDownEventArgs>((_, _, args) =>
         {
-            if (HitTest(model, args.Position) is { } selection) select(selection);
+            if (HitTest(model, args.Position) is { } selection) host.Select(selection);
         });
         controller.BindMouseDown(OxyMouseButton.Left, click);
         controller.BindMouseDown(OxyMouseButton.Left, OxyModifierKeys.Control, click);
@@ -212,53 +205,51 @@ public sealed class OxyPlotRenderer : IVisualRenderer
 
     /// <summary>
     /// Bars, stacked bars, lines, areas and points in one chart: each series is drawn with its own
-    /// <see cref="ChartSeries.SeriesType"/>, against the left axis or, for <see cref="ChartSeries.SecondaryAxis"/>, the right one.
+    /// <see cref="SeriesDescription.Type"/>, against the left axis or, for <see cref="SeriesDescription.SecondaryAxis"/>, the right one.
     /// </summary>
-    private static PlotModel BuildCartesian(RenderRequest request)
+    private static PlotModel BuildCartesian(VisualDescription visual, IVisualHost host)
     {
-        var chart = request.Chart;
+        var x = visual.X!;
         var model = new PlotModel();
 
         var categoryAxis = new CategoryAxis
         {
             Position = AxisPosition.Bottom,
-            Title = chart.CategoryCaption,
+            Title = x.Caption,
             AxisTitleDistance = 10,
             Key = CategoryAxisKey,
         };
         // Several axis fields: the innermost one's values under the categories, each outer one once under its groups
-        var levels = CategoryLevels.Of(chart);
-        categoryAxis.Labels.AddRange(levels?.Labels ?? chart.Categories);
+        var levels = x.Levels;
+        categoryAxis.Labels.AddRange(levels?.Labels ?? x.Categories);
         model.Axes.Add(categoryAxis);
         if (levels is not null)
         {
             for (var level = 0; level < levels.Groups.Count; level++)
-                model.Axes.Add(new GroupAxis(levels.Groups[level], chart.Categories.Count) { PositionTier = level + 1, Key = $"groups{level}" });
+                model.Axes.Add(new GroupAxis(levels.Groups[level], x.Categories.Count) { PositionTier = level + 1, Key = $"groups{level}" });
             foreach (var group in levels.Groups[^1].Skip(1))
                 model.Annotations.Add(new LineAnnotation
                 {
                     Type = LineAnnotationType.Vertical,
                     X = group.First - 0.5,
                     XAxisKey = CategoryAxisKey,
-                    Color = OxyColor.Parse(request.Theme.GridLine ?? "#D1D5DB"),
+                    Color = OxyColor.Parse(host.Theme.GridLine ?? "#D1D5DB"),
                     LineStyle = LineStyle.Solid,
                     StrokeThickness = 1,
                     Layer = AnnotationLayer.BelowSeries,
                 });
         }
-        model.Axes.Add(ValueAxis(chart, secondary: false));
-        if (chart.Series.Any(s => s.SecondaryAxis))
-            model.Axes.Add(ValueAxis(chart, secondary: true));
+        for (var i = 0; i < visual.Y.Count; i++)
+            model.Axes.Add(ValueAxis(visual.Y[i], secondary: i > 0));
 
-        var formatting = ChartFormatting.For(request);
-        for (var i = 0; i < chart.Series.Count; i++)
-            model.Series.Add(CreateSeries(request, formatting, i));
-        foreach (var band in formatting.Bands)
-            model.Annotations.Add(Zone(band, request.Theme));
-        var groups = chart.Series.Where(s => (s.SeriesType == VisualType.Bar || s.SeriesType == VisualType.StackedBar))
-            .Select(s => s.SeriesType == VisualType.StackedBar ? (s.SecondaryAxis ? "stack2" : "stack") : s.Name).Distinct().ToList();
-        foreach (var outline in formatting.StackOutlines)
-            model.Annotations.Add(Frame(outline, categoryAxis, groups));
+        for (var i = 0; i < visual.Series.Count; i++)
+            model.Series.Add(CreateSeries(visual, host, i));
+        foreach (var band in visual.Bands)
+            model.Annotations.Add(Zone(band, host.Theme));
+        var groups = visual.Series.Where(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar)
+            .Select(s => s.Type == VisualType.StackedBar ? (s.SecondaryAxis ? "stack2" : "stack") : s.Name).Distinct().ToList();
+        foreach (var outline in visual.Outlines)
+            model.Annotations.Add(Frame(outline, categoryAxis, groups, host.Theme));
 
         // Shown or not by the fit: a visual can ask for the legend of a single series
         model.Legends.Add(new Legend { LegendPosition = LegendPosition.RightTop, LegendPlacement = LegendPlacement.Outside });
@@ -306,12 +297,9 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         }
     }
 
-    /// <summary>A value axis formatted like the first series drawn against it; an axis with bars holds zero (<see cref="ChartFitting.ZeroBounds"/>).</summary>
-    private static LinearAxis ValueAxis(ChartData chart, bool secondary)
+    private static LinearAxis ValueAxis(AxisDescription axis, bool secondary)
     {
-        var series = chart.Series.Where(s => s.SecondaryAxis == secondary).ToList();
-        var format = series.FirstOrDefault()?.Format;
-        var (minimum, maximum) = ChartFitting.ZeroBounds(chart, secondary);
+        var (minimum, maximum, format) = (axis.Minimum, axis.Maximum, axis.Format);
         return new LinearAxis
         {
             Position = secondary ? AxisPosition.Right : AxisPosition.Left,
@@ -337,7 +325,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     /// </summary>
     private static RectangleAnnotation Zone(ChartBand band, BiTheme theme)
     {
-        var color = OxyColor.Parse(band.Color);
+        var color = OxyColor.Parse(theme.ColorOf(band.Color));
         var zone = new RectangleAnnotation
         {
             XAxisKey = CategoryAxisKey,
@@ -359,7 +347,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     /// The frame of a stack a rule or a scale picks out (<see cref="StackOutline"/>), over the stack's bar: its slot
     /// among the category's bar groups (each stack is one group, each other bar series one too).
     /// </summary>
-    private static RectangleAnnotation Frame(StackOutline outline, CategoryAxis axis, List<string> groups)
+    private static RectangleAnnotation Frame(StackOutline outline, CategoryAxis axis, List<string> groups, BiTheme theme)
     {
         // OxyPlot shares a category between its bar groups, a gap as wide as one bar on each side
         var width = 1 / (1 + axis.GapWidth) / Math.Max(1, groups.Count);
@@ -374,22 +362,22 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             MinimumY = 0,
             MaximumY = outline.Top,
             Fill = OxyColors.Transparent,
-            Stroke = OxyColor.Parse(outline.Color),
+            Stroke = OxyColor.Parse(theme.ColorOf(outline.Color)),
             StrokeThickness = 3,
             Layer = AnnotationLayer.AboveSeries,
         };
     }
 
-    private static Series CreateSeries(RenderRequest request, ChartFormatting formatting, int index)
+    private static Series CreateSeries(VisualDescription visual, IVisualHost host, int index)
     {
-        var source = request.Chart.Series[index];
-        var color = request.IsEmphasized(index) ? Color(request.Theme, index) : Dim(Color(request.Theme, index));
+        var source = visual.Series[index];
+        var color = host.Highlight.IsEmphasized(index) ? Color(host.Theme, index) : Dim(Color(host.Theme, index));
         var valueAxis = source.SecondaryAxis ? SecondaryAxisKey : PrimaryAxisKey;
         var valueFormat = "{4:" + (source.Format ?? "#,##0.##") + "}";
-        switch (source.SeriesType)
+        switch (source.Type)
         {
             case var type when type == VisualType.Line || type == VisualType.Area:
-                var line = source.SeriesType == VisualType.Area
+                var line = source.Type == VisualType.Area
                     ? new AreaSeries { Fill = OxyColor.FromAColor(0x55, color), Color2 = OxyColors.Transparent, ConstantY2 = 0 }
                     : new LineSeries { MarkerType = MarkerType.Circle, MarkerSize = 4, MarkerFill = color };
                 line.Title = source.Name;
@@ -399,7 +387,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                 line.YAxisKey = valueAxis;
                 line.TrackerFormatString = "{0}\n{2}: " + valueFormat;
                 // DataPoint.Undefined = missing point: OxyPlot breaks the line.
-                line.Points.AddRange(source.Values.Select((v, x) => v is null ? DataPoint.Undefined : new DataPoint(x, v.Value)));
+                line.Points.AddRange(source.Points.Select((p, x) => p.Value is { } value ? new DataPoint(x, value) : DataPoint.Undefined));
                 return line;
 
             case var type when type == VisualType.Scatter:
@@ -413,8 +401,8 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                     YAxisKey = valueAxis,
                     TrackerFormatString = "{0}\n{2}: " + valueFormat,
                 };
-                points.Points.AddRange(source.Values
-                    .Select((v, x) => (Value: v, X: x))
+                points.Points.AddRange(source.Points
+                    .Select((p, x) => (p.Value, X: x))
                     .Where(p => p.Value is not null)
                     .Select(p => new ScatterPoint(p.X, p.Value!.Value)));
                 return points;
@@ -427,36 +415,33 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                     FillColor = color,
                     XAxisKey = valueAxis,
                     YAxisKey = CategoryAxisKey,
-                    IsStacked = source.SeriesType == VisualType.StackedBar,
+                    IsStacked = source.Type == VisualType.StackedBar,
                     // Series on the right axis stack separately from those on the left
                     StackGroup = source.SecondaryAxis ? SecondaryAxisKey : PrimaryAxisKey,
                     TrackerFormatString = "{0}\n{1}: {2:" + (source.Format ?? "#,##0.##") + "}",
                 };
-                bars.Items.AddRange(source.Values.Select((v, category) => new BarItem(v ?? 0)
+                bars.Items.AddRange(source.Points.Select((p, category) => new BarItem(p.Value ?? 0)
                 {
-                    Color = BarColor(request, formatting, index, category),
+                    Color = BarColor(host, p, index, category),
                 }));
                 return bars;
         }
     }
 
     /// <summary>
-    /// A waterfall (<see cref="Waterfall"/>): each step a bar from the running total before it to the one after it,
+    /// A waterfall: each step a bar from the running total before it to the one after it,
     /// increases in the theme's success color, decreases in its error color, the total in the first series color; a
     /// rule of the measure's format colors a step it matches, and the highlight fades the others.
     /// </summary>
-    private static PlotModel BuildWaterfall(RenderRequest request)
+    private static PlotModel BuildWaterfall(VisualDescription visual, IVisualHost host)
     {
-        var (chart, steps) = Waterfall.Of(request.Chart);
-        var source = chart.Series[0];
-        var theme = request.Theme;
-        var formatting = ChartFormatting.For(request);
-        var categories = request.Chart.Categories.Count;
+        var source = visual.Series[0];
+        var theme = host.Theme;
         var model = new PlotModel();
-        var categoryAxis = new CategoryAxis { Position = AxisPosition.Bottom, Title = chart.CategoryCaption, AxisTitleDistance = 10, Key = CategoryAxisKey };
-        categoryAxis.Labels.AddRange(chart.Categories);
+        var categoryAxis = new CategoryAxis { Position = AxisPosition.Bottom, Title = visual.X!.Caption, AxisTitleDistance = 10, Key = CategoryAxisKey };
+        categoryAxis.Labels.AddRange(visual.X.Categories);
         model.Axes.Add(categoryAxis);
-        model.Axes.Add(ValueAxis(chart, secondary: false));
+        model.Axes.Add(ValueAxis(visual.Y[0], secondary: false));
         var bars = new IntervalBarSeries
         {
             Title = source.Name,
@@ -466,14 +451,15 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             LabelFormatString = null,
             StrokeThickness = 0,
         };
-        for (var i = 0; i < steps.Count; i++)
+        for (var i = 0; i < source.Points.Count; i++)
         {
-            var step = steps[i];
-            var color = i >= categories ? Color(theme, 0)
-                : formatting.PointColor(0, i) is { } hex ? OxyColor.Parse(hex)
-                : OxyColor.Parse(theme.Resolve(step.Kind == WaterfallStepKind.Decrease ? ThemeColors.Error : ThemeColors.Success));
-            if (i < categories && !request.IsEmphasized(i, 0)) color = Dim(color);
-            bars.Items.Add(new IntervalBarItem(Math.Min(step.Start, step.End), Math.Max(step.Start, step.End)) { Color = color });
+            var step = source.Points[i];
+            var (start, end) = (step.Start ?? 0, step.End);
+            var color = step.IsTotal ? Color(theme, 0)
+                : theme.ColorOf(step.Color) is { } hex ? OxyColor.Parse(hex)
+                : OxyColor.Parse(theme.Resolve(end < start ? ThemeColors.Error : ThemeColors.Success));
+            if (!step.IsTotal && !host.Highlight.IsEmphasized(i, 0)) color = Dim(color);
+            bars.Items.Add(new IntervalBarItem(Math.Min(start, end), Math.Max(start, end)) { Color = color });
         }
         model.Series.Add(bars);
         return model;
@@ -481,15 +467,14 @@ public sealed class OxyPlotRenderer : IVisualRenderer
 
     private const string PieOutsideLabelFormat = "{1}";
 
-    private static PlotModel BuildPie(RenderRequest request)
+    private static PlotModel BuildPie(VisualDescription visual, IVisualHost host)
     {
-        var chart = request.Chart;
-        var source = chart.Series[0];
-        var formatting = ChartFormatting.For(request);
+        var labels = visual.X!.Categories;
+        var source = visual.Series[0];
         var pie = new PieSeries
         {
             // A donut's hole; a pie is a full disc
-            InnerDiameter = request.Visual.Type == VisualType.Donut ? 0.5 : 0,
+            InnerDiameter = visual.Type == VisualType.Donut ? 0.5 : 0,
             StrokeThickness = 2,
             Stroke = OxyColors.White,
             InsideLabelPosition = 0.75,
@@ -501,11 +486,11 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             TrackerFormatString = "{1}: {2:" + (source.Format ?? "#,##0.##") + "}",
         };
         var categories = new List<int>();
-        for (var i = 0; i < chart.Categories.Count; i++)
+        for (var i = 0; i < labels.Count; i++)
         {
-            if (source.Values[i] is not { } value) continue;
-            var fill = formatting.PointColor(0, i) is { } formatted ? OxyColor.Parse(formatted) : Color(request.Theme, i);
-            pie.Slices.Add(new PieSlice(chart.Categories[i], value) { Fill = request.IsEmphasized(i, 0) ? fill : Dim(fill) });
+            if (source.Points[i].Value is not { } value) continue;
+            var fill = host.Theme.ColorOf(source.Points[i].Color) is { } formatted ? OxyColor.Parse(formatted) : Color(host.Theme, i);
+            pie.Slices.Add(new PieSlice(labels[i], value) { Fill = host.Highlight.IsEmphasized(i, 0) ? fill : Dim(fill) });
             categories.Add(i);
         }
         // Categories without a value have no slice: slice index → category index
@@ -518,11 +503,11 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     private static OxyColor Color(BiTheme theme, int index) => OxyColor.Parse(theme.ColorAt(index));
 
     // A bar: the color of its rule or scale (as LiveCharts2's conditional draw), else the series'; faded when left out of the highlight
-    private static OxyColor BarColor(RenderRequest request, ChartFormatting formatting, int series, int category)
+    private static OxyColor BarColor(IVisualHost host, PointDescription point, int series, int category)
     {
-        var formatted = formatting.PointColor(series, category) is { } hex ? OxyColor.Parse(hex) : (OxyColor?)null;
-        if (request.IsEmphasized(category, series)) return formatted ?? OxyColors.Automatic;
-        return Dim(formatted ?? Color(request.Theme, series));
+        var formatted = host.Theme.ColorOf(point.Color) is { } hex ? OxyColor.Parse(hex) : (OxyColor?)null;
+        if (host.Highlight.IsEmphasized(category, series)) return formatted ?? OxyColors.Automatic;
+        return Dim(formatted ?? Color(host.Theme, series));
     }
 
     private static OxyColor Dim(OxyColor color) => OxyColor.FromAColor((byte)(color.A * SelectionFilters.DimmedOpacity), color);

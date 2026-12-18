@@ -62,7 +62,8 @@ Rules and the color scale color each bar, point and slice. A rule with **Show it
     matrix leaves its totals unformatted. A format only changes the drawing: the source is not queried again.
 
 ??? info "For connector and application authors"
-    `ValueStyler` (EasyBI) computes the `ValueStyle` of a value for any renderer, and the lookless `FormattedValue`
-    control draws it in the built-in grids. `ChartFormatting.For(request)` gives a connector the color of each point
-    (`PointColor`) and the zones (`Bands`); each `ChartSeries` carries the `MeasureKey` of its measure. LiveCharts2
+    The description of a visual holds the `ValueStyle` of each value (`Table.Styles`, `Matrix.Styles`,
+    `Values[].Style`), which `ValueStyler` computes, the color of each point (`Series[].Points[].Color`), the zones
+    (`Bands`) and the framed stacks (`Outlines`). Their colors may name one of the theme: `BiTheme.ColorOf` and
+    `ValueStyle.In(theme)` give it. The lookless `FormattedValue` control draws a style in the built-in grids. LiveCharts2
     uses `OnPointMeasured` and `RectangularSection`, OxyPlot `RectangleAnnotation`.

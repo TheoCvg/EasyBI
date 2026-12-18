@@ -36,18 +36,18 @@ public class CrossFilteringTests
     private static async Task<decimal> TotalAsync(FilterContext filters) =>
         (decimal)(await Model().ExecuteAsync(filters.Apply(Total).ToQuery())).Rows[0][0]!;
 
-    private static int Category(RenderRequest request, string name) => request.Chart.Categories.ToList().IndexOf(name);
+    private static int Category(VisualDescription chart, string name) => chart.X!.Categories.ToList().IndexOf(name);
 
-    private static int Series(RenderRequest request, string name) => request.Chart.Series.ToList().FindIndex(s => s.Name == name);
+    private static int Series(VisualDescription chart, string name) => chart.Series.ToList().FindIndex(s => s.Name == name);
 
     [Fact]
     public async Task Ctrl_clicking_categories_keeps_any_of_them()
     {
         var filters = new FilterContext();
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegion);
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegion);
 
-        filters.Select(request, new CategorySelection(Category(request, "Nord")));
-        filters.Select(request, new CategorySelection(Category(request, "Sud")), extend: true);
+        filters.Select(chart, new CategorySelection(Category(chart, "Nord")));
+        filters.Select(chart, new CategorySelection(Category(chart, "Sud")), extend: true);
 
         var filter = Assert.Single(Assert.Single(filters.Selections).Filters);
         Assert.Equal(["Nord", "Sud"], filter.Values);
@@ -59,10 +59,10 @@ public class CrossFilteringTests
     public async Task Ctrl_clicking_bars_of_different_categories_and_series_keeps_exactly_those_bars()
     {
         var filters = new FilterContext();
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegionAndChannel);
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegionAndChannel);
 
-        filters.Select(request, new CategorySelection(Category(request, "Nord"), Series(request, "Web")));
-        filters.Select(request, new CategorySelection(Category(request, "Sud"), Series(request, "Magasin")), extend: true);
+        filters.Select(chart, new CategorySelection(Category(chart, "Nord"), Series(chart, "Web")));
+        filters.Select(chart, new CategorySelection(Category(chart, "Sud"), Series(chart, "Magasin")), extend: true);
 
         // Region in (Nord, Sud) and Channel in (Web, Magasin) would keep all four bars
         Assert.Equal(FilterOperator.AnyOf, Assert.Single(Assert.Single(filters.Selections).Filters).Operator);
@@ -74,10 +74,10 @@ public class CrossFilteringTests
     public async Task Ctrl_clicking_a_category_and_a_single_bar_keeps_both()
     {
         var filters = new FilterContext();
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegionAndChannel);
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegionAndChannel);
 
-        filters.Select(request, new CategorySelection(Category(request, "Nord")));
-        filters.Select(request, new CategorySelection(Category(request, "Sud"), Series(request, "Web")), extend: true);
+        filters.Select(chart, new CategorySelection(Category(chart, "Nord")));
+        filters.Select(chart, new CategorySelection(Category(chart, "Sud"), Series(chart, "Web")), extend: true);
 
         Assert.Equal(600m, await TotalAsync(filters));
     }
@@ -86,17 +86,17 @@ public class CrossFilteringTests
     public async Task Ctrl_clicking_a_selected_element_removes_it_and_the_last_one_clears_the_selection()
     {
         var filters = new FilterContext();
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegion);
-        var nord = new CategorySelection(Category(request, "Nord"));
-        var sud = new CategorySelection(Category(request, "Sud"));
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegion);
+        var nord = new CategorySelection(Category(chart, "Nord"));
+        var sud = new CategorySelection(Category(chart, "Sud"));
 
-        filters.Select(request, nord);
-        filters.Select(request, sud, extend: true);
-        filters.Select(request, nord, extend: true);
+        filters.Select(chart, nord);
+        filters.Select(chart, sud, extend: true);
+        filters.Select(chart, nord, extend: true);
 
         Assert.Equal(340m, await TotalAsync(filters));
 
-        filters.Select(request, sud, extend: true);
+        filters.Select(chart, sud, extend: true);
 
         Assert.Empty(filters.Selections);
     }
@@ -105,11 +105,11 @@ public class CrossFilteringTests
     public async Task A_plain_click_replaces_a_multiple_selection()
     {
         var filters = new FilterContext();
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegion);
-        filters.Select(request, new CategorySelection(Category(request, "Nord")));
-        filters.Select(request, new CategorySelection(Category(request, "Sud")), extend: true);
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegion);
+        filters.Select(chart, new CategorySelection(Category(chart, "Nord")));
+        filters.Select(chart, new CategorySelection(Category(chart, "Sud")), extend: true);
 
-        filters.Select(request, new CategorySelection(Category(request, "Sud")));
+        filters.Select(chart, new CategorySelection(Category(chart, "Sud")));
 
         Assert.Equal(340m, await TotalAsync(filters));
     }
@@ -138,8 +138,8 @@ public class CrossFilteringTests
         filters.Select(regions, new CategorySelection(Category(regions, "Nord")));
         filters.Select(channels, new CategorySelection(Category(channels, "Web")), extend: true);
 
-        Assert.Equal("Channel", Assert.Single(filters.FiltersFor(regions.Visual)).Field);
-        Assert.Equal("Region", Assert.Single(filters.FiltersFor(channels.Visual)).Field);
+        Assert.Equal("Channel", Assert.Single(filters.FiltersFor(ByRegion with { Id = "regions" })).Field);
+        Assert.Equal("Region", Assert.Single(filters.FiltersFor(ByRegion with { Id = "channels" })).Field);
         var highlight = Assert.Single(filters.HighlightFor(channels)!);
         Assert.Equal(new CategorySelection(Category(channels, "Web")), highlight);
     }
@@ -182,40 +182,40 @@ public class CrossFilteringTests
         Assert.Empty(filters.FiltersFor(Total with { Model = "other" }));
     }
 
-    private static async Task<(RenderRequest Regions, RenderRequest Channels)> RegionsAndChannelsAsync() => (
-        await VisualPipeline.PrepareAsync(Model(), ByRegion with { Id = "regions" }),
-        await VisualPipeline.PrepareAsync(Model(), ByRegion with { Id = "channels", Axis = [new("Channel")] }));
+    private static async Task<(VisualDescription Regions, VisualDescription Channels)> RegionsAndChannelsAsync() => (
+        await VisualPipeline.DescribeAsync(Model(), ByRegion with { Id = "regions" }),
+        await VisualPipeline.DescribeAsync(Model(), ByRegion with { Id = "channels", Axis = [new("Channel")] }));
 
     [Fact]
     public async Task The_source_visual_emphasizes_its_selected_bars_only()
     {
         var filters = new FilterContext();
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegionAndChannel);
-        var (nord, sud, web, shop) = (Category(request, "Nord"), Category(request, "Sud"), Series(request, "Web"), Series(request, "Magasin"));
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegionAndChannel);
+        var (nord, sud, web, shop) = (Category(chart, "Nord"), Category(chart, "Sud"), Series(chart, "Web"), Series(chart, "Magasin"));
 
-        filters.Select(request, new CategorySelection(nord, web));
-        filters.Select(request, new CategorySelection(sud), extend: true);
-        var source = request with { Highlight = filters.HighlightFor(request) };
+        filters.Select(chart, new CategorySelection(nord, web));
+        filters.Select(chart, new CategorySelection(sud), extend: true);
+        var highlight = filters.HighlightFor(chart);
 
-        Assert.True(source.IsEmphasized(nord, web));
-        Assert.False(source.IsEmphasized(nord, shop));
-        Assert.True(source.IsEmphasized(sud, shop));
-        Assert.False(source.IsEmphasized(Category(request, "Est"), web));
+        Assert.True(highlight.IsEmphasized(nord, web));
+        Assert.False(highlight.IsEmphasized(nord, shop));
+        Assert.True(highlight.IsEmphasized(sud, shop));
+        Assert.False(highlight.IsEmphasized(Category(chart, "Est"), web));
         // Another visual of the model is filtered, not highlighted
-        var other = await VisualPipeline.PrepareAsync(Model(), filters.Apply(ByRegion with { Id = "other" }));
+        var other = await VisualPipeline.DescribeAsync(Model(), filters.Apply(ByRegion with { Id = "other" }));
         Assert.Null(filters.HighlightFor(other));
-        Assert.True(other.IsEmphasized(0, 0));
+        Assert.True(filters.HighlightFor(other).IsEmphasized(0, 0));
     }
 
     [Fact]
     public async Task The_highlight_follows_the_selected_values_when_the_categories_change()
     {
         var filters = new FilterContext();
-        var request = await VisualPipeline.PrepareAsync(Model(), ByRegion);
-        filters.Select(request, new CategorySelection(Category(request, "Sud")));
+        var chart = await VisualPipeline.DescribeAsync(Model(), ByRegion);
+        filters.Select(chart, new CategorySelection(Category(chart, "Sud")));
 
         // The source visual queries again without the North (a global filter, new data...)
-        var requeried = await VisualPipeline.PrepareAsync(Model(Sales.Where(s => s.Region != "Nord")), ByRegion);
+        var requeried = await VisualPipeline.DescribeAsync(Model(Sales.Where(s => s.Region != "Nord")), ByRegion);
 
         var highlight = Assert.Single(filters.HighlightFor(requeried)!);
         Assert.Equal(new CategorySelection(Category(requeried, "Sud")), highlight);
@@ -226,13 +226,13 @@ public class CrossFilteringTests
     {
         var filters = new FilterContext();
         var table = ByRegionAndChannel with { Type = VisualType.Table };
-        var request = await VisualPipeline.PrepareAsync(Model(), table);
+        var chart = await VisualPipeline.DescribeAsync(Model(), table);
 
-        filters.Select(request, new RowSelection(0));
-        filters.Select(request, new RowSelection(2), extend: true);
-        var source = request with { Highlight = filters.HighlightFor(request) };
+        filters.Select(chart, new RowSelection(0));
+        filters.Select(chart, new RowSelection(2), extend: true);
+        var highlight = filters.HighlightFor(chart);
 
-        Assert.Equal([true, false, true], Enumerable.Range(0, 3).Select(source.IsRowEmphasized));
+        Assert.Equal([true, false, true], Enumerable.Range(0, 3).Select(row => highlight.IsRowEmphasized(row)));
     }
 
     [Fact]

@@ -137,7 +137,7 @@ public sealed class MyTheme() : EasyBIThemeMapping(new Dictionary<ComponentResou
 
 ## Charts
 
-`VisualView` passes the theme to renderers in `RenderRequest.Theme` (`BiTheme`): the palette, and the `Foreground`,
+`VisualView` passes the theme to renderers in `IVisualHost.Theme` (`BiTheme`): the palette, and the `Foreground`,
 `MutedForeground`, `GridLine` and `Background` colors (hexadecimal, null when unknown). It is built by
 `EasyBITheme.ChartTheme(element)` from the resources above. A palette or colors set on `EasyBIContext.Theme` take
 precedence over the resources.

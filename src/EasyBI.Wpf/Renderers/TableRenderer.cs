@@ -6,7 +6,7 @@ using System.Windows.Media;
 
 namespace EasyBI.Wpf.Renderers;
 
-/// <summary>Built-in renderer: shows the raw ResultSet in a DataGrid.</summary>
+/// <summary>Built-in renderer: shows the rows of a table in a DataGrid.</summary>
 public sealed class TableRenderer : IVisualRenderer
 {
     // Headers follow the theme (the system's stay light whatever the theme)
@@ -28,32 +28,35 @@ public sealed class TableRenderer : IVisualRenderer
         return style;
     }
 
+    /// <summary>A line of the grid: the values of a row, the texts of its dimensions and the looks of its measures.</summary>
+    public sealed record Line(object?[] Values, IReadOnlyList<string?> Texts, IReadOnlyList<ValueStyle?>? Styles);
+
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Table });
 
-    public FrameworkElement Render(RenderRequest request)
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host)
     {
-        var grid = Grid(request.Result.Rows);
+        var table = visual.Table ?? throw new ArgumentException("The description has no table.", nameof(visual));
+        var data = table.Data;
+        var grid = Grid(data.Rows.Select((row, r) => new Line(row, table.Texts[r], table.Styles?[r])).ToList());
 
-        for (var i = 0; i < request.Result.Columns.Count; i++)
+        for (var i = 0; i < data.Columns.Count; i++)
         {
-            var column = request.Result.Columns[i];
+            var column = data.Columns[i];
             var index = i;
-            if (column.Role == FieldKind.Measure
-                && ValueStyler.For(request.Visual.Values.FirstOrDefault(v => v.Key == column.Key),
-                    request.Result.Rows.Select(r => Number(r[index])), request.Theme) is { } styler)
+            if (column.Role == FieldKind.Measure && table.Styles?.Any(row => row[index] is not null) == true)
             {
-                grid.Columns.Add(FormattedColumn(column.Caption, $"[{i}]", column.Format,
-                    new Binding($"[{i}]") { Converter = new StyleConverter(styler) }));
+                grid.Columns.Add(FormattedColumn(column.Caption, $"{nameof(Line.Values)}[{i}]", column.Format,
+                    new Binding($"{nameof(Line.Styles)}[{i}]") { Converter = new ThemeConverter(host.Theme) }));
                 continue;
             }
-            var binding = new Binding($"[{i}]") { ConverterCulture = EasyBILocalization.FormatCulture };
-            if (column.Role == FieldKind.Measure)
-                binding.StringFormat = $"{{0:{column.Format ?? "#,##0.##"}}}";
-            else
-                // The visual's labels for the values of its dimension
-                binding.Converter = request.Visual.Axis.Append(request.Visual.Legend).FirstOrDefault(f => f?.Key == column.Key) is { Labels: not null } field
-                    ? new LabelConverter(field)
-                    : DisplayConverter.Instance;
+            // A dimension shows its text (the visual's labels, the periods...)
+            var binding = column.Role == FieldKind.Measure
+                ? new Binding($"{nameof(Line.Values)}[{i}]")
+                {
+                    ConverterCulture = EasyBILocalization.FormatCulture,
+                    StringFormat = $"{{0:{column.Format ?? "#,##0.##"}}}",
+                }
+                : new Binding($"{nameof(Line.Texts)}[{i}]");
 
             var style = new Style(typeof(TextBlock));
             if (column.Role == FieldKind.Measure)
@@ -67,27 +70,27 @@ public sealed class TableRenderer : IVisualRenderer
                 Width = new DataGridLength(1, DataGridLengthUnitType.Star),
             });
         }
-        if (request.Highlight is { Count: > 0 })
+        if (host.Highlight is { Count: > 0 } highlight)
         {
             // Rows are recycled while scrolling: their opacity is set each time one shows a row
             grid.LoadingRow += (_, e) =>
-                e.Row.Opacity = request.IsRowEmphasized(e.Row.GetIndex()) ? 1 : SelectionFilters.DimmedOpacity;
+                e.Row.Opacity = highlight.IsRowEmphasized(e.Row.GetIndex()) ? 1 : SelectionFilters.DimmedOpacity;
         }
-        if (request.Select is { } select)
+        if (host.CanSelect)
         {
             grid.Cursor = System.Windows.Input.Cursors.Hand;
             grid.PreviewMouseLeftButtonUp += (_, e) =>
             {
                 if (ItemsControl.ContainerFromElement(grid, (DependencyObject)e.OriginalSource) is DataGridRow row)
-                    select(new RowSelection(row.GetIndex()));
+                    host.Select(new RowSelection(row.GetIndex()));
             };
         }
-        if (request.OpenMenu is { } openMenu)
+        if (host.HasMenu)
         {
             grid.PreviewMouseRightButtonUp += (_, e) =>
             {
                 var row = ItemsControl.ContainerFromElement(grid, (DependencyObject)e.OriginalSource) as DataGridRow;
-                openMenu(row is null ? null : new RowSelection(row.GetIndex()));
+                host.OpenMenu(row is null ? null : new RowSelection(row.GetIndex()));
                 e.Handled = true;
             };
         }
@@ -117,9 +120,6 @@ public sealed class TableRenderer : IVisualRenderer
         };
     }
 
-    internal static double? Number(object? value) =>
-        value is null ? null : System.Convert.ToDouble(value, CultureInfo.InvariantCulture);
-
     /// <summary>A read-only grid in the theme's colors, without columns yet (shared with <see cref="MatrixRenderer"/>).</summary>
     internal static DataGrid Grid(System.Collections.IEnumerable items)
     {
@@ -144,28 +144,10 @@ public sealed class TableRenderer : IVisualRenderer
     }
 }
 
-/// <summary>The style of a cell's value, from its measure's format.</summary>
-internal sealed class StyleConverter(ValueStyler styler) : IValueConverter
+/// <summary>The look of a cell, in the colors of the theme.</summary>
+internal sealed class ThemeConverter(BiTheme theme) : IValueConverter
 {
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => styler.Style(TableRenderer.Number(value));
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
-}
-
-/// <summary>Displays the values of a dimension with the visual's labels for them.</summary>
-internal sealed class LabelConverter(FieldRef field) : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => field.Display(value);
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
-}
-
-/// <summary>Displays dimension values (dates, periods, booleans, blanks) as the charts do.</summary>
-internal sealed class DisplayConverter : IValueConverter
-{
-    public static DisplayConverter Instance { get; } = new();
-
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => ValueFormatter.Display(value);
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => (value as ValueStyle)?.In(theme);
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

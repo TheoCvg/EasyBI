@@ -15,7 +15,7 @@ EasyBI is a self-service BI library for WPF (.NET 8 and .NET Framework 4.6.2+). 
 rendering is delegated to interchangeable connectors (LiveCharts2, OxyPlot, ...).
 
 ```
-Source (IQueryable) ─▶ Semantic model ─▶ AnalyticQuery ─▶ ResultSet ─▶ ChartData ─▶ IVisualRenderer
+Source (IQueryable) ─▶ Semantic model ─▶ AnalyticQuery ─▶ ResultSet ─▶ VisualDescription ─▶ IVisualRenderer
 ```
 
 | Project | Role | May depend on |
@@ -34,8 +34,8 @@ Architecture rules:
   (`Compat` for missing static methods, no `IReadOnlySet<T>` or default interface implementation in the public API).
 - `EasyBI` has **no dependencies** (only Microsoft's packages bringing newer APIs on older targets) and no WPF types:
   anything that can be tested without a UI belongs in `EasyBI`. Its public types are all in the `EasyBI` namespace.
-- Renderers only draw. They receive already queried and pivoted data (`RenderRequest`), never query
-  a model themselves, and report clicks through `request.Select`.
+- Renderers only draw. They receive a visual already described (`VisualDescription`: data only, it travels as JSON),
+  read nothing else of it, never query a model themselves, and report clicks to their host (`IVisualHost.Select`).
 - The report JSON format (`easybi/v1`) is a public contract: additions must stay backward compatible
   (optional properties with defaults). A breaking change requires a new schema version.
 - The query engine must keep everything inside the `IQueryable` (filters, grouping, aggregates, sort,

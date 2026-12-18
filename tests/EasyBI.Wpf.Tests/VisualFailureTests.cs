@@ -43,7 +43,7 @@ public class VisualFailureTests
 
         public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Bar });
 
-        public FrameworkElement Render(RenderRequest request) => throw new ArgumentException("No color for this series.");
+        public FrameworkElement Render(VisualDescription visual, IVisualHost host) => throw new ArgumentException("No color for this series.");
     }
 
     private static VisualDefinition Bar => new() { Title = "Sales", Model = "sales", Type = VisualType.Bar, Axis = [new("Region")], Values = [new("Amount")] };

@@ -38,6 +38,5 @@ A click cross-filters the other visuals: a cell on its row and column, a row hea
 total on its column.
 
 ??? info "For connector authors"
-    `VisualPipeline.PrepareAsync` (with `MatrixBuilder`) hands the pivoted data to the renderer in
-    `RenderRequest.Matrix` (`MatrixData`); a click reports a `MatrixSelection`. The built-in `MatrixRenderer` draws it
+    The renderer gets the cells, the totals (`MatrixData`) and the look of each cell in `VisualDescription.Matrix`; a click reports a `MatrixSelection`. The built-in `MatrixRenderer` draws it
     in a grid styled like the table.

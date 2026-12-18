@@ -29,7 +29,7 @@ public class CustomVisualTypeTests
 
         public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { TreemapType }) { VisualTypes = brings };
 
-        public FrameworkElement Render(RenderRequest request) => new Border();
+        public FrameworkElement Render(VisualDescription visual, IVisualHost host) => new Border();
     }
 
     private static EasyBIContext Context() => EasyBIContext.Create().AddModel(

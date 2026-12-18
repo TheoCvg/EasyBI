@@ -73,8 +73,8 @@ Everything a client and a server exchange is a serializable record with a JSON s
 **No delegate in a contract.** A developer's C# extension (a comparison period, a calculation, a rule) runs in the
 engine; clients only see its id and caption. The texts of the catalogs hold every language (`LocalizedText`), so that a
 client reads a catalog once; the captions of a model are sent translated into the culture of the request.
-Visual types, options and comparisons over time are data already, their code staying behind. The delegates left
-(`RenderRequest.Select`/`OpenMenu`/`Tooltip`) are split into a serializable descriptor and engine-side behavior.
+Visual types, options, comparisons over time and the description of a visual (`VisualDescription`) are data already,
+their code staying behind: what a connector calls when the user acts belongs to its platform (`IVisualHost` in WPF).
 
 ## Data model
 
@@ -103,7 +103,7 @@ Modelled on Power BI:
   greys out the rest.
 - Built-in visuals (KPI, table, matrix, gauge, text, image) use the same description; on the web they become
   components of the web client.
-- Default library: **LiveCharts2**. Today's `ChartData` (categories × series) becomes a special case: scatter charts
+- Default library: **LiveCharts2**. Today's `VisualDescription` of a chart (categories × series) becomes a special case: scatter charts
   and continuous axes must be expressible.
 
 ## Interactions: one context, passed along

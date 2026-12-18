@@ -9,5 +9,5 @@ internal sealed class FakeRenderer(string name, params VisualType[] types) : IVi
 
     public RendererCapabilities Capabilities { get; } = new(types.ToHashSet());
 
-    public FrameworkElement Render(RenderRequest request) => throw new NotSupportedException();
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host) => throw new NotSupportedException();
 }

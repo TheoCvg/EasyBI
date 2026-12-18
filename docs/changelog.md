@@ -32,11 +32,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **Favorable direction of a measure**: a model declares that a rise of a measure is bad news
   (`favorable: Favorable.Lower`, on costs), a visual can say otherwise (`MeasureRef.Favorable`); a KPI shows the trend
   of a change in the measure's color when it goes the good way, in the error color otherwise. Result columns and chart
-  series of changes tell it (`ResultColumn.Change`, `ChartSeries.Change`).
+  series of changes tell it (`ResultColumn.Change`, `SeriesDescription.Change`).
 - The sample's model has a **Cost** measure, whose rise is bad news.
 - **Menu of a visual**: a right click on a visual or one of its elements (or the menu key) raises
   `EasyBIContext.VisualMenuOpening`, whose `Menu` the application fills; no menu opens without entries. Renderers
-  report the element under the pointer through `RenderRequest.OpenMenu` (LiveCharts2, OxyPlot, tables and matrices
+  report the element under the pointer through `IVisualHost.OpenMenu` (LiveCharts2, OxyPlot, tables and matrices
   do). See [Visual menu](customization/visual-menu.md).
 - **What the user points at**: `InteractionContext` gives the visual, the element (its dimensions and values), its
   measure, every filter restricting the visual (its own, the report's, the selections of the other visuals) and the
@@ -57,6 +57,16 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **Comparisons over time as data**: the entries of a `TimeCatalog` travel as JSON without their code
   (`DataSerializer.Serialize(TimeCatalog)`, `DeserializeTimeCatalog`, `TimeCatalog.From`): an application offers those its
   server computes.
+- **A visual ready to draw, as data**: `VisualDescription` holds everything a connector reads (axes, series, points,
+  colors, legend, zones, tooltips; the values of a KPI, a gauge, a table, a matrix), and travels as JSON, as do the
+  element the user points at (`DataSelection`) and its `InteractionContext`. A theme color stays a name (`ColorRef`)
+  until the visual is drawn. `VisualPipeline.DescribeAsync` and `Describe` make it, `VisualHost` draws it without a
+  view. See [Data format](reference/data-format.md#description).
+
+### Fixed
+
+- The share of the total in the tooltips of a waterfall counted the total itself: each share showed half of its value.
+- A chart turned into a matrix without another change to its fields failed with « The request has no matrix data ».
 
 ### Changed
 
@@ -75,8 +85,32 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `"time": "PreviousYear"` reads as the same calculation; they are saved as an object
   (`"time": {"period": "lastYear"}`). The keys of time columns change (`Amount.lastYear.value` instead of
   `Amount.PreviousYear`); a report's sort on a time column is read with its new key.
-- `VisualPipeline.PrepareAsync` takes the report's `ComparisonContext` before the cancellation token: a call passing
-  the token by position names it (`cancellationToken: token`).
+- **Connectors draw a `VisualDescription`** instead of a `RenderRequest`:
+  `IVisualRenderer.Render(VisualDescription visual, IVisualHost host)`.
+
+    | Before | Now |
+    |---|---|
+    | `request.Chart.Categories`, `CategoryCaption`, `CategoryValues` | `visual.X.Categories`, `Caption`, `CategoryValues` |
+    | `request.Chart.Series[i].Values[c]` | `visual.Series[i].Points[c].Value` |
+    | `ChartSeries.SeriesType` | `SeriesDescription.Type` |
+    | `request.Result` | `visual.Table.Data`, for a table and the types of the application; EasyBI's own charts get their points only |
+    | `request.Matrix` | `visual.Matrix.Data` |
+    | `request.Visual.GetRendererOption(...)`, `GetTypeOption(...)` | `visual.GetRendererOption(...)`, `GetTypeOption(...)` |
+    | `request.Theme`, `Highlight`, `LegendPager` | `host.Theme`, `Highlight`, `LegendPager` |
+    | `request.Select?.Invoke(...)`, `OpenMenu?.Invoke(...)` | `host.Select(...)`, `OpenMenu(...)` (`CanSelect`, `HasMenu`) |
+    | `request.TooltipFor(...)`, `IsEmphasized(...)` | `host.TooltipFor(...)`, `host.Highlight.IsEmphasized(...)` |
+    | `ChartFitting.Cartesian(chart, width, height, preferred, metrics)` | `ChartFitting.Cartesian(visual, width, height, metrics)`, and `Pie` the same way |
+    | `ChartFitting.ZeroBounds(...)` | `visual.Y[i].Minimum`, `Maximum` |
+    | `CategoryLevels.Of(chart)` | `visual.X.Levels` |
+    | `ChartFormatting.For(request)` | `visual.Series[i].Points[c].Color`, `visual.Bands`, `visual.Outlines` |
+    | `Waterfall.Of(chart)` | `visual.Series[0].Points` (`Start`, `End`, `IsTotal`), the total being the last category |
+
+- `VisualPipeline.PrepareAsync` becomes `DescribeAsync`, without a theme; `Prepare`, `PrepareContent` and `Redraw` become
+  `Describe(visual, data)`, and `ChartDataBuilder` is gone. `FilterContext.Select` and `HighlightFor`,
+  `InteractionContext.Create` and `Tooltips.Build` take a `VisualDescription`.
+- The colors of a `ValueStyle`, a `ChartBand` and a `StackOutline` are `ColorRef`s, which `BiTheme.ColorOf` turns into
+  `#RRGGBB`; `ValueStyler` takes no theme any more (`style.In(theme)`).
+- `TooltipOpeningEventArgs.Request` becomes `Description`.
 - `ShelfItem.TimeOptions` (`ShelfItemViewModel` until now) is replaced by the entries of the context's catalog, and the chip's time settings
   move from the *Field* section to the *Time* section of the properties panel.
 - **`EasyBI.Abstractions` and `EasyBI.Core` are merged into one package, `EasyBI`**, whose public types are all in

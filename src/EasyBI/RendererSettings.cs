@@ -15,6 +15,10 @@ public static class RendererSettings
         GetRendererOption(visual.Extensions, renderer, key, @default);
 
     /// <inheritdoc cref="GetRendererOption{T}(VisualDefinition, string, string, T)"/>
+    public static T? GetRendererOption<T>(this VisualDescription visual, string renderer, string key, T? @default = default) =>
+        GetRendererOption(visual.Options, renderer, key, @default);
+
+    /// <inheritdoc cref="GetRendererOption{T}(VisualDefinition, string, string, T)"/>
     public static T? GetRendererOption<T>(IReadOnlyDictionary<string, string>? extensions, string renderer, string key, T? @default = default)
     {
         if (Read(extensions, renderer)?[key] is not JsonValue value) return @default;
@@ -38,6 +42,10 @@ public static class RendererSettings
 
     /// <summary>The value of a setting of the visual's type (<see cref="VisualTypeDefinition.Options"/>), saved under its id.</summary>
     public static T? GetTypeOption<T>(this VisualDefinition visual, string key, T? @default = default) =>
+        visual.GetRendererOption(visual.Type.Id, key, @default);
+
+    /// <inheritdoc cref="GetTypeOption{T}(VisualDefinition, string, T)"/>
+    public static T? GetTypeOption<T>(this VisualDescription visual, string key, T? @default = default) =>
         visual.GetRendererOption(visual.Type.Id, key, @default);
 
     /// <summary>The visual with the option set; a null value removes it, and with it the renderer's entry once empty.</summary>

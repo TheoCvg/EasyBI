@@ -30,32 +30,59 @@ matrix, text, image), draw. Plug in several, `LiveCharts2Renderer` among them if
 
 | EasyBI does | The connector does |
 |---|---|
-| Queries, pivots, sorts, applies filters and time calculations | Draws `request.Chart` with its library |
+| Queries, pivots, sorts, applies filters and time calculations | Draws the description with its library |
 | Picks the renderer for each visual | Declares the types it draws |
-| Builds tooltips, legends' pages, colors of conditional formats | Shows them, from `request` |
-| Turns clicks into cross-filtering | Reports clicks with `request.Select` |
+| Builds tooltips, legends' pages, colors of conditional formats | Shows them |
+| Turns clicks into cross-filtering | Reports clicks with `host.Select` |
 
-A connector implements a single interface. It receives **already queried and pivoted** data
-(`request.Chart`: categories + series) and the raw `ResultSet` if needed:
+A connector implements a single interface. It receives the `VisualDescription` of a visual, **ready to draw**, and the
+`IVisualHost` it is drawn in:
 
 ```csharp
 public sealed class MyRenderer : IVisualRenderer
 {
     public string Name => "MyLib";
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Bar });
-    public FrameworkElement Render(RenderRequest request) { /* request.Chart.Categories, request.Chart.Series */ }
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host) { /* visual.X, visual.Y, visual.Series */ }
 }
 ```
 
 A connector can also draw a type of its own, which it declares in `Capabilities.VisualTypes`: see
 [Custom visual types](visual-types.md).
 
-Each `ChartSeries` comes with its resolved `SeriesType` and `SecondaryAxis`: a connector draws every series with its own
-type, so one chart can mix bars, lines, areas and points.
+### The description
 
-Colors come from `request.Theme`: series take `ColorAt(index)`, text `Foreground`, axis labels `MutedForeground`, grid
+It is data only, whatever the library, and [travels as JSON](../reference/data-format.md#description): a connector reads
+nothing else.
+
+| Part | What it holds |
+|---|---|
+| `X` | The category axis: its `Caption`, the text of each category (`Categories`), and their `Levels` when it has several fields |
+| `Y` | The value axes: the left one, then the right one when a series uses it, with their `Format` and the bound to hold (`Minimum`, `Maximum`; null leaves it to the library) |
+| `Series` | Each with its `Name`, its own `Type` (one chart can mix bars, lines, areas and points), its `Format`, whether it uses the `SecondaryAxis`, and a point per category |
+| `Series[].Points` | The `Value` (null when missing), the `Color` of a conditional format, and for a waterfall where the bar starts (`Start`, `End`) and which one is the total (`IsTotal`, not to be selected) |
+| `Legend` | The side the visual wants |
+| `Bands`, `Outlines` | The zones to shade and the stacks to frame |
+| `Values`, `Gauge`, `Table`, `Matrix`, `Text`, `Image` | What the visuals that are no charts show |
+
+`VisualPipeline.DescribeAsync(model, visual)` describes a visual without a view, and a `VisualHost` is a host to draw it
+with, in a test or an export:
+
+```csharp
+var visual = await VisualPipeline.DescribeAsync(model, definition);
+var chart = new MyRenderer().Render(visual, new VisualHost(visual, theme) { Selected = element => ... });
+```
+
+### Colors
+
+Colors come from `host.Theme`: series take `ColorAt(index)`, text `Foreground`, axis labels `MutedForeground`, grid
 lines `GridLine`, tooltips `Background` (each one null when the theme does not set it: keep the library's default).
 Draw on a transparent background, so that the chart sits on the theme's surface.
+
+A color of the description (`ColorRef`) may name one of the theme, so that another theme asks nothing of the engine:
+`host.Theme.ColorOf(point.Color)` gives it, null for the color of the series.
+
+### Tooltips, legend and labels
 
 **Tooltips** are EasyBI's: a connector replaces its library's tooltip (or tracker) with a `ChartTooltipHost`
 (EasyBI.Wpf), and shows in it, while the pointer moves over the chart, the content of the hovered category and series:
@@ -63,23 +90,23 @@ Draw on a transparent background, so that the chart sits on the theme's surface.
 ```csharp
 var tooltip = new ChartTooltipHost(view);
 view.MouseMove += (_, e) => tooltip.Show(HitTest(e.GetPosition(view)) is { } hit
-    ? request.TooltipFor(hit.Category, [hit.Series])   // EasyBI: the visual's settings and the application's changes
+    ? host.TooltipFor(hit.Category, [hit.Series])   // EasyBI: the visual's settings and the application's changes
     : null);                                           // null hides it
 ```
 
 **Legends** follow `ChartFitting` (EasyBI), which gives the place of the legend and its pages for the chart's size,
-the visual's choice (`request.Visual.LegendPosition`) and the size of the library's entries (`LegendMetrics`). The host
-turns the pages through `request.LegendPager`: a connector shows the entries of its page and fits again when it changes.
+the visual's choice and the size of the library's entries (`LegendMetrics`). The host
+turns the pages through `host.LegendPager`: a connector shows the entries of its page and fits again when it changes.
 
 ```csharp
 void Fit()
 {
-    var fit = ChartFitting.Cartesian(request.Chart, view.ActualWidth, view.ActualHeight, request.Visual.LegendPosition, MyMetrics);
-    var shown = ChartFitting.LegendEntries(fit, request.LegendPager);   // also tells the pager where the legend is
+    var fit = ChartFitting.Cartesian(visual, view.ActualWidth, view.ActualHeight, MyMetrics);
+    var shown = ChartFitting.LegendEntries(fit, host.LegendPager);   // also tells the pager where the legend is
     for (var i = 0; i < series.Count; i++) series[i].ShowInLegend = shown(i);
 }
 view.SizeChanged += (_, _) => Fit();
-if (request.LegendPager is { } pager) pager.Changed += (_, _) => Fit();
+if (host.LegendPager is { } pager) pager.Changed += (_, _) => Fit();
 ```
 
 The same fit says how the **category labels** show: at an angle (`LabelRotation`: 0, -45 or -90 for upright), every
@@ -88,8 +115,10 @@ n-th one (`LabelStep`), and shortened with an ellipsis when that is the only way
 
 ```csharp
 axis.LabelsAngle = fit.LabelRotation;
-axis.Labels = [.. request.Chart.Categories.Select((c, i) => i % fit.LabelStep == 0 ? ChartFitting.Shorten(c, fit) : "")];
+axis.Labels = [.. visual.X!.Categories.Select((c, i) => i % fit.LabelStep == 0 ? ChartFitting.Shorten(c, fit) : "")];
 ```
+
+### Which renderer draws
 
 `EasyBIContext.ResolveRenderer` negotiates capabilities: the active renderer if it supports every type the
 visual uses (the visual's and its measures'), otherwise another one of `EasyBIContext.Renderers`, otherwise a built-in
@@ -113,9 +142,9 @@ public RendererCapabilities Capabilities { get; } = new(marks)
     ],
 };
 
-public FrameworkElement Render(RenderRequest request)
+public FrameworkElement Render(VisualDescription visual, IVisualHost host)
 {
-    var scrollable = request.Visual.GetRendererOption<bool>(Name, "scrollable");   // EasyBI
+    var scrollable = visual.GetRendererOption<bool>(Name, "scrollable");   // EasyBI
     ...
 }
 ```

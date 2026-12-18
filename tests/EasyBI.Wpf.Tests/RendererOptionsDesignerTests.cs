@@ -27,7 +27,7 @@ public class RendererOptionsDesignerTests
             ],
         };
 
-        public FrameworkElement Render(RenderRequest request) => new Border();
+        public FrameworkElement Render(VisualDescription visual, IVisualHost host) => new Border();
     }
 
     private static DesignerContext Designer()

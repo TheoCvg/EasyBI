@@ -8,7 +8,8 @@ namespace EasyBI;
 /// <summary>
 /// Transport-neutral JSON of what travels between an application and a data source it reaches remotely: the
 /// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/>, the
-/// distinct values of a dimension, the visual types (<see cref="VisualTypeDefinition"/>) and the comparisons over time
+/// distinct values of a dimension, a visual ready to draw (<see cref="VisualDescription"/>) and what the user points at in
+/// it (<see cref="InteractionContext"/>), the visual types (<see cref="VisualTypeDefinition"/>) and the comparisons over time
 /// (<see cref="TimeCatalog"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
 /// Values keep their type through the trip: dates, date periods, numbers, texts and booleans.
 /// </summary>
@@ -26,7 +27,7 @@ public static class DataSerializer
         // An empty ratio can be NaN: it travels as "NaN" instead of failing
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new JsonStringEnumConverter(), new ResultSetConverter(), new TimeCatalogConverter(), new ValueConverter() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteTodayAsDate } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteTodayAsDate, OmitUnused } },
     };
 
     // The user's today is a day, not an instant: written with its offset, it could become yesterday in another time zone
@@ -35,6 +36,14 @@ public static class DataSerializer
         if (type.Type != typeof(VisualDataRequest)) return;
         foreach (var property in type.Properties.Where(p => p.Name == "today"))
             property.CustomConverter = new DayConverter();
+    }
+
+    // A description only has the parts of its type, and the settings that are on
+    private static void OmitUnused(JsonTypeInfo type)
+    {
+        if (type.Type != typeof(VisualDescription) && type.Type != typeof(AxisDescription) && type.Type != typeof(TooltipDescription)) return;
+        foreach (var property in type.Properties)
+            property.ShouldSerialize = (_, value) => value is not (null or false or System.Collections.ICollection { Count: 0 });
     }
 
     public static string Serialize(VisualDataRequest request) => JsonSerializer.Serialize(request, Options);
@@ -46,6 +55,23 @@ public static class DataSerializer
 
     public static VisualData DeserializeData(string json) =>
         JsonSerializer.Deserialize<VisualData>(json, Options) ?? throw new JsonException("Empty data.");
+
+    /// <summary>
+    /// A visual ready to draw. The numbers come with their .NET format, the dimensions with their texts; a theme color is
+    /// named (<see cref="ThemeColors"/>), so that a client draws it with its own theme.
+    /// </summary>
+    public static string Serialize(VisualDescription description) => JsonSerializer.Serialize(description, Options);
+
+    public static VisualDescription DeserializeDescription(string json) =>
+        JsonSerializer.Deserialize<VisualDescription>(json, Options) is { } description
+            ? description.Type is null ? throw new JsonException("A description has a \"type\".") : description
+            : throw new JsonException("Empty description.");
+
+    /// <summary>What the user points at in a visual, with everything that restricts its data.</summary>
+    public static string Serialize(InteractionContext context) => JsonSerializer.Serialize(context, Options);
+
+    public static InteractionContext DeserializeInteraction(string json) =>
+        JsonSerializer.Deserialize<InteractionContext>(json, Options) ?? throw new JsonException("Empty interaction context.");
 
     public static string Serialize(ModelMetadata metadata) => JsonSerializer.Serialize(metadata, Options);
 

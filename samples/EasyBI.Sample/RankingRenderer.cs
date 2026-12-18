@@ -33,22 +33,22 @@ public sealed class RankingRenderer : IVisualRenderer
 
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { Ranking }) { VisualTypes = [Definition] };
 
-    public FrameworkElement Render(RenderRequest request) => new RankingView(request);
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host) => new RankingView(visual, host);
 
     private sealed class RankingView : ScrollViewer
     {
-        public RankingView(RenderRequest request)
+        public RankingView(VisualDescription visual, IVisualHost host)
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            if (request.Chart.Series.FirstOrDefault() is not { } series) return;
+            if (visual.Series.FirstOrDefault() is not { } series) return;
 
             var tooltip = new ChartTooltipHost(this);
-            var share = request.Visual.GetTypeOption<bool>(ShareOption);
-            var ranked = series.Values.Select((value, category) => (Category: category, Value: value ?? 0)).OrderByDescending(r => r.Value).ToList();
+            var share = visual.GetTypeOption<bool>(ShareOption);
+            var ranked = series.Points.Select((point, category) => (Category: category, Value: point.Value ?? 0)).OrderByDescending(r => r.Value).ToList();
             var leader = Math.Max(ranked.FirstOrDefault().Value, double.Epsilon);
             var total = ranked.Sum(r => r.Value);
-            var bar = new SolidColorBrush((Color)ColorConverter.ConvertFromString(request.Theme.ColorAt(0)));
+            var bar = new SolidColorBrush((Color)ColorConverter.ConvertFromString(host.Theme.ColorAt(0)));
 
             var rows = new StackPanel { Margin = new Thickness(4, 2, 8, 2) };
             foreach (var (rank, (category, value)) in ranked.Select((r, rank) => (rank + 1, r)))
@@ -62,7 +62,7 @@ public sealed class RankingRenderer : IVisualRenderer
                 // The bar is as long as the value, relative to the leader's
                 var length = new Border { Height = 5, CornerRadius = new CornerRadius(2), Background = bar, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 0) };
                 var label = new StackPanel();
-                label.Children.Add(Text(request.Chart.Categories[category], EasyBITheme.ForegroundBrushKey));
+                label.Children.Add(Text(visual.X!.Categories[category], EasyBITheme.ForegroundBrushKey));
                 label.Children.Add(length);
                 label.SizeChanged += (_, _) => length.Width = label.ActualWidth * value / leader;
                 Grid.SetColumn(label, 1);
@@ -75,14 +75,14 @@ public sealed class RankingRenderer : IVisualRenderer
                 row.Children.Add(shown);
 
                 // Like a point of a chart: a click cross-filters the other visuals, the pointer shows EasyBI's tooltip
-                row.Opacity = request.IsEmphasized(category, 0) ? 1 : SelectionFilters.DimmedOpacity;
-                row.MouseMove += (_, _) => tooltip.Show(request.TooltipFor(category, [0]));
-                if (request.Select is { } select)
+                row.Opacity = host.Highlight.IsEmphasized(category, 0) ? 1 : SelectionFilters.DimmedOpacity;
+                row.MouseMove += (_, _) => tooltip.Show(host.TooltipFor(category, [0]));
+                if (host.CanSelect)
                 {
                     row.Cursor = Cursors.Hand;
                     row.MouseLeftButtonUp += (_, e) =>
                     {
-                        select(new CategorySelection(category));
+                        host.Select(new CategorySelection(category));
                         e.Handled = true;
                     };
                 }

@@ -65,13 +65,11 @@ public class DataSerializerTests
     [MemberData(nameof(Visuals))]
     public async Task A_chart_drawn_from_json_is_the_chart_of_the_model(string name, VisualDefinition visual)
     {
-        var local = await VisualPipeline.PrepareAsync(Model(), visual);
-        var remote = await VisualPipeline.PrepareAsync(new JsonModel(Model()), visual);
+        var local = await VisualPipeline.DescribeAsync(Model(), visual);
+        var remote = await VisualPipeline.DescribeAsync(new JsonModel(Model()), visual);
 
-        Assert.True(local.Chart.Categories.SequenceEqual(remote.Chart.Categories), name);
-        Assert.Equal(local.Chart.Series.Select(s => s.Name), remote.Chart.Series.Select(s => s.Name));
-        Assert.Equal(local.Chart.Series.Select(s => s.Values.ToArray()), remote.Chart.Series.Select(s => s.Values.ToArray()));
-        Assert.Equal(local.Result.Columns, remote.Result.Columns);
+        Assert.True(local.X!.Categories.SequenceEqual(remote.X!.Categories), name);
+        Assert.Equal(DataSerializer.Serialize(local), DataSerializer.Serialize(remote));
     }
 
     [Fact]
@@ -79,8 +77,8 @@ public class DataSerializerTests
     {
         var visual = Visual(VisualType.Matrix, [new("Region"), new("Date", DateGrain.Month)], new FieldRef("Date", DateGrain.Year), new MeasureRef("Amount"));
 
-        var local = (await VisualPipeline.PrepareAsync(Model(), visual)).Matrix!;
-        var remote = (await VisualPipeline.PrepareAsync(new JsonModel(Model()), visual)).Matrix!;
+        var local = (await VisualPipeline.DescribeAsync(Model(), visual)).Matrix!.Data;
+        var remote = (await VisualPipeline.DescribeAsync(new JsonModel(Model()), visual)).Matrix!.Data;
 
         Assert.Equal(local.RowCaptions, remote.RowCaptions);
         Assert.Equal(local.Rows.Select(r => r.Labels), remote.Rows.Select(r => r.Labels));
@@ -100,13 +98,13 @@ public class DataSerializerTests
         var (local, remote) = (new FilterContext(), new FilterContext());
         var model = new JsonModel(Model());
 
-        local.Select(await VisualPipeline.PrepareAsync(Model(), visual), new CategorySelection(3, 0));
-        remote.Select(await VisualPipeline.PrepareAsync(model, visual), new CategorySelection(3, 0));
-        var filtered = await VisualPipeline.PrepareAsync(model, remote.Apply(total));
+        local.Select(await VisualPipeline.DescribeAsync(Model(), visual), new CategorySelection(3, 0));
+        remote.Select(await VisualPipeline.DescribeAsync(model, visual), new CategorySelection(3, 0));
+        var filtered = await VisualPipeline.DescribeAsync(model, remote.Apply(total));
 
         Assert.NotEmpty(remote.Apply(total).Filters);
         Assert.Equal(local.Apply(total).Filters, remote.Apply(total).Filters, new FilterComparer());
-        Assert.Equal(85.5d, Assert.Single(filtered.Result.Rows)[0]);
+        Assert.Equal(85.5d, Assert.Single(filtered.Values).Value);
     }
 
     [Fact]
