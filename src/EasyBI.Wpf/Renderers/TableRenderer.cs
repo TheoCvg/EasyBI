@@ -29,7 +29,7 @@ public sealed class TableRenderer : IVisualRenderer
     }
 
     /// <summary>A line of the grid: the values of a row, the texts of its dimensions and the looks of its measures.</summary>
-    public sealed record Line(object?[] Values, IReadOnlyList<string?> Texts, IReadOnlyList<ValueStyle?>? Styles);
+    private sealed record Line(object?[] Values, IReadOnlyList<string?> Texts, IReadOnlyList<ValueStyle?>? Styles);
 
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Table });
 

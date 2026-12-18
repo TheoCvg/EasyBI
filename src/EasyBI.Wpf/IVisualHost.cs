@@ -2,8 +2,8 @@ namespace EasyBI.Wpf;
 
 /// <summary>
 /// What a renderer gets from where its visual is drawn, next to the <see cref="VisualDescription"/>: the theme, the
-/// selection to show, and what to call when the user acts. <see cref="VisualView"/> implements it; <see cref="VisualHost"/>
-/// is a simple one, to call a renderer without a view.
+/// selection to show, and what to call when the user acts. <see cref="VisualView"/> gives its renderers one;
+/// <see cref="VisualHost"/> makes one to call a renderer without a view.
 /// </summary>
 public interface IVisualHost
 {

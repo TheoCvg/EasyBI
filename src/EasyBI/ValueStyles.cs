@@ -121,10 +121,14 @@ public sealed class ValueStyler
         _ => "●",
     };
 
-    /// <summary>The color a scale gives a value among values going from <paramref name="min"/> to <paramref name="max"/>.</summary>
-    internal static ColorRef ScaleColor(ColorScale scale, double value, double min, double max)
+    /// <summary>
+    /// The color a scale gives a value among values going from <paramref name="min"/> to <paramref name="max"/>; an
+    /// infinite value takes the color of its end, null for a value that is not a number (an empty ratio).
+    /// </summary>
+    internal static ColorRef? ScaleColor(ColorScale scale, double value, double min, double max)
     {
-        var position = max == min ? 1 : (value - min) / (max - min);
+        if (double.IsNaN(value)) return null;
+        var position = max == min ? 1 : Compat.Clamp((value - min) / (max - min), 0, 1);
         return scale.Middle is { } middle
             ? position < 0.5
                 ? new(scale.Minimum, middle, position * 2)

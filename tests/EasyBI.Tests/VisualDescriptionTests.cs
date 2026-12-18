@@ -103,6 +103,47 @@ public class VisualDescriptionTests
         Assert.Equal("#005500", (BiTheme.Default with { Success = "#005500" }).ColorOf(color));
     }
 
+    [Theory]
+    [InlineData("Bar")]
+    [InlineData("StackedBar")]
+    [InlineData("Table")]
+    public void A_scale_leaves_out_the_values_that_are_no_numbers(string type)
+    {
+        var scale = new ValueFormat { Scale = new ColorScale { Minimum = "#000000", Maximum = "#FFFFFF" } };
+        var visual = new VisualDefinition { Type = new VisualType(type), Axis = [new("Region")], Values = [new("Rate") { Format = scale }] };
+
+        var traveled = Traveled(Charts.Describe(visual, Charts.Keys("A", "B", "C", "D"), new Charts.Measure([1, double.NaN, 3, double.PositiveInfinity])));
+
+        var colors = type == "Table" ? traveled.Table!.Styles!.Select(row => row[1]!.Background)
+            : type == "Bar" ? traveled.Series[0].Points.Select(p => p.Color)
+            : Enumerable.Range(0, 4).Select(c => traveled.Outlines.FirstOrDefault(o => o.Category == c)?.Color);
+        // The infinite value takes the end of the scale, like the largest one
+        Assert.Equal(["#000000", null, "#FFFFFF", "#FFFFFF"], colors.Select(BiTheme.Default.ColorOf));
+    }
+
+    [Fact]
+    public void A_kpi_showing_a_measure_twice_gives_each_its_format()
+    {
+        var kpi = Charts.Describe(
+            new VisualDefinition { Type = VisualType.Kpi, Values = [new("Amount") { Format = new() { Color = "#111111" } }, new("Amount") { Format = new() { Color = "#222222" } }] },
+            [[]], new([1]), new([1]));
+
+        Assert.Equal(["#111111", "#222222"], kpi.Values.Select(v => v.Style!.Foreground!.Color));
+    }
+
+    [Fact]
+    public async Task Clicking_a_day_of_a_description_that_traveled_filters_on_it()
+    {
+        var chart = await DescribeAsync(ByRegion with { Type = VisualType.Line, Axis = [new("Date")] });
+        var (local, remote) = (new FilterContext(), new FilterContext());
+
+        local.Select(chart, new CategorySelection(1));
+        remote.Select(Traveled(chart), new CategorySelection(1));
+
+        Assert.Equal(Assert.Single(local.Selections[0].Filters).Values, Assert.Single(remote.Selections[0].Filters).Values);
+        Assert.Equal(new CategorySelection(1), Assert.Single(remote.HighlightFor(chart)!));
+    }
+
     [Fact]
     public async Task Clicking_a_description_that_traveled_filters_like_the_original()
     {

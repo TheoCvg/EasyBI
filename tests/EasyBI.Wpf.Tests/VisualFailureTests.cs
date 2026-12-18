@@ -155,6 +155,31 @@ public class VisualFailureTests
     });
 
     [Fact]
+    public void A_format_that_cannot_show_a_value_is_a_failure_to_draw_at_each_drawing() => Sta.Run(() =>
+    {
+        // "D2" is for integers: the label of the zone cannot be written
+        var model = SemanticModel.For(new[] { new { Region = "North", Amount = 1m } }, "sales").Dimension(s => s.Region, "Region").Measure(s => s.Amount, "Amount", format: "D2");
+        var format = new ValueFormat { Rules = [new FormatRule { Operator = FilterOperator.GreaterThan, Value = 1, Color = ThemeColors.Error, ShowOnChart = true }] };
+        var view = new VisualView
+        {
+            Context = EasyBIContext.Create().AddModel(model).UseRenderer(new RecordingRenderer()),
+            Definition = Bar with { Values = [new("Amount") { Format = format }] },
+        };
+        Shown(view, () =>
+        {
+            Until(() => view.Failure is not null);
+            var first = view.Failure;
+            Assert.Equal(VisualFailureStage.Render, first!.Stage);
+
+            // Drawn again without a query
+            view.Definition = view.Definition! with { Title = "Other" };
+            Until(() => view.Failure != first);
+
+            Assert.Equal(("Other", VisualFailureStage.Render), (view.Failure!.Visual.Title, view.Failure.Stage));
+        });
+    });
+
+    [Fact]
     public void The_details_name_the_visual_the_stage_and_every_exception() => Sta.Run(() =>
     {
         var failure = new VisualFailedEventArgs(Bar, new InvalidOperationException("Outer", new NotSupportedException("Inner")), VisualFailureStage.Render, "Broken");

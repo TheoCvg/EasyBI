@@ -24,7 +24,7 @@ internal static class VisualDescriber
         if (visual.Type == VisualType.Matrix) return description with { Matrix = data.Matrix is { } matrix ? Matrix(visual, matrix) : null };
 
         var chart = Chart(description, visual, data.Result);
-        if (visual.Type == VisualType.Kpi) return description with { Values = [.. chart.Series.Select(s => Value(visual, s))] };
+        if (visual.Type == VisualType.Kpi) return description with { Values = [.. chart.Series.Select((s, i) => Value(visual, s, i))] };
         if (visual.Type == VisualType.Gauge) return description with { Gauge = Gauge(visual, chart.Series.FirstOrDefault()) };
         return visual.Type.IsBuiltIn ? chart : chart with { Table = Table(visual, data.Result) };
     }
@@ -156,7 +156,8 @@ internal static class VisualDescriber
             : axis;
     }
 
-    private static ValueDescription Value(VisualDefinition visual, SeriesDescription? series)
+    // By its place: the same measure may show twice, with another format
+    private static ValueDescription Value(VisualDefinition visual, SeriesDescription? series, int index)
     {
         var value = series?.Points.FirstOrDefault()?.Value;
         return new ValueDescription(series?.Name ?? "", value)
@@ -164,13 +165,13 @@ internal static class VisualDescriber
             Format = series?.Format,
             Change = series?.Change,
             // Scales and bars compare values: they need several ones
-            Style = ValueStyler.For(visual.Values.FirstOrDefault(v => v.Key == series?.MeasureKey), [value])?.Style(value),
+            Style = ValueStyler.For(visual.Values.ElementAtOrDefault(index), [value])?.Style(value),
         };
     }
 
     private static GaugeDescription Gauge(VisualDefinition visual, SeriesDescription? series)
     {
-        var value = Value(visual, series);
+        var value = Value(visual, series, 0);
         var (minimum, maximum) = GaugeScale.Of(visual.Gauge, value.Value);
         return new GaugeDescription(value, minimum, maximum) { Target = visual.Gauge?.Target };
     }

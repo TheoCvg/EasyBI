@@ -11,7 +11,8 @@ namespace EasyBI;
 /// distinct values of a dimension, a visual ready to draw (<see cref="VisualDescription"/>) and what the user points at in
 /// it (<see cref="InteractionContext"/>), the visual types (<see cref="VisualTypeDefinition"/>) and the comparisons over time
 /// (<see cref="TimeCatalog"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
-/// Values keep their type through the trip: dates, date periods, numbers, texts and booleans.
+/// Values keep their type through the trip: dates, date periods, numbers, texts and booleans. In a description and in
+/// what the user points at, which have no column to tell it, a date reads as its text, which filters the same.
 /// </summary>
 public static class DataSerializer
 {

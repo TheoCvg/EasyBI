@@ -46,8 +46,8 @@ internal sealed class ChartFormatting
         _ranges = [.. _series.Select((s, i) =>
         {
             var values = _stacks[i] is { } stack
-                ? _totals[stack].OfType<double>().ToList()
-                : _series.Where(o => o.MeasureKey == s.MeasureKey).SelectMany(o => o.Points).Select(p => p.Value).OfType<double>().ToList();
+                ? _totals[stack].OfType<double>().Where(Compat.IsFinite).ToList()
+                : _series.Where(o => o.MeasureKey == s.MeasureKey).SelectMany(o => o.Points).Select(p => p.Value).OfType<double>().Where(Compat.IsFinite).ToList();
             return values.Count == 0 ? (0d, 0d) : (values.Min(), values.Max());
         })];
     }

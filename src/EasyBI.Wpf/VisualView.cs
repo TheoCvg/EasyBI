@@ -382,32 +382,31 @@ public class VisualView : ContentControl
             return;
         }
 
-        // Only the display may have changed since the query: described again, with the same data
-        var description = VisualPipeline.Describe(shown, _last);
-        var theme = ChartTheme(context);
-        // A long legend shows its entries by pages, turned by a pager over the chart
-        var pager = visual.Type.IsCartesian() || visual.Type.IsCircular() ? new LegendPager() : null;
-        var host = new VisualHost(description, theme)
-        {
-            Highlight = filters?.HighlightFor(description),
-            // Ctrl+click adds to (or removes from) the selection of this visual
-            Selected = filters is null ? null : selection =>
-            {
-                RaiseEvent(new RoutedEventArgs(DataSelectedEvent, this));
-                filters.Select(description, selection, ModifierKeysState.Ctrl);
-            },
-            // A right click on an element opens the menu of the visual for it
-            MenuAsked = selection => OpenMenu(selection),
-            // Tooltips: EasyBI's content, with the application's changes
-            Tooltip = (category, series) => context.TooltipFor(shown, description, theme, category, series),
-            LegendPager = pager,
-        };
-        _drawn = description;
-        _drawnVisual = shown;
-
         try
         {
             RenderedBy = renderer.Name;
+            // Only the display may have changed since the query: described again, with the same data
+            var description = VisualPipeline.Describe(shown, _last);
+            var theme = ChartTheme(context);
+            // A long legend shows its entries by pages, turned by a pager over the chart
+            var pager = visual.Type.IsCartesian() || visual.Type.IsCircular() ? new LegendPager() : null;
+            var host = new VisualHost(description, theme)
+            {
+                Highlight = filters?.HighlightFor(description),
+                // Ctrl+click adds to (or removes from) the selection of this visual
+                Selected = filters is null ? null : selection =>
+                {
+                    RaiseEvent(new RoutedEventArgs(DataSelectedEvent, this));
+                    filters.Select(description, selection, ModifierKeysState.Ctrl);
+                },
+                // A right click on an element opens the menu of the visual for it
+                MenuAsked = selection => OpenMenu(selection),
+                // Tooltips: EasyBI's content, with the application's changes
+                Tooltip = (category, series) => context.TooltipFor(shown, description, theme, category, series),
+                LegendPager = pager,
+            };
+            _drawn = description;
+            _drawnVisual = shown;
             var body = renderer.Render(description, host);
             Show(shown, pager is null ? body : new Grid { Children = { body, new ChartLegendPager { Pager = pager } } });
         }
