@@ -22,7 +22,7 @@ public class RendererSettingsTests
     [Fact]
     public void An_option_that_is_not_set_reads_as_its_default()
     {
-        var option = RendererOption.Number("size", () => "Size", 8);
+        var option = RendererOption.Number("size", "Size", 8);
 
         Assert.False(Visual.GetRendererOption<bool>("LiveCharts2", "scrollable"));
         Assert.Equal("none", Visual.GetRendererOption("LiveCharts2", "style", "none"));
@@ -32,7 +32,7 @@ public class RendererSettingsTests
     [Fact]
     public void A_text_option_reads_its_text_or_its_default()
     {
-        var option = RendererOption.Text("caption", () => "Caption", "none");
+        var option = RendererOption.Text("caption", "Caption", "none");
 
         Assert.Equal("none", Visual.GetRendererOption("LiveCharts2", option));
         Assert.Equal("Sales", Visual.WithRendererOption("LiveCharts2", "caption", "Sales").GetRendererOption("LiveCharts2", option));

@@ -23,6 +23,18 @@ public sealed class VisualTypeCatalog
         _isReadOnly = isReadOnly;
     }
 
+    /// <summary>
+    /// A catalog of these types only, such as those a server sends (<see cref="DataSerializer.DeserializeVisualTypes"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">A type is there twice.</exception>
+    public static VisualTypeCatalog From(IEnumerable<VisualTypeDefinition> definitions)
+    {
+        var catalog = new VisualTypeCatalog(definitions, isReadOnly: false);
+        if (catalog._definitions.GroupBy(d => d.Type).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            throw new ArgumentException($"The visual type '{twice.Key}' is declared twice.", nameof(definitions));
+        return catalog;
+    }
+
     /// <summary>EasyBI's own types, read-only: what is used without an application's catalog.</summary>
     public static VisualTypeCatalog Default { get; } = new(BuiltIn(), isReadOnly: true);
 
@@ -30,7 +42,7 @@ public sealed class VisualTypeCatalog
 
     public bool Contains(VisualType type) => _definitions.Any(d => d.Type == type);
 
-    public VisualTypeDefinition Get(VisualType type) => _definitions.Find(d => d.Type == type) ?? new(type, () => type.Id);
+    public VisualTypeDefinition Get(VisualType type) => _definitions.Find(d => d.Type == type) ?? new(type, type.Id);
 
     /// <summary>
     /// Declares a type of the application. Its id has a prefix, such as <c>company.treemap</c>, so that it never takes
@@ -73,19 +85,19 @@ public sealed class VisualTypeCatalog
 
     private static IEnumerable<VisualTypeDefinition> BuiltIn()
     {
-        var category = new VisualWell { MinFields = 1, MaxFields = 1, Caption = () => Strings.WellCategory };
-        var value = new VisualWell { MinFields = 1, MaxFields = 1, Caption = () => Strings.WellValue };
-        var rows = new VisualWell { MaxFields = 3, Caption = () => Strings.WellRows };
+        var category = new VisualWell { MinFields = 1, MaxFields = 1, Caption = Text(nameof(Strings.WellCategory)) };
+        var value = new VisualWell { MinFields = 1, MaxFields = 1, Caption = Text(nameof(Strings.WellValue)) };
+        var rows = new VisualWell { MaxFields = 3, Caption = Text(nameof(Strings.WellRows)) };
 
-        yield return Chart(VisualType.Bar, () => Strings.VisualTypeBar, VisualTypeGroup.Comparison);
-        yield return Chart(VisualType.StackedBar, () => Strings.VisualTypeStackedBar, VisualTypeGroup.Comparison);
-        yield return Chart(VisualType.Scatter, () => Strings.VisualTypeScatter, VisualTypeGroup.Comparison);
-        yield return Chart(VisualType.Line, () => Strings.VisualTypeLine, VisualTypeGroup.Trend);
-        yield return Chart(VisualType.Area, () => Strings.VisualTypeArea, VisualTypeGroup.Trend);
-        foreach (var (type, caption) in new (VisualType, Func<string>)[]
+        yield return Chart(VisualType.Bar, nameof(Strings.VisualTypeBar), VisualTypeGroup.Comparison);
+        yield return Chart(VisualType.StackedBar, nameof(Strings.VisualTypeStackedBar), VisualTypeGroup.Comparison);
+        yield return Chart(VisualType.Scatter, nameof(Strings.VisualTypeScatter), VisualTypeGroup.Comparison);
+        yield return Chart(VisualType.Line, nameof(Strings.VisualTypeLine), VisualTypeGroup.Trend);
+        yield return Chart(VisualType.Area, nameof(Strings.VisualTypeArea), VisualTypeGroup.Trend);
+        foreach (var (type, caption) in new (VisualType, string)[]
                  {
-                     (VisualType.Pie, () => Strings.VisualTypePie),
-                     (VisualType.Donut, () => Strings.VisualTypeDonut),
+                     (VisualType.Pie, nameof(Strings.VisualTypePie)),
+                     (VisualType.Donut, nameof(Strings.VisualTypeDonut)),
                  })
         {
             yield return Chart(type, caption, VisualTypeGroup.Composition) with
@@ -93,64 +105,66 @@ public sealed class VisualTypeCatalog
                 Axis = category,
                 Legend = VisualWell.Unused,
                 Values = value,
-                Validate = v => v.Axis.Count != 1 || v.Legend is not null || v.Values.Count != 1 ? Strings.ValidationPie : null,
+                Rules = [new(new() { Axis = FieldCount.Exactly(1), Legend = FieldCount.None, Values = FieldCount.Exactly(1) }, Text(nameof(Strings.ValidationPie)))],
             };
         }
-        yield return Chart(VisualType.Waterfall, () => Strings.VisualTypeWaterfall, VisualTypeGroup.Composition) with
+        yield return Chart(VisualType.Waterfall, nameof(Strings.VisualTypeWaterfall), VisualTypeGroup.Composition) with
         {
             Axis = new() { MinFields = 1, MaxFields = 3 },
             Legend = VisualWell.Unused,
             Values = value,
-            Validate = v => v.Axis.Count == 0 || v.Legend is not null || v.Values.Count != 1 ? Strings.ValidationWaterfall : null,
+            Rules = [new(new() { Axis = FieldCount.AtLeast(1), Legend = FieldCount.None, Values = FieldCount.Exactly(1) }, Text(nameof(Strings.ValidationWaterfall)))],
         };
-        yield return new(VisualType.Kpi, () => Strings.VisualTypeKpi)
+        yield return new(VisualType.Kpi, Text(nameof(Strings.VisualTypeKpi)))
         {
             Group = VisualTypeGroup.IndicatorsAndTables,
             Axis = VisualWell.Unused,
             Legend = VisualWell.Unused,
             Format = FormatTarget.Kpi,
-            Validate = v => v.Axis.Count > 0 || v.Legend is not null ? Strings.ValidationKpi : null,
+            Rules = [new(new() { Axis = FieldCount.None, Legend = FieldCount.None }, Text(nameof(Strings.ValidationKpi)))],
         };
-        yield return new(VisualType.Gauge, () => Strings.VisualTypeGauge)
+        yield return new(VisualType.Gauge, Text(nameof(Strings.VisualTypeGauge)))
         {
             Group = VisualTypeGroup.IndicatorsAndTables,
             Axis = VisualWell.Unused,
             Legend = VisualWell.Unused,
             Values = value,
             Format = FormatTarget.Kpi,
-            Validate = v => v.Axis.Count > 0 || v.Legend is not null || v.Values.Count != 1 ? Strings.ValidationGauge : null,
+            Rules = [new(new() { Axis = FieldCount.None, Legend = FieldCount.None, Values = FieldCount.Exactly(1) }, Text(nameof(Strings.ValidationGauge)))],
         };
-        yield return new(VisualType.Table, () => Strings.VisualTypeTable)
+        yield return new(VisualType.Table, Text(nameof(Strings.VisualTypeTable)))
         {
             Group = VisualTypeGroup.IndicatorsAndTables,
             Axis = rows,
             Legend = VisualWell.Unused,
             Values = new(),
             Format = FormatTarget.Grid,
-            Validate = v => v.Axis.Count == 0 && v.Legend is null && v.Values.Count == 0 ? Strings.ValidationEmptyTable : null,
+            Rules = [new(new() { Fields = FieldCount.AtLeast(1) }, Text(nameof(Strings.ValidationEmptyTable)))],
         };
-        yield return new(VisualType.Matrix, () => Strings.VisualTypeMatrix)
+        yield return new(VisualType.Matrix, Text(nameof(Strings.VisualTypeMatrix)))
         {
             Group = VisualTypeGroup.IndicatorsAndTables,
             Axis = rows with { MaxFields = 4 },
-            Legend = new() { MaxFields = 1, Caption = () => Strings.WellColumns },
+            Legend = new() { MaxFields = 1, Caption = Text(nameof(Strings.WellColumns)) },
             Format = FormatTarget.Grid,
         };
         // Content: written in the dashboard, not built from fields
-        yield return Content(VisualType.Text, () => Strings.VisualTypeText);
-        yield return Content(VisualType.Image, () => Strings.VisualTypeImage) with
+        yield return Content(VisualType.Text, nameof(Strings.VisualTypeText));
+        yield return Content(VisualType.Image, nameof(Strings.VisualTypeImage)) with
         {
-            Validate = v => v.Image is null ? Strings.ValidationNoImage : null,
+            Rules = [new(new() { Content = VisualContent.Image }, Text(nameof(Strings.ValidationNoImage)))],
         };
-        yield return Content(VisualType.Variable, () => Strings.VisualTypeVariable) with
+        yield return Content(VisualType.Variable, nameof(Strings.VisualTypeVariable)) with
         {
-            Validate = v => string.IsNullOrEmpty(v.Variable) ? Strings.ValidationNoVariable : null,
+            Rules = [new(new() { Content = VisualContent.Variable }, Text(nameof(Strings.ValidationNoVariable)))],
         };
     }
 
-    private static VisualTypeDefinition Chart(VisualType type, Func<string> caption, VisualTypeGroup group) =>
-        new(type, caption) { Group = group, HasTooltips = true };
+    private static LocalizedText Text(string key) => Strings.Localized(key);
 
-    private static VisualTypeDefinition Content(VisualType type, Func<string> caption) =>
-        new(type, caption) { Axis = VisualWell.Unused, Legend = VisualWell.Unused, Values = VisualWell.Unused };
+    private static VisualTypeDefinition Chart(VisualType type, string caption, VisualTypeGroup group) =>
+        new(type, Text(caption)) { Group = group, HasTooltips = true };
+
+    private static VisualTypeDefinition Content(VisualType type, string caption) =>
+        new(type, Text(caption)) { Axis = VisualWell.Unused, Legend = VisualWell.Unused, Values = VisualWell.Unused };
 }

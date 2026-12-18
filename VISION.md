@@ -71,10 +71,11 @@ Everything a client and a server exchange is a serializable record with a JSON s
 | Context | Filters (report, page, visual), selection, parameters, drill path. |
 
 **No delegate in a contract.** A developer's C# extension (a comparison period, a calculation, a rule) runs in the
-engine; clients only see its id and caption. Captions are sent already translated into the culture of the request.
-Today's delegates (`Func<string>` captions, `RendererOption.AppliesTo`, `ComparisonPeriod.Shift`,
-`ComparisonOutput.Compute`, `Accumulation.Start`, `RenderRequest.Select`/`OpenMenu`/`Tooltip`) are split into a
-serializable descriptor and engine-side behavior.
+engine; clients only see its id and caption. The texts of the catalogs hold every language (`LocalizedText`), so that a
+client reads a catalog once; the captions of a model are sent translated into the culture of the request.
+Visual types and options are data already. The delegates left (`ComparisonPeriod.Shift`, `ComparisonOutput.Compute`,
+`Accumulation.Start` and their captions, `RenderRequest.Select`/`OpenMenu`/`Tooltip`) are split into a serializable
+descriptor and engine-side behavior.
 
 ## Data model
 

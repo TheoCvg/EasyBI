@@ -7,8 +7,8 @@ namespace EasyBI;
 
 /// <summary>
 /// Transport-neutral JSON of what travels between an application and a data source it reaches remotely: the
-/// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/> and
-/// the distinct values of a dimension. How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
+/// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/>, the
+/// distinct values of a dimension and the visual types (<see cref="VisualTypeDefinition"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
 /// Values keep their type through the trip: dates, date periods, numbers, texts and booleans.
 /// </summary>
 public static class DataSerializer
@@ -49,6 +49,39 @@ public static class DataSerializer
 
     public static ModelMetadata DeserializeMetadata(string json) =>
         JsonSerializer.Deserialize<ModelMetadata>(json, Options) ?? throw new JsonException("Empty metadata.");
+
+    /// <summary>
+    /// The visual types of an application (<see cref="VisualTypeCatalog.Definitions"/>), for a client that offers and
+    /// checks them: what describes them travels, in every language, their <see cref="VisualTypeDefinition.Validate"/> does not.
+    /// </summary>
+    public static string Serialize(IReadOnlyList<VisualTypeDefinition> types) => JsonSerializer.Serialize(types, Options);
+
+    /// <summary>
+    /// Reads visual types written by <see cref="Serialize(IReadOnlyList{VisualTypeDefinition})"/>, or by a server in another
+    /// language: <see cref="VisualTypeCatalog.From"/> makes a catalog of them. A missing text reads as the id it names.
+    /// </summary>
+    /// <exception cref="JsonException">A type has no id, an option no key, a choice no value, or a rule no condition or message.</exception>
+    public static IReadOnlyList<VisualTypeDefinition> DeserializeVisualTypes(string json)
+    {
+        var types = JsonSerializer.Deserialize<IReadOnlyList<VisualTypeDefinition?>>(json, Options) ?? throw new JsonException("Empty visual types.");
+        return [.. types.Select(Complete)];
+
+        // The constructor of a record takes null for what the JSON does not have
+        static VisualTypeDefinition Complete(VisualTypeDefinition? definition)
+        {
+            if (definition?.Type is not { } type) throw new JsonException("A visual type has a \"type\": its id.");
+            if (definition.Rules.Any(r => r?.Requires is null || r.Message is null))
+                throw new JsonException($"A rule of the visual type '{type}' has no \"requires\" or no \"message\".");
+            return definition with { Caption = definition.Caption ?? type.Id, Options = [.. definition.Options.Select(o => CompleteOption(type, o))] };
+        }
+
+        static RendererOption CompleteOption(VisualType type, RendererOption? option)
+        {
+            if (option?.Key is not { } key || option.Choices.Any(c => c?.Value is null))
+                throw new JsonException($"An option of the visual type '{type}' has no \"key\", or a choice without \"value\".");
+            return option with { Label = option.Label ?? key, Choices = [.. option.Choices.Select(c => c with { Label = c.Label ?? c.Value })] };
+        }
+    }
 
     /// <summary>What a filter asks of a dimension (<see cref="ISemanticModel.GetDistinctValuesAsync"/>).</summary>
     public static string Serialize(DistinctValuesRequest request) => JsonSerializer.Serialize(request, Options);

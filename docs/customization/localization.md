@@ -31,4 +31,17 @@ public static LocalizedStrings Texts { get; } = new(MyStrings.ResourceManager);
 <Button Content="{bi:Localize Save, Source={x:Static local:App.Texts}}" />
 ```
 
+## Texts described as data
+
+The names of visual types, of their wells and of renderer options are `LocalizedText`s, which hold every language, so
+that they can be sent to a client that is not written in .NET:
+
+```csharp
+LocalizedText same = "Treemap";                                          // the same in every language
+var translated = new LocalizedText("Groups", ("fr", "Groupes"));
+var fromResx = LocalizedText.FromResources(MyStrings.ResourceManager, "Groups", "fr", "de");   // your languages
+```
+
+In JSON, it is a string, or `{"default":"Groups","fr":"Groupes"}`.
+
 Visual and report titles are user content: they are stored as typed and not translated.

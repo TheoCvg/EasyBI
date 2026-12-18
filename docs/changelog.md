@@ -50,6 +50,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   that restore a report as the user left it, in four classes over the public API
   (`samples/EasyBI.Sample/Navigation`). EasyBI ships the building blocks, not the navigation. See
   [Tutorial: navigation between reports](dashboard/navigation.md).
+- **Visual types and options as data**: a `VisualTypeDefinition` and its `RendererOption`s hold no more code than an
+  optional `Validate`, and travel as JSON (`DataSerializer.Serialize(context.VisualTypes.Definitions)`,
+  `DeserializeVisualTypes`, `VisualTypeCatalog.From`). `LocalizedText` is a text in several languages, `VisualCondition` what a visual must be,
+  and `VisualTypeDefinition.Rules` the rules of a type with their messages.
 
 ### Changed
 
@@ -110,6 +114,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
   The compiler does not report the bindings of your XAML (`{Binding ViewModel.UndoCommand, ElementName=...}`, your own
   template of `ReportDesigner`): search them for `ViewModel`.
+- **Texts and conditions are data instead of functions**: the captions of `VisualTypeDefinition` and `VisualWell`, and the
+  labels and descriptions of `RendererOption` and `RendererChoice`, are `LocalizedText`s: `() => "Size"` becomes
+  `"Size"`, `() => Texts.Size` becomes `LocalizedText.FromResources(Texts.ResourceManager, "Size", "fr")`, and reading
+  one is `Caption.ToString()` instead of `Caption()`. `RendererOption.AppliesTo` is a `VisualCondition`:
+  `v => v.Type.IsCartesian()` becomes `VisualCondition.Cartesian`. EasyBI's types use `Rules`: their `Validate` is null.
 
 ## 0.6.0-beta.1 — 2026-10-28
 

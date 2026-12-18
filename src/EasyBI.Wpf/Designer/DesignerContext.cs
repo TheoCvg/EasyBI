@@ -110,7 +110,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         Context = context;
         TypeOptions = context.VisualTypes.Definitions
             .Where(d => d.Group is not null)
-            .Select(d => new VisualTypeOption(d.Type, d.Group!.Value, d.Caption))
+            .Select(d => new VisualTypeOption(d.Type, d.Group!.Value, d.Caption.ToString))
             .ToArray();
         TypeGroups = TypeOptions.GroupBy(o => o.Group).Select(g => new VisualTypeOptionGroup(g.Key, g.ToArray())).ToArray();
         foreach (var option in TypeOptions) option.Choosing = type =>
@@ -1047,7 +1047,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             .. Context.VisualTypes.Get(visual.Type).Options.Select(o => (visual.Type.Id, o)),
             .. renderer?.Capabilities.Options.Select(o => (renderer.Name, o)) ?? [],
         ];
-        var options = declared.Where(o => o.Option.AppliesTo?.Invoke(visual!) ?? true).ToList();
+        var options = declared.Where(o => o.Option.AppliesTo?.Matches(visual!) ?? true).ToList();
         if (RendererOptions.Select(o => (o.Renderer, o.Option)).SequenceEqual(options))
         {
             foreach (var option in RendererOptions) option.Sync(visual!.GetRendererOption(option.Renderer, option.Option));

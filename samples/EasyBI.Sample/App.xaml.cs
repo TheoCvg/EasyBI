@@ -19,6 +19,9 @@ public partial class App : Application
     /// <summary>Bindable texts for XAML: {bi:Localize Key, Source={x:Static local:App.Texts}}.</summary>
     public static LocalizedStrings Texts { get; } = new(TextResources);
 
+    /// <summary>One of these texts in both languages, for what is described as data (a visual type, its wells, its settings).</summary>
+    public static LocalizedText Localized(string key) => LocalizedText.FromResources(TextResources, key, "fr");
+
     /// <summary>Languages offered by the demo.</summary>
     public static IReadOnlyList<CultureInfo> Languages { get; } = [CultureInfo.GetCultureInfo("en-US"), CultureInfo.GetCultureInfo("fr-FR")];
 

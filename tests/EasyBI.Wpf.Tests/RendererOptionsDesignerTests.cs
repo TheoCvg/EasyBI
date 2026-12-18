@@ -20,11 +20,10 @@ public class RendererOptionsDesignerTests
         {
             Options =
             [
-                RendererOption.Toggle("scrollable", () => EasyBILocalization.UICulture.TwoLetterISOLanguageName == "fr" ? "Défilement" : "Scrolling",
-                    appliesTo: v => v.Type.IsCartesian()),
-                RendererOption.Choice("style", () => "Style", [new("flat", () => "Flat"), new("smooth", () => "Smooth")]),
-                RendererOption.Number("size", () => "Size", 8, minimum: 1, maximum: 20),
-                RendererOption.Text("caption", () => "Caption", "none"),
+                RendererOption.Toggle("scrollable", new("Scrolling", ("fr", "Défilement")), appliesTo: VisualCondition.Cartesian),
+                RendererOption.Choice("style", "Style", [new("flat", "Flat"), new("smooth", "Smooth")]),
+                RendererOption.Number("size", "Size", 8, minimum: 1, maximum: 20),
+                RendererOption.Text("caption", "Caption", "none"),
             ],
         };
 

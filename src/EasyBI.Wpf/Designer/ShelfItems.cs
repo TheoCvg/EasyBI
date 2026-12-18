@@ -24,7 +24,7 @@ public sealed class ShelfItem : ObservableObject
     [
         new(null, () => Strings.SeriesMarkDefault),
         .. new[] { VisualType.Bar, VisualType.StackedBar, VisualType.Line, VisualType.Area, VisualType.Scatter }
-            .Select(type => new Option<VisualType?>(type, VisualTypeCatalog.Default.Get(type).Caption)),
+            .Select(type => new Option<VisualType?>(type, VisualTypeCatalog.Default.Get(type).Caption.ToString)),
     ];
 
     /// <summary>The units an offset in time counts in.</summary>

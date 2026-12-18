@@ -96,9 +96,10 @@ public sealed class EasyBIContext
 
     /// <summary>
     /// The visual types the designer offers and the visuals follow: EasyBI's, and those the application adds
-    /// (<see cref="AddVisualType"/>) or the renderers bring. Change it before showing the designer.
+    /// (<see cref="AddVisualType"/>) or the renderers bring. Change it, or give the one of a server
+    /// (<see cref="VisualTypeCatalog.From"/>), before plugging in renderers and showing the designer.
     /// </summary>
-    public VisualTypeCatalog VisualTypes { get; } = new();
+    public VisualTypeCatalog VisualTypes { get; set; } = new();
 
     /// <summary>
     /// The periods, presentations and accumulations the designer offers for the measures (see <see cref="TimeCatalog"/>):
