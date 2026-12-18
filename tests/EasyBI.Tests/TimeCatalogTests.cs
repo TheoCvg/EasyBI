@@ -2,6 +2,7 @@
 namespace EasyBI.Tests;
 
 /// <summary>Periods, presentations and accumulations taken from a catalog an application extends.</summary>
+[Collection(CultureCollection.Name)]
 public class TimeCatalogTests
 {
     private sealed record Sale(DateTime Date, string Region, decimal Amount, decimal Cost);
@@ -107,13 +108,13 @@ public class TimeCatalogTests
     public async Task An_application_adds_its_own_periods_presentations_and_accumulations()
     {
         var catalog = new TimeCatalog()
-            .Add(new ComparisonPeriod("retail.week364", () => "Same weekday last year", _ => new TimeShift(0, -364)) { ShortCaption = _ => "W-52" })
-            .Add(new ComparisonOutput("acme.index", () => "Index", (value, compared) => compared is { } c && c != 0 ? value / c * 100 : null)
+            .Add(new ComparisonPeriod("retail.week364", "Same weekday last year", _ => new TimeShift(0, -364)) { ShortCaption = "W-52" })
+            .Add(new ComparisonOutput("acme.index", "Index", (value, compared) => compared is { } c && c != 0 ? value / c * 100 : null)
             {
-                ColumnCaption = () => "{0} index vs {1}",
+                ColumnCaption = "{0} index vs {1}",
                 Format = "N0",
             })
-            .Add(new Accumulation("acme.fiscal", () => "Fiscal year to date", d => new DateTime(d.Month >= 2 ? d.Year : d.Year - 1, 2, 1)));
+            .Add(new Accumulation("acme.fiscal", "Fiscal year to date", d => new DateTime(d.Month >= 2 ? d.Year : d.Year - 1, 2, 1)));
         var model = Model();
         model.Time = catalog;
         var index = new MeasureTime { Period = "retail.week364", Show = "acme.index" };
@@ -146,15 +147,15 @@ public class TimeCatalogTests
     public void Entries_of_an_application_have_a_prefix_and_a_unique_id()
     {
         var catalog = new TimeCatalog();
-        var mine = new ComparisonOutput("acme.ratio", () => "Ratio", (v, c) => v / c);
+        var mine = new ComparisonOutput("acme.ratio", "Ratio", (v, c) => v / c);
 
         Assert.Throws<ArgumentException>(() => catalog.Add(mine with { Id = "ratio" }));
         catalog.Add(mine);
         Assert.Throws<InvalidOperationException>(() => catalog.Add(mine));
         Assert.Throws<InvalidOperationException>(() => catalog.Replace(mine with { Id = "acme.other" }));
 
-        catalog.Replace(catalog.Output(TimeIds.Change)! with { Caption = () => "Difference" });
-        Assert.Equal("Difference", catalog.Output(TimeIds.Change)!.Caption());
+        catalog.Replace(catalog.Output(TimeIds.Change)! with { Caption = "Difference" });
+        Assert.Equal("Difference", catalog.Output(TimeIds.Change)!.Caption.ToString());
         Assert.Equal(TimeIds.Value, catalog.Outputs[0].Id);
         Assert.Equal("acme.ratio", catalog.Outputs[^1].Id);
     }
@@ -232,5 +233,87 @@ public class TimeCatalogTests
         Assert.Contains("\"time\":{\"period\":\"lastYear\",\"show\":\"percentChange\"}", json.Replace(" ", "").Replace("\n", "").Replace("\r", ""));
         Assert.Contains("\"time\":{\"period\":\"offset\",\"count\":2,\"unit\":\"Month\"},\"favorable\":\"Lower\"", json.Replace(" ", "").Replace("\n", "").Replace("\r", ""));
         Assert.Equal(report.Visuals[0].Values, ReportSerializer.Deserialize(json).Visuals[0].Values);
+    }
+
+    private static TimeCatalog Extended() => new TimeCatalog()
+        .Add(new ComparisonPeriod("retail.week364", new("Same weekday", ("fr", "Même jour")), _ => new TimeShift(0, -364)) { ShortCaption = new("W-52", ("fr", "S-52")) })
+        .Add(new ComparisonOutput("acme.index", "Index", (value, compared) => value / compared * 100) { ColumnCaption = "{0} index vs {1}", Format = "N0" })
+        .Add(new Accumulation("acme.fiscal", "Fiscal year to date", d => new DateTime(d.Year, 4, 1)));
+
+    [Fact]
+    public void A_catalog_travels_as_json_without_its_code()
+    {
+        var catalog = Extended();
+
+        var json = DataSerializer.Serialize(catalog);
+        var received = DataSerializer.DeserializeTimeCatalog(json);
+
+        Assert.Equal(json, DataSerializer.Serialize(received)); // nothing lost on the way
+        Assert.Equal(catalog.Periods.Select(p => (p.Id, p.Caption, p.ShortCaption, p.HasOffset)), received.Periods.Select(p => (p.Id, p.Caption, p.ShortCaption, p.HasOffset)));
+        Assert.Equal(catalog.Outputs.Select(o => o with { Compute = null }), received.Outputs);
+        Assert.Equal(catalog.Accumulations.Select(a => a with { Start = null }), received.Accumulations);
+        Assert.All(received.Periods, p => Assert.Null(p.Shift));
+        Assert.DoesNotContain("shift", json);
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("fr-FR")]
+    public void A_received_catalog_names_calculations_like_the_one_sent(string culture)
+    {
+        var catalog = Extended();
+        var received = DataSerializer.DeserializeTimeCatalog(DataSerializer.Serialize(catalog));
+        MeasureTime[] times =
+        [
+            PreviousPeriod, MeasureTime.PreviousYear, MeasureTime.PercentChangeFromPreviousYear, new() { Period = "retail.week364" },
+            new() { Period = TimeIds.Offset, Count = 3, Unit = TimeUnit.Month },
+        ];
+
+        using (TestCulture.Use(culture))
+        {
+            Assert.Equal(times.Select(catalog.Badge), times.Select(received.Badge));
+            Assert.Equal(culture == "fr-FR" ? "N-1" : "Y-1", received.Badge(MeasureTime.PreviousYear));
+        }
+    }
+
+    [Fact]
+    public async Task A_calculation_without_its_code_is_empty()
+    {
+        var model = Model();
+        model.Time = DataSerializer.DeserializeTimeCatalog(DataSerializer.Serialize(new TimeCatalog()));
+
+        var result = await model.ExecuteWithTimeAsync(new([new("Date", DateGrain.Year)], [Amount(), Amount(MeasureTime.PreviousYear), Amount(MeasureTime.YearToDate)]));
+
+        Assert.All(result.Rows, r => Assert.NotNull(r[1]));
+        Assert.All(result.Rows, r => Assert.Equal([null, null], r.Skip(2)));
+        Assert.Equal(["CA", "CA Y-1", "CA YTD"], result.Columns.Skip(1).Select(c => c.Caption));
+    }
+
+    [Fact]
+    public void An_entry_is_added_with_the_code_computing_it()
+    {
+        var catalog = new TimeCatalog();
+
+        Assert.Throws<ArgumentException>(() => catalog.Add(new ComparisonPeriod("acme.period", "Period")));
+        Assert.Throws<ArgumentException>(() => catalog.Add(new ComparisonOutput("acme.output", "Output")));
+        Assert.Throws<ArgumentException>(() => catalog.Add(new Accumulation("acme.total", "Total")));
+    }
+
+    [Fact]
+    public void The_captions_of_the_entries_follow_the_language()
+    {
+        var index = TimeCatalog.ToOutput(new ReportComparisonOutput { Id = "report.1", Caption = "Indice", Formula = "[Value]" });
+        var change = new TimeCatalog().Output(TimeIds.Change)!;
+
+        using (TestCulture.Use("fr-FR")) Assert.Equal(("{0} écart vs {1}", "{0} Indice vs {1}"), (change.ColumnCaption!.ToString(), index.ColumnCaption!.ToString()));
+        Assert.Equal("{0} Δ vs {1}", change.ColumnCaption.ToString());
+    }
+
+    [Fact]
+    public void A_received_entry_has_a_unique_id()
+    {
+        Assert.Equal("a.b", DataSerializer.DeserializeTimeCatalog("""{"periods":[{"id":"a.b"}]}""").Periods[0].Caption.Default);
+        Assert.Throws<System.Text.Json.JsonException>(() => DataSerializer.DeserializeTimeCatalog("""{"periods":[{"caption":"No id"}]}"""));
+        Assert.Throws<System.Text.Json.JsonException>(() => DataSerializer.DeserializeTimeCatalog("""{"outputs":[{"id":"a.b"},{"id":"a.b"}]}"""));
     }
 }

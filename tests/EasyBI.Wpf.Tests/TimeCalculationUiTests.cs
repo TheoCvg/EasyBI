@@ -75,7 +75,7 @@ public class TimeCalculationUiTests
     [Fact]
     public void The_time_form_offers_the_entries_of_the_context_catalog()
     {
-        var catalog = new TimeCatalog().Add(new ComparisonPeriod("retail.week364", () => "Same weekday last year", _ => new TimeShift(0, -364)));
+        var catalog = new TimeCatalog().Add(new ComparisonPeriod("retail.week364", "Same weekday last year", _ => new TimeShift(0, -364)));
         catalog.RemoveAccumulation(TimeIds.Running);
 
         var (_, form) = TimeForm(catalog);

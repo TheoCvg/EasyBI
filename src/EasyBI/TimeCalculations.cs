@@ -56,7 +56,7 @@ public static class TimeCalculations
         var compared = new Dictionary<TimeShift, ResultSet>();
         foreach (var measure in query.Measures.Where(m => m.Time?.Period is not null))
         {
-            var shift = HasDates(metadata, query) ? catalog.Period(measure.Time!.Period!)?.Shift(context with { Time = measure.Time }) : null;
+            var shift = HasDates(metadata, query) ? catalog.Period(measure.Time!.Period!)?.Shift?.Invoke(context with { Time = measure.Time }) : null;
             shifts[measure] = shift;
             if (shift is not { } s || compared.ContainsKey(s)) continue;
             // Groups kept by a filter on a measure keep their value in the other period, whatever it is
@@ -184,14 +184,14 @@ public static class TimeCalculations
             var time = measure.Time;
             var accumulation = time?.Accumulation is { } accumulationId ? catalog.Accumulation(accumulationId) : null;
             var caption = accumulation is null ? baseColumn.Caption
-                : Strings.Format(accumulation.ColumnCaption?.Invoke() ?? "{0}, " + accumulation.Caption(), baseColumn.Caption);
-            object?[] Values(ResultSet result) => accumulation is null
-                ? [.. result.Rows.Select(r => r[source])]
-                : Accumulate(result, source, groups, dateColumn, accumulation.Start);
+                : Strings.Format(accumulation.ColumnCaption?.ToString() ?? "{0}, " + accumulation.Caption, baseColumn.Caption);
+            object?[] Values(ResultSet result) => accumulation?.Start is { } start
+                ? Accumulate(result, source, groups, dateColumn, start)
+                : [.. result.Rows.Select(r => r[source])];
             var values = Values(current);
 
-            // An entry the catalog does not have: empty rather than the plain value under the calculation's name
-            var known = time?.Accumulation is null || accumulation is not null;
+            // An entry the catalog does not have, or has without its code: empty rather than the plain value under the calculation's name
+            var known = time?.Accumulation is null || accumulation?.Start is not null;
             if (time is null || time.Period is null)
             {
                 columns.Add(baseColumn with { Key = measure.Key, Caption = caption });
@@ -202,15 +202,15 @@ public static class TimeCalculations
             var period = catalog.Period(time.Period);
             var output = catalog.Output(time.Show);
             var shift = shifts.GetValueOrDefault(measure);
-            var shortCaption = period is null ? time.Period : period.ShortCaption?.Invoke(context with { Time = time }) ?? period.Caption();
+            var shortCaption = period is null ? time.Period : TimeCatalog.ShortCaption(period, context with { Time = time });
             columns.Add(baseColumn with
             {
                 Key = measure.Key,
-                Caption = Strings.Format(output?.ColumnCaption?.Invoke() ?? "{0} {1}", caption, shortCaption),
+                Caption = Strings.Format(output?.ColumnCaption?.ToString() ?? "{0} {1}", caption, shortCaption),
                 Format = output?.Format ?? baseColumn.Format,
                 Change = output?.IsChange == true ? measure.Favorable ?? metadata.Fields.FirstOrDefault(f => f.Name == measure.Measure)?.Favorable ?? Favorable.Higher : null,
             });
-            if (!known || output is null || shift is not { } s || !compared.TryGetValue(s, out var other))
+            if (!known || output?.Compute is not { } compute || shift is not { } s || !compared.TryGetValue(s, out var other))
             {
                 cells.Add((_, _) => null);
                 continue;
@@ -223,7 +223,7 @@ public static class TimeCalculations
                 var before = dateColumn is { } date && row[date] is null
                     ? null
                     : lookup.TryGetValue(KeyOf(row, groups, s), out var match) ? otherValues[match] : null;
-                return output.Compute(Number(values[index]), Number(before));
+                return compute(Number(values[index]), Number(before));
             });
         }
         var rows = current.Rows.Select((row, index) => row.Take(groups).Concat(cells.Select(cell => cell(row, index))).ToArray()).ToList();

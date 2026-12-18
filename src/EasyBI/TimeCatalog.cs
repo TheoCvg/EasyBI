@@ -11,17 +11,21 @@ namespace EasyBI;
 /// </summary>
 public sealed class TimeCatalog
 {
-    private readonly Entries<ComparisonPeriod> _periods = new(p => p.Id, "period");
-    private readonly Entries<ComparisonOutput> _outputs = new(o => o.Id, "presentation");
-    private readonly Entries<Accumulation> _accumulations = new(a => a.Id, "accumulation");
+    private readonly Entries<ComparisonPeriod> _periods;
+    private readonly Entries<ComparisonOutput> _outputs;
+    private readonly Entries<Accumulation> _accumulations;
 
     public TimeCatalog()
         : this(null)
     {
     }
 
+    private TimeCatalog(Entries<ComparisonPeriod> periods, Entries<ComparisonOutput> outputs, Entries<Accumulation> accumulations) =>
+        (_periods, _outputs, _accumulations) = (periods, outputs, accumulations);
+
     // A copy of source, or EasyBI's own entries
     private TimeCatalog(TimeCatalog? source)
+        : this(new Entries<ComparisonPeriod>(p => p.Id, "period"), new(o => o.Id, "presentation"), new(a => a.Id, "accumulation"))
     {
         if (source is not null)
         {
@@ -31,52 +35,65 @@ public sealed class TimeCatalog
             return;
         }
 
-        _periods.AddBuiltIn(new(TimeIds.PreviousPeriod, () => Strings.TimePeriodPrevious, PreviousPeriod) { ShortCaption = PreviousPeriodCaption });
-        _periods.AddBuiltIn(new(TimeIds.LastYear, () => Strings.TimePeriodLastYear, _ => TimeShift.Of(-1, TimeUnit.Year))
+        _periods.AddBuiltIn(new(TimeIds.PreviousPeriod, Strings.Localized(nameof(Strings.TimePeriodPrevious)), PreviousPeriod) { ShortCaption = Short(Strings.Localized(nameof(Strings.TimeLetterPeriod))), ShortCaptionFor = PreviousPeriodCaption });
+        _periods.AddBuiltIn(new(TimeIds.LastYear, Strings.Localized(nameof(Strings.TimePeriodLastYear)), _ => TimeShift.Of(-1, TimeUnit.Year))
         {
-            ShortCaption = _ => Short(TimeUnit.Year, 1),
+            ShortCaption = Short(Strings.Localized(nameof(Strings.TimeLetterYear))),
         });
-        _periods.AddBuiltIn(new(TimeIds.Offset, () => Strings.TimePeriodOffset, c => TimeShift.Of(-c.Time.Count, c.Time.Unit))
+        _periods.AddBuiltIn(new(TimeIds.Offset, Strings.Localized(nameof(Strings.TimePeriodOffset)), c => TimeShift.Of(-c.Time.Count, c.Time.Unit))
         {
-            ShortCaption = c => Short(c.Time.Unit, c.Time.Count),
-            HasOffset = true,
+            HasOffset = true, // its short caption is the offset
         });
 
-        _outputs.AddBuiltIn(new(TimeIds.Value, () => Strings.TimeOutputValue, (_, compared) => compared)
+        _outputs.AddBuiltIn(new(TimeIds.Value, Strings.Localized(nameof(Strings.TimeOutputValue)), (_, compared) => compared)
         {
-            ColumnCaption = () => Strings.TimeOutputValueColumn,
+            ColumnCaption = Strings.Localized(nameof(Strings.TimeOutputValueColumn)),
         });
-        _outputs.AddBuiltIn(new(TimeIds.Change, () => Strings.TimeOutputChange, (value, compared) => value - compared)
+        _outputs.AddBuiltIn(new(TimeIds.Change, Strings.Localized(nameof(Strings.TimeOutputChange)), (value, compared) => value - compared)
         {
-            ColumnCaption = () => Strings.TimeOutputChangeColumn,
+            ColumnCaption = Strings.Localized(nameof(Strings.TimeOutputChangeColumn)),
             IsChange = true,
             Symbol = "Δ",
         });
-        _outputs.AddBuiltIn(new(TimeIds.PercentChange, () => Strings.TimeOutputPercentChange,
+        _outputs.AddBuiltIn(new(TimeIds.PercentChange, Strings.Localized(nameof(Strings.TimeOutputPercentChange)),
             (value, compared) => compared is { } c && c != 0 && value is { } v ? (v - c) / Math.Abs(c) : null)
         {
-            ColumnCaption = () => Strings.TimeOutputPercentChangeColumn,
+            ColumnCaption = Strings.Localized(nameof(Strings.TimeOutputPercentChangeColumn)),
             Format = "P1",
             IsChange = true,
             Symbol = "Δ%",
         });
 
-        _accumulations.AddBuiltIn(new(TimeIds.YearToDate, () => Strings.TimeAccumulationYearToDate, d => new DateTime(d.Year, 1, 1))
+        _accumulations.AddBuiltIn(new(TimeIds.YearToDate, Strings.Localized(nameof(Strings.TimeAccumulationYearToDate)), d => new DateTime(d.Year, 1, 1))
         {
-            ColumnCaption = () => Strings.TimeAccumulationYearToDateColumn,
+            ColumnCaption = Strings.Localized(nameof(Strings.TimeAccumulationYearToDateColumn)),
         });
-        _accumulations.AddBuiltIn(new(TimeIds.QuarterToDate, () => Strings.TimeAccumulationQuarterToDate, d => new DateTime(d.Year, (d.Month - 1) / 3 * 3 + 1, 1))
+        _accumulations.AddBuiltIn(new(TimeIds.QuarterToDate, Strings.Localized(nameof(Strings.TimeAccumulationQuarterToDate)), d => new DateTime(d.Year, (d.Month - 1) / 3 * 3 + 1, 1))
         {
-            ColumnCaption = () => Strings.TimeAccumulationQuarterToDateColumn,
+            ColumnCaption = Strings.Localized(nameof(Strings.TimeAccumulationQuarterToDateColumn)),
         });
-        _accumulations.AddBuiltIn(new(TimeIds.MonthToDate, () => Strings.TimeAccumulationMonthToDate, d => new DateTime(d.Year, d.Month, 1))
+        _accumulations.AddBuiltIn(new(TimeIds.MonthToDate, Strings.Localized(nameof(Strings.TimeAccumulationMonthToDate)), d => new DateTime(d.Year, d.Month, 1))
         {
-            ColumnCaption = () => Strings.TimeAccumulationMonthToDateColumn,
+            ColumnCaption = Strings.Localized(nameof(Strings.TimeAccumulationMonthToDateColumn)),
         });
-        _accumulations.AddBuiltIn(new(TimeIds.Running, () => Strings.TimeAccumulationRunning, _ => DateTime.MinValue)
+        _accumulations.AddBuiltIn(new(TimeIds.Running, Strings.Localized(nameof(Strings.TimeAccumulationRunning)), _ => DateTime.MinValue)
         {
-            ColumnCaption = () => Strings.TimeAccumulationRunningColumn,
+            ColumnCaption = Strings.Localized(nameof(Strings.TimeAccumulationRunningColumn)),
         });
+    }
+
+    /// <summary>
+    /// A catalog of these entries only, such as those of a server (<see cref="DataSerializer.DeserializeTimeCatalog"/>): the
+    /// designer offers them, and the server computes them, since their code does not travel.
+    /// </summary>
+    /// <exception cref="ArgumentException">An id is there twice in a list.</exception>
+    public static TimeCatalog From(IEnumerable<ComparisonPeriod> periods, IEnumerable<ComparisonOutput> outputs, IEnumerable<Accumulation> accumulations)
+    {
+        var catalog = new TimeCatalog(new Entries<ComparisonPeriod>(p => p.Id, "period"), new(o => o.Id, "presentation"), new(a => a.Id, "accumulation"));
+        catalog._periods.Load(periods);
+        catalog._outputs.Load(outputs);
+        catalog._accumulations.Load(accumulations);
+        return catalog;
     }
 
     /// <summary>
@@ -101,15 +118,15 @@ public sealed class TimeCatalog
     /// Adds a period of the application. Its id has a prefix, such as <c>retail.week364</c>, so that it never takes the
     /// name of one EasyBI adds later.
     /// </summary>
-    /// <exception cref="ArgumentException">The id has no prefix.</exception>
+    /// <exception cref="ArgumentException">The id has no prefix, or the entry has no code to compute it.</exception>
     /// <exception cref="InvalidOperationException">The catalog already has the id (<c>Replace</c> changes it).</exception>
-    public TimeCatalog Add(ComparisonPeriod period) => Do(() => _periods.Add(period));
+    public TimeCatalog Add(ComparisonPeriod period) => Do(() => _periods.Add(period, period.Shift));
 
     /// <inheritdoc cref="Add(ComparisonPeriod)"/>
-    public TimeCatalog Add(ComparisonOutput output) => Do(() => _outputs.Add(output));
+    public TimeCatalog Add(ComparisonOutput output) => Do(() => _outputs.Add(output, output.Compute));
 
     /// <inheritdoc cref="Add(ComparisonPeriod)"/>
-    public TimeCatalog Add(Accumulation accumulation) => Do(() => _accumulations.Add(accumulation));
+    public TimeCatalog Add(Accumulation accumulation) => Do(() => _accumulations.Add(accumulation, accumulation.Start));
 
     /// <summary>Changes an entry, EasyBI's or the application's, found by its id.</summary>
     /// <exception cref="InvalidOperationException">The catalog does not have the id.</exception>
@@ -145,7 +162,7 @@ public sealed class TimeCatalog
         {
             if (Output(time.Show)?.Symbol is { } symbol) parts.Add(symbol);
             parts.Add(Period(id) is { } period
-                ? period.ShortCaption?.Invoke(new(DateGrain.None, null, null, time)) ?? period.Caption()
+                ? ShortCaption(period, new(DateGrain.None, null, null, time))
                 : id);
         }
         return string.Join(" ", parts);
@@ -168,19 +185,19 @@ public sealed class TimeCatalog
 
     /// <summary>A period of a report as an entry of a catalog: its count of units back, shown by its name.</summary>
     public static ComparisonPeriod ToPeriod(ReportComparisonPeriod period) =>
-        new(period.Id, () => period.Caption, _ => TimeShift.Of(-Math.Max(1, period.Count), period.Unit))
+        new(period.Id, period.Caption ?? "", _ => TimeShift.Of(-Math.Max(1, period.Count), period.Unit))
         {
-            ShortCaption = _ => period.Caption,
+            ShortCaption = period.Caption ?? "",
         };
 
     /// <summary>A presentation of a report as an entry of a catalog: its formula, its name in the captions of columns.</summary>
     public static ComparisonOutput ToOutput(ReportComparisonOutput output)
     {
         // The name goes in a template of captions: its braces are kept as they are
-        var name = output.Caption.Replace("{", "{{").Replace("}", "}}");
-        return new(output.Id, () => output.Caption, ComparisonFormula.Compile(output.Formula))
+        var name = (output.Caption ?? "").Replace("{", "{{").Replace("}", "}}");
+        return new(output.Id, output.Caption ?? "", ComparisonFormula.Compile(output.Formula))
         {
-            ColumnCaption = () => Strings.Format(Strings.TimeOutputCustomColumn, "{0}", "{1}", name),
+            ColumnCaption = Strings.Localized(nameof(Strings.TimeOutputCustomColumn)).Map(text => Strings.Format(text, "{0}", "{1}", name)),
             Format = output.Format,
             IsChange = output.IsChange,
         };
@@ -227,6 +244,16 @@ public sealed class TimeCatalog
         return (0, (int)(to - from).TotalDays);
     }
 
+    /// <summary>The period in a column's caption, for a visual: see <see cref="ComparisonPeriod.ShortCaption"/>.</summary>
+    internal static string ShortCaption(ComparisonPeriod period, TimeComparisonContext context) =>
+        period.ShortCaptionFor?.Invoke(context)
+        ?? period.ShortCaption?.ToString()
+        ?? (period.HasOffset ? Short(context.Time.Unit, context.Time.Count) : period.Caption.ToString());
+
+    /// <summary>"Y-1" in every language, from the letter of the unit.</summary>
+    private static LocalizedText Short(LocalizedText letter) =>
+        Strings.Localized(nameof(Strings.TimeShortCaption)).Combine(letter, (text, l) => Strings.Format(text, l, 1));
+
     /// <summary>"Y-1", "M-3": the unit's letter and how many back.</summary>
     internal static string Short(TimeUnit unit, int count) => Strings.Format(Strings.TimeShortCaption, unit switch
     {
@@ -248,9 +275,19 @@ public sealed class TimeCatalog
 
         public void AddBuiltIn(T entry) => _items.Add(entry);
 
-        public void Add(T entry)
+        public void Load(IEnumerable<T> entries)
+        {
+            foreach (var entry in entries)
+            {
+                if (Find(id(entry)) is not null) throw new ArgumentException($"The {kind} '{id(entry)}' is declared twice.", nameof(entries));
+                _items.Add(entry);
+            }
+        }
+
+        public void Add(T entry, Delegate? code)
         {
             var key = id(entry);
+            if (code is null) throw new ArgumentException($"The {kind} '{key}' has no code to compute it: give it to its constructor.", nameof(entry));
             if (key.IndexOf('.') is <= 0 || key.EndsWith(".", StringComparison.Ordinal))
                 throw new ArgumentException($"The id of a {kind} declared by an application has a prefix, such as 'company.{key}': '{key}' has none.", nameof(entry));
             if (Find(key) is not null) throw new InvalidOperationException($"The {kind} '{key}' is already declared: replace it instead.");

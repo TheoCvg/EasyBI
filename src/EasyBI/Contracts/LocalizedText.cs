@@ -68,6 +68,15 @@ public sealed class LocalizedText : IEquatable<LocalizedText>
     /// <summary>The text in the language of EasyBI (<see cref="EasyBILocalization.UICulture"/>).</summary>
     public override string ToString() => In(EasyBILocalization.UICulture);
 
+    /// <summary>The text made from this one in each of its languages.</summary>
+    internal LocalizedText Map(Func<string, string> make) => Combine("", (text, _) => make(text));
+
+    /// <summary>The text made from this one and another, in each language either is translated in.</summary>
+    internal LocalizedText Combine(LocalizedText other, Func<string, string, string> make) =>
+        new(make(Default, other.Default), [.. _translations.Keys.Union(other._translations.Keys, StringComparer.OrdinalIgnoreCase).Select(c => (c, make(Of(c), other.Of(c))))]);
+
+    private string Of(string culture) => _translations.TryGetValue(culture, out var text) ? text : Default;
+
     public static implicit operator LocalizedText(string text) => new(text);
 
     public bool Equals(LocalizedText? other) =>

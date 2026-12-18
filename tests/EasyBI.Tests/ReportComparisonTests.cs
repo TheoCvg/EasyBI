@@ -134,7 +134,7 @@ public class ReportComparisonTests
     {
         var output = TimeCatalog.ToOutput(Index with { Caption = "{x}" });
 
-        Assert.Equal("CA {x} vs N-1", string.Format(output.ColumnCaption!(), "CA", "N-1"));
+        Assert.Equal("CA {x} vs N-1", string.Format(output.ColumnCaption!.ToString(), "CA", "N-1"));
     }
 
     // --- Visuals

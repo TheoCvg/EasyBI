@@ -8,7 +8,8 @@ namespace EasyBI;
 /// <summary>
 /// Transport-neutral JSON of what travels between an application and a data source it reaches remotely: the
 /// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/>, the
-/// distinct values of a dimension and the visual types (<see cref="VisualTypeDefinition"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
+/// distinct values of a dimension, the visual types (<see cref="VisualTypeDefinition"/>) and the comparisons over time
+/// (<see cref="TimeCatalog"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
 /// Values keep their type through the trip: dates, date periods, numbers, texts and booleans.
 /// </summary>
 public static class DataSerializer
@@ -82,6 +83,38 @@ public static class DataSerializer
             return option with { Label = option.Label ?? key, Choices = [.. option.Choices.Select(c => c with { Label = c.Label ?? c.Value })] };
         }
     }
+
+    /// <summary>
+    /// The comparisons over time an application offers, for a client: what describes them travels, in every language, their
+    /// code does not.
+    /// </summary>
+    public static string Serialize(TimeCatalog catalog) =>
+        JsonSerializer.Serialize(new TimeEntries(catalog.Periods, catalog.Outputs, catalog.Accumulations), Options);
+
+    /// <summary>
+    /// Reads a catalog written by <see cref="Serialize(TimeCatalog)"/>. Its entries are offered (<c>EasyBIContext.Time</c>)
+    /// and computed by the server that sent them. A missing caption reads as the id.
+    /// </summary>
+    /// <exception cref="JsonException">An entry has no id, or the id of another one.</exception>
+    public static TimeCatalog DeserializeTimeCatalog(string json)
+    {
+        var entries = JsonSerializer.Deserialize<TimeEntries>(json, Options) ?? throw new JsonException("Empty time catalog.");
+        try
+        {
+            return TimeCatalog.From(
+                (entries.Periods ?? []).Select(p => p?.Id is { } id ? p with { Caption = p.Caption ?? id } : throw NoId()),
+                (entries.Outputs ?? []).Select(o => o?.Id is { } id ? o with { Caption = o.Caption ?? id } : throw NoId()),
+                (entries.Accumulations ?? []).Select(a => a?.Id is { } id ? a with { Caption = a.Caption ?? id } : throw NoId()));
+        }
+        catch (ArgumentException ex)
+        {
+            throw new JsonException(ex.Message, ex);
+        }
+
+        static JsonException NoId() => new("An entry of the time catalog has no \"id\".");
+    }
+
+    private sealed record TimeEntries(IReadOnlyList<ComparisonPeriod>? Periods, IReadOnlyList<ComparisonOutput>? Outputs, IReadOnlyList<Accumulation>? Accumulations);
 
     /// <summary>What a filter asks of a dimension (<see cref="ISemanticModel.GetDistinctValuesAsync"/>).</summary>
     public static string Serialize(DistinctValuesRequest request) => JsonSerializer.Serialize(request, Options);
