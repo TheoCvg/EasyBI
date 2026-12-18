@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using EasyBI.Tests;
 using EasyBI.Wpf.Dashboard;
 
 namespace EasyBI.Wpf.Tests;
@@ -101,11 +102,7 @@ public class DashboardSelectionTests
         var view = View("a", "b");
         var filters = new EasyBI.FilterContext();
         VisualView.SetFilterContext(view, filters);
-        RenderRequest Clicked(string id) => new(
-            new VisualDefinition { Id = id, Model = "sales", Type = VisualType.Bar, Axis = [new("Region")] },
-            new ResultSet([], []),
-            new ChartData(null, ["North"], []) { CategoryValues = [["North"]] },
-            BiTheme.Default);
+        VisualDescription Clicked(string id) => Charts.Of(VisualType.Bar, ["North"], ("Amount", [1])) with { Id = id, Model = "sales" };
         filters.Select(Clicked("a"), new CategorySelection(0));
         filters.Select(Clicked("b"), new CategorySelection(0), extend: true);
 

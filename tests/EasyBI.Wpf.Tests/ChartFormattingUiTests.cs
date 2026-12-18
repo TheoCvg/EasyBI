@@ -1,3 +1,4 @@
+using EasyBI.Tests;
 using EasyBI.Wpf.Renderers;
 using EasyBI.Wpf.Designer;
 using LiveChartsCore.SkiaSharpView;
@@ -18,17 +19,14 @@ public class ChartFormattingUiTests
         Rules = [new FormatRule { Operator = FilterOperator.GreaterThan, Value = 50, Color = ThemeColors.Success, ShowOnChart = true }],
     };
 
-    private static RenderRequest Request(VisualType type)
-    {
-        var visual = new VisualDefinition { Type = type, Values = [new("Amount") { Format = Format }] };
-        var chart = new ChartData("Region", ["A", "B", "C"], [new ChartSeries("Amount", [10, 50, 100], null) { MeasureKey = "Amount", SeriesType = type }]);
-        return new RenderRequest(visual, new ResultSet([], []), chart, Theme);
-    }
+    private static VisualDescription Chart(VisualType type) => Charts.Describe(
+        new VisualDefinition { Type = type, Axis = [new("Region")], Values = [new("Amount") { Format = Format }] },
+        Charts.Keys("A", "B", "C"), new Charts.Measure([10, 50, 100]));
 
     [Fact]
     public void LiveCharts2_shades_the_zone_of_a_rule() => Sta.Run(() =>
     {
-        var view = (CartesianChart)new LiveCharts2Renderer().Render(Request(VisualType.Bar));
+        var view = (CartesianChart)new LiveCharts2Renderer().Draw(Chart(VisualType.Bar), Theme);
 
         // From 50 up: the open end goes far beyond the data (a null end would start at the bottom of the axis)
         var zone = (RectangularSection)Assert.Single(view.Sections);
@@ -40,7 +38,7 @@ public class ChartFormattingUiTests
     [Fact]
     public void LiveCharts2_colors_the_slices_of_a_pie_with_their_rule() => Sta.Run(() =>
     {
-        var view = (PieChart)new LiveCharts2Renderer().Render(Request(VisualType.Pie));
+        var view = (PieChart)new LiveCharts2Renderer().Draw(Chart(VisualType.Pie), Theme);
 
         var colors = view.Series.Cast<PieSeries<double>>().Select(s => ((SolidColorPaint)s.Fill!).Color.ToString()).ToArray();
         Assert.Equal("#ff00aa00", colors[2]);
@@ -50,7 +48,7 @@ public class ChartFormattingUiTests
     [Fact]
     public void OxyPlot_colors_each_bar_with_its_rule_and_shades_the_zone() => Sta.Run(() =>
     {
-        var view = (PlotView)new OxyPlotRenderer().Render(Request(VisualType.Bar));
+        var view = (PlotView)new OxyPlotRenderer().Draw(Chart(VisualType.Bar), Theme);
 
         var bars = (global::OxyPlot.Series.BarSeries)view.Model.Series[0];
         Assert.True(bars.Items[0].Color.IsAutomatic());
@@ -61,21 +59,20 @@ public class ChartFormattingUiTests
     });
 
     // Stacked bars (two segments per category): totals 30 and 150, framed above 60
-    private static RenderRequest Stacked()
-    {
-        var visual = new VisualDefinition { Type = VisualType.StackedBar, Values = [new("Amount") { Format = Format with { Rules = [Format.Rules[0] with { Value = 60 }] } }] };
-        var chart = new ChartData("Region", ["A", "B"],
-        [
-            new ChartSeries("Web", [10, 100], null) { MeasureKey = "Amount", SeriesType = VisualType.StackedBar },
-            new ChartSeries("Shop", [20, 50], null) { MeasureKey = "Amount", SeriesType = VisualType.StackedBar },
-        ]);
-        return new RenderRequest(visual, new ResultSet([], []), chart, Theme);
-    }
+    private static VisualDescription Stacked() => Charts.Describe(
+        new VisualDefinition
+        {
+            Type = VisualType.StackedBar,
+            Axis = [new("Region")],
+            Legend = new("Channel"),
+            Values = [new("Amount") { Format = Format with { Rules = [Format.Rules[0] with { Value = 60 }] } }],
+        },
+        [["A", "Web"], ["B", "Web"], ["A", "Shop"], ["B", "Shop"]], new Charts.Measure([10, 100, 20, 50]));
 
     [Fact]
     public void LiveCharts2_frames_a_stack_with_an_empty_column_over_it() => Sta.Run(() =>
     {
-        var view = (CartesianChart)new LiveCharts2Renderer().Render(Stacked());
+        var view = (CartesianChart)new LiveCharts2Renderer().Draw(Stacked(), Theme);
 
         var frame = Assert.IsType<ColumnSeries<LiveChartsCore.Defaults.ObservableValue>>(view.Series.Last());
         Assert.Equal([null, 150d], frame.Values!.Select(v => v.Value));
@@ -87,7 +84,7 @@ public class ChartFormattingUiTests
     [Fact]
     public void OxyPlot_frames_a_stack_with_a_rectangle_over_its_bar() => Sta.Run(() =>
     {
-        var view = (PlotView)new OxyPlotRenderer().Render(Stacked());
+        var view = (PlotView)new OxyPlotRenderer().Draw(Stacked(), Theme);
 
         var frame = view.Model.Annotations.OfType<global::OxyPlot.Annotations.RectangleAnnotation>().Single(a => a.MaximumY == 150);
         Assert.Equal((0.75, 1.25, 0d), (frame.MinimumX, frame.MaximumX, frame.MinimumY)); // the bar takes half of its category
@@ -137,13 +134,9 @@ public class ChartFormattingUiTests
     public void OxyPlot_shows_short_labels_under_the_groups_of_an_outer_axis_field() => Sta.Run(() =>
     {
         object?[][] keys = [["2024-01", "Est"], ["2024-01", "Nord"], ["2024-02", "Est"], ["2024-02", "Nord"]];
-        var visual = new VisualDefinition { Type = VisualType.Bar, Values = [new("Amount")] };
-        var chart = new ChartData("Month / Region", [.. keys.Select(k => string.Join(" / ", k))], [new ChartSeries("Amount", [1, 2, 3, 4], null) { SeriesType = VisualType.Bar }])
-        {
-            CategoryValues = keys,
-        };
+        var visual = new VisualDefinition { Type = VisualType.Bar, Axis = [new("Month"), new("Region")], Values = [new("Amount")] };
 
-        var model = ((PlotView)new OxyPlotRenderer().Render(new RenderRequest(visual, new ResultSet([], []), chart, Theme))).Model!;
+        var model = ((PlotView)new OxyPlotRenderer().Draw(Charts.Describe(visual, keys, new Charts.Measure([1, 2, 3, 4])), Theme)).Model!;
 
         Assert.Equal(["Est", "Nord", "Est", "Nord"], model.Axes.OfType<OxyPlot.Axes.CategoryAxis>().Single().Labels);
         var groups = Assert.Single(model.Axes, a => a.PositionTier == 1);

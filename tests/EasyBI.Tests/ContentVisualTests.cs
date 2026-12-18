@@ -38,12 +38,12 @@ public class ContentVisualTests
     {
         var visual = new VisualDefinition { Type = VisualType.Text, Text = new TextContent { Text = "Hi" } };
 
-        var request = VisualPipeline.PrepareContent(visual);
+        var description = VisualPipeline.Describe(visual);
 
         Assert.True(visual.Type.IsContent());
         Assert.False(VisualType.Bar.IsContent());
-        Assert.Empty(request.Result.Rows);
-        Assert.Same(visual, request.Visual);
+        Assert.Same(visual.Text, description.Text);
+        Assert.Null(description.X);
     }
 
     [Fact]

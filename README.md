@@ -8,8 +8,8 @@ A **self-service BI library for WPF**. The developer declares *what can be analy
 and dashboards by drag-and-drop, and rendering is delegated to interchangeable **connectors** (LiveCharts2, OxyPlot).
 
 ```
- Source (IQueryable) ─▶ Semantic model ─▶ AnalyticQuery ─▶ ResultSet ─▶ ChartData ─▶ IVisualRenderer
-                         (developer)       (end user)       (engine)     (pivot)      (connector)
+ Source (IQueryable) ─▶ Semantic model ─▶ AnalyticQuery ─▶ ResultSet ─▶ VisualDescription ─▶ IVisualRenderer
+                         (developer)       (end user)       (engine)     (ready to draw)      (connector)
 ```
 
 **[Read the documentation](https://theocvg.github.io/EasyBI/)**

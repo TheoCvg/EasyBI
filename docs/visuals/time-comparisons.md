@@ -144,7 +144,7 @@ A visual using an entry the catalog does not have, or has without its code, show
 
 The same query runs again with its dates moved back (period filters, clicked periods), once for each period the
 visual compares with, and its groups are matched with the first: each month with the month its dates moved back fall
-in, per series. It works on any model, in `VisualPipeline.PrepareAsync`.
+in, per series. It works on any model, in the request of each visual.
 
 !!! info "A period under way is compared with the same days"
     On February 15th, *this year* is compared with January 1st to February 15th of last year, not with the whole of

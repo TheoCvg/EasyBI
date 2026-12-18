@@ -5,7 +5,8 @@ using System.Windows.Media;
 namespace EasyBI.Wpf.Renderers;
 
 /// <summary>
-/// A value drawn with the <see cref="EasyBI.ValueStyle"/> of its measure's format: text color and weight, background,
+/// A value drawn with the <see cref="EasyBI.ValueStyle"/> of its measure's format, in the colors of a theme
+/// (<see cref="EasyBI.ValueStyle.In"/>): text color and weight, background,
 /// data bar, icon. Lookless: its default template is in <c>Themes/FormattedValue.xaml</c>; the parts it shows are
 /// exposed as properties (<see cref="CellBackground"/>, <see cref="BarBrush"/>...) for a template to use.
 /// </summary>
@@ -108,7 +109,9 @@ public class FormattedValue : Control
         _ => TextAlignment.Right,
     };
 
-    // Colors are resolved from the theme by Core (#RRGGBB)
+    // A color of a style taken in the theme (ValueStyle.In)
+    internal static SolidColorBrush? Brush(ColorRef? color) => Brush(color?.Color);
+
     internal static SolidColorBrush? Brush(string? color)
     {
         if (color is null) return null;

@@ -10,22 +10,6 @@ public class VisualViewSelectionTests
 {
     private sealed record Sale(string Region, decimal Amount);
 
-    // Keeps the last request, so that the test can click like the renderer would
-    private sealed class RecordingRenderer : IVisualRenderer
-    {
-        public RenderRequest? Last { get; private set; }
-
-        public string Name => "Recording";
-
-        public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Bar });
-
-        public FrameworkElement Render(RenderRequest request)
-        {
-            Last = request;
-            return new Border();
-        }
-    }
-
     private static readonly VisualDefinition ByRegion = new()
     {
         Model = "sales",
@@ -56,12 +40,12 @@ public class VisualViewSelectionTests
         {
             // The query runs on the thread pool
             var deadline = DateTime.UtcNow.AddSeconds(10);
-            while (renderer.Last is null && DateTime.UtcNow < deadline)
+            while (renderer.Visual is null && DateTime.UtcNow < deadline)
             {
                 Pump();
                 Thread.Sleep(5);
             }
-            Assert.NotNull(renderer.Last);
+            Assert.NotNull(renderer.Visual);
             test(view, renderer, filters);
         }
         finally
@@ -73,12 +57,9 @@ public class VisualViewSelectionTests
     // Clicks like the renderer would, on the chart drawn last
     private static void Pick(RecordingRenderer renderer, string region)
     {
-        var request = renderer.Last!;
-        request.Select!(new CategorySelection(Category(request, region)));
+        renderer.Host!.Select(new CategorySelection(renderer.Category(region)));
         Pump();
     }
-
-    private static int Category(RenderRequest request, string name) => request.Chart.Categories.ToList().IndexOf(name);
 
     [Fact]
     public void Ctrl_click_adds_an_element_and_the_redrawn_chart_emphasizes_both() => Shown((view, renderer, filters) =>
@@ -92,11 +73,29 @@ public class VisualViewSelectionTests
 
         Assert.Equal(2, picked);
         Assert.Equal(2, Assert.Single(filters.Selections).Elements.Count);
-        var drawn = renderer.Last!;
-        Assert.True(drawn.IsEmphasized(Category(drawn, "Nord"), 0));
-        Assert.True(drawn.IsEmphasized(Category(drawn, "Sud"), 0));
-        Assert.False(drawn.IsEmphasized(Category(drawn, "Est"), 0));
+        var highlight = renderer.Host!.Highlight;
+        Assert.True(highlight.IsEmphasized(renderer.Category("Nord"), 0));
+        Assert.True(highlight.IsEmphasized(renderer.Category("Sud"), 0));
+        Assert.False(highlight.IsEmphasized(renderer.Category("Est"), 0));
     });
+
+    [Fact]
+    public void Turning_a_chart_into_a_matrix_asks_for_its_totals() => Shown((view, _, _) =>
+    {
+        view.Definition = ByRegion with { Type = VisualType.Matrix };
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (Find<DataGrid>(view) is null && view.Failure is null && DateTime.UtcNow < deadline)
+        {
+            Pump();
+            Thread.Sleep(5);
+        }
+
+        Assert.Null(view.Failure);
+        Assert.Equal(4, Find<DataGrid>(view)!.Items.Count); // three regions and the total
+    });
+
+    private static T? Find<T>(DependencyObject parent) where T : class =>
+        parent as T ?? LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().Select(Find<T>).FirstOrDefault(found => found is not null);
 
     [Fact]
     public void A_click_without_ctrl_replaces_the_selection() => Shown((_, renderer, filters) =>

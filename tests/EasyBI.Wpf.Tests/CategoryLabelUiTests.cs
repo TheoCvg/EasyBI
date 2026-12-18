@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using EasyBI.Tests;
 using EasyBI.Wpf.Renderers;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.WPF;
@@ -10,12 +11,10 @@ namespace EasyBI.Wpf.Tests;
 /// <summary>Both connectors draw the category labels as <see cref="ChartFitting"/> fits them: turned, shortened.</summary>
 public class CategoryLabelUiTests
 {
-    private static RenderRequest Request()
+    private static VisualDescription Chart()
     {
-        var visual = new VisualDefinition { Type = VisualType.Bar, Values = [new("Amount")] };
         var categories = Enumerable.Range(0, 12).Select(i => $"Very long category name {i}").ToArray();
-        var chart = new ChartData("Category", categories, [new ChartSeries("Amount", new double?[categories.Length], null) { SeriesType = VisualType.Bar }]);
-        return new RenderRequest(visual, new ResultSet([], []), chart, BiTheme.Default);
+        return Charts.Of(VisualType.Bar, categories, ("Amount", new double?[categories.Length]));
     }
 
     // A low chart: no room for whole labels at 45°, shortened ones show every category
@@ -37,7 +36,7 @@ public class CategoryLabelUiTests
     [Fact]
     public void LiveCharts2_shortens_the_labels_a_low_chart_has_no_room_for() => Sta.Run(() =>
     {
-        var view = (CartesianChart)new LiveCharts2Renderer().Render(Request());
+        var view = (CartesianChart)new LiveCharts2Renderer().Draw(Chart());
 
         Shown(view, () =>
         {
@@ -50,7 +49,7 @@ public class CategoryLabelUiTests
     [Fact]
     public void OxyPlot_shortens_the_labels_a_low_chart_has_no_room_for() => Sta.Run(() =>
     {
-        var view = (PlotView)new OxyPlotRenderer().Render(Request());
+        var view = (PlotView)new OxyPlotRenderer().Draw(Chart());
 
         Shown(view, () =>
         {

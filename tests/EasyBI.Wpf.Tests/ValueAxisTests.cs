@@ -1,3 +1,4 @@
+using EasyBI.Tests;
 using EasyBI.Wpf.Renderers;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.WPF;
@@ -9,20 +10,14 @@ namespace EasyBI.Wpf.Tests;
 public class ValueAxisTests
 {
     // This year in bars, last year as a line, both far from zero
-    private static RenderRequest ThisYearAndLast()
-    {
-        var chart = new ChartData("Month", ["Jan", "Feb", "Mar"],
-        [
-            new ChartSeries("This year", [12_000, 14_000, 13_000], null) { SeriesType = VisualType.Bar },
-            new ChartSeries("Last year", [11_000, 12_500, 12_000], null) { SeriesType = VisualType.Line },
-        ]);
-        return new RenderRequest(new VisualDefinition { Type = VisualType.Bar }, new ResultSet([], []), chart, BiTheme.Default);
-    }
+    private static VisualDescription ThisYearAndLast() => Charts.Describe(
+        new VisualDefinition { Type = VisualType.Bar, Axis = [new("Month")], Values = [new("This year"), new("Last year") { SeriesType = VisualType.Line }] },
+        Charts.Keys("Jan", "Feb", "Mar"), new([12_000, 14_000, 13_000]), new([11_000, 12_500, 12_000]));
 
     [Fact]
     public void LiveCharts2_starts_an_axis_of_bars_and_a_line_at_zero() => Sta.Run(() =>
     {
-        var view = (CartesianChart)new LiveCharts2Renderer().Render(ThisYearAndLast());
+        var view = (CartesianChart)new LiveCharts2Renderer().Draw(ThisYearAndLast());
 
         Assert.Equal(0, ((Axis)view.YAxes.First()).MinLimit);
     });
@@ -30,7 +25,7 @@ public class ValueAxisTests
     [Fact]
     public void OxyPlot_starts_an_axis_of_bars_and_a_line_at_zero() => Sta.Run(() =>
     {
-        var view = (PlotView)new OxyPlotRenderer().Render(ThisYearAndLast());
+        var view = (PlotView)new OxyPlotRenderer().Draw(ThisYearAndLast());
 
         var axis = view.Model.Axes.OfType<global::OxyPlot.Axes.LinearAxis>().Single(a => a.Key != null && a.Position == global::OxyPlot.Axes.AxisPosition.Left);
         Assert.Equal(0, axis.Minimum);

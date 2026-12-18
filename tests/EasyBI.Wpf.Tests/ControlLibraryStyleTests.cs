@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using EasyBI.Tests;
 using EasyBI.Wpf.Renderers;
 
 namespace EasyBI.Wpf.Tests;
@@ -26,12 +27,11 @@ public class ControlLibraryStyleTests
     [Fact]
     public void Table_rows_grow_with_the_cell_padding_of_a_control_library() => Sta.Run(() =>
     {
-        var result = new ResultSet([new ResultColumn("Region", "Region", FieldKind.Dimension, DataType.Text)], [["North"], ["South"]]);
-        var request = new RenderRequest(new VisualDefinition { Type = VisualType.Table }, result, new ChartData(null, [], []), new BiTheme([]));
+        var table = Charts.Of(VisualType.Table, ["North", "South"]);
         var cellStyle = new Style(typeof(DataGridCell));
         cellStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(16)));
         cellStyle.Setters.Add(new Setter(Control.TemplateProperty, CellTemplate()));
-        var host = new Border { Resources = { [typeof(DataGridCell)] = cellStyle }, Child = new TableRenderer().Render(request) };
+        var host = new Border { Resources = { [typeof(DataGridCell)] = cellStyle }, Child = new TableRenderer().Draw(table, new BiTheme([])) };
 
         host.Measure(new Size(400, 400));
         host.Arrange(new Rect(0, 0, 400, 400));

@@ -110,12 +110,12 @@ public class QueryEngineTests
             Values = [new("Amount")],
         };
 
-        var request = await VisualPipeline.PrepareAsync(Model(), visual);
+        var chart = await VisualPipeline.DescribeAsync(Model(), visual);
 
-        Assert.Equal(["2024", "2025"], request.Chart.Categories);
-        Assert.Equal(["Nord", "Sud"], request.Chart.Series.Select(s => s.Name));
-        Assert.Equal([350d, null], request.Chart.Series[0].Values);
-        Assert.Equal([300d, 40d], request.Chart.Series[1].Values);
+        Assert.Equal(["2024", "2025"], chart.X!.Categories);
+        Assert.Equal(["Nord", "Sud"], chart.Series.Select(s => s.Name));
+        Assert.Equal([350d, null], chart.Series[0].Points.Select(p => p.Value));
+        Assert.Equal([300d, 40d], chart.Series[1].Points.Select(p => p.Value));
     }
 
     [Fact]

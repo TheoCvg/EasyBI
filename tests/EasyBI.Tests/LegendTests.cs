@@ -5,40 +5,42 @@ namespace EasyBI.Tests;
 /// <summary>The legend of a chart: the position a visual prefers, and pages of entries when they do not all fit.</summary>
 public class LegendTests
 {
-    private static ChartData Chart(int categories, int series) => new(
-        "Region",
-        Enumerable.Range(0, categories).Select(i => $"Region {i}").ToArray(),
-        Enumerable.Range(0, series).Select(i => new ChartSeries($"Series {i}", new double?[categories], null)).ToArray());
+    private static VisualDescription Chart(int categories, int series, ChartLegend legend = ChartLegend.Auto, VisualType? type = null) => new(type ?? VisualType.Bar)
+    {
+        X = new(AxisKind.Category) { Categories = [.. Enumerable.Range(0, categories).Select(i => $"Region {i}")] },
+        Series = [.. Enumerable.Range(0, series).Select(i => new SeriesDescription($"Series {i}", []))],
+        Legend = new(legend),
+    };
 
     private static readonly LegendMetrics Metrics = new(EntryHeight: 20, CharWidth: 10, EntryWidth: 20);
 
     [Fact]
     public void A_chosen_side_is_kept_while_the_chart_has_room_for_it()
     {
-        Assert.Equal(ChartLegend.Left, ChartFitting.Cartesian(Chart(5, 3), 900, 400, ChartLegend.Left).Legend);
-        Assert.Equal(ChartLegend.Top, ChartFitting.Cartesian(Chart(5, 3), 900, 400, ChartLegend.Top).Legend);
-        Assert.Equal(ChartLegend.Bottom, ChartFitting.Cartesian(Chart(5, 3), 900, 400, ChartLegend.Bottom).Legend);
+        Assert.Equal(ChartLegend.Left, ChartFitting.Cartesian(Chart(5, 3, ChartLegend.Left), 900, 400).Legend);
+        Assert.Equal(ChartLegend.Top, ChartFitting.Cartesian(Chart(5, 3, ChartLegend.Top), 900, 400).Legend);
+        Assert.Equal(ChartLegend.Bottom, ChartFitting.Cartesian(Chart(5, 3, ChartLegend.Bottom), 900, 400).Legend);
         // Too narrow for a side: below, as the automatic position would
-        Assert.Equal(ChartLegend.Bottom, ChartFitting.Cartesian(Chart(5, 3), 250, 400, ChartLegend.Right).Legend);
-        Assert.Equal(ChartLegend.Hidden, ChartFitting.Cartesian(Chart(5, 3), 900, 400, ChartLegend.Hidden).Legend);
+        Assert.Equal(ChartLegend.Bottom, ChartFitting.Cartesian(Chart(5, 3, ChartLegend.Right), 250, 400).Legend);
+        Assert.Equal(ChartLegend.Hidden, ChartFitting.Cartesian(Chart(5, 3, ChartLegend.Hidden), 900, 400).Legend);
     }
 
     [Fact]
     public void A_chosen_side_shows_the_legend_of_a_single_series()
     {
         Assert.Equal(ChartLegend.Hidden, ChartFitting.Cartesian(Chart(5, 1), 900, 400).Legend);
-        Assert.Equal(ChartLegend.Right, ChartFitting.Cartesian(Chart(5, 1), 900, 400, ChartLegend.Right).Legend);
+        Assert.Equal(ChartLegend.Right, ChartFitting.Cartesian(Chart(5, 1, ChartLegend.Right), 900, 400).Legend);
     }
 
     [Fact]
     public void A_pie_follows_the_chosen_side_and_its_donut_hole_the_room_left()
     {
-        var left = ChartFitting.Pie(Chart(4, 1), 600, 300, donut: true, ChartLegend.Left);
-        var top = ChartFitting.Pie(Chart(4, 1), 600, 300, donut: true, ChartLegend.Top);
+        var left = ChartFitting.Pie(Chart(4, 1, ChartLegend.Left, VisualType.Donut), 600, 300);
+        var top = ChartFitting.Pie(Chart(4, 1, ChartLegend.Top, VisualType.Donut), 600, 300);
 
         Assert.Equal(ChartLegend.Left, left.Legend);
         Assert.Equal((ChartLegend.Top, (300 - 60) / 2 * 0.5), (top.Legend, top.InnerRadius));
-        Assert.Equal(ChartLegend.Hidden, ChartFitting.Pie(Chart(4, 1), 600, 300, preferred: ChartLegend.Hidden).Legend);
+        Assert.Equal(ChartLegend.Hidden, ChartFitting.Pie(Chart(4, 1, ChartLegend.Hidden, VisualType.Pie), 600, 300).Legend);
     }
 
     [Fact]

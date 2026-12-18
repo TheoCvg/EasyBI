@@ -64,12 +64,13 @@ public class VisualView : ContentControl
 
     private CancellationTokenSource? _pending;
     private bool _redrawQueued;
-    private RenderRequest? _last;
+    private VisualData? _last;
     private string? _lastQueryKey;
     // The visual as last queried: filters of the dashboard applied, variables replaced by their values
     private VisualDefinition? _resolved;
     // What the renderer drew last: the elements of a menu are found in it
-    private RenderRequest? _drawn;
+    private VisualDescription? _drawn;
+    private VisualDefinition? _drawnVisual;
     private int _refreshes;
     private VariableView? _variableView;
 
@@ -290,7 +291,7 @@ public class VisualView : ContentControl
         {
             // Text, image and variable: nothing to query
             Cancel();
-            _last = VisualPipeline.PrepareContent(effective, ChartTheme(context));
+            _last = new VisualData(new ResultSet([], []));
             Draw();
             return;
         }
@@ -298,6 +299,8 @@ public class VisualView : ContentControl
         var queryKey = JsonSerializer.Serialize(new
         {
             effective.Model,
+            // A matrix has the data of its totals too
+            IsMatrix = effective.Type == VisualType.Matrix,
             Query = effective.ToQuery(measures, context.Models.FirstOrDefault(m => m.Metadata.Name == effective.Model)?.Metadata, context.VisualTypes),
             // A tuple serializes without its fields
             Periods = context.Comparisons.UsedBy(effective).Periods,
@@ -318,10 +321,9 @@ public class VisualView : ContentControl
         try
         {
             var model = context.GetModel(visual.Model);
-            var request = await VisualPipeline.PrepareAsync(model, effective, ChartTheme(context), measures, context.VisualTypes,
-                context.Comparisons, cts.Token);
+            var data = await model.GetDataAsync(effective.ToDataRequest(model.Metadata, measures, context.VisualTypes, context.Comparisons), cts.Token);
             if (cts.IsCancellationRequested) return;
-            _last = request;
+            _last = data;
             _pending = null;
             Draw();
         }
@@ -380,31 +382,32 @@ public class VisualView : ContentControl
             return;
         }
 
-        var request = VisualPipeline.Redraw(_last, shown) with { Theme = ChartTheme(context) };
-        if (filters is not null)
-            request = request with
-            {
-                Highlight = filters.HighlightFor(request),
-                // Ctrl+click adds to (or removes from) the selection of this visual
-                Select = selection =>
-                {
-                    RaiseEvent(new RoutedEventArgs(DataSelectedEvent, this));
-                    filters.Select(request, selection, ModifierKeysState.Ctrl);
-                },
-            };
-        // Tooltips: EasyBI's content, with the application's changes
-        var drawn = request;
-        request = request with { Tooltip = (category, series) => context.TooltipFor(drawn, category, series) };
-        // A long legend shows its entries by pages, turned by a pager over the chart
-        var pager = visual.Type.IsCartesian() || visual.Type.IsCircular() ? new LegendPager() : null;
-        // A right click on an element opens the menu of the visual for it
-        request = request with { LegendPager = pager, OpenMenu = selection => OpenMenu(selection) };
-        _drawn = request;
-
         try
         {
             RenderedBy = renderer.Name;
-            var body = renderer.Render(request);
+            // Only the display may have changed since the query: described again, with the same data
+            var description = VisualPipeline.Describe(shown, _last);
+            var theme = ChartTheme(context);
+            // A long legend shows its entries by pages, turned by a pager over the chart
+            var pager = visual.Type.IsCartesian() || visual.Type.IsCircular() ? new LegendPager() : null;
+            var host = new VisualHost(description, theme)
+            {
+                Highlight = filters?.HighlightFor(description),
+                // Ctrl+click adds to (or removes from) the selection of this visual
+                Selected = filters is null ? null : selection =>
+                {
+                    RaiseEvent(new RoutedEventArgs(DataSelectedEvent, this));
+                    filters.Select(description, selection, ModifierKeysState.Ctrl);
+                },
+                // A right click on an element opens the menu of the visual for it
+                MenuAsked = selection => OpenMenu(selection),
+                // Tooltips: EasyBI's content, with the application's changes
+                Tooltip = (category, series) => context.TooltipFor(shown, description, theme, category, series),
+                LegendPager = pager,
+            };
+            _drawn = description;
+            _drawnVisual = shown;
+            var body = renderer.Render(description, host);
             Show(shown, pager is null ? body : new Grid { Children = { body, new ChartLegendPager { Pager = pager } } });
         }
         catch (Exception ex)
@@ -420,7 +423,8 @@ public class VisualView : ContentControl
     /// </summary>
     public InteractionContext? InteractionFor(DataSelection? selection) =>
         Definition is { } visual
-            ? InteractionContext.Create(visual, _drawn is { } drawn && drawn.Visual.Id == visual.Id ? drawn : null, selection, FilterContext, Context?.Variables)
+            ? InteractionContext.Create(visual, _drawn is { } drawn && drawn.Id == visual.Id ? drawn : null, selection, FilterContext, Context?.Variables,
+                _drawn?.Id == visual.Id ? _drawnVisual : null)
             : null;
 
     /// <summary>

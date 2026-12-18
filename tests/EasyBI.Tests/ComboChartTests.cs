@@ -30,9 +30,11 @@ public class ComboChartTests
     {
         var visual = Chart(VisualType.Bar, null, new MeasureRef("Amount"), new MeasureRef("Count") { SeriesType = VisualType.Line, SecondaryAxis = true });
 
-        var chart = ChartDataBuilder.Build(visual, Result);
+        var chart = VisualPipeline.Describe(visual, new VisualData(Result));
 
-        Assert.Equal([(VisualType.Bar, false), (VisualType.Line, true)], chart.Series.Select(s => (s.SeriesType, s.SecondaryAxis)));
+        Assert.Equal([(VisualType.Bar, false), (VisualType.Line, true)], chart.Series.Select(s => (s.Type, s.SecondaryAxis)));
+        // Each value axis takes the format of its first series
+        Assert.Equal(["#,##0 €", null], chart.Y.Select(y => y.Format));
     }
 
     [Fact]
@@ -40,11 +42,11 @@ public class ComboChartTests
     {
         var visual = Chart(VisualType.Line, new("Channel"), new MeasureRef("Amount") { SeriesType = VisualType.StackedBar }, new MeasureRef("Count"));
 
-        var chart = ChartDataBuilder.Build(visual, Result);
+        var chart = VisualPipeline.Describe(visual, new VisualData(Result));
 
         Assert.Equal(
             [("Web · Revenue", VisualType.StackedBar), ("Web · Orders", VisualType.Line), ("Store · Revenue", VisualType.StackedBar), ("Store · Orders", VisualType.Line)],
-            chart.Series.Select(s => (s.Name, s.SeriesType)));
+            chart.Series.Select(s => (s.Name, s.Type)));
     }
 
     [Fact]
@@ -52,9 +54,7 @@ public class ComboChartTests
     {
         var visual = Chart(VisualType.Kpi, null, new MeasureRef("Amount") { SeriesType = VisualType.Line, SecondaryAxis = true }) with { Axis = [] };
 
-        var series = Assert.Single(ChartDataBuilder.Build(visual, Result).Series);
-
-        Assert.Equal((VisualType.Kpi, false), (series.SeriesType, series.SecondaryAxis));
+        Assert.Single(VisualPipeline.Describe(visual, new VisualData(Result)).Values);
         Assert.Equal(new HashSet<VisualType> { VisualType.Kpi }, VisualPipeline.TypesOf(visual));
     }
 
@@ -104,15 +104,15 @@ public class ComboChartTests
     }
 
     [Fact]
-    public void Redrawing_after_a_chart_type_change_rebuilds_the_series_without_querying()
+    public void A_chart_type_change_describes_the_same_data_again()
     {
         var visual = Chart(VisualType.Bar, null, new MeasureRef("Amount"), new MeasureRef("Count"));
-        var previous = new RenderRequest(visual, Result, ChartDataBuilder.Build(visual, Result), BiTheme.Default);
         var changed = visual with { Values = [new MeasureRef("Amount"), new MeasureRef("Count") { SeriesType = VisualType.Line, SecondaryAxis = true }] };
 
-        var request = VisualPipeline.Redraw(previous, changed);
+        var data = new VisualData(Result);
+        var (before, after) = (VisualPipeline.Describe(visual, data), VisualPipeline.Describe(changed, data));
 
-        Assert.Same(Result, request.Result);
-        Assert.Equal((VisualType.Line, true), (request.Chart.Series[1].SeriesType, request.Chart.Series[1].SecondaryAxis));
+        Assert.Equal(before.Series.Select(s => s.Points.Select(p => p.Value)), after.Series.Select(s => s.Points.Select(p => p.Value)));
+        Assert.Equal((VisualType.Line, true), (after.Series[1].Type, after.Series[1].SecondaryAxis));
     }
 }

@@ -106,7 +106,7 @@ public class LocalizationTests
         var model = LocalizedModel();
         var filters = new FilterContext();
         var visual = new VisualDefinition { Model = "sales", Type = VisualType.Line, Axis = [new("Date", DateGrain.Quarter)], Values = [new("Amount")] };
-        filters.Select(await VisualPipeline.PrepareAsync(model, visual), new CategorySelection(0));
+        filters.Select(await VisualPipeline.DescribeAsync(model, visual), new CategorySelection(0));
 
         Assert.Equal("Date (Quarter) = 2024 Q1", Assert.Single(filters.Selections).Describe(model.Metadata));
         using (TestCulture.Use("fr-FR"))

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Threading;
+using EasyBI.Tests;
 using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.Renderers;
 using LiveChartsCore.Kernel.Sketches;
@@ -17,12 +18,7 @@ public class ChartTooltipTests
 
     private static readonly TooltipContent Content = new("Nord", [new TooltipItem("Web", "100", "#FF0000")]);
 
-    private static RenderRequest Request(VisualType type)
-    {
-        var visual = new VisualDefinition { Type = type, Values = [new("Amount")] };
-        var chart = new ChartData("Region", ["A", "B"], [new ChartSeries("Amount", [10, 50], null) { MeasureKey = "Amount", SeriesType = type }]);
-        return new RenderRequest(visual, new ResultSet([], []), chart, BiTheme.Default);
-    }
+    private static VisualDescription Chart(VisualType type) => Charts.Of(type, ["A", "B"], ("Amount", [10, 50]));
 
     // A chart in a window away from the screen (a tooltip opens over a visible element)
     private static void Shown(FrameworkElement chart, Action test)
@@ -86,7 +82,7 @@ public class ChartTooltipTests
     {
         foreach (var type in new[] { VisualType.Bar, VisualType.Pie, VisualType.Waterfall })
         {
-            var view = new LiveCharts2Renderer().Render(Request(type));
+            var view = new LiveCharts2Renderer().Draw(Chart(type));
 
             Assert.IsNotType<LiveChartsCore.SkiaSharpView.SKCharts.SKDefaultTooltip>(Assert.IsAssignableFrom<IChartView>(view).Tooltip);
             Assert.IsType<ToolTip>(view.ToolTip);
@@ -96,7 +92,8 @@ public class ChartTooltipTests
     [Fact]
     public void OxyPlot_shows_EasyBI_tooltips_instead_of_its_tracker() => Sta.Run(() =>
     {
-        var view = (PlotView)new OxyPlotRenderer().Render(Request(VisualType.Bar) with { Select = _ => { } });
+        var chart = Chart(VisualType.Bar);
+        var view = (PlotView)new OxyPlotRenderer().Render(chart, new VisualHost(chart) { Selected = _ => { } });
 
         Assert.IsType<ToolTip>(view.ToolTip);
         var leftClicks = ((PlotController)view.Controller!).InputCommandBindings
@@ -133,33 +130,28 @@ public class ChartTooltipTests
         Shown(view, () =>
         {
             var deadline = DateTime.UtcNow.AddSeconds(10);
-            while (renderer.Last is null && DateTime.UtcNow < deadline)
+            while (renderer.Visual is null && DateTime.UtcNow < deadline)
             {
                 Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
                 Thread.Sleep(5);
             }
 
-            var content = renderer.Last!.TooltipFor(0, [0]);
+            var content = renderer.Host!.TooltipFor(0, [0]);
 
             Assert.Equal("Nord!", content?.Title);
             Assert.Equal((0, 0), (opening!.Category, opening.Series.Single()));
             Assert.Same(view.Definition, opening.Visual);
+            Assert.Same(renderer.Visual, opening.Description);
         });
     });
 
-    private sealed class RecordingRenderer : IVisualRenderer
+    [Fact]
+    public void A_host_gives_EasyBI_tooltips_unless_it_has_its_own()
     {
-        public RenderRequest? Last { get; private set; }
+        var chart = Chart(VisualType.Bar);
 
-        public string Name => "Recording";
-
-        public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Bar });
-
-        public FrameworkElement Render(RenderRequest request)
-        {
-            Last = request;
-            return new Border();
-        }
+        Assert.Equal("A", new VisualHost(chart).TooltipFor(0, [0])?.Title);
+        Assert.Same(Content, new VisualHost(chart) { Tooltip = (_, _) => Content }.TooltipFor(0, [0]));
     }
 
     // --- Designer ---

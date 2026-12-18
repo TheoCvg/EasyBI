@@ -10,9 +10,9 @@ public sealed class TextRenderer : IVisualRenderer
 
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Text });
 
-    public FrameworkElement Render(RenderRequest request)
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host)
     {
-        var text = request.Visual.Text ?? new TextContent();
+        var text = visual.Text ?? new TextContent();
         return new TextBlock
         {
             Text = text.Text,

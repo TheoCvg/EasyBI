@@ -1,3 +1,4 @@
+using EasyBI.Tests;
 using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.Renderers;
 using LiveChartsCore.SkiaSharpView.WPF;
@@ -8,23 +9,17 @@ namespace EasyBI.Wpf.Tests;
 /// <summary>The donut, the gauge and the waterfall.</summary>
 public class NewVisualTypesTests
 {
-    private static RenderRequest Circular(VisualType type)
-    {
-        var visual = new VisualDefinition { Type = type, Axis = [new("Region")], Values = [new("Amount")] };
-        var chart = new ChartData("Region", ["A", "B", "C"], [new ChartSeries("Revenue", [10, 20, 30.5], "N1") { MeasureKey = "Amount" }])
-        {
-            CategoryValues = [["A"], ["B"], ["C"]],
-        };
-        return new RenderRequest(visual, new ResultSet([], []), chart, BiTheme.Default);
-    }
+    private static VisualDescription Circular(VisualType type) => Charts.Describe(
+        new VisualDefinition { Type = type, Axis = [new("Region")], Values = [new("Amount")] },
+        Charts.Keys("A", "B", "C"), new Charts.Measure([10, 20, 30.5], "Revenue", "N1"));
 
     [Fact]
     public void A_pie_is_a_full_disc_and_a_donut_shows_its_total_in_its_hole_with_LiveCharts2() => Sta.Run(() =>
     {
         var renderer = new LiveCharts2Renderer();
-        Assert.IsType<PieChart>(renderer.Render(Circular(VisualType.Pie)));
+        Assert.IsType<PieChart>(renderer.Draw(Circular(VisualType.Pie)));
 
-        var donut = Assert.IsType<ChartCenterLabel>(renderer.Render(Circular(VisualType.Donut)));
+        var donut = Assert.IsType<ChartCenterLabel>(renderer.Draw(Circular(VisualType.Donut)));
 
         Assert.Equal(("60.5", "Revenue"), (donut.Value.Text, donut.Caption.Text));
         Assert.Contains(donut.Children.OfType<PieChart>(), _ => true);
@@ -34,10 +29,10 @@ public class NewVisualTypesTests
     public void A_pie_is_a_full_disc_and_a_donut_has_a_hole_with_OxyPlot() => Sta.Run(() =>
     {
         var renderer = new OxyPlotRenderer();
-        var pie = (PlotView)renderer.Render(Circular(VisualType.Pie));
+        var pie = (PlotView)renderer.Draw(Circular(VisualType.Pie));
         Assert.Equal(0, ((global::OxyPlot.Series.PieSeries)pie.Model.Series[0]).InnerDiameter);
 
-        var donut = Assert.IsType<ChartCenterLabel>(renderer.Render(Circular(VisualType.Donut)));
+        var donut = Assert.IsType<ChartCenterLabel>(renderer.Draw(Circular(VisualType.Donut)));
 
         var view = donut.Children.OfType<PlotView>().Single();
         Assert.Equal(0.5, ((global::OxyPlot.Series.PieSeries)view.Model.Series[0]).InnerDiameter);
@@ -47,10 +42,10 @@ public class NewVisualTypesTests
     [Fact]
     public void Clicking_a_slice_of_a_donut_selects_its_category()
     {
-        var request = Circular(VisualType.Donut);
+        var donut = Circular(VisualType.Donut);
         var filters = new FilterContext();
 
-        filters.Select(request, new CategorySelection(1));
+        filters.Select(donut, new CategorySelection(1));
 
         Assert.Equal(["B"], filters.Selections.Single().Filters.Single().Values);
     }
@@ -68,12 +63,10 @@ public class NewVisualTypesTests
         Assert.Null(VisualValidator.Validate(new VisualDefinition { Type = VisualType.Donut, Axis = [new("Region")], Values = [new("Amount")] }));
     }
 
-    private static RenderRequest Gauge(double? value, GaugeSettings? settings = null, ValueFormat? format = null)
-    {
-        var visual = new VisualDefinition { Type = VisualType.Gauge, Values = [new("Amount") { Format = format }], Gauge = settings };
-        var chart = new ChartData(null, ["Total"], [new ChartSeries("Revenue", [value], "N0") { MeasureKey = "Amount" }]);
-        return new RenderRequest(visual, new ResultSet([], []), chart, BiTheme.Default with { Error = "#CC0000" });
-    }
+    private static System.Windows.FrameworkElement Gauge(double? value, GaugeSettings? settings = null, ValueFormat? format = null) => new GaugeRenderer().Draw(
+        Charts.Describe(new VisualDefinition { Type = VisualType.Gauge, Values = [new("Amount") { Format = format }], Gauge = settings },
+            [[]], new Charts.Measure([value], "Revenue", "N0")),
+        BiTheme.Default with { Error = "#CC0000" });
 
     private static System.Windows.Controls.Canvas Drawing(System.Windows.FrameworkElement gauge) =>
         (System.Windows.Controls.Canvas)((System.Windows.Controls.Viewbox)gauge).Child;
@@ -87,7 +80,7 @@ public class NewVisualTypesTests
     [Fact]
     public void A_gauge_fills_its_arc_up_to_the_value_and_marks_its_target() => Sta.Run(() =>
     {
-        var canvas = Drawing(new GaugeRenderer().Render(Gauge(750, new GaugeSettings { Maximum = 1000, Target = 900 })));
+        var canvas = Drawing(Gauge(750, new GaugeSettings { Maximum = 1000, Target = 900 }));
 
         var arcs = canvas.Children.OfType<System.Windows.Shapes.Path>().ToArray();
         Assert.Equal(2, arcs.Length); // the track and the value
@@ -102,7 +95,7 @@ public class NewVisualTypesTests
     {
         var format = new ValueFormat { Rules = [new FormatRule { Operator = FilterOperator.LessThan, Value = 800, Color = ThemeColors.Error }] };
 
-        var canvas = Drawing(new GaugeRenderer().Render(Gauge(750, format: format)));
+        var canvas = Drawing(Gauge(750, format: format));
 
         var value = (System.Windows.Media.SolidColorBrush)canvas.Children.OfType<System.Windows.Shapes.Path>().Last().Stroke;
         Assert.Equal(System.Windows.Media.Color.FromRgb(0xCC, 0, 0), value.Color);
@@ -135,23 +128,13 @@ public class NewVisualTypesTests
         Assert.IsType<GaugeRenderer>(EasyBIContext.Create().UseRenderer(new LiveCharts2Renderer()).ResolveRenderer(VisualType.Gauge));
     }
 
-    private static RenderRequest WaterfallRequest(params DataSelection[] highlight)
-    {
-        var visual = new VisualDefinition { Type = VisualType.Waterfall, Axis = [new("Month")], Values = [new("Profit")] };
-        var chart = new ChartData("Month", ["Jan", "Feb"], [new ChartSeries("Profit", [100, -30], "N0") { MeasureKey = "Profit", SeriesType = VisualType.Waterfall }])
-        {
-            CategoryValues = [["Jan"], ["Feb"]],
-        };
-        return new RenderRequest(visual, new ResultSet([], []), chart, BiTheme.Default with { Success = "#00AA00", Error = "#CC0000" })
-        {
-            Highlight = highlight,
-        };
-    }
+    private static System.Windows.FrameworkElement DrawWaterfall(IVisualRenderer renderer, params DataSelection[] highlight) => renderer.Draw(
+        Charts.Of(VisualType.Waterfall, ["Jan", "Feb"], ("Profit", [100, -30])), BiTheme.Default with { Success = "#00AA00", Error = "#CC0000" }, highlight);
 
     [Fact]
     public void LiveCharts2_draws_a_waterfall_as_candles_from_one_running_total_to_the_next() => Sta.Run(() =>
     {
-        var view = (CartesianChart)new LiveCharts2Renderer().Render(WaterfallRequest());
+        var view = (CartesianChart)DrawWaterfall(new LiveCharts2Renderer());
 
         var steps = Assert.IsType<LiveChartsCore.SkiaSharpView.CandlesticksSeries<LiveChartsCore.Defaults.FinancialPointI>>(Assert.Single(view.Series));
         Assert.Equal([(100d, 0d, 100d), (100d, 100d, 70d), (70d, 0d, 70d)], steps.Values!.Select(p => (p.High, p.Open, p.Close)));
@@ -163,7 +146,7 @@ public class NewVisualTypesTests
     [Fact]
     public void OxyPlot_draws_a_waterfall_with_bars_between_running_totals() => Sta.Run(() =>
     {
-        var view = (PlotView)new OxyPlotRenderer().Render(WaterfallRequest(new CategorySelection(0)));
+        var view = (PlotView)DrawWaterfall(new OxyPlotRenderer(), new CategorySelection(0));
 
         var steps = Assert.IsType<global::OxyPlot.Series.IntervalBarSeries>(Assert.Single(view.Model.Series));
         Assert.Equal([(0d, 100d), (70d, 100d), (0d, 70d)], steps.Items.Select(i => (i.Start, i.End)));
@@ -175,7 +158,7 @@ public class NewVisualTypesTests
     [Fact]
     public void OxyPlot_renders_a_waterfall() => Sta.Run(() =>
     {
-        var view = (PlotView)new OxyPlotRenderer().Render(WaterfallRequest());
+        var view = (PlotView)DrawWaterfall(new OxyPlotRenderer());
 
         // OxyPlot shows a rendering error inside the image instead of throwing: draw it and look for none
         using var image = new System.IO.MemoryStream();

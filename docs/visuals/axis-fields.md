@@ -19,6 +19,6 @@ How the labels adapt:
 - Tooltips always show the whole category.
 
 ??? info "For connector authors"
-    `CategoryLevels.Of(request.Chart)` (EasyBI) gives the short labels and the groups of each outer field
+    `X.Levels` (`CategoryLevels`) of the description gives the short labels and the groups of each outer field
     (`CategoryGroup`: label, first category, count, center). LiveCharts2 draws the groups on extra X axes, OxyPlot on
     axes of the next tiers.

@@ -110,11 +110,11 @@ public class FixesTests
             .Measure(r => r.Amount, "CA");
         var visual = new VisualDefinition { Model = "m", Axis = [new("Region"), new("Category")], Values = [new("Amount")] };
 
-        var chart = (await VisualPipeline.PrepareAsync(model, visual)).Chart;
+        var chart = await VisualPipeline.DescribeAsync(model, visual);
 
-        Assert.Equal(["A / B / C", "A / B / C"], chart.Categories);
-        Assert.Equal([2d, 1d], chart.Series[0].Values);
-        Assert.Equal(["A", "B / C"], chart.CategoryValues[0]);
+        Assert.Equal(["A / B / C", "A / B / C"], chart.X!.Categories);
+        Assert.Equal([2d, 1d], chart.Series[0].Points.Select(p => p.Value));
+        Assert.Equal(["A", "B / C"], chart.X.CategoryValues[0]);
     }
 
     [Fact]

@@ -43,12 +43,12 @@ Selections are not saved with the report: they are the state of a session.
 A connector reports clicks and draws the selection; EasyBI does the rest.
 
 ```csharp
-// On click (Select is null when the visual is not interactive, as in the designer's preview)
-request.Select?.Invoke(new CategorySelection(category, series));
+// On click (host.CanSelect is false when the visual is not interactive, as in the designer's preview)
+host.Select(new CategorySelection(category, series));
 
 // When drawing: the elements outside the selection are dimmed
-var opacity = request.IsEmphasized(category, series) ? 1 : SelectionFilters.DimmedOpacity;
+var opacity = host.Highlight.IsEmphasized(category, series) ? 1 : SelectionFilters.DimmedOpacity;
 ```
 
-Tables report a `RowSelection` and use `IsRowEmphasized(row)`. See
+Tables report a `RowSelection` and use `Highlight.IsRowEmphasized(row)`. See
 [Writing a connector](../customization/connectors.md#writing-a-connector).

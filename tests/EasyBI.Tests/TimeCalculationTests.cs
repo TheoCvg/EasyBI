@@ -178,10 +178,10 @@ public class TimeCalculationTests
     {
         var visual = new VisualDefinition { Model = "m", Type = VisualType.Line, Axis = [new("Date", DateGrain.Year)], Values = [Amount(), Amount(MeasureTime.PreviousYear)] };
 
-        var chart = (await VisualPipeline.PrepareAsync(Model(), visual)).Chart;
+        var chart = await VisualPipeline.DescribeAsync(Model(), visual);
 
         Assert.Equal(["CA", "CA Y-1"], chart.Series.Select(s => s.Name));
-        Assert.Equal([null, 190d], chart.Series[1].Values);
+        Assert.Equal([null, 190d], chart.Series[1].Points.Select(p => p.Value));
     }
 
     private sealed record Shipment(DateTime? Shipped, decimal Amount);

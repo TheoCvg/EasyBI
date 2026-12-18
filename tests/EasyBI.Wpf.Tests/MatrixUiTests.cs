@@ -26,13 +26,13 @@ public class MatrixUiTests
         Values = [new("Amount")],
     };
 
-    private static RenderRequest Request(VisualDefinition? visual = null) =>
-        Task.Run(() => VisualPipeline.PrepareAsync(Model(), visual ?? Matrix)).Result;
+    private static VisualDescription Described(VisualDefinition? visual = null) =>
+        Task.Run(() => VisualPipeline.DescribeAsync(Model(), visual ?? Matrix)).Result;
 
     // The grid shown in a window away from the screen, so that its rows and cells exist
-    private static DataGrid Shown(RenderRequest request)
+    private static DataGrid Shown(VisualDescription matrix, VisualHost? host = null)
     {
-        var grid = (DataGrid)new MatrixRenderer().Render(request);
+        var grid = (DataGrid)new MatrixRenderer().Render(matrix, host ?? new VisualHost(matrix));
         var window = new Window { Content = grid, Width = 800, Height = 400, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
         window.Show();
         window.UpdateLayout();
@@ -45,7 +45,7 @@ public class MatrixUiTests
     [Fact]
     public void A_matrix_shows_its_rows_columns_totals_and_a_total_row() => Sta.Run(() =>
     {
-        var grid = Shown(Request());
+        var grid = Shown(Described());
 
         Assert.Equal(["Région", "Shop", "Web", "Total"], grid.Columns.Select(c => (string)c.Header));
         Assert.Equal(3, grid.Items.Count); // Nord, Sud, Total
@@ -60,7 +60,7 @@ public class MatrixUiTests
     [Fact]
     public void Several_measures_get_a_column_each_under_every_column() => Sta.Run(() =>
     {
-        var grid = Shown(Request(Matrix with { Values = [new("Amount"), new("Amount", Aggregation.Count)] }));
+        var grid = Shown(Described(Matrix with { Values = [new("Amount"), new("Amount", Aggregation.Count)] }));
 
         Assert.Equal(7, grid.Columns.Count); // Région, 2 × 2 cells, 2 totals
         Assert.StartsWith("Shop · ", (string)grid.Columns[1].Header);
@@ -70,8 +70,8 @@ public class MatrixUiTests
     [Fact]
     public void The_cells_left_out_of_the_selection_are_dimmed() => Sta.Run(() =>
     {
-        var request = Request();
-        var grid = Shown(request with { Highlight = [new MatrixSelection(0, 1)] }); // Nord · Web
+        var matrix = Described();
+        var grid = Shown(matrix, new VisualHost(matrix) { Highlight = [new MatrixSelection(0, 1)] }); // Nord · Web
 
         Assert.Equal(1, Cell(grid, 0, 2).Opacity);
         Assert.Equal(SelectionFilters.DimmedOpacity, Cell(grid, 0, 1).Opacity);
@@ -83,7 +83,8 @@ public class MatrixUiTests
     public void Clicking_a_cell_or_a_column_total_selects_it() => Sta.Run(() =>
     {
         var picked = new List<DataSelection>();
-        var grid = Shown(Request() with { Select = picked.Add });
+        var matrix = Described();
+        var grid = Shown(matrix, new VisualHost(matrix) { Selected = picked.Add });
         void Click(int line, int column) => Cell(grid, line, column).RaiseEvent(
             new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseUpEvent });
 

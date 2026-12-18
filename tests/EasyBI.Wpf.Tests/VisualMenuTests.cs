@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using EasyBI.Tests;
 using EasyBI.Wpf.Renderers;
 
 namespace EasyBI.Wpf.Tests;
@@ -9,22 +10,6 @@ namespace EasyBI.Wpf.Tests;
 public class VisualMenuTests
 {
     private sealed record Sale(string Region, decimal Amount);
-
-    // Keeps the last request, so that the test can right click like the renderer would
-    private sealed class RecordingRenderer : IVisualRenderer
-    {
-        public RenderRequest? Last { get; private set; }
-
-        public string Name => "Recording";
-
-        public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType> { VisualType.Bar });
-
-        public FrameworkElement Render(RenderRequest request)
-        {
-            Last = request;
-            return new Border();
-        }
-    }
 
     private static readonly VisualDefinition ByRegion = new()
     {
@@ -56,12 +41,12 @@ public class VisualMenuTests
         try
         {
             var deadline = DateTime.UtcNow.AddSeconds(10);
-            while (renderer.Last is null && DateTime.UtcNow < deadline)
+            while (renderer.Visual is null && DateTime.UtcNow < deadline)
             {
                 Pump();
                 Thread.Sleep(5);
             }
-            Assert.NotNull(renderer.Last);
+            Assert.NotNull(renderer.Visual);
             test(view, renderer, context);
         }
         finally
@@ -81,9 +66,8 @@ public class VisualMenuTests
             // Tests do not open popups: an open one outlives the test's window
             e.Cancel = true;
         };
-        var request = renderer.Last!;
 
-        request.OpenMenu!(new CategorySelection(request.Chart.Categories.ToList().IndexOf("Sud")));
+        renderer.Host!.OpenMenu(new CategorySelection(renderer.Category("Sud")));
         view.OpenMenu(null, fromKeyboard: true);
 
         var bar = opening[0].Interaction;
@@ -125,7 +109,7 @@ public class VisualMenuTests
     [Fact]
     public void The_interaction_of_a_visual_is_offered_without_a_menu() => Shown((view, renderer, _) =>
     {
-        var interaction = view.InteractionFor(new CategorySelection(renderer.Last!.Chart.Categories.ToList().IndexOf("Nord")))!;
+        var interaction = view.InteractionFor(new CategorySelection(renderer.Category("Nord")))!;
 
         Assert.Equal(["Nord"], interaction.Element!.Values);
         Assert.Equal(["Region", "Region"], interaction.DataFilters.Select(f => f.Field));
@@ -135,11 +119,8 @@ public class VisualMenuTests
     public void A_table_reports_a_right_click_on_a_row_and_on_its_empty_space() => Sta.Run(() =>
     {
         var reported = new List<DataSelection?>();
-        var result = new ResultSet([new ResultColumn("Region", "Région", FieldKind.Dimension, DataType.Text), new ResultColumn("Amount", "CA", FieldKind.Measure, DataType.Number)],
-            [["Nord", 1m], ["Sud", 2m]]);
-        var visual = ByRegion with { Type = VisualType.Table };
-        var request = new RenderRequest(visual, result, ChartDataBuilder.Build(visual, result), BiTheme.Default) { OpenMenu = reported.Add };
-        var grid = (DataGrid)new TableRenderer().Render(request);
+        var table = Charts.Of(VisualType.Table, ["Nord", "Sud"], ("Amount", [1, 2]));
+        var grid = (DataGrid)new TableRenderer().Render(table, new VisualHost(table) { MenuAsked = reported.Add });
         var window = new Window { Content = grid, Width = 300, Height = 200, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
         window.Show();
         try

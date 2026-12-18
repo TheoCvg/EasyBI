@@ -61,9 +61,10 @@ var context = EasyBIContext.Create()
 ## Drawing it
 
 A renderer draws the type when its capabilities list it, like any type (see [Writing a connector](connectors.md#writing-a-connector)). It
-receives the usual `RenderRequest`: the query result (`Result`) and the pivoted data (`Chart`: one category per axis
-value, one series per measure and legend value). It reports clicks with `request.Select(new CategorySelection(...))`,
-which cross-filters the other visuals, and shows tooltips with `request.TooltipFor(category, series)`.
+receives a `VisualDescription`, where a type EasyBI does not know is described both as a chart (`X.Categories`: one per
+axis value, `Series`: one per measure and legend value) and as the rows of its query (`Table.Data`). It reports clicks
+with `host.Select(new CategorySelection(...))`, which cross-filters the other visuals, and shows tooltips with
+`host.TooltipFor(category, series)`.
 
 ```csharp
 public sealed class TreemapRenderer : IVisualRenderer
@@ -76,7 +77,7 @@ public sealed class TreemapRenderer : IVisualRenderer
         VisualTypes = [BusinessTypes.TreemapDefinition],
     };
 
-    public FrameworkElement Render(RenderRequest request) => new TreemapView(request);
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host) => new TreemapView(visual, host);
 }
 ```
 
@@ -130,5 +131,5 @@ that no renderer draws it.
 
 - Have other wells than Axis, Legend and Values (a size and a color, for instance).
 - Show its own content without querying a model, like the text and image visuals.
-- Get its data in another shape than the result and the pivoted chart data: a renderer needing another shape builds it
-  from `request.Result`.
+- Get its data in another shape than the chart and the rows of its query: a renderer needing another shape builds it
+  from `visual.Table`.

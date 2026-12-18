@@ -46,12 +46,12 @@ public class InteractionContextTests
     {
         var filters = new FilterContext();
         filters.Load([new ReportFilter("sales", new("Channel", FilterOperator.In, ["Web", "Magasin"]))]);
-        var request = await VisualPipeline.PrepareAsync(Model(), filters.Apply(ByRegion));
-        var series = request.Chart.Series.ToList().FindIndex(s => s.Name.Contains("Marge") && Equals(s.LegendValue, "Web"));
+        var chart = await VisualPipeline.DescribeAsync(Model(), filters.Apply(ByRegion));
+        var series = chart.Series.ToList().FindIndex(s => s.Name.Contains("Marge") && Equals(s.LegendValue, "Web"));
         var variables = Variables();
         variables.SetValue("N", "5");
 
-        var context = InteractionContext.Create(ByRegion, request, new CategorySelection(request.Chart.Categories.ToList().IndexOf("Sud"), series),
+        var context = InteractionContext.Create(ByRegion, chart, new CategorySelection(chart.X!.Categories.ToList().IndexOf("Sud"), series),
             filters, variables);
 
         Assert.Equal(["Region", "Channel"], context.Element!.Fields.Select(f => f.Field));
@@ -81,9 +81,9 @@ public class InteractionContextTests
     public async Task A_kpi_has_no_element_and_a_bar_of_several_measures_without_series_no_measure()
     {
         var kpi = new VisualDefinition { Model = "sales", Type = VisualType.Kpi, Values = [new("Amount")] };
-        var request = await VisualPipeline.PrepareAsync(Model(), kpi);
+        var chart = await VisualPipeline.DescribeAsync(Model(), kpi);
 
-        Assert.Null(InteractionContext.Create(kpi, request, new CategorySelection(0)).Element);
+        Assert.Null(InteractionContext.Create(kpi, chart, new CategorySelection(0)).Element);
         Assert.Null(InteractionContext.Create(ByRegion, null, new CategorySelection(0)).Measure);
     }
 

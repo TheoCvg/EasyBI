@@ -3,10 +3,11 @@ namespace EasyBI.Tests;
 
 public class ChartFittingTests
 {
-    private static ChartData Chart(int categories, int series, string label = "Region", bool secondary = false) => new(
-        "Region",
-        Enumerable.Range(0, categories).Select(i => $"{label} {i}").ToArray(),
-        Enumerable.Range(0, series).Select(i => new ChartSeries($"Series {i}", new double?[categories], null) { SecondaryAxis = secondary && i > 0 }).ToArray());
+    private static VisualDescription Chart(int categories, int series, string label = "Region", bool secondary = false, VisualType? type = null) => new(type ?? VisualType.Bar)
+    {
+        X = new(AxisKind.Category) { Caption = "Region", Categories = [.. Enumerable.Range(0, categories).Select(i => $"{label} {i}")] },
+        Series = [.. Enumerable.Range(0, series).Select(i => new SeriesDescription($"Series {i}", []) { SecondaryAxis = secondary && i > 0 })],
+    };
 
     [Fact]
     public void A_large_chart_keeps_its_legend_on_the_right_and_horizontal_labels()
@@ -103,44 +104,48 @@ public class ChartFittingTests
     [Fact]
     public void A_donut_keeps_its_proportions_and_its_legend_follows_the_room()
     {
-        var chart = Chart(4, 1);
+        var chart = Chart(4, 1, type: VisualType.Donut);
 
-        var large = ChartFitting.Pie(chart, 600, 300, donut: true);
+        var large = ChartFitting.Pie(chart, 600, 300);
         Assert.Equal(ChartLegend.Right, large.Legend);
         Assert.Equal((300 - 0) / 2 * 0.5, large.InnerRadius);
 
-        var tall = ChartFitting.Pie(chart, 200, 400, donut: true);
+        var tall = ChartFitting.Pie(chart, 200, 400);
         Assert.Equal(ChartLegend.Bottom, tall.Legend);
         Assert.Equal(200 / 2 * 0.5, tall.InnerRadius);
 
-        var tiny = ChartFitting.Pie(chart, 150, 120, donut: true);
+        var tiny = ChartFitting.Pie(chart, 150, 120);
         Assert.Equal((ChartLegend.Hidden, 30d), (tiny.Legend, tiny.InnerRadius));
     }
 
     [Fact]
     public void A_pie_is_a_full_disc()
     {
-        Assert.Equal(0, ChartFitting.Pie(Chart(4, 1), 600, 300).InnerRadius);
+        Assert.Equal(0, ChartFitting.Pie(Chart(4, 1, type: VisualType.Pie), 600, 300).InnerRadius);
     }
 
     // --- Where zero holds a value axis
 
-    private static ChartData Values(params (VisualType Type, double?[] Values, bool Secondary)[] series) => new(
-        "Month", ["Jan", "Feb"], series.Select((s, i) => new ChartSeries($"S{i}", s.Values, null) { SeriesType = s.Type, SecondaryAxis = s.Secondary }).ToArray());
+    private static VisualDescription Values(params (VisualType Type, double?[] Values, bool Secondary)[] series) => Charts.Describe(
+        new VisualDefinition { Axis = [new("Month")], Values = [.. series.Select((s, i) => new MeasureRef($"S{i}") { SeriesType = s.Type, SecondaryAxis = s.Secondary })] },
+        Charts.Keys("Jan", "Feb"),
+        [.. series.Select(s => new Charts.Measure(s.Values))]);
+
+    private static (double?, double?) Bounds(AxisDescription axis) => (axis.Minimum, axis.Maximum);
 
     [Fact]
     public void An_axis_drawing_bars_starts_at_zero_even_with_a_line()
     {
         var chart = Values((VisualType.Bar, [12_000, 14_000], false), (VisualType.Line, [11_000, null], false));
 
-        Assert.Equal(((double?)0, (double?)null), ChartFitting.ZeroBounds(chart, secondary: false));
+        Assert.Equal(((double?)0, (double?)null), Bounds(chart.Y[0]));
     }
 
     [Fact]
     public void An_axis_of_negative_bars_ends_at_zero_and_one_with_both_signs_is_left_to_the_library()
     {
-        Assert.Equal(((double?)null, (double?)0), ChartFitting.ZeroBounds(Values((VisualType.StackedBar, [-5, -2], false)), secondary: false));
-        Assert.Equal(((double?)null, (double?)null), ChartFitting.ZeroBounds(Values((VisualType.Bar, [-5, 8], false)), secondary: false));
+        Assert.Equal(((double?)null, (double?)0), Bounds(Values((VisualType.StackedBar, [-5, -2], false)).Y[0]));
+        Assert.Equal(((double?)null, (double?)null), Bounds(Values((VisualType.Bar, [-5, 8], false)).Y[0]));
     }
 
     [Fact]
@@ -148,7 +153,7 @@ public class ChartFittingTests
     {
         var chart = Values((VisualType.Bar, [12_000, 14_000], false), (VisualType.Line, [0.3, 0.4], true));
 
-        Assert.Equal(((double?)null, (double?)null), ChartFitting.ZeroBounds(chart, secondary: true));
-        Assert.Equal(((double?)null, (double?)null), ChartFitting.ZeroBounds(Values((VisualType.Area, [5, 8], false)), secondary: false));
+        Assert.Equal(((double?)null, (double?)null), Bounds(chart.Y[1]));
+        Assert.Equal(((double?)null, (double?)null), Bounds(Values((VisualType.Area, [5, 8], false)).Y[0]));
     }
 }

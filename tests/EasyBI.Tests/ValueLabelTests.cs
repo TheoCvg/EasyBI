@@ -24,17 +24,17 @@ public class ValueLabelTests
 
     private static readonly FieldRef Region = new FieldRef("Region").WithLabel("Île-de-France", "IDF");
 
-    private static Task<RenderRequest> PrepareAsync(VisualDefinition visual) => VisualPipeline.PrepareAsync(Model(), visual);
+    private static Task<VisualDescription> PrepareAsync(VisualDefinition visual) => VisualPipeline.DescribeAsync(Model(), visual);
 
     [Fact]
     public async Task Axis_categories_show_the_labels_and_keep_their_values()
     {
-        var request = await PrepareAsync(new VisualDefinition { Model = "sales", Type = VisualType.Bar, Axis = [Region], Values = [new("Amount")] });
+        var chart = await PrepareAsync(new VisualDefinition { Model = "sales", Type = VisualType.Bar, Axis = [Region], Values = [new("Amount")] });
 
-        Assert.Equal(["IDF", "Nord"], request.Chart.Categories);
-        Assert.Equal("Île-de-France", request.Chart.CategoryValues[0][0]);
+        Assert.Equal(["IDF", "Nord"], chart.X!.Categories);
+        Assert.Equal("Île-de-France", chart.X!.CategoryValues[0][0]);
         // Clicking it still filters on the value itself
-        var element = SelectionFilters.Element(request, new CategorySelection(0))!;
+        var element = SelectionFilters.Element(chart, new CategorySelection(0))!;
         Assert.Equal("Île-de-France", Assert.Single(element.Values));
         Assert.Equal("Île-de-France", Assert.Single(Assert.Single(element.Filters).Values));
     }
@@ -50,7 +50,7 @@ public class ValueLabelTests
     [Fact]
     public async Task Legend_series_and_the_levels_of_an_axis_show_the_labels()
     {
-        var request = await PrepareAsync(new VisualDefinition
+        var chart = await PrepareAsync(new VisualDefinition
         {
             Model = "sales",
             Type = VisualType.Bar,
@@ -59,9 +59,9 @@ public class ValueLabelTests
             Values = [new("Amount")],
         });
 
-        Assert.Equal(["Web", "Shop"], request.Chart.Series.Select(s => s.Name).OrderByDescending(n => n));
-        Assert.Contains("2024-01 / IDF", request.Chart.Categories);
-        Assert.Equal(["IDF", "Nord", "IDF", "Nord"], CategoryLevels.Of(request.Chart)!.Labels);
+        Assert.Equal(["Web", "Shop"], chart.Series.Select(s => s.Name).OrderByDescending(n => n));
+        Assert.Contains("2024-01 / IDF", chart.X!.Categories);
+        Assert.Equal(["IDF", "Nord", "IDF", "Nord"], chart.X!.Levels!.Labels);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class ValueLabelTests
             Axis = [Region],
             Legend = new FieldRef("Channel").WithLabel("Web", "Online"),
             Values = [new("Amount")],
-        })).Matrix!;
+        })).Matrix!.Data;
 
         Assert.Contains(matrix.Rows, r => r.Labels[0] == "IDF");
         Assert.Contains(matrix.Columns, c => c.Labels[0] == "Online");

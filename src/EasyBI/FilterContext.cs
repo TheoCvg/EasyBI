@@ -177,10 +177,9 @@ public sealed class FilterContext
     /// again clears it. With <paramref name="extend"/> (Ctrl+click), the element is added to the selection of its visual,
     /// or removed from it when it was already selected, and the selections of the other visuals are kept.
     /// </summary>
-    public void Select(RenderRequest request, DataSelection selection, bool extend = false)
+    public void Select(VisualDescription visual, DataSelection selection, bool extend = false)
     {
-        if (SelectionFilters.Element(request, selection) is not { } element) return;
-        var visual = request.Visual;
+        if (SelectionFilters.Element(visual, selection) is not { } element) return;
         var index = _selections.FindIndex(s => s.SourceVisualId == visual.Id);
         if (extend && index >= 0)
         {
@@ -232,9 +231,9 @@ public sealed class FilterContext
             .Select(d => several && d.Selection.Elements.Count > 1 ? $"({d.Text})" : d.Text));
     }
 
-    /// <summary>The elements of the selection to emphasize in the request's visual, when it is the source of one.</summary>
-    public IReadOnlyList<DataSelection>? HighlightFor(RenderRequest request) =>
-        SelectionOf(request.Visual.Id) is { } selection ? SelectionFilters.Highlight(request, selection) : null;
+    /// <summary>The elements of the selection to emphasize in a visual, when it is the source of one.</summary>
+    public IReadOnlyList<DataSelection>? HighlightFor(VisualDescription visual) =>
+        SelectionOf(visual.Id) is { } selection ? SelectionFilters.Highlight(visual, selection) : null;
 
     /// <summary>
     /// Filters to add to a visual: global filters of its model, then the selections made in the other visuals of the
@@ -268,35 +267,34 @@ public static class SelectionFilters
     public const double DimmedOpacity = 0.3;
 
     /// <returns>The matching cross-filter, or null when the element carries no dimension (KPI, total).</returns>
-    public static CrossFilter? Build(RenderRequest request, DataSelection selection) =>
-        Element(request, selection) is { } element ? new CrossFilter(request.Visual.Id, request.Visual.Model, [element]) : null;
+    public static CrossFilter? Build(VisualDescription visual, DataSelection selection) =>
+        Element(visual, selection) is { } element ? new CrossFilter(visual.Id, visual.Model, [element]) : null;
 
     /// <returns>The clicked element, or null when it carries no dimension (KPI, total).</returns>
-    public static SelectedElement? Element(RenderRequest request, DataSelection selection)
+    public static SelectedElement? Element(VisualDescription visual, DataSelection selection)
     {
-        var visual = request.Visual;
         var picked = new List<(FieldRef Field, object? Value)>();
         switch (selection)
         {
-            case CategorySelection { Category: var c, Series: var s } when c >= 0 && c < request.Chart.CategoryValues.Count:
-                var values = request.Chart.CategoryValues[c];
-                for (var i = 0; i < visual.Axis.Count && i < values.Count; i++)
-                    picked.Add((visual.Axis[i], values[i]));
-                if (visual.Legend is { } legend && s is { } series && series >= 0 && series < request.Chart.Series.Count)
-                    picked.Add((legend, request.Chart.Series[series].LegendValue));
+            case CategorySelection { Category: var c, Series: var s } when visual.X is { } axis && c >= 0 && c < axis.CategoryValues.Count:
+                var values = axis.CategoryValues[c];
+                for (var i = 0; i < visual.Fields.Count && i < values.Count; i++)
+                    picked.Add((visual.Fields[i], values[i]));
+                if (visual.LegendField is { } legend && s is { } series && series >= 0 && series < visual.Series.Count)
+                    picked.Add((legend, visual.Series[series].LegendValue));
                 break;
 
-            case MatrixSelection { Row: var r, Column: var c } when request.Matrix is { } matrix:
+            case MatrixSelection { Row: var r, Column: var c } when visual.Matrix?.Data is { } matrix:
                 if (r is { } matrixRow && matrixRow >= 0 && matrixRow < matrix.Rows.Count)
-                    picked.AddRange(visual.Axis.Select((a, i) => (a, matrix.Rows[matrixRow].Values.ElementAtOrDefault(i))));
-                if (c is { } matrixColumn && matrixColumn >= 0 && matrixColumn < matrix.Columns.Count && visual.Legend is { } columns)
+                    picked.AddRange(visual.Fields.Select((a, i) => (a, matrix.Rows[matrixRow].Values.ElementAtOrDefault(i))));
+                if (c is { } matrixColumn && matrixColumn >= 0 && matrixColumn < matrix.Columns.Count && visual.LegendField is { } columns)
                     picked.Add((columns, matrix.Columns[matrixColumn].Values[0]));
                 break;
 
-            case RowSelection { Row: var r } when r >= 0 && r < request.Result.Rows.Count:
-                var row = request.Result.Rows[r];
-                foreach (var field in visual.Axis.Append(visual.Legend).OfType<FieldRef>())
-                    picked.Add((field, row[request.Result.IndexOf(field.Key)]));
+            case RowSelection { Row: var r } when visual.Table?.Data is { } table && r >= 0 && r < table.Rows.Count:
+                var row = table.Rows[r];
+                foreach (var field in visual.Fields.Append(visual.LegendField).OfType<FieldRef>())
+                    picked.Add((field, row[table.IndexOf(field.Key)]));
                 break;
         }
         return picked.Count == 0 ? null : new SelectedElement([.. picked.Select(p => p.Field)], [.. picked.Select(p => p.Value)]);
@@ -306,44 +304,42 @@ public static class SelectionFilters
     /// Where the selected elements are in the visual's current data: rows of a table, categories (and series) of a
     /// chart. Elements no longer shown are left out.
     /// </summary>
-    public static IReadOnlyList<DataSelection> Highlight(RenderRequest request, CrossFilter selection)
+    public static IReadOnlyList<DataSelection> Highlight(VisualDescription visual, CrossFilter selection)
     {
-        var visual = request.Visual;
         var highlight = new List<DataSelection>();
         foreach (var element in selection.Elements)
         {
-            if (request.Matrix is { } matrix)
+            if (visual.Matrix?.Data is { } matrix)
             {
                 highlight.AddRange(MatrixHighlight(visual, matrix, element));
                 continue;
             }
-            if (visual.Type == VisualType.Table)
+            if (visual is { X: null, Table.Data: { } table })
             {
-                var columns = element.Fields.Select(f => request.Result.IndexOf(f.Key)).ToArray();
+                var columns = element.Fields.Select(f => table.IndexOf(f.Key)).ToArray();
                 if (columns.Any(c => c < 0)) continue;
-                for (var r = 0; r < request.Result.Rows.Count; r++)
-                    if (columns.Select((c, i) => InvariantValue.Format(request.Result.Rows[r][c]) == element.Keys[i]).All(m => m))
+                for (var r = 0; r < table.Rows.Count; r++)
+                    if (columns.Select((c, i) => InvariantValue.Format(table.Rows[r][c]) == element.Keys[i]).All(m => m))
                         highlight.Add(new RowSelection(r));
                 continue;
             }
 
             // A chart's element is made of its axis values, then possibly of its legend value
-            var axis = visual.Axis.Count;
-            if (element.Fields.Count < axis || !element.Fields.Take(axis).SequenceEqual(visual.Axis)) continue;
+            var axis = visual.Fields.Count;
+            if (visual.X is null || element.Fields.Count < axis || !element.Fields.Take(axis).SequenceEqual(visual.Fields)) continue;
             var hasSeries = element.Fields.Count == axis + 1;
-            if (element.Fields.Count > axis + 1 || hasSeries && element.Fields[axis] != visual.Legend) continue;
+            if (element.Fields.Count > axis + 1 || hasSeries && element.Fields[axis] != visual.LegendField) continue;
 
-            var chart = request.Chart;
-            for (var c = 0; c < chart.CategoryValues.Count; c++)
+            for (var c = 0; c < visual.X.CategoryValues.Count; c++)
             {
-                var values = chart.CategoryValues[c];
+                var values = visual.X.CategoryValues[c];
                 if (values.Count < axis || Enumerable.Range(0, axis).Any(i => InvariantValue.Format(values[i]) != element.Keys[i]))
                     continue;
                 if (!hasSeries)
                     highlight.Add(new CategorySelection(c));
                 else
-                    for (var s = 0; s < chart.Series.Count; s++)
-                        if (InvariantValue.Format(chart.Series[s].LegendValue) == element.Keys[axis])
+                    for (var s = 0; s < visual.Series.Count; s++)
+                        if (InvariantValue.Format(visual.Series[s].LegendValue) == element.Keys[axis])
                             highlight.Add(new CategorySelection(c, s));
             }
         }
@@ -354,22 +350,22 @@ public static class SelectionFilters
     /// True when the point of a series in a category is drawn as usual: nothing is highlighted, or it is part of the
     /// highlight.
     /// </summary>
-    public static bool IsEmphasized(this RenderRequest request, int category, int series) =>
-        request.Highlight is not { Count: > 0 } highlight
+    public static bool IsEmphasized(this IReadOnlyList<DataSelection>? highlight, int category, int series) =>
+        highlight is not { Count: > 0 }
         || highlight.Any(h => h is CategorySelection c && c.Category == category && (c.Series is null || c.Series == series));
 
     /// <summary>True when a series has at least one emphasized point, or nothing is highlighted.</summary>
-    public static bool IsEmphasized(this RenderRequest request, int series) =>
-        request.Highlight is not { Count: > 0 } highlight
+    public static bool IsEmphasized(this IReadOnlyList<DataSelection>? highlight, int series) =>
+        highlight is not { Count: > 0 }
         || highlight.Any(h => h is CategorySelection c && (c.Series is null || c.Series == series));
 
     // A matrix's element: its rows (axis values), its column (legend value), or the cells of both
-    private static IEnumerable<DataSelection> MatrixHighlight(VisualDefinition visual, MatrixData matrix, SelectedElement element)
+    private static IEnumerable<DataSelection> MatrixHighlight(VisualDescription visual, MatrixData matrix, SelectedElement element)
     {
-        var axis = visual.Axis.Count;
-        var onRows = element.Fields.Count >= axis && axis > 0 && element.Fields.Take(axis).SequenceEqual(visual.Axis);
+        var axis = visual.Fields.Count;
+        var onRows = element.Fields.Count >= axis && axis > 0 && element.Fields.Take(axis).SequenceEqual(visual.Fields);
         var columnField = onRows ? axis : 0;
-        var onColumn = element.Fields.Count == columnField + 1 && element.Fields[columnField] == visual.Legend;
+        var onColumn = element.Fields.Count == columnField + 1 && element.Fields[columnField] == visual.LegendField;
         if (!onRows && !onColumn || element.Fields.Count != (onRows ? axis : 0) + (onColumn ? 1 : 0)) return [];
 
         int?[] rows = onRows
@@ -389,8 +385,8 @@ public static class SelectionFilters
     /// True when a part of a matrix is drawn as usual: a cell (row and column), a row's header or total (no column), a
     /// column's total (no row), the grand total (neither). Nothing highlighted, or the part belongs to the highlight.
     /// </summary>
-    public static bool IsMatrixEmphasized(this RenderRequest request, int? row, int? column) =>
-        request.Highlight is not { Count: > 0 } highlight
+    public static bool IsMatrixEmphasized(this IReadOnlyList<DataSelection>? highlight, int? row, int? column) =>
+        highlight is not { Count: > 0 }
         || highlight.OfType<MatrixSelection>().Any(m => (row, column) switch
         {
             ({ } r, { } c) => (m.Row is null || m.Row == r) && (m.Column is null || m.Column == c),
@@ -400,6 +396,6 @@ public static class SelectionFilters
         });
 
     /// <summary>True when a row of a table is drawn as usual: nothing is highlighted, or it is part of the highlight.</summary>
-    public static bool IsRowEmphasized(this RenderRequest request, int row) =>
-        request.Highlight is not { Count: > 0 } highlight || highlight.Any(h => h is RowSelection r && r.Row == row);
+    public static bool IsRowEmphasized(this IReadOnlyList<DataSelection>? highlight, int row) =>
+        highlight is not { Count: > 0 } || highlight.Any(h => h is RowSelection r && r.Row == row);
 }

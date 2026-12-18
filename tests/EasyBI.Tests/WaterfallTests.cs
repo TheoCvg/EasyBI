@@ -7,25 +7,22 @@ public class WaterfallTests
     [Fact]
     public void Each_step_starts_where_the_running_total_stands_and_the_last_one_shows_the_total()
     {
-        var chart = new ChartData("Month", ["Jan", "Feb", "Mar"], [new ChartSeries("Profit", [100, -30, null], "N0")])
-        {
-            CategoryValues = [["Jan"], ["Feb"], ["Mar"]],
-        };
+        var waterfall = Charts.Of(VisualType.Waterfall, ["Jan", "Feb", "Mar"], ("Profit", [100, -30, null]));
 
-        var (waterfall, steps) = Waterfall.Of(chart);
+        var steps = waterfall.Series[0].Points;
 
         Assert.Equal(
             [
-                new WaterfallStep(0, 100, WaterfallStepKind.Increase),
-                new WaterfallStep(100, 70, WaterfallStepKind.Decrease),
-                new WaterfallStep(70, 70, WaterfallStepKind.Increase), // missing: flat
-                new WaterfallStep(0, 70, WaterfallStepKind.Total),
+                (0, 100, false),
+                (100, 70, false),
+                (70, 70, false), // missing: flat
+                (0, 70, true),
             ],
-            steps);
-        Assert.Equal(["Jan", "Feb", "Mar", "Total"], waterfall.Categories);
-        Assert.Equal([100, -30, null, 70], waterfall.Series[0].Values);
-        Assert.Equal(3, waterfall.CategoryValues.Count); // the total is no category
-        Assert.Equal(-30, steps[1].Value);
+            steps.Select(s => (s.Start!.Value, s.End, s.IsTotal)));
+        Assert.Equal(["Jan", "Feb", "Mar", "Total"], waterfall.X!.Categories);
+        Assert.Equal([100, -30, null, 70], steps.Select(s => s.Value));
+        Assert.Equal(3, waterfall.X.CategoryValues.Count); // the total is no category
+        Assert.Equal(ChartLegend.Hidden, waterfall.Legend!.Position);
     }
 
     [Fact]

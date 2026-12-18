@@ -64,9 +64,9 @@ public sealed class EasyBIContext
     }
 
     /// <summary>The content of a chart's tooltip: EasyBI's, then the application's changes (<see cref="TooltipOpening"/>).</summary>
-    internal TooltipContent? TooltipFor(RenderRequest request, int category, IReadOnlyList<int> series)
+    internal TooltipContent? TooltipFor(VisualDefinition visual, VisualDescription description, BiTheme theme, int category, IReadOnlyList<int> series)
     {
-        var args = new TooltipOpeningEventArgs(request, category, series, Tooltips.Build(request, category, series));
+        var args = new TooltipOpeningEventArgs(visual, description, category, series, Tooltips.Build(description, theme, category, series));
         TooltipOpening?.Invoke(this, args);
         return args.Content;
     }
@@ -227,17 +227,18 @@ public sealed class DataChangedEventArgs(string? model) : EventArgs
 }
 
 /// <summary>The tooltip about to open over a chart (see <see cref="EasyBIContext.TooltipOpening"/>).</summary>
-public sealed class TooltipOpeningEventArgs(RenderRequest request, int category, IReadOnlyList<int> series, TooltipContent? content) : EventArgs
+public sealed class TooltipOpeningEventArgs(VisualDefinition visual, VisualDescription description, int category, IReadOnlyList<int> series,
+    TooltipContent? content) : EventArgs
 {
-    /// <summary>What the chart draws: its visual, data and theme.</summary>
-    public RenderRequest Request { get; } = request;
+    public VisualDefinition Visual { get; } = visual;
 
-    public VisualDefinition Visual => Request.Visual;
+    /// <summary>What the chart draws: its axes, series and values.</summary>
+    public VisualDescription Description { get; } = description;
 
-    /// <summary>The hovered category, an index in <see cref="ChartData.Categories"/> (a waterfall's total is the last one + 1).</summary>
+    /// <summary>The hovered category, an index in <see cref="AxisDescription.Categories"/> (the last one is the total of a waterfall).</summary>
     public int Category { get; } = category;
 
-    /// <summary>The hovered series, indexes in <see cref="ChartData.Series"/>.</summary>
+    /// <summary>The hovered series, indexes in <see cref="VisualDescription.Series"/>.</summary>
     public IReadOnlyList<int> Series { get; } = series;
 
     /// <summary>What the tooltip shows; null shows no tooltip.</summary>

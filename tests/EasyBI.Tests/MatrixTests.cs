@@ -35,7 +35,7 @@ public class MatrixTests
         Values = [new("Amount")],
     };
 
-    private static async Task<RenderRequest> PrepareAsync(VisualDefinition visual) => await VisualPipeline.PrepareAsync(Model(), visual);
+    private static async Task<VisualDescription> PrepareAsync(VisualDefinition visual) => await VisualPipeline.DescribeAsync(Model(), visual);
 
     private static double? Cell(MatrixData matrix, string row, string column, int measure = 0) =>
         matrix.Cells[Row(matrix, row)][Column(matrix, column)][measure];
@@ -47,7 +47,7 @@ public class MatrixTests
     [Fact]
     public async Task Rows_cross_columns_with_the_totals_of_each_row_each_column_and_the_whole()
     {
-        var matrix = (await PrepareAsync(ByRegionAndChannel)).Matrix!;
+        var matrix = (await PrepareAsync(ByRegionAndChannel)).Matrix!.Data;
 
         Assert.Equal(["Région"], matrix.RowCaptions);
         Assert.Equal("Canal", matrix.ColumnCaption);
@@ -63,7 +63,7 @@ public class MatrixTests
     [Fact]
     public async Task Totals_compute_the_measure_on_their_rows_instead_of_adding_cells()
     {
-        var matrix = (await PrepareAsync(ByRegionAndChannel with { Values = [new("AverageAmount")] })).Matrix!;
+        var matrix = (await PrepareAsync(ByRegionAndChannel with { Values = [new("AverageAmount")] })).Matrix!.Data;
 
         Assert.Equal(225d, Cell(matrix, "Nord", "Web"));
         Assert.Equal(650d / 3, matrix.RowTotals[Row(matrix, "Nord")][0]!.Value, 10); // (100 + 350 + 200) / 3
@@ -73,7 +73,7 @@ public class MatrixTests
     [Fact]
     public async Task Each_cell_holds_every_measure()
     {
-        var matrix = (await PrepareAsync(ByRegionAndChannel with { Values = [new("Amount"), new("AverageAmount")] })).Matrix!;
+        var matrix = (await PrepareAsync(ByRegionAndChannel with { Values = [new("Amount"), new("AverageAmount")] })).Matrix!.Data;
 
         Assert.Equal(["CA", "CA moyen"], matrix.Measures.Select(m => m.Caption));
         Assert.Equal((450d, 225d), (Cell(matrix, "Nord", "Web", 0)!.Value, Cell(matrix, "Nord", "Web", 1)!.Value));
@@ -84,7 +84,7 @@ public class MatrixTests
     {
         var visual = ByRegionAndChannel with { Sort = new SortSpec("Amount", Descending: true), Top = 2 };
 
-        var matrix = (await PrepareAsync(visual)).Matrix!;
+        var matrix = (await PrepareAsync(visual)).Matrix!.Data;
 
         Assert.Equal(["Est", "Nord"], matrix.Rows.Select(r => r.Labels[0]));
         Assert.Equal([1200d, 450d], matrix.ColumnTotals.Select(t => t[0]));
@@ -96,7 +96,7 @@ public class MatrixTests
     {
         var visual = ByRegionAndChannel with { Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 700)] };
 
-        var matrix = (await PrepareAsync(visual)).Matrix!;
+        var matrix = (await PrepareAsync(visual)).Matrix!.Data;
 
         Assert.Equal(["Nord", "Sud"], matrix.Rows.Select(r => r.Labels[0]));
         Assert.Equal(10d, Cell(matrix, "Sud", "Shop")); // cells are not filtered themselves
@@ -114,7 +114,7 @@ public class MatrixTests
             Top = 2,
         };
 
-        var matrix = (await PrepareAsync(visual)).Matrix!;
+        var matrix = (await PrepareAsync(visual)).Matrix!.Data;
 
         // Est·A 1000 and Nord·B 350: Region in (Est, Nord) and Category in (A, B) would also count Nord·A (300)
         Assert.Equal([["Est", "A"], ["Nord", "B"]], matrix.Rows.Select(r => r.Labels));
@@ -125,7 +125,7 @@ public class MatrixTests
     [Fact]
     public async Task Without_columns_a_matrix_shows_its_rows_and_their_total()
     {
-        var matrix = (await PrepareAsync(ByRegionAndChannel with { Legend = null })).Matrix!;
+        var matrix = (await PrepareAsync(ByRegionAndChannel with { Legend = null })).Matrix!.Data;
 
         Assert.Empty(matrix.Columns);
         Assert.Null(matrix.ColumnCaption);
@@ -136,7 +136,7 @@ public class MatrixTests
     [Fact]
     public async Task Without_rows_a_matrix_shows_the_totals_of_its_columns()
     {
-        var matrix = (await PrepareAsync(ByRegionAndChannel with { Axis = [] })).Matrix!;
+        var matrix = (await PrepareAsync(ByRegionAndChannel with { Axis = [] })).Matrix!.Data;
 
         Assert.Empty(matrix.Rows);
         Assert.Equal([1210d, 500d], matrix.ColumnTotals.Select(t => t[0]));
@@ -146,19 +146,19 @@ public class MatrixTests
     [Fact]
     public async Task Clicking_a_cell_a_row_or_a_column_filters_the_other_visuals_on_it()
     {
-        var request = await PrepareAsync(ByRegionAndChannel);
-        var matrix = request.Matrix!;
+        var chart = await PrepareAsync(ByRegionAndChannel);
+        var matrix = chart.Matrix!.Data;
         var total = new VisualDefinition { Model = "sales", Type = VisualType.Kpi, Values = [new("Amount")] };
         async Task<decimal> TotalAsync(FilterContext filters) => (decimal)(await Model().ExecuteAsync(filters.Apply(total).ToQuery())).Rows[0][0]!;
 
         var filters = new FilterContext();
-        filters.Select(request, new MatrixSelection(Row(matrix, "Nord"), Column(matrix, "Web")));
+        filters.Select(chart, new MatrixSelection(Row(matrix, "Nord"), Column(matrix, "Web")));
         Assert.Equal(450m, await TotalAsync(filters));
 
-        filters.Select(request, new MatrixSelection(Row(matrix, "Sud"), null));
+        filters.Select(chart, new MatrixSelection(Row(matrix, "Sud"), null));
         Assert.Equal(60m, await TotalAsync(filters));
 
-        filters.Select(request, new MatrixSelection(null, Column(matrix, "Shop")));
+        filters.Select(chart, new MatrixSelection(null, Column(matrix, "Shop")));
         Assert.Equal(1210m, await TotalAsync(filters));
         Assert.Equal("Canal = Shop", filters.Selections[0].Describe(Model().Metadata));
     }
@@ -166,21 +166,21 @@ public class MatrixTests
     [Fact]
     public async Task The_matrix_emphasizes_the_cells_rows_and_columns_of_its_selection()
     {
-        var request = await PrepareAsync(ByRegionAndChannel);
-        var matrix = request.Matrix!;
+        var chart = await PrepareAsync(ByRegionAndChannel);
+        var matrix = chart.Matrix!.Data;
         var (nord, sud, web, shop) = (Row(matrix, "Nord"), Row(matrix, "Sud"), Column(matrix, "Web"), Column(matrix, "Shop"));
         var filters = new FilterContext();
-        filters.Select(request, new MatrixSelection(nord, web));
-        filters.Select(request, new MatrixSelection(null, shop), extend: true);
+        filters.Select(chart, new MatrixSelection(nord, web));
+        filters.Select(chart, new MatrixSelection(null, shop), extend: true);
 
-        var source = request with { Highlight = filters.HighlightFor(request) };
+        var highlight = filters.HighlightFor(chart);
 
-        Assert.True(source.IsMatrixEmphasized(nord, web));
-        Assert.False(source.IsMatrixEmphasized(sud, web));
-        Assert.True(source.IsMatrixEmphasized(sud, shop)); // the whole column
-        Assert.True(source.IsMatrixEmphasized(nord, null)); // the row of a selected cell
-        Assert.False(source.IsMatrixEmphasized(sud, null));
-        Assert.True(source.IsMatrixEmphasized(null, shop)); // the column's total
-        Assert.False(source.IsMatrixEmphasized(null, null));
+        Assert.True(highlight.IsMatrixEmphasized(nord, web));
+        Assert.False(highlight.IsMatrixEmphasized(sud, web));
+        Assert.True(highlight.IsMatrixEmphasized(sud, shop)); // the whole column
+        Assert.True(highlight.IsMatrixEmphasized(nord, null)); // the row of a selected cell
+        Assert.False(highlight.IsMatrixEmphasized(sud, null));
+        Assert.True(highlight.IsMatrixEmphasized(null, shop)); // the column's total
+        Assert.False(highlight.IsMatrixEmphasized(null, null));
     }
 }

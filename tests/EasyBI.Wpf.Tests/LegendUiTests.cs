@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using EasyBI.Tests;
 using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.Renderers;
 using LiveChartsCore.SkiaSharpView.WPF;
@@ -15,12 +16,11 @@ public class LegendUiTests
     private sealed record Sale(string Region, string Product, decimal Amount);
 
     // 20 series: too many for the legend of a 500 x 300 chart
-    private static RenderRequest Request(LegendPager pager, ChartLegend position = ChartLegend.Right)
+    private static FrameworkElement Draw(IVisualRenderer renderer, LegendPager pager, ChartLegend position = ChartLegend.Right)
     {
-        var visual = new VisualDefinition { Type = VisualType.Bar, LegendPosition = position, Values = [new("Amount")] };
-        var chart = new ChartData("Region", ["A", "B"],
-            [.. Enumerable.Range(0, 20).Select(i => new ChartSeries($"Product {i}", [i, i + 1], null) { MeasureKey = "Amount", SeriesType = VisualType.Bar })]);
-        return new RenderRequest(visual, new ResultSet([], []), chart, BiTheme.Default) { LegendPager = pager };
+        var chart = Charts.Of(VisualType.Bar, ["A", "B"], [.. Enumerable.Range(0, 20).Select(i => ($"Product {i}", new double?[] { i, i + 1 }))])
+            with { Legend = new(position) };
+        return renderer.Render(chart, new VisualHost(chart) { LegendPager = pager });
     }
 
     // Lays the chart out in a window away from the screen, as the legend is fitted to its actual size
@@ -43,7 +43,7 @@ public class LegendUiTests
     public void LiveCharts2_shows_the_legend_entries_of_the_pagers_page() => Sta.Run(() =>
     {
         var pager = new LegendPager();
-        var view = (CartesianChart)new LiveCharts2Renderer().Render(Request(pager));
+        var view = (CartesianChart)Draw(new LiveCharts2Renderer(), pager);
         Shown(view, () =>
         {
             var entries = view.Series.Take(20).ToArray();
@@ -63,7 +63,7 @@ public class LegendUiTests
     public void OxyPlot_shows_the_legend_entries_of_the_pagers_page_where_the_visual_asks() => Sta.Run(() =>
     {
         var pager = new LegendPager();
-        var view = (PlotView)new OxyPlotRenderer().Render(Request(pager, ChartLegend.Top));
+        var view = (PlotView)Draw(new OxyPlotRenderer(), pager, ChartLegend.Top);
         Shown(view, () =>
         {
             var model = view.Model!;

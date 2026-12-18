@@ -280,5 +280,5 @@ that serializes; the drawing (chart data, theme, renderer) always stays in the a
     transport (HTTP, gRPC, a message bus...) and its security are yours. The sample does exactly this: see
     `samples/EasyBI.Sample.Server` and the *Server over HTTP* data source.
 
-`VisualPipeline.PrepareAsync` asks a model for a visual's data and builds what renderers draw; `VisualPipeline.Prepare`
+`VisualPipeline.DescribeAsync` asks a model for a visual's data and describes it, ready to draw; `VisualPipeline.Describe`
 does it with data obtained otherwise.

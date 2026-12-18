@@ -34,9 +34,11 @@ public sealed class MatrixRenderer : IVisualRenderer
     // A column of the grid: a row header, a column of the matrix (and a measure), or a total (no column)
     private sealed record GridColumn(string Header, int? Column, int Measure, bool IsRowHeader);
 
-    public FrameworkElement Render(RenderRequest request)
+    public FrameworkElement Render(VisualDescription visual, IVisualHost host)
     {
-        var matrix = request.Matrix ?? throw new ArgumentException("The request has no matrix data.", nameof(request));
+        var (matrix, looks) = visual.Matrix is { } described
+            ? (described.Data, described.Styles)
+            : throw new ArgumentException("The description has no matrix.", nameof(visual));
         var measures = matrix.Measures;
         var several = measures.Count > 1;
 
@@ -51,23 +53,20 @@ public sealed class MatrixRenderer : IVisualRenderer
             columns.Add(new GridColumn(header, null, m, false));
         }
 
-        // A measure's format compares its cells with each other, not with the totals
-        var stylers = measures
-            .Select((m, i) => ValueStyler.For(request.Visual.Values.FirstOrDefault(v => v.Key == m.Key),
-                matrix.Cells.SelectMany(row => row.Select(cell => cell[i])), request.Theme))
-            .ToArray();
-        var lines = matrix.Rows.Select((row, r) => LineOf(request, columns, stylers, r, row.Labels, c => matrix.Cells[r][c], matrix.RowTotals[r])).ToList();
-        lines.Add(LineOf(request, columns, stylers, null, [Strings.MatrixTotal], c => matrix.ColumnTotals[c], matrix.GrandTotals));
+        // The measures with a format, which the totals do not take
+        var formatted = measures.Select((_, m) => looks?.Any(row => row.Any(cell => cell[m] is not null)) == true).ToArray();
+        var lines = matrix.Rows.Select((row, r) => LineOf(host, columns, r, row.Labels, c => matrix.Cells[r][c], matrix.RowTotals[r], looks?[r])).ToList();
+        lines.Add(LineOf(host, columns, null, [Strings.MatrixTotal], c => matrix.ColumnTotals[c], matrix.GrandTotals, null));
 
         var grid = TableRenderer.Grid(lines);
         for (var i = 0; i < columns.Count; i++)
-            grid.Columns.Add(stylers[columns[i].Measure] is not null && columns[i] is { IsRowHeader: false, Column: not null }
+            grid.Columns.Add(formatted.ElementAtOrDefault(columns[i].Measure) && columns[i] is { IsRowHeader: false, Column: not null }
                 ? Formatted(columns[i], i, measures)
                 : Column(columns[i], i, measures));
         grid.LoadingRow += (_, e) =>
             e.Row.FontWeight = e.Row.Item is Line { Row: null } ? FontWeights.SemiBold : FontWeights.Normal;
 
-        if (request.Select is { } select)
+        if (host.CanSelect)
         {
             grid.Cursor = System.Windows.Input.Cursors.Hand;
             grid.PreviewMouseLeftButtonUp += (_, e) =>
@@ -75,11 +74,11 @@ public sealed class MatrixRenderer : IVisualRenderer
                 if (Ancestor<DataGridCell>(e.OriginalSource as DependencyObject) is not { DataContext: Line line } cell) return;
                 var column = columns[cell.Column.DisplayIndex];
                 // A header or a total: the row; a cell: the row and the column (the column's total: the column)
-                if (column.Column is { } c) select(new MatrixSelection(line.Row, c));
-                else if (line.Row is { } r) select(new MatrixSelection(r, null));
+                if (column.Column is { } c) host.Select(new MatrixSelection(line.Row, c));
+                else if (line.Row is { } r) host.Select(new MatrixSelection(r, null));
             };
         }
-        if (request.OpenMenu is { } openMenu)
+        if (host.HasMenu)
         {
             grid.PreviewMouseRightButtonUp += (_, e) =>
             {
@@ -90,7 +89,7 @@ public sealed class MatrixRenderer : IVisualRenderer
                     if (column.Column is { } c) element = new MatrixSelection(line.Row, c);
                     else if (line.Row is { } r) element = new MatrixSelection(r, null);
                 }
-                openMenu(element);
+                host.OpenMenu(element);
                 e.Handled = true;
             };
         }
@@ -98,13 +97,13 @@ public sealed class MatrixRenderer : IVisualRenderer
     }
 
     private static Line LineOf(
-        RenderRequest request,
+        IVisualHost host,
         List<GridColumn> columns,
-        ValueStyler?[] stylers,
         int? row,
         IReadOnlyList<string> labels,
         Func<int, IReadOnlyList<double?>> column,
-        IReadOnlyList<double?> totals)
+        IReadOnlyList<double?> totals,
+        IReadOnlyList<IReadOnlyList<ValueStyle?>>? looks)
     {
         var cells = new object?[columns.Count];
         var opacities = new double[columns.Count];
@@ -113,8 +112,8 @@ public sealed class MatrixRenderer : IVisualRenderer
         {
             var c = columns[i];
             cells[i] = c.IsRowHeader ? labels.ElementAtOrDefault(i) : c.Column is { } index ? column(index)[c.Measure] : totals[c.Measure];
-            opacities[i] = request.IsMatrixEmphasized(row, c.IsRowHeader ? null : c.Column) ? 1 : SelectionFilters.DimmedOpacity;
-            if (row is not null && c is { IsRowHeader: false, Column: not null }) styles[i] = stylers[c.Measure]?.Style(cells[i] as double?);
+            opacities[i] = host.Highlight.IsMatrixEmphasized(row, c.IsRowHeader ? null : c.Column) ? 1 : SelectionFilters.DimmedOpacity;
+            if (c is { IsRowHeader: false, Column: { } cell }) styles[i] = looks?[cell][c.Measure]?.In(host.Theme);
         }
         return new Line(row, cells, opacities, styles);
     }

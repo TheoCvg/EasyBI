@@ -4,7 +4,8 @@ namespace EasyBI;
 /// <summary>
 /// What the end user acts on in a visual (a right click on a bar, a menu of the visual): the visual, the element under
 /// the pointer, and everything that restricts its data. An application reads it to act on the data the user sees:
-/// open another report on the same filters, show the rows behind a bar, export them...
+/// open another report on the same filters, show the rows behind a bar, export them... It is data only, and travels as
+/// JSON (<see cref="DataSerializer"/>).
 /// </summary>
 /// <param name="Visual">The visual as the report defines it (without the filters of its page).</param>
 public sealed record InteractionContext(VisualDefinition Visual)
@@ -37,27 +38,28 @@ public sealed record InteractionContext(VisualDefinition Visual)
     public IReadOnlyList<FilterSpec> DataFilters => [.. Filters, .. ElementFilters];
 
     /// <summary>
-    /// The context of <paramref name="selection"/> in a drawn visual: <paramref name="request"/> is what its renderer
-    /// drew (its <see cref="RenderRequest.Visual"/> is the visual as queried, page filters and variables applied).
+    /// The context of <paramref name="selection"/> in a drawn visual: <paramref name="drawn"/> is what its renderer drew.
     /// </summary>
     /// <param name="visual">The visual as the report defines it.</param>
-    /// <param name="request">What the renderer drew; null when the visual is not drawn (its filters are then those of
-    /// <paramref name="visual"/> and <paramref name="filters"/>).</param>
+    /// <param name="drawn">What the renderer drew; null when the visual is not drawn.</param>
     /// <param name="selection">The element; null for the visual as a whole.</param>
     /// <param name="filters">The filters of the page.</param>
     /// <param name="variables">The variables of the report.</param>
+    /// <param name="queried">The visual as queried, page filters and variables applied, whose filters are the context's; null
+    /// for those of <paramref name="visual"/> and <paramref name="filters"/>.</param>
     public static InteractionContext Create(
         VisualDefinition visual,
-        RenderRequest? request,
+        VisualDescription? drawn,
         DataSelection? selection,
         FilterContext? filters = null,
-        VariableContext? variables = null) =>
+        VariableContext? variables = null,
+        VisualDefinition? queried = null) =>
         new(visual)
         {
             Selection = selection,
-            Element = request is not null && selection is not null ? SelectionFilters.Element(request, selection) : null,
-            Measure = MeasureOf(visual, request, selection),
-            Filters = request?.Visual.Filters ?? (filters?.Apply(visual) ?? visual).Filters,
+            Element = drawn is not null && selection is not null ? SelectionFilters.Element(drawn, selection) : null,
+            Measure = MeasureOf(visual, drawn, selection),
+            Filters = (queried ?? filters?.Apply(visual) ?? visual).Filters,
             Parameters = ParametersOf(variables),
         };
 
@@ -67,10 +69,10 @@ public sealed record InteractionContext(VisualDefinition Visual)
             .Where(v => VariableFormula.Definition(v).Kind == VariableKind.Parameter)
             .ToDictionary(v => v.Name, VariableContext.ValueOf);
 
-    private static MeasureRef? MeasureOf(VisualDefinition visual, RenderRequest? request, DataSelection? selection)
+    private static MeasureRef? MeasureOf(VisualDefinition visual, VisualDescription? drawn, DataSelection? selection)
     {
-        if (selection is CategorySelection { Series: { } series } && request is not null && series >= 0 && series < request.Chart.Series.Count
-            && request.Chart.Series[series].MeasureKey is { } key)
+        if (selection is CategorySelection { Series: { } series } && drawn is not null && series >= 0 && series < drawn.Series.Count
+            && drawn.Series[series].MeasureKey is { } key)
             return visual.Values.FirstOrDefault(v => v.Key == key);
         return visual.Values.Count == 1 ? visual.Values[0] : null;
     }

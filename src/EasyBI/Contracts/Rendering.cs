@@ -1,39 +1,6 @@
+using System.Text.Json.Serialization;
+
 namespace EasyBI;
-
-/// <summary>A series ready to draw: one (possibly missing) value per category.</summary>
-public sealed record ChartSeries(string Name, IReadOnlyList<double?> Values, string? Format)
-{
-    /// <summary>Value of the Legend dimension that produced this series (null without a legend).</summary>
-    public object? LegendValue { get; init; }
-
-    /// <summary>How to draw the series in a cartesian chart, already resolved from its measure and the visual.</summary>
-    public VisualType SeriesType { get; init; } = VisualType.Bar;
-
-    /// <summary>True when the series uses the second value axis, on the right.</summary>
-    public bool SecondaryAxis { get; init; }
-
-    /// <summary>The <see cref="MeasureRef.Key"/> of the measure the series shows (its format applies to it).</summary>
-    public string? MeasureKey { get; init; }
-
-    /// <summary>For the changes of a measure, which way is good (<see cref="ResultColumn.Change"/>); null for other values.</summary>
-    public Favorable? Change { get; init; }
-}
-
-/// <summary>
-/// Pre-pivoted data for categorical charts. Every renderer receives exactly the
-/// same shape, which keeps rendering consistent from one library to another.
-/// </summary>
-public sealed record ChartData(string? CategoryCaption, IReadOnlyList<string> Categories, IReadOnlyList<ChartSeries> Series)
-{
-    /// <summary>Raw values of the axis dimensions for each category (same order as <see cref="Categories"/>).</summary>
-    public IReadOnlyList<IReadOnlyList<object?>> CategoryValues { get; init; } = [];
-
-    /// <summary>
-    /// The text of each axis dimension for each category, as the visual shows it (its labels applied); empty when
-    /// built without them. <see cref="Categories"/> joins them.
-    /// </summary>
-    public IReadOnlyList<IReadOnlyList<string>> CategoryLabels { get; init; } = [];
-}
 
 /// <summary>
 /// Colors shared by all renderers, as hexadecimal #RRGGBB or #AARRGGBB strings: the series palette, and the colors of
@@ -74,6 +41,22 @@ public sealed record BiTheme(IReadOnlyList<string> Palette)
         _ => color,
     };
 
+    /// <summary>A color of a description in this theme, as #RRGGBB; null for no color.</summary>
+    public string? ColorOf(ColorRef? color) => color is null ? null
+        : color.Toward is null ? Resolve(color.Color)
+        : ValueStyler.Mix(Resolve(color.Color), Resolve(color.Toward), color.Ratio);
+
+    /// <summary>
+    /// A color of a description used as a background: the theme's colors are made for text, they are softened with
+    /// <see cref="Background"/> so that a value stays readable on them; a custom color is taken as is.
+    /// </summary>
+    public string? FillOf(ColorRef? color) => color is null ? null
+        : color.Toward is null ? Fill(color.Color)
+        : ValueStyler.Mix(Fill(color.Color), Fill(color.Toward), color.Ratio);
+
+    private string? Fill(string color) =>
+        color.Length == 0 || color.StartsWith('#') ? Resolve(color) : ValueStyler.Mix(Background ?? "#FFFFFF", Resolve(color), ValueStyler.FillStrength);
+
     public static BiTheme Default { get; } = new([
         "#2E6BE6", "#E8833A", "#2BA37B", "#D64550", "#8A5CD6",
         "#C9A227", "#3AA6C9", "#8C6D52", "#D46BAE", "#6B7A8F"]);
@@ -97,13 +80,21 @@ public sealed record RendererCapabilities(IReadOnlyCollection<VisualType> Types)
     public IReadOnlyList<VisualTypeDefinition> VisualTypes { get; init; } = [];
 }
 
-/// <summary>Element picked by the user in a visual (click), source of a cross-filter.</summary>
+/// <summary>
+/// Element of a visual the user points at (a click, a right click), as a connector designates it in the
+/// <see cref="VisualDescription"/>: source of a cross-filter, of a menu. In JSON, its <c>kind</c> comes first
+/// (<c>{"kind":"category","category":2,"series":0}</c>).
+/// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(CategorySelection), "category")]
+[JsonDerivedType(typeof(RowSelection), "row")]
+[JsonDerivedType(typeof(MatrixSelection), "cell")]
 public abstract record DataSelection;
 
-/// <summary>A category of <see cref="ChartData"/>, optionally narrowed to one series (legend).</summary>
+/// <summary>A category of a chart (<see cref="AxisDescription.Categories"/>), optionally narrowed to one series (legend).</summary>
 public sealed record CategorySelection(int Category, int? Series = null) : DataSelection;
 
-/// <summary>A row of the <see cref="ResultSet"/> (table).</summary>
+/// <summary>A row of a table (<see cref="TableDescription.Data"/>).</summary>
 public sealed record RowSelection(int Row) : DataSelection;
 
 /// <summary>
@@ -141,44 +132,4 @@ public sealed record MatrixData(
 
     /// <summary>Total of the whole matrix, by measure.</summary>
     public IReadOnlyList<double?> GrandTotals { get; init; } = [];
-}
-
-/// <summary>Everything a renderer needs to draw a visual.</summary>
-public sealed record RenderRequest(VisualDefinition Visual, ResultSet Result, ChartData Chart, BiTheme Theme)
-{
-    /// <summary>
-    /// Called by the renderer when the user clicks a data element.
-    /// Null when interactivity is disabled (designer preview, export...).
-    /// </summary>
-    public Action<DataSelection>? Select { get; init; }
-
-    /// <summary>
-    /// Called by the renderer when the user asks for the menu of a data element (a right click), with the element under
-    /// the pointer, null for none; the host then opens the menu of the visual for it. A renderer that does not call it
-    /// lets the host open the menu of the visual as a whole. Null when the visual has no menu.
-    /// </summary>
-    public Action<DataSelection?>? OpenMenu { get; init; }
-
-    /// <summary>
-    /// Elements selected in this visual (cross-filtering): the renderer draws them as usual and dims the others. A
-    /// <see cref="CategorySelection"/> without a series covers every series of its category. Null when nothing is
-    /// selected in this visual.
-    /// </summary>
-    public IReadOnlyList<DataSelection>? Highlight { get; init; }
-
-    /// <summary>The pivoted data of a <see cref="VisualType.Matrix"/>; null for the other types.</summary>
-    public MatrixData? Matrix { get; init; }
-
-    /// <summary>
-    /// The content of the tooltip of a category, for the hovered series (indexes in <see cref="ChartData.Series"/>);
-    /// null shows none. Set by the host (with the application's changes); when it is not, a connector uses EasyBI's
-    /// default content (<c>TooltipFor</c> does both).
-    /// </summary>
-    public Func<int, IReadOnlyList<int>, TooltipContent?>? Tooltip { get; init; }
-
-    /// <summary>
-    /// The pages of the legend, when the host shows a pager: a connector whose legend has no room for all its entries
-    /// shows the page of the pager (<c>ChartFitting.LegendEntries</c>). Null: every entry shows.
-    /// </summary>
-    public LegendPager? LegendPager { get; init; }
 }
