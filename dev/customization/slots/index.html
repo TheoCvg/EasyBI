@@ -2306,7 +2306,7 @@ where an application adds its own content (before or after the default content),
 <tbody>
 <tr>
 <td>The designer</td>
-<td>Its <code>DesignerViewModel</code> (<code>{Binding Visual.Title}</code>...)</td>
+<td>Its <code>DesignerContext</code> (<code>{Binding Visual.Title}</code>...)</td>
 </tr>
 <tr>
 <td>The filter bar, the field list</td>
@@ -2314,11 +2314,11 @@ where an application adds its own content (before or after the default content),
 </tr>
 <tr>
 <td><code>FilterBarSlots.Slicer</code></td>
-<td>The <code>SlicerViewModel</code> of a global filter</td>
+<td>The <code>Slicer</code> of a global filter</td>
 </tr>
 <tr>
 <td>The filter editor</td>
-<td>The <code>FilterItemViewModel</code></td>
+<td>The <code>FilterItem</code></td>
 </tr>
 <tr>
 <td>The dashboard item slots</td>
@@ -2350,7 +2350,7 @@ yours keeps the slots it hosts. A template works with the components' read-only 
 <tbody>
 <tr>
 <td><code>ReportDesigner</code></td>
-<td>Its <code>ViewModel</code> (<code>DesignerViewModel</code>), the template's data context</td>
+<td>Its <code>State</code> (<code>DesignerContext</code>), the template's data context</td>
 </tr>
 <tr>
 <td><code>FieldList</code></td>

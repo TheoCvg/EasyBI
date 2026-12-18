@@ -2315,7 +2315,7 @@ the properties panel, restyle an editor, draw your own icons.</p>
 </code></pre></div>
 <div class="admonition info">
 <p class="admonition-title">Data context of a slot</p>
-<p>The content of a designer slot takes the designer's <code>ViewModel</code> as data context: <code>{Binding Visual.Title}</code> works in
+<p>The content of a designer slot takes the designer's <code>State</code> as data context: <code>{Binding Visual.Title}</code> works in
 it. To bind to your window's view-model, go through the window:
 <code>{Binding DataContext.PublishCommand, RelativeSource={RelativeSource AncestorType=Window}}</code>.</p>
 </div>
@@ -2330,9 +2330,9 @@ it. To bind to your window's view-model, go through the window:
 <h2 id="add-settings-to-the-properties-panel">Add settings to the properties panel<a class="headerlink" href="#add-settings-to-the-properties-panel" title="Permanent link">&para;</a></h2>
 <p>The panel is rebuilt from <strong>sections</strong> of <strong>properties</strong> each time the selection changes. <code>PropertiesBuilding</code> lets you
 add, remove or reorder them. Here, a <em>Notes</em> section for the measures:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">designer</span><span class="p">.</span><span class="n">ViewModel</span><span class="o">!</span><span class="p">.</span><span class="n">PropertiesBuilding</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">designer</span><span class="p">.</span><span class="n">State</span><span class="o">!</span><span class="p">.</span><span class="n">PropertiesBuilding</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="p">{</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="n">Selection</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="n">ShelfItemViewModel</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">IsValue</span><span class="p">:</span><span class="w"> </span><span class="k">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">chip</span><span class="p">)</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="n">Selection</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="n">ShelfItem</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">IsValue</span><span class="p">:</span><span class="w"> </span><span class="k">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">chip</span><span class="p">)</span>
 <a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">        </span><span class="n">e</span><span class="p">.</span><span class="n">Sections</span><span class="p">.</span><span class="n">Insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">DesignerPropertySection</span><span class="p">(</span>
 <a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">            </span><span class="s">"Notes"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">"Notes"</span><span class="p">,</span>
 <a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">            </span><span class="na">[</span>
@@ -2363,11 +2363,11 @@ visual like the others: it can be undone, and a <a href="../rules/">rule</a> can
 </thead>
 <tbody>
 <tr>
-<td><code>ShelfItemViewModel</code></td>
+<td><code>ShelfItem</code></td>
 <td>A chip of the axis, legend, values or tooltip (<code>IsValue</code>: a measure in the values)</td>
 </tr>
 <tr>
-<td><code>FilterItemViewModel</code></td>
+<td><code>FilterItem</code></td>
 <td>A chip of the filters</td>
 </tr>
 <tr>

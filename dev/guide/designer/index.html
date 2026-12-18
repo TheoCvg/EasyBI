@@ -2235,15 +2235,15 @@ or save it as JSON.</p>
 <td>Whether the side panels are shown (two-way). Selecting a chip opens the properties.</td>
 </tr>
 <tr>
-<td><code>ViewModel</code></td>
-<td>The designer's state (<code>DesignerViewModel</code>, read-only): selection, undo history, properties panel.</td>
+<td><code>State</code></td>
+<td>The designer's state (<code>DesignerContext</code>, read-only): selection, undo history, properties panel.</td>
 </tr>
 </tbody>
 </table>
 <details class="info">
-<summary>The view-model, for advanced use</summary>
-<p>The control creates a <code>DesignerViewModel</code> for its <code>Context</code> and gives it to its template as data context, so the
-content of its <a href="customizing/#add-your-own-buttons">slots</a> binds to it too. Reach it through <code>designer.ViewModel</code>
+<summary>The designer's state, for advanced use</summary>
+<p>The control creates a <code>DesignerContext</code> for its <code>Context</code> and gives it to its template as data context, so the
+content of its <a href="customizing/#add-your-own-buttons">slots</a> binds to it too. Reach it through <code>designer.State</code>
 for what the control does not expose: <code>SelectedItem</code>, <code>CanUndo</code>, <code>Refusal</code>, <code>PropertiesBuilding</code>...</p>
 </details>
 <h2 id="next">Next<a class="headerlink" href="#next" title="Permanent link">&para;</a></h2>
