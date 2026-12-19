@@ -361,7 +361,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             else MinimumPadding = MaximumPadding = visual.Size is null ? 0.03 : PointPadding;
             // The numbers of a measure keep OxyPlot's own places
             LabelFormatter = value => _axis.MeasureKey is null
-                ? _ticks.FirstOrDefault(t => Math.Abs(t.Position - value) <= Math.Abs(value) * 1e-12)?.Label ?? ""
+                ? ChartFitting.LabelAt(_ticks, value)
                 : ValueFormatter.Format(value, _axis.Format);
         }
 

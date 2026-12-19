@@ -254,7 +254,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         var ticks = ChartFitting.ScaleTicks(visual.X!, axis.MinLimit ?? first, axis.MaxLimit ?? last, width);
         double[] positions = [.. ticks.Select(t => t.Position)];
         if (axis.CustomSeparators is { } current && current.SequenceEqual(positions)) return;
-        axis.Labeler = value => ticks.FirstOrDefault(t => Math.Abs(t.Position - value) <= Math.Abs(value) * 1e-12)?.Label ?? "";
+        axis.Labeler = value => ChartFitting.LabelAt(ticks, value);
         axis.CustomSeparators = positions;
     }
 

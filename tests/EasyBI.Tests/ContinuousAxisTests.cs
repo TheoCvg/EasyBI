@@ -143,9 +143,7 @@ public class ContinuousAxisTests
     public void A_short_range_in_a_narrow_chart_has_labels_even_without_a_round_date()
     {
         // From a Monday at noon to the next Sunday at noon: labels of a week would all be out of it
-        var labels = Labels(DateGrain.Day, new(2024, 1, 1, 12, 0, 0), new(2024, 1, 7, 12, 0, 0), 190);
-
-        Assert.Equal(2, labels.Length);
+        Assert.NotEmpty(Labels(DateGrain.Day, new(2024, 1, 1, 12, 0, 0), new(2024, 1, 7, 12, 0, 0), 190));
         for (var width = 40; width < 1200; width += 20)
             for (var days = 1; days < 120; days += 3)
             {
@@ -170,6 +168,35 @@ public class ContinuousAxisTests
         Assert.Equal(["2,000", "4,000"], NumberLabels(1000, 5000, 150, "N0", 1000, 5000));
         Assert.NotEmpty(NumberLabels(1.2, 1.9, 40, null, 1.2, 1.9));
         Assert.Equal(["7"], NumberLabels(7, 7, 300, null, 7));
+        // Not twice the same one for the decimals the format hides, nor for large whole numbers
+        Assert.Equal(["2", "3"], NumberLabels(1.2, 3.8, 300, "N0", 1.2, 3.8));
+        Assert.Equal(["1000000000000000", "1000000000000001"], NumberLabels(1e15, 1e15 + 1, 2000, null, 1e15, 1e15 + 1));
+    }
+
+    [Fact]
+    public void The_labels_of_a_measure_do_not_depend_on_the_detail_of_the_points()
+    {
+        var axis = new AxisDescription(AxisKind.Number) { Format = "P0", MeasureKey = "Rate", CategoryValues = [[1], [2], [3]] };
+
+        Assert.True(ChartFitting.ScaleTicks(axis, 0.1, 0.9, 300).Count > 1);
+    }
+
+    [Fact]
+    public void Extreme_numbers_give_labels_or_none_without_looping()
+    {
+        foreach (var (from, to) in new[] { (-8e307, 1.7e308), (0, double.MaxValue), (0, double.Epsilon), (1e300, 1.0000001e300), (-1e-300, 1e-300) })
+            foreach (var value in new object[] { 1, 1.5 })
+                Assert.True(ChartFitting.ScaleTicks(new AxisDescription(AxisKind.Number) { CategoryValues = [[value]] }, from, to, 300).Count < 100);
+    }
+
+    [Fact]
+    public void A_label_is_found_at_a_position_the_library_rounded()
+    {
+        AxisTick[] ticks = [new(0.00002, "a"), new(0.00003, "b")];
+
+        Assert.Equal("a", ChartFitting.LabelAt(ticks, 2.0000000000020002E-05));
+        Assert.Equal("", ChartFitting.LabelAt(ticks, 0.000025));
+        Assert.Equal("", ChartFitting.LabelAt([], 1));
     }
 
     [Fact]
@@ -185,6 +212,15 @@ public class ContinuousAxisTests
         var after = Labels(DateGrain.Month, new(2023, 3, 1), new(2025, 2, 1), 400);
 
         Assert.Equal(before.Skip(1), after.Take(3));
+
+        // A narrow chart too: only those entering and leaving change
+        var start = new DateTime(2024, 1, 9);
+        for (var day = 0; day < 40; day++)
+        {
+            string[] Shown(int from) => Labels(DateGrain.Day, start.AddDays(from), start.AddDays(from + 20), 220);
+            var (current, next) = (Shown(day), Shown(day + 1));
+            Assert.True(next.Except(current).Count() <= 1 && current.Except(next).Count() <= 1, $"{string.Join(" ", current)} then {string.Join(" ", next)}");
+        }
     }
 
     [Theory]
