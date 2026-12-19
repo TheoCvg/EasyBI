@@ -510,7 +510,7 @@ public class CalculatedMeasureUiTests
     }
 
     [Fact]
-    public void Deleting_a_measure_names_the_measures_that_use_it()
+    public void Deleting_a_measure_names_the_measures_that_use_it() => Sta.Run(() =>
     {
         var context = new MeasureContext();
         context.Set(Cost());
@@ -519,7 +519,7 @@ public class CalculatedMeasureUiTests
         Assert.Equal("Delete the measure “Coût”? It is used by “Taux de marge”, which will show an error, as will the visuals that show it.",
             FieldList.DeleteConfirmation(context, Cost()));
         Assert.StartsWith("Delete the measure “Taux de marge”?", FieldList.DeleteConfirmation(context, Rate()));
-    }
+    });
 
     [Fact]
     public void A_visual_queries_again_when_a_measure_used_by_its_measure_changes() => Sta.Run(() =>
