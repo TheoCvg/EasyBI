@@ -2259,8 +2259,8 @@ light or dark, with no other package. See
 <a href="../customization/theming/">Theming</a>.</p>
 </div>
 <h2 id="2-describe-your-data">2. Describe your data<a class="headerlink" href="#2-describe-your-data" title="Permanent link">&para;</a></h2>
-<p>A <strong>semantic model</strong> tells EasyBI what can be analyzed in a collection: its <strong>dimensions</strong> (what you group by: a
-region, a date...) and its <strong>measures</strong> (what you add up: a revenue, a quantity...).</p>
+<p>A <strong>semantic model</strong> tells EasyBI what can be analyzed in a collection: its <strong>columns</strong> (a region, a date, an amount...),
+which visuals group by, add up or filter on, and its <strong>measures</strong>, computed from several rows (a number of sales, a rate).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">record</span><span class="w"> </span><span class="nf">Sale</span><span class="p">(</span><span class="n">DateTime</span><span class="w"> </span><span class="n">Date</span><span class="p">,</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="n">Region</span><span class="p">,</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="n">Channel</span><span class="p">,</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">                          </span><span class="kt">decimal</span><span class="w"> </span><span class="n">Amount</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">Quantity</span><span class="p">);</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>

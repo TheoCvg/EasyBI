@@ -154,7 +154,7 @@
       }
     },
     "DateGrain": {
-      "description": "Granularity applied to a date dimension.",
+      "description": "Granularity applied to a column of dates.",
       "type": "string",
       "enum": [
         "None",
@@ -173,7 +173,7 @@
       ]
     },
     "FieldRef": {
-      "description": "Reference to a dimension, with an optional granularity for dates.",
+      "description": "Reference to a column a visual groups by, with an optional granularity for dates.",
       "type": "object",
       "properties": {
         "field": {
@@ -213,7 +213,7 @@
       ]
     },
     "FilterOperator": {
-      "description": "How a filter compares. In and NotIn list values. The others filter a date dimension on a period: Between two dates (values: from, to, as yyyy-MM-dd, inclusive, null for an open end), or a period relative to today whose unit is the filter's granularity: the Current one, the Last n ending with the current one (value: n), the n complete periods Previous to the current one (value: n). AnyOf keeps the rows matching at least one of its alternatives. The comparisons filter a number dimension, or a measure of a visual (after aggregation, for each group): greater or less than a value (value: the number, invariant), or Range between two numbers (values: minimum and maximum, inclusive, null for an open end).",
+      "description": "How a filter compares. In and NotIn list values. The others filter a column of dates on a period: Between two dates (values: from, to, as yyyy-MM-dd, inclusive, null for an open end), or a period relative to today whose unit is the filter's granularity: the Current one, the Last n ending with the current one (value: n), the n complete periods Previous to the current one (value: n). AnyOf keeps the rows matching at least one of its alternatives. The comparisons filter a column of numbers, or a value of a visual (after aggregation, for each group): greater or less than a value (value: the number, invariant), or Range between two numbers (values: minimum and maximum, inclusive, null for an open end).",
       "type": "string",
       "enum": [
         "In",
@@ -231,7 +231,7 @@
       ]
     },
     "FilterSpec": {
-      "description": "Filter on a dimension, or with a comparison on a measure of a visual. Values are stored in invariant form so they stay serializable (null = missing value). With In or NotIn and a granularity, the date is first reduced to its period (key: 2024, 20241, 202403...) before the comparison; for a relative period, the granularity is its unit (12 last months: Last, [\"12\"], Month).",
+      "description": "Filter on the rows, by the values of a column, or on the groups of a visual, by comparing a measure or an aggregated column (aggregation). Values are stored in invariant form so they stay serializable (null = missing value). With In or NotIn and a granularity, the date is first reduced to its period (key: 2024, 20241, 202403...) before the comparison; for a relative period, the granularity is its unit (12 last months: Last, [\"12\"], Month).",
       "type": "object",
       "properties": {
         "field": {
@@ -265,6 +265,10 @@
             }
           },
           "description": "For AnyOf: groups of filters, a row is kept when it matches every filter of one of them, such as (Region = North and Channel = Web) or (Region = South). field and values are then unused (empty)."
+        },
+        "aggregation": {
+          "$ref": "#/$defs/Aggregation",
+          "description": "For a comparison on a column: how its values are aggregated before they are compared, for each group of the visual (the customers whose amounts add up to more than 1,000). Null compares the value of each row (the sales of more than 1,000)."
         }
       },
       "required": [
@@ -370,7 +374,7 @@
       ]
     },
     "MeasureRef": {
-      "description": "Reference to a measure; the model's default aggregation can be overridden.",
+      "description": "Reference to a value of a visual: a measure, or a column with its Aggregation. Without one, a column is aggregated as the model says (defaultAggregation), and counted when it says nothing. A visual that also groups by the column must say it, to tell them apart.",
       "type": "object",
       "properties": {
         "measure": {

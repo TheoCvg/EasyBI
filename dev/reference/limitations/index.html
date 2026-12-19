@@ -2088,7 +2088,6 @@
 
 <h1 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h1>
 <ul>
-<li>A filter on a measure compares the measure as the model aggregates it, whatever aggregation the visual shows.</li>
 <li>Relative periods ("last 12 months") are resolved in the local time zone when a visual queries; an open dashboard does
   not query again at midnight.</li>
 <li><code>Top</code> applies to aggregated rows, not to categories when a legend is present.</li>
@@ -2096,7 +2095,7 @@
   source implements <code>IAsyncEnumerable</code> (EF Core). The SQL translation was checked manually with EF Core 8 on SQLite
   (every query shape, including date granularities, navigation properties and sort on an aggregate); there is no
   automated test against a database. SQLite cannot sum <code>decimal</code> columns (EF Core refuses the query).</li>
-<li>At most 4 grouping dimensions (axis + legend).</li>
+<li>A visual groups by 8 columns at most (axis + legend).</li>
 <li>The built-in light and dark themes do not restyle standard controls (buttons, combo boxes...): use a control
   library for those (see <a href="../../customization/theming/#following-a-control-library">Following a control library</a>).</li>
 <li><code>WpfUiTheme</code> is checked against WPF UI's light and dark themes; its high contrast themes are not verified.</li>

@@ -2358,7 +2358,7 @@
 <h1 id="calculated-measures">Calculated measures<a class="headerlink" href="#calculated-measures" title="Permanent link">&para;</a></h1>
 <p>Ratios, shares, conditional sums: measures computed from the rows of each group, inside the same query. You declare
 some in the model; your users write their own in a formula editor.</p>
-<p><img alt="The calculated measure editor: a colored formula, the help of the function at the caret, the operators and the catalog of functions, measures and dimensions" src="../../images/measure-editor.png" /></p>
+<p><img alt="The calculated measure editor: a colored formula, the help of the function at the caret, the operators and the catalog of functions, columns and measures" src="../../images/measure-editor.png" /></p>
 <h2 id="why-not-just-a-measure">Why not just a measure?<a class="headerlink" href="#why-not-just-a-measure" title="Permanent link">&para;</a></h2>
 <p>A ratio cannot be summed: the margin rate of a region is its <strong>total margin divided by its total revenue</strong>, not the
 average of its sales' rates. A calculated measure is computed per group, in the query (in SQL with EF Core), so it can
@@ -2404,9 +2404,9 @@ a name, a format and a formula over the model's fields, written with their capti
 <ul>
 <li>the formula is colored, and its problem underlined and explained;</li>
 <li>the help of the function the caret is in shows above it;</li>
-<li>suggestions only offer what can be written there: after <code>SUM(</code>, measures and number dimensions; in a condition,
-  dimensions; after <code>[Region] =</code>, the values of Region; after a condition, <code>AND</code> and <code>OR</code>;</li>
-<li>operators come as a keypad, functions, measures and dimensions in tabs to search and insert;</li>
+<li>suggestions only offer what can be written there: after <code>SUM(</code>, columns of numbers; in a condition,
+  columns; after <code>[Region] =</code>, the values of Region; after a condition, <code>AND</code> and <code>OR</code>;</li>
+<li>operators come as a keypad, functions, columns and measures in tabs to search and insert;</li>
 <li>the measure's total previews as it is typed.</li>
 </ul>
 <h2 id="the-formula-language">The formula language<a class="headerlink" href="#the-formula-language" title="Permanent link">&para;</a></h2>
@@ -2475,7 +2475,7 @@ a name, a format and a formula over the model's fields, written with their capti
 </tr>
 </tbody>
 </table>
-<p>A measure on its own (<code>[Revenue]</code>) is aggregated as in the field list. <code>MeasureFormula.Functions</code> lists the functions
+<p>A column on its own (<code>[Revenue]</code>) is aggregated as the model says. <code>MeasureFormula.Functions</code> lists the functions
 with their usage and description, in the user's language.</p>
 <h3 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2484,7 +2484,8 @@ with their usage and description, in the user's language.</p>
   <code>TRUE</code> and <code>FALSE</code>.</li>
 <li>Numbers take a decimal point; texts and dates go in double quotes: <code>"North"</code>, <code>"2024-12-31"</code>.</li>
 <li>Arguments are separated by <code>;</code> or <code>,</code>.</li>
-<li>A dimension is only used inside a function; a measure calculated by the model (<code>Ratio</code>, a <code>Measure</code> in C#) only outside.</li>
+<li>Inside a function, any column is read row by row; a measure calculated by the model (<code>Ratio</code>, a <code>Measure</code> in C#) is only used
+  outside. A column with no aggregation of its own (a text, a year) is only used inside.</li>
 </ul>
 <p>In SQL, formulas become <code>CASE WHEN</code>, <code>COUNT(DISTINCT ...)</code>... in the same query as the other measures.</p>
 <h2 id="measures-using-measures">Measures using measures<a class="headerlink" href="#measures-using-measures" title="Permanent link">&para;</a></h2>
@@ -2526,7 +2527,7 @@ context sees them.</p>
 <p><code>FormulaEditing</code> (<code>Tokenize</code>, <code>Calls</code>, <code>CallAt</code>, <code>CompletionAt</code>, <code>ContextAt</code>) and <code>MeasureFormula.Check</code> (the problem
 and where it is written) give the same help as EasyBI's editor. <code>CalculatedMeasureEditor</code> exposes it as
 bindable properties and methods: <code>Tabs</code>, <code>Search</code>, <code>OperatorGroups</code>, <code>Suggest</code>, <code>Accept</code>, <code>Insert</code>, <code>CurrentCall</code>, <code>Problem</code>.
-<code>MeasureContext</code> gives <code>MeasuresOf</code>, <code>GetField</code>, <code>Definition</code>, <code>Needed</code>, <code>UsedBy</code>, <code>Using</code>; <code>MeasureFormula</code>
+<code>MeasureContext</code> gives <code>FieldsOf</code>, <code>GetField</code>, <code>Definition</code>, <code>Needed</code>, <code>UsedBy</code>, <code>Using</code>; <code>MeasureFormula</code>
 <code>Validate</code>, <code>Check</code>, <code>ToDisplay</code> and <code>Rename</code>.</p>
 </details>
 

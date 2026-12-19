@@ -2752,6 +2752,15 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong>Any column anywhere</strong>: a visual groups by a column of amounts, counts a column of texts or takes the last of a column of years;
+  in the designer, every column goes on the axis, in the legend, in the values and in the filters, and a chip moves from one to
+  the other. Until now, a property had to be declared twice to be both added up and grouped by. The list of fields shows the columns, then
+  the measures.</li>
+<li><strong>Filters on any aggregated value</strong>: <code>FilterSpec.Aggregation</code> (also a parameter of <code>NumericFilters.Compare</code> and <code>Range</code>)
+  compares an aggregation of a column for each group of a visual, whether the visual shows it or not: the customers with more than 3
+  products. In the designer, the filter's editor picks it, or filters each row. The filter bar offers the columns that are
+  added up too, filtered row by row.</li>
+<li>A visual groups by 8 columns instead of 4: a table takes 8 rows, a matrix 7.</li>
 <li><strong>Distinct count, and aggregations of the application</strong>: a column can be aggregated by its number of distinct values, and
   an application adds its own aggregations to an <code>AggregationCatalog</code>, computed inside the query
   (<code>AggregationDefinition.Compute</code>). A count shows as a number (<code>N0</code>), not in the format of the column. See
@@ -2851,6 +2860,55 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 </ul>
 <h3 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
 <ul>
+<li>
+<p><strong>A field is a column or a measure</strong> (<code>FieldKind.Column</code>, <code>Measure</code>), no longer a dimension or a measure: a number added up by default
+  is a <code>Column</code>, with a <code>DefaultAggregation</code>. <code>FieldDescriptor.IsAggregated</code> tells what is a value unless a visual groups by it.</p>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FieldKind.Dimension</code></td>
+<td><code>FieldKind.Column</code>; <code>ResultRole.Dimension</code> for a <code>ResultColumn.Role</code>, whose JSON does not change</td>
+</tr>
+<tr>
+<td><code>ModelMetadata.Dimensions</code>, <code>Measures</code></td>
+<td><code>Columns</code>, and <code>Measures</code> without the columns added up</td>
+</tr>
+<tr>
+<td><code>MeasureContext.MeasuresOf</code>, <code>EasyBIContext.MeasuresOf</code></td>
+<td><code>FieldsOf</code>, every field as the report redefines it</td>
+</tr>
+<tr>
+<td><code>DesignerContext.Dimensions</code>, <code>FieldList.Dimensions</code>, <code>FieldListSlots.Dimensions</code></td>
+<td><code>Columns</code>; <code>DesignerContext.Fields</code> gives all of them</td>
+</tr>
+<tr>
+<td><code>FilterItem.IsMeasure</code></td>
+<td><code>IsOnGroups</code></td>
+</tr>
+<tr>
+<td><code>NumericFilters.IsOnMeasure</code></td>
+<td><code>IsOnGroups</code></td>
+</tr>
+<tr>
+<td><code>FormulaItemKind.Dimension</code>, <code>CalculatedMeasureEditor.InsertableDimensions</code></td>
+<td><code>Column</code>, <code>InsertableColumns</code></td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p><strong>A comparison on a column filters the rows</strong> unless it has an aggregation: for the regions whose revenue is above 1,000,
+  write <code>NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1000, Aggregation.Sum)</code>, and add
+  <code>"aggregation": "Sum"</code> to the filters of a saved visual on a number that was a measure.</p>
+</li>
+<li>The caption of a value only names its aggregation when it is not the default one, and a value that the visual also groups by
+  needs its aggregation (<code>new MeasureRef("Amount", Aggregation.Sum)</code>).</li>
 <li><code>Aggregation</code> is an id instead of an enum, so that applications add theirs: <code>Aggregation.Sum</code> reads the same, a <code>switch</code>
   on it does not compile any more. <code>Aggregations.Caption</code> becomes <code>AggregationCatalog.Caption</code>, and
   <code>ShelfItem.AggregationOptions</code> belongs to the chip. <code>Aggregation.Count</code> of a column ignores its missing values.</li>
@@ -2918,6 +2976,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <tr>
 <td>A sort on <code>Amount.PreviousYear</code></td>
 <td><code>Amount.lastYear.value</code></td>
+</tr>
+<tr>
+<td>A filter comparing a measure that is a column: <code>"operator": "GreaterThan"</code></td>
+<td>The same with <code>"aggregation": "Sum"</code>; without it, it filters the rows</td>
 </tr>
 <tr>
 <td><code>"key"</code> of fields and measures, <code>"grain": "None"</code>, <code>"descending": false</code>, empty lists and texts</td>

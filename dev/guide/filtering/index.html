@@ -981,10 +981,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#measures" class="md-nav__link">
+  <a href="#groups" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Measures
+        Groups
       </span>
     </span>
   </a>
@@ -2193,10 +2193,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#measures" class="md-nav__link">
+  <a href="#groups" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Measures
+        Groups
       </span>
     </span>
   </a>
@@ -2359,14 +2359,14 @@ it, and every <code>VisualView</code> inside applies it.</p>
 </code></pre></div>
 <h2 id="what-can-be-filtered">What can be filtered<a class="headerlink" href="#what-can-be-filtered" title="Permanent link">&para;</a></h2>
 <h3 id="values">Values<a class="headerlink" href="#values" title="Permanent link">&para;</a></h3>
-<p>Any dimension can be filtered on a list of values, checked as in Excel: every value is checked at first (no filter),
+<p>Any column can be filtered on a list of values, checked as in Excel: every value is checked at first (no filter),
 unchecking one leaves it out, and <strong>(Select all)</strong> is checked, unchecked or partly checked. The list shows thousands of
 values without slowing down and offers a search from 8 values on; while searching, <strong>(Select all search results)</strong>
 and checking a value found filter on the values found, unless <strong>Add current selection to filter</strong> keeps the others.
 A selection is saved as the shorter list: the values kept (<code>In</code>) or those left out (<code>NotIn</code>). Every value unchecked
 keeps no row (<code>In</code> without values).</p>
 <p>A filter lists the first 10,000 values (<code>DistinctValuesRequest.DefaultLimit</code>). Beyond, it says so, and its search asks
-the model for the values containing the longest word typed (<code>DistinctValuesRequest.Search</code>): a dimension of a million
+the model for the values containing the longest word typed (<code>DistinctValuesRequest.Search</code>): a column of a million
 customers stays searchable. The values not listed keep the state of the filter: kept when it filters "all except",
 left out when it filters "one of". <code>QueryableSemanticModel</code> searches in the <code>IQueryable</code> (<code>value.ToLower().Contains(...)</code>,
 translated to SQL by EF Core), so the model's search follows the database's rules for accents.</p>
@@ -2405,20 +2405,26 @@ translated to SQL by EF Core), so the model's search follows the database's rule
 <p>Relative periods are resolved when the query runs: a saved report keeps showing the last 12 months. The date is
 compared with the period's bounds (<code>date &gt;= start AND date &lt; end</code>), so the database can use an index on it.</p>
 <h3 id="numbers">Numbers<a class="headerlink" href="#numbers" title="Permanent link">&para;</a></h3>
-<p>A number dimension is filtered on values, or compared with numbers:</p>
+<p>A column of numbers is filtered on its values, or compared with numbers, row by row:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">NumericFilters</span><span class="p">.</span><span class="n">Range</span><span class="p">(</span><span class="s">"Quantity"</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="k">null</span><span class="p">);</span><span class="w">                                   </span><span class="c1">// Quantity &gt;= 10</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">NumericFilters</span><span class="p">.</span><span class="n">Compare</span><span class="p">(</span><span class="s">"Quantity"</span><span class="p">,</span><span class="w"> </span><span class="n">FilterOperator</span><span class="p">.</span><span class="n">LessThan</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span><span class="w">               </span><span class="c1">// Quantity &lt; 5</span>
 </code></pre></div>
 <p>Operators: <code>GreaterThan</code>, <code>GreaterThanOrEqual</code>, <code>LessThan</code>, <code>LessThanOrEqual</code>, <code>Range</code> (inclusive, an end may stay
 open).</p>
-<h3 id="measures">Measures<a class="headerlink" href="#measures" title="Permanent link">&para;</a></h3>
-<p>A <strong>measure</strong> dropped on the designer's <em>Filters</em> well filters the visual's groups by their total: <em>regions whose
-revenue ≥ 10,000</em>. The comparison runs after the grouping (a SQL <code>HAVING</code>), before the sort and Top N.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">Filters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">NumericFilters</span><span class="p">.</span><span class="n">Compare</span><span class="p">(</span><span class="s">"Amount"</span><span class="p">,</span><span class="w"> </span><span class="n">FilterOperator</span><span class="p">.</span><span class="n">GreaterThanOrEqual</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="n">_000</span><span class="p">)],</span>
+<h3 id="groups">Groups<a class="headerlink" href="#groups" title="Permanent link">&para;</a></h3>
+<p>A visual also filters its groups by a value: <em>regions whose revenue ≥ 10,000</em>, <em>customers with more than 3 products</em>. A
+filter on a column does it when it has an <strong>aggregation</strong>, a filter on a measure always does. The comparison runs after the
+grouping (a SQL <code>HAVING</code>), before the sort and Top N.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">NumericFilters</span><span class="p">.</span><span class="n">Compare</span><span class="p">(</span><span class="s">"Amount"</span><span class="p">,</span><span class="w"> </span><span class="n">FilterOperator</span><span class="p">.</span><span class="n">GreaterThanOrEqual</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="n">_000</span><span class="p">)</span><span class="w">                   </span><span class="c1">// the sales of 10,000 or more</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">NumericFilters</span><span class="p">.</span><span class="n">Compare</span><span class="p">(</span><span class="s">"Amount"</span><span class="p">,</span><span class="w"> </span><span class="n">FilterOperator</span><span class="p">.</span><span class="n">GreaterThanOrEqual</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="n">_000</span><span class="p">,</span><span class="w"> </span><span class="n">Aggregation</span><span class="p">.</span><span class="n">Sum</span><span class="p">)</span><span class="w">  </span><span class="c1">// the groups of 10,000 or more</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">NumericFilters</span><span class="p">.</span><span class="n">Compare</span><span class="p">(</span><span class="s">"Product"</span><span class="p">,</span><span class="w"> </span><span class="n">FilterOperator</span><span class="p">.</span><span class="n">GreaterThan</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">Aggregation</span><span class="p">.</span><span class="n">DistinctCount</span><span class="p">)</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">NumericFilters</span><span class="p">.</span><span class="n">Compare</span><span class="p">(</span><span class="s">"MarginRate"</span><span class="p">,</span><span class="w"> </span><span class="n">FilterOperator</span><span class="p">.</span><span class="n">LessThan</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">)</span><span class="w">                            </span><span class="c1">// a measure</span>
 </code></pre></div>
+<p>In the designer, a column dropped on <em>Filters</em> takes its default aggregation; the first list of its editor picks another
+one, or <strong>Each row</strong>.</p>
 <div class="admonition note">
 <p class="admonition-title">Only in a visual</p>
-<p>The meaning of a measure filter depends on the visual's grouping, so the filter bar does not offer measures.</p>
+<p>The groups are those of a visual, so the filter bar offers the columns, filtered row by row, and no measure.</p>
 </div>
 <h2 id="describe-a-filter">Describe a filter<a class="headerlink" href="#describe-a-filter" title="Permanent link">&para;</a></h2>
 <p><code>PeriodFilters.Describe(filter)</code> and <code>NumericFilters.Describe(filter)</code> give the text the filter bar shows, in the

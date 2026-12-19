@@ -975,10 +975,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#values-by-a-dimension" class="md-nav__link">
+  <a href="#values-by-a-column" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Values by a dimension
+        Values by a column
       </span>
     </span>
   </a>
@@ -2160,10 +2160,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#values-by-a-dimension" class="md-nav__link">
+  <a href="#values-by-a-column" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Values by a dimension
+        Values by a column
       </span>
     </span>
   </a>
@@ -2352,7 +2352,7 @@ using them follows when they change.</p>
 </tr>
 <tr>
 <td><code>SELECT ...</code></td>
-<td>A <strong>set</strong>: values of a dimension</td>
+<td>A <strong>set</strong>: values of a column</td>
 <td>Its values</td>
 </tr>
 <tr>
@@ -2363,24 +2363,24 @@ using them follows when they change.</p>
 </tbody>
 </table>
 <h3 id="sets">Sets<a class="headerlink" href="#sets" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="p">[</span><span class="n">TOP</span><span class="w"> </span><span class="n">n</span><span class="p">]</span><span class="w"> </span><span class="p">[</span><span class="n">Dimension</span><span class="p">]</span><span class="w"> </span><span class="p">[</span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="k">values</span><span class="p">)]</span><span class="w"> </span><span class="p">[</span><span class="k">WHERE</span><span class="w"> </span><span class="n">conditions</span><span class="p">]</span><span class="w"> </span><span class="p">[</span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">expression</span><span class="w"> </span><span class="p">[</span><span class="k">ASC</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="k">DESC</span><span class="p">]]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="p">[</span><span class="n">TOP</span><span class="w"> </span><span class="n">n</span><span class="p">]</span><span class="w"> </span><span class="p">[</span><span class="k">Column</span><span class="p">]</span><span class="w"> </span><span class="p">[</span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="k">values</span><span class="p">)]</span><span class="w"> </span><span class="p">[</span><span class="k">WHERE</span><span class="w"> </span><span class="n">conditions</span><span class="p">]</span><span class="w"> </span><span class="p">[</span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">expression</span><span class="w"> </span><span class="p">[</span><span class="k">ASC</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="k">DESC</span><span class="p">]]</span>
 </code></pre></div>
 <ul>
 <li><code>TOP</code> keeps the first values, as many as a number or a number variable (<code>TOP [@N]</code>), in the order of <code>ORDER BY</code>.</li>
 <li><code>IN</code> lists values; alone, the set is that list.</li>
-<li><code>WHERE</code> takes conditions joined by <code>AND</code>, like a formula's: those on <strong>dimensions</strong> keep rows (<code>[Region] = "North"</code>,
-  <code>[Date] &gt;= "2025-01-01"</code>, with <code>OR</code> and <code>NOT</code>), those on <strong>measures</strong> keep values (<code>[Revenue] &gt; 1000</code>,
+<li><code>WHERE</code> takes conditions joined by <code>AND</code>, like a formula's: those on the <strong>columns</strong> users group by keep rows (<code>[Region] = "North"</code>,
+  <code>[Date] &gt;= "2025-01-01"</code>, with <code>OR</code> and <code>NOT</code>), those on <strong>aggregated</strong> columns and measures keep values (<code>[Revenue] &gt; 1000</code>,
   <code>SUM([Revenue]; [Channel] = "Web") &gt; 100</code>), computed on the rows kept, as SQL's <code>WHERE</code> and <code>HAVING</code>.</li>
 <li><code>ORDER BY</code> takes any expression of the measures' language; without it, the values come in their order.</li>
 </ul>
-<h3 id="values-by-a-dimension">Values by a dimension<a class="headerlink" href="#values-by-a-dimension" title="Permanent link">&para;</a></h3>
-<p>In a computed value, <code>SUM</code>, <code>AVERAGE</code>, <code>MIN</code> and <code>MAX</code> take a value <strong>by</strong> a dimension: the value is computed for each
-of the dimension's values, then aggregated. <code>MAX([Revenue])</code> is the largest row; <code>MAX([Revenue] BY [Customer])</code> is the
+<h3 id="values-by-a-column">Values by a column<a class="headerlink" href="#values-by-a-column" title="Permanent link">&para;</a></h3>
+<p>In a computed value, <code>SUM</code>, <code>AVERAGE</code>, <code>MIN</code> and <code>MAX</code> take a value <strong>by</strong> a column: the value is computed for each
+of the column's values, then aggregated. <code>MAX([Revenue])</code> is the largest row; <code>MAX([Revenue] BY [Customer])</code> is the
 revenue of the best customer, <code>AVERAGE([Revenue] BY [Month])</code> the average month. They combine with the rest of the
 formula: <code>MAX([Revenue] BY [Customer]) / SUM([Revenue])</code> is the share of the best customer. <code>BY</code> is only written in a
 variable: a measure's value depends on each group of a visual.</p>
-<p>The value of each of the dimension's values is queried in the <code>IQueryable</code>; their aggregation is done on the values
-returned, one for each of the dimension's values.</p>
+<p>The value of each of the column's values is queried in the <code>IQueryable</code>; their aggregation is done on the values
+returned, one for each of the column's values.</p>
 <p>A set and a computed value are computed on the data the report's filters of their model keep, then cached until a
 variable, a filter or the data changes. Everything stays in the <code>IQueryable</code>: EF Core translates it to SQL.</p>
 <h2 id="where-they-are-used">Where they are used<a class="headerlink" href="#where-they-are-used" title="Permanent link">&para;</a></h2>
@@ -2415,7 +2415,7 @@ variable, a filter or the data changes. Everything stays in the <code>IQueryable
 </tr>
 <tr>
 <td>Axis and legend</td>
-<td>A set dragged onto them groups its dimension: the set's values on one side, <strong>Others</strong> on the other</td>
+<td>A set dragged onto them groups its column: the set's values on one side, <strong>Others</strong> on the other</td>
 <td>Share of the top <code>N</code> customers</td>
 </tr>
 </tbody>
@@ -2424,14 +2424,14 @@ variable, a filter or the data changes. Everything stays in the <code>IQueryable
 <h2 id="in-the-designer">In the designer<a class="headerlink" href="#in-the-designer" title="Permanent link">&para;</a></h2>
 <p>The field list's <strong>Variables</strong> section lists the report's parameters, and the computed values and sets of its model:
 <strong>+ Variable</strong> opens the formula editor, ✎ and ✕ on hover edit and delete one. The editor colors the formula, points
-out its problem, suggests what comes next (after <code>SELECT</code>, the dimensions; after the dimension, <code>IN</code>, <code>WHERE</code>,
+out its problem, suggests what comes next (after <code>SELECT</code>, the columns; after the column, <code>IN</code>, <code>WHERE</code>,
 <code>ORDER BY</code>...), lists the words in a tab, and previews the value or the first values of a set. Renaming a variable
 renames it in the formulas using it.</p>
-<p>Sets are dragged like dimensions onto <strong>Axis</strong>, <strong>Legend</strong> and <strong>Filters</strong>; a set filter has a check box to leave the
+<p>Sets are dragged like columns onto <strong>Axis</strong>, <strong>Legend</strong> and <strong>Filters</strong>; a set filter has a check box to leave the
 set's values out instead.</p>
 <p>On a dashboard, a variable dragged from the field list onto a free place, or onto an empty item, shows it: a
 parameter's control, a computed value, a set's values. A set dragged onto a visual filters it on its values when the
-visual shows its dimension, and otherwise adds its dimension grouped into the set's values and the others
+visual shows its column, and otherwise adds its column grouped into the set's values and the others
 (<code>FieldVisuals.AddVariable</code>).</p>
 <h2 id="on-the-dashboard">On the dashboard<a class="headerlink" href="#on-the-dashboard" title="Permanent link">&para;</a></h2>
 <p>An empty item offers <strong>Variable</strong>: pick a variable, or write one. The item shows a parameter's control, a computed
@@ -2468,7 +2468,7 @@ document. Set or change them yourself:</p>
 <div class="admonition info">
 <p class="admonition-title">Models never see variables</p>
 <p>EasyBI replaces the references before asking a model for data (<code>VariableContext.ResolveAsync</code>): a source, local or
-remote, receives plain values and plain queries. A set is queried as a table of its dimension; a field grouped by a
+remote, receives plain values and plain queries. A set is queried as a table of its column; a field grouped by a
 set comes with the set's values (<code>FieldRef.SetMembers</code>), and a source groups on them: <code>QueryableSemanticModel</code> does
 it inside the <code>IQueryable</code>, translated to SQL by EF Core.</p>
 </div>

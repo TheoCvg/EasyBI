@@ -2296,11 +2296,10 @@
 your application's user help.</p>
 <p><img alt="Building a visual: Region dropped on the axis, Revenue on the values, Channel on the legend, a title typed, then Lines picked in the gallery" src="../../../images/designer/build-animated.png" /></p>
 <h2 id="add-fields">Add fields<a class="headerlink" href="#add-fields" title="Permanent link">&para;</a></h2>
-<p>Drag a field from the list onto a well, or <strong>double-click</strong> it: a dimension goes to the axis, a measure to the values.</p>
-<p>While a field is dragged, the wells tell whether they take it. Below, <code>Channel</code> (a dimension) is dragged over a bar
-chart: the axis, the legend and the filters take it, the values do not.</p>
-<p><img alt="The wells while a dimension is dragged: Axis, Legend and Filters framed, Values dimmed" src="../../../images/designer/drag.png#only-light" />
-<img alt="The wells while a dimension is dragged: Axis, Legend and Filters framed, Values dimmed" src="../../../images/designer/drag-dark.png#only-dark" /></p>
+<p>Drag a field from the list onto a well, or <strong>double-click</strong> it: what the model adds up (Σ)
+and measures go to the values, the other columns to the axis.</p>
+<p>While a field is dragged, the wells tell whether they take it. A column goes
+everywhere: grouped by on the axis and in the legend, aggregated in the values. A measure is only a value or a filter.</p>
 <p>A well that refuses a field says why, in the end user's language:</p>
 <table>
 <thead>
@@ -2311,12 +2310,12 @@ chart: the axis, the legend and the filters take it, the values do not.</p>
 </thead>
 <tbody>
 <tr>
-<td><em>Only measures go in Values</em></td>
-<td>A dimension dropped on the values, on X or on the size.</td>
+<td><em>Margin rate is a measure: only columns go in Axis</em></td>
+<td>A measure dropped on the axis or the legend.</td>
 </tr>
 <tr>
-<td><em>Only dimensions go in Axis</em></td>
-<td>A measure dropped on the axis or the legend.</td>
+<td><em>Top customers is a set of values...</em></td>
+<td>A <a href="../../variables/">set</a> dropped on the values, on X or on the size.</td>
 </tr>
 <tr>
 <td><em>Region is already in Axis</em></td>
@@ -2375,11 +2374,11 @@ chart: the axis, the legend and the filters take it, the values do not.</p>
 </tr>
 <tr>
 <td>Table</td>
-<td>Rows (up to 3), Values, Filters</td>
+<td>Rows (up to 8), Values, Filters</td>
 </tr>
 <tr>
 <td>Matrix</td>
-<td>Rows (up to 4), Columns (1), Values, Filters</td>
+<td>Rows (up to 7), Columns (1), Values, Filters</td>
 </tr>
 </tbody>
 </table>
@@ -2392,7 +2391,8 @@ the end user removes them or picks a type that uses them again.</p>
 <p>A field in a well is a <strong>chip</strong>. Its badges sum its settings up: <code>Σ</code> or <code>avg</code> (aggregation), <code>Quarter</code> (grain), <code>Δ% Y-1</code>
 (time comparison), <code>Y2</code> (secondary axis), <code>↓</code> (sort).</p>
 <ul>
-<li><strong>Move</strong> a chip by dragging it, within its well (the order of the axis or of the series) or to another well.</li>
+<li><strong>Move</strong> a chip by dragging it, within its well (the order of the axis or of the series) or to another well: a column
+  moved from the axis to the values is aggregated instead of grouped by.</li>
 <li><strong>Remove</strong> it with its <code>×</code>, or with <span class="keys"><kbd class="key-delete">Del</kbd></span> once selected.</li>
 <li><strong>Select</strong> it with a click: the properties panel shows its settings.</li>
 </ul>
@@ -2411,11 +2411,11 @@ the end user removes them or picks a type that uses them again.</p>
 </thead>
 <tbody>
 <tr>
-<td>A measure</td>
-<td>Aggregation, <a href="../../../visuals/combined-charts/">chart type and secondary axis</a>, sort; <a href="../../../visuals/time-comparisons/">over time</a> (added up, compared, favorable direction); <a href="../../../visuals/conditional-formatting/">formatting</a></td>
+<td>A value</td>
+<td>Aggregation (of a column), <a href="../../../visuals/combined-charts/">chart type and secondary axis</a>, sort; <a href="../../../visuals/time-comparisons/">over time</a> (added up, compared, favorable direction); <a href="../../../visuals/conditional-formatting/">formatting</a></td>
 </tr>
 <tr>
-<td>A dimension</td>
+<td>A field of the axis or the legend</td>
 <td>Grain (dates), sort, <a href="../../../visuals/value-labels/">value labels</a></td>
 </tr>
 <tr>

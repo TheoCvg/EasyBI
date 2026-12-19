@@ -2123,9 +2123,9 @@ from a style:</p>
 <li>Style keys <code>DragSource.PreviewStyleKey</code> (a <code>ContentControl</code>; <code>DragSource.PreviewTemplate</code> sets the content),
   <code>DropTarget.InsertionLineStyleKey</code> (a <code>Border</code>) and <code>DropTarget.RefusalStyleKey</code> (a <code>ContentControl</code> holding the reason).</li>
 </ul>
-<p>In the designer, fields are dropped between chips, chips are reordered within a shelf, and dimensions move between
-Axis and Legend keeping their granularity. A refused field says why (<code>DesignerContext.RefusalReason</code>): only measures
-in Values, only dimensions elsewhere, a field already on the shelf, a full axis, a field of another model.</p>
+<p>In the designer, fields are dropped between chips, chips are reordered within a shelf, and move to another one: between
+Axis and Legend, or between the shelves of values, they keep their settings. A refused field says why
+(<code>DesignerContext.RefusalReason</code>): a measure on the axis, a field already on the shelf, a full axis, a field of another model.</p>
 
 
 

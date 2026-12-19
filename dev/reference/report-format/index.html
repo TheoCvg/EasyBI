@@ -2199,11 +2199,13 @@ declares. A measure's <code>seriesType</code> draws its series with another cart
 under its name, those of a visual type under its id, those of your application. Each one is an object, or a text.</p>
 <p><code>null</code> in <code>values</code> means a missing value. Besides <code>In</code> and <code>NotIn</code>, a date filter's <code>operator</code> can be <code>Between</code>
 (values: from and to as <code>yyyy-MM-dd</code>, inclusive, <code>null</code> for an open end), <code>Current</code>, <code>Last</code> or <code>Previous</code> (value: the
-number of periods; <code>grain</code> is their unit). A number dimension or, in a visual, a measure can be compared:
+number of periods; <code>grain</code> is their unit). A column of numbers or, in a visual, a measure can be compared:
 <code>GreaterThan</code>, <code>GreaterThanOrEqual</code>, <code>LessThan</code>, <code>LessThanOrEqual</code> (value: the number, invariant) or <code>Range</code> (values:
-minimum and maximum, inclusive, <code>null</code> for an open end). An <code>AnyOf</code> filter keeps the rows matching every filter of one of its
+minimum and maximum, inclusive, <code>null</code> for an open end). In a visual, a comparison with an <code>"aggregation"</code>
+compares the aggregated values of the column, group by group:
+<code>{ "field": "Amount", "operator": "GreaterThan", "values": ["1000"], "aggregation": "Sum" }</code>. An <code>AnyOf</code> filter keeps the rows matching every filter of one of its
 <code>alternatives</code> (its <code>field</code> and <code>values</code> are empty): cross-filtering builds one when several selected elements differ
-on more than one dimension, <code>{ "field": "", "operator": "AnyOf", "values": [], "alternatives": [[...], [...]] }</code>.
+on more than one column, <code>{ "field": "", "operator": "AnyOf", "values": [], "alternatives": [[...], [...]] }</code>.
 <code>EasyBIContext.Validate(report)</code> reports the unknown
 models and fields of a loaded report, and the formulas that no longer match their model.</p>
 <p>Calculated measures created by the end user are saved with the report (the property is omitted when there are none),
