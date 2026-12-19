@@ -58,7 +58,7 @@ public sealed class RelationContext
         VariableContext? variables, IReadOnlyList<string> path, CancellationToken cancellationToken)
     {
         var added = new List<FilterSpec>();
-        foreach (var (other, otherField, field) in Into(model, path))
+        foreach (var (other, otherField, field, isOne) in Into(model, path))
         {
             // The application may register some of its models only
             if (source.Model(other) is not { } related) continue;
@@ -73,19 +73,37 @@ public sealed class RelationContext
             }
             var passed = await FiltersAsync(other, filters, source, variables, [.. path, other], cancellationToken).ConfigureAwait(false);
             if (own.Count == 0 && passed.Count == 0) continue;
-            // The customers are given: no need to ask for them. Those left out, or kept by another model, do not tell which ones there are
+            // The customers are given: no need to ask for them
             if (passed.Count == 0 && own.All(f => f.Field == otherField && f.Grain == DateGrain.None && f.Operator == FilterOperator.In && !f.Values.Contains(null)))
                 added.AddRange(own.Select(f => f with { Field = field }));
             else
-                added.Add(new FilterSpec(field, FilterOperator.In, await KeysAsync(related, otherField, [.. own, .. passed], cancellationToken).ConfigureAwait(false)));
+            {
+                var kept = await KeysAsync(related, otherField, [.. own, .. passed], cancellationToken).ConfigureAwait(false);
+                // A sale without a customer, or of an unknown one, has a blank country: it stays with the filters that keep the blank ones
+                if (isOne && own.Concat(passed).All(KeepsBlank))
+                {
+                    var all = await KeysAsync(related, otherField, [], cancellationToken).ConfigureAwait(false);
+                    added.Add(new FilterSpec(field, FilterOperator.NotIn, [.. all.Except(kept)]));
+                }
+                else added.Add(new FilterSpec(field, FilterOperator.In, kept));
+            }
         }
         return added;
     }
 
-    // The models whose filters apply to a model, with the column in common in each
-    private IEnumerable<(string Other, string OtherField, string Field)> Into(string model, IReadOnlyList<string> path) =>
-        _relations.Where(r => r.Model == model).Select(r => (r.To, r.ToField, r.Field))
-            .Concat(_relations.Where(r => r.BothWays && r.To == model).Select(r => (r.Model, r.Field, r.ToField)))
+    // Whether a row with no value in any column matches
+    private static bool KeepsBlank(FilterSpec filter) => filter.Operator switch
+    {
+        FilterOperator.In => filter.Values.Contains(null),
+        FilterOperator.NotIn => !filter.Values.Contains(null),
+        FilterOperator.AnyOf => (filter.Alternatives ?? []).Any(group => group.All(KeepsBlank)),
+        _ => false,
+    };
+
+    // The models whose filters apply to a model, with the column in common in each, and whether it has one row for each value
+    private IEnumerable<(string Other, string OtherField, string Field, bool IsOne)> Into(string model, IReadOnlyList<string> path) =>
+        _relations.Where(r => r.Model == model).Select(r => (r.To, r.ToField, r.Field, true))
+            .Concat(_relations.Where(r => r.BothWays && r.To == model).Select(r => (r.Model, r.Field, r.ToField, false)))
             .Where(link => !path.Contains(link.Item1));
 
     private async Task<IReadOnlyList<string?>> KeysAsync(ISemanticModel model, string field, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken)

@@ -133,17 +133,29 @@ public class RelationTests
     }
 
     [Fact]
-    public async Task Rows_that_the_filtered_model_does_not_know_are_left_out_whatever_the_filter()
+    public async Task Rows_that_the_filtered_model_does_not_know_follow_the_filters_that_keep_blank_values()
     {
         // 480: the sales without a customer, or of one that is not there
-        _filters.SetFilter("customers", new("Id", FilterOperator.NotIn, ["1"]));
-        Assert.Equal(120, await Amount());
-        _filters.SetFilter("customers", new("Country", FilterOperator.NotIn, ["FR"]));
-        Assert.Equal(120, await Amount());
-        _filters.Load([new("customers", In("Id", "1", null))]);
-        Assert.Equal(30, await Amount());
-        _filters.Load([new("countries", In("Code", "FR", "DE", "JP"))]);
-        Assert.Equal(150, await Amount());
+        async Task<double> With(string model, FilterSpec filter)
+        {
+            _filters.Load([new(model, filter)]);
+            return await Amount();
+        }
+
+        Assert.Equal(600, await With("customers", new("Id", FilterOperator.NotIn, ["1"])));
+        Assert.Equal(600, await With("customers", new("Country", FilterOperator.NotIn, ["FR"])));
+        Assert.Equal(120, await With("customers", new("Country", FilterOperator.NotIn, ["FR", null])));
+        Assert.Equal(510, await With("customers", In("Id", "1", null)));
+        Assert.Equal(480, await With("customers", In("Country", [null])));
+        Assert.Equal(510, await With("customers", FilterSpec.AnyOf([[In("Country", "FR")], [In("Country", [null])]])));
+        // Through the customers
+        Assert.Equal(150, await With("countries", In("Code", "FR", "DE", "JP")));
+        Assert.Equal(560, await With("countries", new("Continent", FilterOperator.NotIn, ["Europe"])));
+
+        // The other way round, a customer without a sale bought nothing, whatever the month
+        var both = new RelationContext();
+        both.Add(new("sales", "Customer", "customers", "Id") { BothWays = true });
+        Assert.Equal(["1", "3"], Assert.Single(await both.FiltersAsync("customers", m => m == "sales" ? [new("Month", FilterOperator.NotIn, ["1"])] : [], Source())).Values);
     }
 
     private sealed record Keys(decimal Number, double Real, long Long, DateTime Time, DateOnly Day, string Text);
@@ -167,8 +179,8 @@ public class RelationTests
         var many = SemanticModel.For(rows, "rows").Count("Rows", "Rows");
         var relations = new RelationContext();
         relations.Add(new("rows", field, "keys", field));
-        // Keeps every key
-        var filter = new FilterSpec("Number", FilterOperator.NotIn, ["9"]);
+        // Keeps every key, and no row without one
+        var filter = new FilterSpec("Number", FilterOperator.NotIn, ["9", null]);
 
         var added = await relations.FiltersAsync("rows", model => model == "keys" ? [filter] : [], new(name => name == "keys" ? one : many));
         var result = await many.ExecuteAsync(new([], [new("Rows")], added));

@@ -38,7 +38,8 @@ Two models with many rows for each value can be related as well, such as sales a
   their [variables](variables.md). The data of the variables follow them too.
 - Not the filters of one visual, nor those on a measure (*Revenue > 1000*), which compare the groups of each visual.
 
-Rows whose value is missing, or unknown to the other model, are left out as soon as that model is filtered.
+A sale without a customer, or of one that the customers do not have, has a blank country, as in Power BI: *Country = France* leaves it
+out, *Country is not France* keeps it.
 
 ## How it works
 
