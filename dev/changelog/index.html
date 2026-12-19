@@ -271,6 +271,8 @@
       
         
       
+        
+      
     
     
     
@@ -580,6 +582,8 @@
   
     
     
+      
+        
       
         
       
@@ -922,6 +926,33 @@
     
   
   Cross-filtering
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/relations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Relations between models
 
     
   </span>
@@ -2783,6 +2814,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong>Relations between models</strong>: <code>context.Relate("sales", "CustomerId", "customers", "Id")</code> says that each sale belongs to a customer. What
+  filters the customers (the filter bar, a click in one of their visuals, through a variable or another relation) then filters
+  the sales, and the other way round with <code>bothWays</code>. The models may come from different sources: <code>RelationContext</code>, also without WPF, asks one for
+  the keys it keeps and filters the other on them. See <a href="../guide/relations/">Relations between models</a>.</li>
+<li><strong>Filters on thousands of values</strong> are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column
+  cannot hold (a text for a column of numbers) matches no row instead of failing.</li>
 <li><strong>Hierarchies</strong>: users go down a visual level by level, from the years to the quarters of 2024 and their months, with the buttons of the
   visual or its menu: into an element, to the next level, one level more, back up. Every date has a hierarchy; a model declares others
   (<code>Hierarchy("Geography", "Geography", s =&gt; s.Region, s =&gt; s.City)</code>), which the field list shows. A field of an axis names its hierarchy
