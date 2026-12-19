@@ -2752,6 +2752,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong>Columns discovered from the class</strong>: every property holding a value is a column of the model without declaring it.
+  <code>Column</code> gives it a caption, a format and an aggregation, or adds one that the class does not have (<code>s =&gt; s.Product.Category</code>,
+  an expression); <code>Hide</code> removes columns and <code>HideOtherColumns</code> those the code has not declared. Identifiers (<code>Id</code>,
+  <code>CustomerId</code>) are grouped by, not summed, and <code>Aggregation.None</code> says it of another number. Filters read <code>Guid</code> and
+  <code>TimeSpan</code> values. See <a href="../guide/semantic-model/">Semantic model</a>.</li>
 <li><strong>Text renderer options</strong>: <code>RendererOption.Text</code> offers a text, edited in a text box of the properties panel and saved
   with the visual like the other options.</li>
 <li><strong>Settings of the application saved with the visual</strong>: <code>DesignerContext.GetSetting</code> and <code>SetSetting</code> read and write
@@ -2841,8 +2846,50 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <h3 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
-<p><strong>The report format is <code>easybi/v2</code>, and reports in <code>easybi/v1</code> do not open any more</strong> (<code>NotSupportedException</code>, which names
-  the version), nor do dashboards in <code>easybi-dashboard/v1</code>, now <code>easybi-dashboard/v2</code>. What changes in the JSON:</p>
+<p><strong>A model offers every column of its class</strong>, not only those declared: hide the others with <code>Hide</code>, or end the model with
+  <code>HideOtherColumns()</code> to keep exactly the fields of before. How a model is declared changes:</p>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.Dimension(s =&gt; s.Region, "Region")</code></td>
+<td><code>.Column(s =&gt; s.Region, "Region")</code>, needed only for the caption</td>
+</tr>
+<tr>
+<td><code>.Dimension(s =&gt; s.Customer.Name, "Customer", "Customer")</code></td>
+<td><code>.Column(s =&gt; s.Customer.Name, "Customer", name: "Customer")</code></td>
+</tr>
+<tr>
+<td><code>.Dimension(s =&gt; s.Year, "Year")</code>, a number</td>
+<td><code>.Column(s =&gt; s.Year, "Year", Aggregation.None)</code></td>
+</tr>
+<tr>
+<td><code>.Measure(s =&gt; s.Amount, "Revenue", format: "C0")</code></td>
+<td><code>.Column(s =&gt; s.Amount, "Revenue", format: "C0")</code></td>
+</tr>
+<tr>
+<td><code>.Calculated(g =&gt; ..., "Caption", "Name")</code></td>
+<td><code>.Measure(g =&gt; ..., "Caption", "Name")</code></td>
+</tr>
+<tr>
+<td><code>.Formula("...", "Caption", "Name")</code></td>
+<td><code>.Measure("...", "Caption", "Name")</code></td>
+</tr>
+<tr>
+<td>- <strong>The report format is <code>easybi/v2</code>, and reports in <code>easybi/v1</code> do not open any more</strong> (<code>NotSupportedException</code>, which names</td>
+<td></td>
+</tr>
+<tr>
+<td>the version), nor do dashboards in <code>easybi-dashboard/v1</code>, now <code>easybi-dashboard/v2</code>. What changes in the JSON:</td>
+<td></td>
+</tr>
+</tbody>
+</table>
 <table>
 <thead>
 <tr>

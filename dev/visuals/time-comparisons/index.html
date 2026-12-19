@@ -2394,7 +2394,7 @@ saves with its document; a visual sends those it uses to its model (<code>Visual
 </tbody>
 </table>
 <p><code>MeasureTime.PreviousYear</code>, <code>ChangeFromPreviousYear</code>, <code>PercentChangeFromPreviousYear</code> and <code>YearToDate</code> are ready-made.
-A model declares which way its measures are good: <code>.Measure(s =&gt; s.Cost, "Cost", favorable: Favorable.Lower)</code>.</p>
+A model declares which way its measures are good: <code>.Column(s =&gt; s.Cost, "Cost", favorable: Favorable.Lower)</code>.</p>
 <h2 id="your-own-periods-presentations-and-accumulations">Your own periods, presentations and accumulations<a class="headerlink" href="#your-own-periods-presentations-and-accumulations" title="Permanent link">&para;</a></h2>
 <p><code>TimeCatalog</code> holds the entries. Add yours to <code>TimeCatalog.Default</code> at startup, with an id that has a prefix: the
 designer offers them next to EasyBI's, and models compute them.</p>

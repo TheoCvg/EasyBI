@@ -2377,11 +2377,11 @@ be sorted, limited to a Top N and filtered like the others. Users cannot change 
 <td>A sum divided by a sum; empty when the denominator sums to zero</td>
 </tr>
 <tr>
-<td><code>Calculated</code></td>
+<td><code>Measure</code>, with a lambda</td>
 <td>Any aggregate expression over the rows of the group</td>
 </tr>
 <tr>
-<td><code>Formula</code></td>
+<td><code>Measure</code>, with a text</td>
 <td>A formula, as users write them: they can read and rewrite it</td>
 </tr>
 </tbody>
@@ -2389,13 +2389,13 @@ be sorted, limited to a Top N and filtered like the others. Users cannot change 
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">model</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="n">Ratio</span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">Margin</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">Amount</span><span class="p">,</span><span class="w"> </span><span class="s">"Margin rate"</span><span class="p">,</span><span class="w"> </span><span class="s">"MarginRate"</span><span class="p">,</span><span class="w"> </span><span class="n">format</span><span class="p">:</span><span class="w"> </span><span class="s">"P1"</span><span class="p">)</span><span class="w">      </span><span class="c1">// Σ margin / Σ revenue</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">.</span><span class="n">Ratio</span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">Amount</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"Average basket"</span><span class="p">,</span><span class="w"> </span><span class="s">"AverageBasket"</span><span class="p">,</span><span class="w"> </span><span class="n">format</span><span class="p">:</span><span class="w"> </span><span class="s">"#,##0 €"</span><span class="p">)</span><span class="w">   </span><span class="c1">// Σ revenue / number of sales</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="p">.</span><span class="n">Calculated</span><span class="p">(</span><span class="n">g</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">g</span><span class="p">.</span><span class="n">Sum</span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">Amount</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">g</span><span class="p">.</span><span class="n">Sum</span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">Cost</span><span class="p">),</span><span class="w"> </span><span class="s">"Gross profit"</span><span class="p">,</span><span class="w"> </span><span class="s">"GrossProfit"</span><span class="p">)</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="p">.</span><span class="n">Formula</span><span class="p">(</span><span class="s">"SUM([Amount]; [Channel] = \"Web\") / [Amount]"</span><span class="p">,</span><span class="w"> </span><span class="s">"Web share"</span><span class="p">,</span><span class="w"> </span><span class="s">"WebShare"</span><span class="p">,</span><span class="w"> </span><span class="n">format</span><span class="p">:</span><span class="w"> </span><span class="s">"P1"</span><span class="p">);</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="p">.</span><span class="n">Measure</span><span class="p">(</span><span class="n">g</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">g</span><span class="p">.</span><span class="n">Sum</span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">Amount</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">g</span><span class="p">.</span><span class="n">Sum</span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">Cost</span><span class="p">),</span><span class="w"> </span><span class="s">"Gross profit"</span><span class="p">,</span><span class="w"> </span><span class="s">"GrossProfit"</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="p">.</span><span class="n">Measure</span><span class="p">(</span><span class="s">"SUM([Amount]; [Channel] = \"Web\") / [Amount]"</span><span class="p">,</span><span class="w"> </span><span class="s">"Web share"</span><span class="p">,</span><span class="w"> </span><span class="s">"WebShare"</span><span class="p">,</span><span class="w"> </span><span class="n">format</span><span class="p">:</span><span class="w"> </span><span class="s">"P1"</span><span class="p">);</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Guard your divisions</p>
-<p>With <code>Calculated</code>, guard divisions yourself: some databases fail on a division by zero. <code>Ratio</code> and formulas do it
-for you. A <code>Formula</code> may only use fields declared before it; an invalid one throws an <code>ArgumentException</code>.</p>
+<p>In a lambda, guard divisions yourself: some databases fail on a division by zero. <code>Ratio</code> and formulas do it
+for you. A formula may only use the columns and the measures declared before it; an invalid one throws an <code>ArgumentException</code>.</p>
 </div>
 <h2 id="created-by-your-users">Created by your users<a class="headerlink" href="#created-by-your-users" title="Permanent link">&para;</a></h2>
 <p>In the field list, <strong>+ Calculated measure</strong> opens the editor; ✎ and ✕ on a measure's hover edit and delete it. Users give
@@ -2484,7 +2484,7 @@ with their usage and description, in the user's language.</p>
   <code>TRUE</code> and <code>FALSE</code>.</li>
 <li>Numbers take a decimal point; texts and dates go in double quotes: <code>"North"</code>, <code>"2024-12-31"</code>.</li>
 <li>Arguments are separated by <code>;</code> or <code>,</code>.</li>
-<li>A dimension is only used inside a function; a measure calculated by the model (<code>Ratio</code>, <code>Calculated</code>) only outside.</li>
+<li>A dimension is only used inside a function; a measure calculated by the model (<code>Ratio</code>, a <code>Measure</code> in C#) only outside.</li>
 </ul>
 <p>In SQL, formulas become <code>CASE WHEN</code>, <code>COUNT(DISTINCT ...)</code>... in the same query as the other measures.</p>
 <h2 id="measures-using-measures">Measures using measures<a class="headerlink" href="#measures-using-measures" title="Permanent link">&para;</a></h2>
