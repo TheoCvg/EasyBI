@@ -41,6 +41,16 @@ The code is written once, in the C# of the repository, for every target:
 
 `dotnet build` builds every target; `dotnet test` runs the tests on .NET 8 and on .NET Framework 4.8 (Windows).
 
+## JSON schemas
+
+The schemas of the report format and of the data exchange (`docs/schemas`) are generated from the contracts, with their XML
+docs as descriptions. A test fails when a contract changes without them: update them, and review the difference as a
+change of the format.
+
+```powershell
+$env:UPDATE_SCHEMAS = 1; dotnet test tests/EasyBI.Tests -f net8.0 --filter JsonSchemaTests; $env:UPDATE_SCHEMAS = $null
+```
+
 ## Writing this documentation
 
 This site is built from the Markdown files of the [`docs`](https://github.com/TheoCvg/EasyBI/tree/develop/docs) folder

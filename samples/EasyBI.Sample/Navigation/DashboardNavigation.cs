@@ -127,7 +127,7 @@ public sealed class DashboardNavigation : IDisposable
 
     // What the breadcrumb shows: the report's title, or its id when it has none of its own
     private static string Caption(string reportId, DashboardDocument document) =>
-        string.IsNullOrWhiteSpace(document.Report.Title) || document.Report.Title == new ReportDefinition().Title ? reportId : document.Report.Title;
+        string.IsNullOrWhiteSpace(document.Report.Title) ? reportId : document.Report.Title;
 
     private void Show(DashboardDocument document, NavigationArguments arguments)
     {

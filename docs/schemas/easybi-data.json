@@ -1,0 +1,2264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://theocvg.github.io/EasyBI/latest/schemas/easybi-data.json",
+  "title": "EasyBI data exchange",
+  "description": "What an application and its server exchange: each contract is a definition, such as #/$defs/VisualDataRequest.",
+  "$defs": {
+    "Accumulation": {
+      "description": "Values added up along the dates of the visual, starting again at start of each period. What describes it travels as JSON (DataSerializer); its code stays in the application that computes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stored in the report: keep it stable. An application's has a prefix (\"acme.fiscalYear\")."
+        },
+        "caption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Shown in the designer."
+        },
+        "columnCaption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "The caption of the column, {0} the measure's (\"{0} YTD\"); \"{0}, Caption\" when null."
+        }
+      },
+      "required": [
+        "id",
+        "caption"
+      ]
+    },
+    "Aggregation": {
+      "type": "string",
+      "enum": [
+        "Sum",
+        "Count",
+        "Average",
+        "Min",
+        "Max"
+      ]
+    },
+    "AxisDescription": {
+      "description": "An axis of a chart.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/AxisKind"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "description": "The .NET format of its numbers; null for the default one."
+        },
+        "minimum": {
+          "$ref": "#/$defs/Number",
+          "description": "Where the axis starts; null leaves it to the library."
+        },
+        "maximum": {
+          "$ref": "#/$defs/Number",
+          "description": "Where the axis ends; null leaves it to the library."
+        },
+        "grain": {
+          "$ref": "#/$defs/DateGrain",
+          "description": "For dates, the period each one stands for (a month: its first day), which the labels of the axis name; null for plain dates. ScaleTicks gives these labels."
+        },
+        "measureKey": {
+          "type": "string",
+          "description": "The key of the measure placing the points of a scatter chart along a horizontal axis (x); null when the axis shows the visual's dimensions."
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The text of each category: the n-th point of a series is the one of the n-th category, whatever the kind of the axis (it names the point of a scatter chart, the date of a line)."
+        },
+        "categoryValues": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Value"
+            }
+          },
+          "description": "The value of each dimension (fields) for each category. The total of a waterfall, the last category, has none."
+        },
+        "levels": {
+          "$ref": "#/$defs/CategoryLevels",
+          "description": "With several dimensions, the categories as short labels under groups; null for a single one, or when the categories are not ordered by their outer dimensions."
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "AxisKind": {
+      "description": "What an axis places: categories side by side, or numbers or dates along a scale. On a horizontal scale, each point tells where it stands (x).",
+      "type": "string",
+      "enum": [
+        "Category",
+        "Number",
+        "Date"
+      ]
+    },
+    "AxisScale": {
+      "description": "How the horizontal axis of a chart places the values of its dimension.",
+      "type": "string",
+      "enum": [
+        "Auto",
+        "Categories",
+        "Continuous"
+      ]
+    },
+    "CalculatedMeasure": {
+      "description": "A measure the end user defines with a formula over the fields of a model, such as [Margin] / [Amount] or SUM([Amount]; [Region] = \"North\"): brackets hold field names, the operators are + - * / with parentheses and numbers (with a decimal point). A measure on its own is aggregated as the model declares it; aggregation functions (SUM, AVERAGE, MIN, MAX, COUNT, DISTINCTCOUNT) read measures and dimensions row by row, optionally on the rows matching a condition. The formula is computed for each group; a division by zero gives an empty value. Visuals reference it by name, like a field of the model. See MeasureFormula. A measure named like a measure of its model redefines it in the report: its formula replaces the model's (where the measure's own name still means the model's definition), and an empty caption keeps the model's caption. A formula that is only the measure itself, such as [Amount] for Amount, keeps the model's computation and the aggregation chosen by each visual, and only changes the caption and the format.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "formula": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "description": ".NET format of the values (\"P1\", \"N0\"...); null for the default number format."
+        }
+      }
+    },
+    "CategoryGroup": {
+      "description": "A run of neighbouring categories sharing the value of an outer axis field: count categories from first.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "first": {
+          "type": "integer"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "center": {
+          "$ref": "#/$defs/Number",
+          "description": "The middle of the group on a category axis (categories at 0, 1, 2...).",
+          "readOnly": true
+        }
+      },
+      "required": [
+        "label",
+        "first",
+        "count"
+      ]
+    },
+    "CategoryLevels": {
+      "description": "The categories of a chart with several axis fields, as a hierarchy: each category labelled by its innermost field only (\"North\"), and the outer fields as groups of neighbouring categories (\"2024-01\" over its regions), so that a connector draws short labels under each category and each outer value once under its group.",
+      "type": "object",
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/CategoryGroup"
+            }
+          }
+        }
+      },
+      "required": [
+        "labels",
+        "groups"
+      ]
+    },
+    "ChartBand": {
+      "description": "A zone of the value axis to shade, from a rule shown on the chart: from to to (null for an open end), in color (to draw translucent), against the right axis when secondaryAxis, with the rule's condition as label.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Number"
+        },
+        "to": {
+          "$ref": "#/$defs/Number"
+        },
+        "color": {
+          "$ref": "#/$defs/ColorRef"
+        },
+        "secondaryAxis": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "color",
+        "secondaryAxis",
+        "label"
+      ]
+    },
+    "ChartLegend": {
+      "description": "Where the legend of a chart goes. A visual chooses one (legendPosition); Auto lets the chart decide from its size. A side only applies when the chart has room for it.",
+      "type": "string",
+      "enum": [
+        "Auto",
+        "Right",
+        "Bottom",
+        "Top",
+        "Left",
+        "Hidden"
+      ]
+    },
+    "ColorRef": {
+      "description": "A color of a description, known once the visual is drawn with a theme (ColorOf): a theme color (ThemeColors) or #RRGGBB, or the one at ratio on the way toward another (a color scale). In JSON, a string, or {\"color\":\"error\",\"toward\":\"success\",\"ratio\":0.4}.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string"
+            },
+            "toward": {
+              "type": "string"
+            },
+            "ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "color",
+            "toward",
+            "ratio"
+          ]
+        }
+      ]
+    },
+    "ColorScale": {
+      "description": "A background color scale: minimum at the smallest value, maximum at the largest, optionally middle halfway.",
+      "type": "object",
+      "properties": {
+        "minimum": {
+          "type": "string"
+        },
+        "middle": {
+          "type": "string"
+        },
+        "maximum": {
+          "type": "string"
+        }
+      }
+    },
+    "ComparisonOutput": {
+      "description": "What a comparison shows from the value and the compared one, such as the change in %. What describes it travels as JSON (DataSerializer); its code (compute) stays in the application that computes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stored in the report: keep it stable. An application's has a prefix (\"acme.index\")."
+        },
+        "caption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Shown in the designer."
+        },
+        "columnCaption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "The caption of the column: {0} the measure's, {1} the period's short caption (\"{0} Δ% vs {1}\"); \"{0} {1}\" when null."
+        },
+        "format": {
+          "type": "string",
+          "description": ".NET format of the values (\"P1\"); null keeps the measure's."
+        },
+        "isChange": {
+          "type": "boolean",
+          "description": "True when the values are changes: a KPI shows their trend, in a color telling whether it is good."
+        },
+        "symbol": {
+          "type": "string",
+          "description": "What stands for it on a chip of the designer, before the period (\"Δ%\"); nothing when null."
+        }
+      },
+      "required": [
+        "id",
+        "caption"
+      ]
+    },
+    "ComparisonPeriod": {
+      "description": "A period a measure can be compared with, such as the same period a year earlier: how far its dates move back (shift). What describes it travels as JSON (DataSerializer); its code stays in the application that computes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stored in the report: keep it stable. An application's has a prefix (\"retail.week364\")."
+        },
+        "caption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Shown in the designer."
+        },
+        "shortCaption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "The period in a column's caption and on a chip (\"Y-1\"). When null: the offset of a period that takes one (\"M-3\"), otherwise caption. shortCaptionFor, where there is one, comes first."
+        },
+        "hasOffset": {
+          "type": "boolean",
+          "description": "True when the user picks how far back (count and unit)."
+        }
+      },
+      "required": [
+        "id",
+        "caption"
+      ]
+    },
+    "DataBar": {
+      "description": "Data bars: positive values to the right in color, negative ones in negativeColor.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "negativeColor": {
+          "type": "string"
+        }
+      }
+    },
+    "DataSelection": {
+      "description": "Element of a visual the user points at (a click, a right click), as a connector designates it in the VisualDescription: source of a cross-filter, of a menu. In JSON, its kind comes first ({\"kind\":\"category\",\"category\":2,\"series\":0}).",
+      "anyOf": [
+        {
+          "description": "A category of a chart (categories), optionally narrowed to one series (legend).",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "category"
+            },
+            "category": {
+              "type": "integer"
+            },
+            "series": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "category"
+          ]
+        },
+        {
+          "description": "A row of a table (data).",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "row"
+            },
+            "row": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "row"
+          ]
+        },
+        {
+          "description": "An element of a MatrixData: a cell (row and column), a whole row (its header or total, no column) or a whole column (its total, no row).",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "cell"
+            },
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "DataType": {
+      "type": "string",
+      "enum": [
+        "Text",
+        "Number",
+        "Date",
+        "Boolean"
+      ]
+    },
+    "DateGrain": {
+      "description": "Granularity applied to a date dimension.",
+      "type": "string",
+      "enum": [
+        "None",
+        "Year",
+        "Quarter",
+        "Month",
+        "Day"
+      ]
+    },
+    "DistinctValues": {
+      "description": "Distinct values of a dimension, in order.",
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Value"
+          },
+          "description": "The values, null standing for a missing value."
+        },
+        "isTruncated": {
+          "type": "boolean",
+          "description": "Whether there are more values than the request's limit."
+        }
+      },
+      "required": [
+        "values"
+      ]
+    },
+    "DistinctValuesRequest": {
+      "description": "What a filter asks of a dimension: its distinct values, optionally those containing a text.",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The name of the dimension."
+        },
+        "search": {
+          "type": "string",
+          "description": "A text the values contain, ignoring case, for a dimension of texts; null or empty for every value. A filter asks it when the list of values was truncated, to find the others."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "The number of values at most; the others are left out (isTruncated)."
+        }
+      },
+      "required": [
+        "field"
+      ]
+    },
+    "Favorable": {
+      "description": "The direction in which a change of a measure is good: up for revenue, down for costs.",
+      "type": "string",
+      "enum": [
+        "Higher",
+        "Lower"
+      ]
+    },
+    "FieldCount": {
+      "description": "A number of fields, between two limits.",
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "integer",
+          "description": "The fewest fields."
+        },
+        "max": {
+          "type": "integer",
+          "description": "The most fields; null without limit."
+        }
+      }
+    },
+    "FieldDescriptor": {
+      "description": "Description of a field exposed to the end user. A calculated measure (a ratio...) is computed from the rows of each group by the model: it has no aggregation to choose. Formula is the formula of a measure the developer declared as one (with field names, as in formula), which the end user can read and rewrite.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/FieldKind"
+        },
+        "dataType": {
+          "$ref": "#/$defs/DataType"
+        },
+        "defaultAggregation": {
+          "$ref": "#/$defs/Aggregation"
+        },
+        "format": {
+          "type": "string"
+        },
+        "isCalculated": {
+          "type": "boolean"
+        },
+        "formula": {
+          "type": "string"
+        },
+        "favorable": {
+          "$ref": "#/$defs/Favorable",
+          "description": "Which way a change of a measure is good: up (revenue) or down (costs)."
+        }
+      },
+      "required": [
+        "name",
+        "caption",
+        "kind",
+        "dataType"
+      ]
+    },
+    "FieldKind": {
+      "description": "Analytical role of a field: an analysis axis or an aggregated value.",
+      "type": "string",
+      "enum": [
+        "Dimension",
+        "Measure"
+      ]
+    },
+    "FieldRef": {
+      "description": "Reference to a dimension, with an optional granularity for dates.",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "grain": {
+          "$ref": "#/$defs/DateGrain"
+        },
+        "set": {
+          "type": "string",
+          "description": "The name of a set of the report (ReportVariable) grouping the values of the field in two: true for those of the set, false for the others. Null for the values themselves."
+        },
+        "setMembers": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "The values of set, in invariant form, which EasyBI fills before asking a model for data: a source groups the field on them. Null in a report."
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Texts the visual shows instead of some values of the field (\"Île-de-France\" shown as \"IDF\"), keyed by the value's invariant text. Only what is shown changes: filters and selections keep the values themselves."
+        }
+      },
+      "required": [
+        "field"
+      ]
+    },
+    "FilterOperator": {
+      "description": "How a filter compares. In and NotIn list values. The others filter a date dimension on a period: Between two dates (values: from, to, as yyyy-MM-dd, inclusive, null for an open end), or a period relative to today whose unit is the filter's granularity: the Current one, the Last n ending with the current one (value: n), the n complete periods Previous to the current one (value: n). AnyOf keeps the rows matching at least one of its alternatives. The comparisons filter a number dimension, or a measure of a visual (after aggregation, for each group): greater or less than a value (value: the number, invariant), or Range between two numbers (values: minimum and maximum, inclusive, null for an open end).",
+      "type": "string",
+      "enum": [
+        "In",
+        "NotIn",
+        "Between",
+        "Current",
+        "Last",
+        "Previous",
+        "AnyOf",
+        "GreaterThan",
+        "GreaterThanOrEqual",
+        "LessThan",
+        "LessThanOrEqual",
+        "Range"
+      ]
+    },
+    "FilterSpec": {
+      "description": "Filter on a dimension, or with a comparison on a measure of a visual. Values are stored in invariant form so they stay serializable (null = missing value). With In or NotIn and a granularity, the date is first reduced to its period (key: 2024, 20241, 202403...) before the comparison; for a relative period, the granularity is its unit (12 last months: Last, [\"12\"], Month).",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "operator": {
+          "$ref": "#/$defs/FilterOperator"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "grain": {
+          "$ref": "#/$defs/DateGrain"
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FilterSpec"
+            }
+          },
+          "description": "For AnyOf: groups of filters, a row is kept when it matches every filter of one of them, such as (Region = North and Channel = Web) or (Region = South). field and values are then unused (empty)."
+        }
+      },
+      "required": [
+        "field",
+        "operator",
+        "values"
+      ]
+    },
+    "FormatRule": {
+      "description": "A condition on the value (a comparison: GreaterThan... Range, whose bounds are value and, for a range, maximum; null leaves a range open) and the style it gives.",
+      "type": "object",
+      "properties": {
+        "operator": {
+          "$ref": "#/$defs/FilterOperator"
+        },
+        "value": {
+          "$ref": "#/$defs/Number"
+        },
+        "maximum": {
+          "$ref": "#/$defs/Number"
+        },
+        "color": {
+          "type": "string",
+          "description": "Text color of the matching values."
+        },
+        "background": {
+          "type": "string",
+          "description": "Background of the matching values."
+        },
+        "isBold": {
+          "type": "boolean"
+        },
+        "showOnChart": {
+          "type": "boolean",
+          "description": "In a chart, shades the rule's zone on the value axis (from its value up for \"greater than\", between its bounds for a range)."
+        }
+      }
+    },
+    "FormatTarget": {
+      "description": "What a format is edited for: the cells of a table or a matrix, the value of a KPI, or the points of a chart. The designer's format editor only shows what applies; what it hides is kept, for a change of the visual's type.",
+      "type": "string",
+      "enum": [
+        "Grid",
+        "Kpi",
+        "Chart"
+      ]
+    },
+    "GaugeDescription": {
+      "description": "A gauge: its value on a scale from minimum to maximum, and the target marked on it.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/ValueDescription"
+        },
+        "minimum": {
+          "$ref": "#/$defs/Number"
+        },
+        "maximum": {
+          "$ref": "#/$defs/Number"
+        },
+        "target": {
+          "$ref": "#/$defs/Number"
+        }
+      },
+      "required": [
+        "value",
+        "minimum",
+        "maximum"
+      ]
+    },
+    "GaugeSettings": {
+      "description": "The scale of a gauge: its minimum (null: 0), its maximum (null: a round number a little above the value and the target) and a target marked on the arc.",
+      "type": "object",
+      "properties": {
+        "minimum": {
+          "$ref": "#/$defs/Number"
+        },
+        "maximum": {
+          "$ref": "#/$defs/Number"
+        },
+        "target": {
+          "$ref": "#/$defs/Number"
+        }
+      }
+    },
+    "IconKind": {
+      "type": "string",
+      "enum": [
+        "Arrows",
+        "Triangles",
+        "Circles"
+      ]
+    },
+    "IconSet": {
+      "description": "Icons by value: high from high on, low under low, middle between; a null threshold splits the values shown in thirds.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/IconKind"
+        },
+        "low": {
+          "$ref": "#/$defs/Number"
+        },
+        "high": {
+          "$ref": "#/$defs/Number"
+        }
+      }
+    },
+    "ImageContent": {
+      "description": "Image shown by a image visual, embedded so that the report file stays self-contained.",
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Image bytes, base64-encoded."
+        },
+        "mediaType": {
+          "type": "string",
+          "description": "Media type of data, e.g. \"image/png\"."
+        },
+        "fit": {
+          "$ref": "#/$defs/ImageFit"
+        }
+      }
+    },
+    "ImageFit": {
+      "type": "string",
+      "enum": [
+        "Contain",
+        "Cover",
+        "Stretch"
+      ]
+    },
+    "InteractionContext": {
+      "description": "What the end user acts on in a visual (a right click on a bar, a menu of the visual): the visual, the element under the pointer, and everything that restricts its data. An application reads it to act on the data the user sees: open another report on the same filters, show the rows behind a bar, export them... It is data only, and travels as JSON (DataSerializer).",
+      "type": "object",
+      "properties": {
+        "visual": {
+          "$ref": "#/$defs/VisualDefinition",
+          "description": "The visual as the report defines it (without the filters of its page)."
+        },
+        "selection": {
+          "$ref": "#/$defs/DataSelection",
+          "description": "The element as the renderer reported it; null for the visual as a whole."
+        },
+        "element": {
+          "$ref": "#/$defs/SelectedElement",
+          "description": "The dimensions identifying the element and their values (a bar: its category and its series); null for the visual as a whole, or an element that carries no dimension (a KPI, a total)."
+        },
+        "measure": {
+          "$ref": "#/$defs/MeasureRef",
+          "description": "The measure of the element: the one of its series, or the visual's only one; null when it cannot tell."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FilterSpec"
+          },
+          "description": "Every filter restricting the visual's data: its own, those of its page (report filters, selections made in the other visuals), with the values of the variables they reference. Not those of element."
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "The value of each parameter of the report, in invariant form (see value)."
+        },
+        "elementFilters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FilterSpec"
+          },
+          "description": "The filters selecting the element: equality on each of its dimensions; none for the visual as a whole.",
+          "readOnly": true
+        },
+        "dataFilters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FilterSpec"
+          },
+          "description": "The filters selecting the data of the element: filters, then elementFilters.",
+          "readOnly": true
+        }
+      },
+      "required": [
+        "visual"
+      ]
+    },
+    "LegendDescription": {
+      "description": "The legend of a chart: where the visual wants it. ChartFitting gives its place in the actual room.",
+      "type": "object",
+      "properties": {
+        "position": {
+          "$ref": "#/$defs/ChartLegend"
+        }
+      },
+      "required": [
+        "position"
+      ]
+    },
+    "LocalizedText": {
+      "description": "A text shown to the end user, in one or several languages: a default one, and its translations by culture (fr, pt-BR). It is plain data, so that a client in any platform shows it in its user's language; a String converts to a text that is the same in every language.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "default": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "default"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "MatrixData": {
+      "description": "Pre-pivoted data of a matrix: rows (the axis), columns (the legend, none without one) and, for each measure, the value of every cell and the totals. Each total is the measure computed on all the rows it covers (an average stays an average), not a sum of cells.",
+      "type": "object",
+      "properties": {
+        "rowCaptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "columnCaption": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MatrixMember"
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MatrixMember"
+          }
+        },
+        "measures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MatrixMeasure"
+          }
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Values by row, column and measure: Cells[row][column][measure]."
+        },
+        "rowTotals": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "description": "Total of each row (all its columns): RowTotals[row][measure]."
+        },
+        "columnTotals": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "description": "Total of each column (all the rows): ColumnTotals[column][measure]."
+        },
+        "grandTotals": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "Total of the whole matrix, by measure."
+        }
+      },
+      "required": [
+        "rowCaptions",
+        "rows",
+        "columns",
+        "measures"
+      ]
+    },
+    "MatrixDescription": {
+      "description": "The cells and totals of a matrix.",
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MatrixData"
+        },
+        "styles": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ValueStyle"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "The look of each cell: Styles[row][column][measure]; null when no measure has a format."
+        }
+      },
+      "required": [
+        "data"
+      ]
+    },
+    "MatrixMeasure": {
+      "description": "A measure shown in each cell of a matrix.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "caption"
+      ]
+    },
+    "MatrixMember": {
+      "description": "A row or a column of a matrix: the value of each of its dimensions, and how it reads.",
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Value"
+          }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "values",
+        "labels"
+      ]
+    },
+    "MeasureRef": {
+      "description": "Reference to a measure; the model's default aggregation can be overridden.",
+      "type": "object",
+      "properties": {
+        "measure": {
+          "type": "string"
+        },
+        "aggregation": {
+          "$ref": "#/$defs/Aggregation"
+        },
+        "time": {
+          "$ref": "#/$defs/MeasureTime",
+          "description": "How the measure is seen through time (see MeasureTime): added up along the dates, compared with another period, or both; null for its plain value. A comparison runs the query again on the other period's dates: it needs a date on the axis or a date filter, and is empty otherwise."
+        },
+        "favorable": {
+          "$ref": "#/$defs/Favorable",
+          "description": "Which way a change of the measure is good; null for the model's (favorable)."
+        },
+        "seriesType": {
+          "$ref": "#/$defs/VisualType",
+          "description": "Chart type of this measure's series in a cartesian chart (bars, stacked bars, line, area, points); null follows the visual's type. Display only: it does not change the query."
+        },
+        "secondaryAxis": {
+          "type": "boolean",
+          "description": "Draws this measure's series against a second value axis, on the right. Display only."
+        },
+        "format": {
+          "$ref": "#/$defs/ValueFormat",
+          "description": "How its values look in a table, a matrix or a KPI (fixed style and conditional formats). Display only."
+        }
+      },
+      "required": [
+        "measure"
+      ]
+    },
+    "MeasureTime": {
+      "description": "How a measure is seen through time (time): added up along the dates of the visual (accumulation), compared with another period (period, shown as show), or both, the totals of both periods then being compared. Each part is the id of an entry of the application's catalog of periods, presentations and accumulations (TimeCatalog), so that an application adds its own.",
+      "type": "object",
+      "properties": {
+        "accumulation": {
+          "type": "string",
+          "description": "The id of the accumulation: the values added up since the start of each period; null for none."
+        },
+        "period": {
+          "type": "string",
+          "description": "The id of the period the measure is compared with; null for no comparison."
+        },
+        "count": {
+          "type": "integer",
+          "description": "How many units back, for a period that takes an offset (offset)."
+        },
+        "unit": {
+          "$ref": "#/$defs/TimeUnit"
+        },
+        "show": {
+          "type": "string",
+          "description": "The id of what the comparison shows: the compared value, the change, the change in %..."
+        }
+      }
+    },
+    "ModelMetadata": {
+      "description": "Metadata of a semantic model: what the user is allowed to analyze.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldDescriptor"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "caption",
+        "fields"
+      ]
+    },
+    "Number": {
+      "description": "A number, or a text for what JSON has no number for.",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "NaN",
+            "Infinity",
+            "-Infinity"
+          ]
+        }
+      ]
+    },
+    "PointDescription": {
+      "description": "A point, a bar or a slice: its value, null when it is missing.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/Number"
+        },
+        "x": {
+          "$ref": "#/$defs/Number",
+          "description": "Where the point stands on a horizontal axis of numbers or dates (AxisKind); null on categories. A date is a number of milliseconds since 1970 (DatePosition)."
+        },
+        "size": {
+          "$ref": "#/$defs/Number",
+          "description": "The value its size stands for (size)."
+        },
+        "start": {
+          "$ref": "#/$defs/Number",
+          "description": "Where a bar that does not stand on zero starts: the running total before a step of a waterfall."
+        },
+        "isTotal": {
+          "type": "boolean",
+          "description": "The total of a waterfall: it stands for no category, so it cannot be selected."
+        },
+        "color": {
+          "$ref": "#/$defs/ColorRef",
+          "description": "The color a conditional format gives it; null for the color of its series (of its slice)."
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "The values of the fields for the point; null when it has none."
+        }
+      }
+    },
+    "RendererChoice": {
+      "description": "A value offered by a Choice option.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Value stored in the report: keep it stable."
+        },
+        "label": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Text shown to the end user."
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "RendererOption": {
+      "description": "A setting a renderer offers to the end user, such as a scroll bar under the chart. The renderer declares it in options; the designer shows it and saves its value with the visual, the renderer reads the value when it draws (visual.GetRendererOption<bool>(Name, \"scrollable\")). It is plain data, which travels as JSON (DataSerializer).",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Identifier of the option, stored in the report: keep it stable."
+        },
+        "kind": {
+          "$ref": "#/$defs/RendererOptionKind",
+          "description": "How the designer edits it, and the type of its value."
+        },
+        "label": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Text shown to the end user."
+        },
+        "description": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Longer explanation (tooltip); null for none."
+        },
+        "default": {
+          "$ref": "#/$defs/Value",
+          "description": "Value used while the user has not set one: a bool, a choice's value, a double or a text, by kind."
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RendererChoice"
+          }
+        },
+        "minimum": {
+          "$ref": "#/$defs/Number"
+        },
+        "maximum": {
+          "$ref": "#/$defs/Number"
+        },
+        "appliesTo": {
+          "$ref": "#/$defs/VisualCondition",
+          "description": "Visuals the option applies to (cartesian...); null for every visual the renderer draws."
+        }
+      },
+      "required": [
+        "key",
+        "kind",
+        "label"
+      ]
+    },
+    "RendererOptionKind": {
+      "type": "string",
+      "enum": [
+        "Toggle",
+        "Choice",
+        "Number",
+        "Text"
+      ]
+    },
+    "ReportComparisonOutput": {
+      "description": "What a comparison shows, written by the end user as a formula over [Value], the value of the measure, and [Compared], its value in the compared period: [Value] / [Compared] * 100 for an index. Visuals reference it by id (show). Saved in comparisonOutputs. See ComparisonFormula.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "What visuals reference it by: ReportPrefix and a generated part, never shown."
+        },
+        "caption": {
+          "type": "string",
+          "description": "The name the end user gave it, shown in the designer and in the captions of columns."
+        },
+        "formula": {
+          "type": "string",
+          "description": "The formula, with [Value] and [Compared] (shown in the EasyBI language)."
+        },
+        "format": {
+          "type": "string",
+          "description": ".NET format of the values (\"P1\"); null keeps the measure's."
+        },
+        "isChange": {
+          "type": "boolean",
+          "description": "True when the values are changes: a KPI shows their trend, in a color telling whether it is good."
+        }
+      }
+    },
+    "ReportComparisonPeriod": {
+      "description": "A period of comparison the end user names in a report, such as \"Two years ago\": countunits earlier. Visuals reference it by id (period), so that changing it changes every visual comparing with it. Saved in comparisonPeriods.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "What visuals reference it by: ReportPrefix and a generated part, never shown."
+        },
+        "caption": {
+          "type": "string",
+          "description": "The name the end user gave it, shown in the designer and in the captions of columns."
+        },
+        "count": {
+          "type": "integer",
+          "description": "How many units back."
+        },
+        "unit": {
+          "$ref": "#/$defs/TimeUnit"
+        }
+      }
+    },
+    "ResultColumn": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/FieldKind"
+        },
+        "dataType": {
+          "$ref": "#/$defs/DataType"
+        },
+        "format": {
+          "type": "string"
+        },
+        "change": {
+          "$ref": "#/$defs/Favorable",
+          "description": "For the changes of a measure (compared with another period), which way is good; null for other values."
+        }
+      },
+      "required": [
+        "key",
+        "caption",
+        "role",
+        "dataType"
+      ]
+    },
+    "ResultSet": {
+      "description": "Tabular pivot format between the query engine and the renderers.",
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResultColumn"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Value"
+            }
+          }
+        }
+      },
+      "required": [
+        "columns",
+        "rows"
+      ]
+    },
+    "SelectedElement": {
+      "description": "An element picked in a visual: the value of each dimension that identifies it (a bar: its category and series).",
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          }
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Value"
+          }
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "Invariant form of each value, as the filters hold it.",
+          "readOnly": true
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FilterSpec"
+          },
+          "description": "Equality filters on each dimension.",
+          "readOnly": true
+        }
+      },
+      "required": [
+        "fields",
+        "values"
+      ]
+    },
+    "SeriesDescription": {
+      "description": "A series of a chart: a point per category.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PointDescription"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/VisualType",
+          "description": "How to draw the series: a cartesian chart mixes bars, lines, areas and points."
+        },
+        "format": {
+          "type": "string",
+          "description": "The .NET format of its values; null for the default one."
+        },
+        "secondaryAxis": {
+          "type": "boolean",
+          "description": "True when the series uses the second value axis, on the right."
+        },
+        "legendValue": {
+          "$ref": "#/$defs/Value",
+          "description": "The value of legendField the series stands for (null without a legend)."
+        },
+        "measureKey": {
+          "type": "string",
+          "description": "The key of the measure the series shows."
+        },
+        "change": {
+          "$ref": "#/$defs/Favorable",
+          "description": "For the changes of a measure, which way is good (change); null for other values."
+        }
+      },
+      "required": [
+        "name",
+        "points"
+      ]
+    },
+    "SortSpec": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "descending": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key"
+      ]
+    },
+    "StackOutline": {
+      "description": "A frame around a whole stack of bars that a rule or a scale picks out (its segments keep their legend colors): the stack of category, from 0 to top (the sum of its positive segments), in color, against the right axis when secondaryAxis.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "integer"
+        },
+        "top": {
+          "$ref": "#/$defs/Number"
+        },
+        "color": {
+          "$ref": "#/$defs/ColorRef"
+        },
+        "secondaryAxis": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "category",
+        "top",
+        "color",
+        "secondaryAxis"
+      ]
+    },
+    "TableDescription": {
+      "description": "The rows of a table.",
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ResultSet"
+        },
+        "texts": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "description": "The text of each dimension, by row and column of data; null for the measures."
+        },
+        "styles": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueStyle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "description": "The look of each value, by row and column of data; null when no measure has a format."
+        }
+      },
+      "required": [
+        "data"
+      ]
+    },
+    "TextAlign": {
+      "type": "string",
+      "enum": [
+        "Left",
+        "Center",
+        "Right"
+      ]
+    },
+    "TextContent": {
+      "description": "Free text shown by a text visual (title, comment...).",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "fontSize": {
+          "$ref": "#/$defs/Number"
+        },
+        "isBold": {
+          "type": "boolean"
+        },
+        "alignment": {
+          "$ref": "#/$defs/TextAlign"
+        }
+      }
+    },
+    "TimeCatalog": {
+      "description": "The ways measures can be seen through time (MeasureTime): the periods they are compared with, what a comparison shows, and the accumulations along the dates. EasyBI's own come first; an application adds its own (with a prefixed id, such as retail.week364), changes or removes EasyBI's. The designer offers the entries of the context's catalog, and a QuerySemanticModel computes with its own: both are default unless the application gives them another one.",
+      "type": "object",
+      "properties": {
+        "periods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ComparisonPeriod"
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ComparisonOutput"
+          }
+        },
+        "accumulations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Accumulation"
+          }
+        }
+      }
+    },
+    "TimeUnit": {
+      "description": "A unit of time an offset counts in.",
+      "type": "string",
+      "enum": [
+        "Day",
+        "Week",
+        "Month",
+        "Quarter",
+        "Year"
+      ]
+    },
+    "TooltipDescription": {
+      "description": "What the tooltips of a chart show: the settings of the visual, and its other measures.",
+      "type": "object",
+      "properties": {
+        "hideCategory": {
+          "type": "boolean"
+        },
+        "hideSeries": {
+          "type": "boolean"
+        },
+        "showPercent": {
+          "type": "boolean"
+        },
+        "template": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TooltipField"
+          },
+          "description": "The measures whose values the points hold (details, in the same order)."
+        }
+      }
+    },
+    "TooltipField": {
+      "description": "A measure of a tooltip. A template names it by its caption or its name.",
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "isShown": {
+          "type": "boolean",
+          "description": "True for a line of the tooltip; false for a measure that only the template uses."
+        }
+      },
+      "required": [
+        "caption"
+      ]
+    },
+    "TooltipSettings": {
+      "description": "What the tooltips of a chart show when a point is hovered. By default: the category as title, then each hovered series with its value. The end user can hide parts, add the share of the total and other measures (values), or replace it all with a template.",
+      "type": "object",
+      "properties": {
+        "isHidden": {
+          "type": "boolean",
+          "description": "No tooltip at all."
+        },
+        "hideCategory": {
+          "type": "boolean",
+          "description": "Leaves the category (the title) out."
+        },
+        "hideSeries": {
+          "type": "boolean",
+          "description": "Leaves the names of the series out, keeping their values."
+        },
+        "showPercent": {
+          "type": "boolean",
+          "description": "Adds each value's share of its series' total (of the whole, for a pie)."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MeasureRef"
+          },
+          "description": "Other measures shown for the hovered category, queried with the visual but not drawn."
+        },
+        "template": {
+          "type": "string",
+          "description": "A text replacing the default content, with fields in braces: {category}, {series}, {value}, {percent}, and any measure of the visual or of values by its name or caption, such as {Margin}. Null or empty keeps the default content."
+        }
+      }
+    },
+    "Value": {
+      "description": "A value of a dimension or a measure: a date is yyyy-MM-dd, with its time in ISO 8601 when it has one; a period is its grain and its key (2024, 20241, 202403).",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "grain": {
+              "$ref": "#/$defs/DateGrain"
+            },
+            "key": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "grain",
+            "key"
+          ]
+        }
+      ]
+    },
+    "ValueDescription": {
+      "description": "A value shown on its own, by a KPI or a gauge.",
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Number"
+        },
+        "format": {
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/$defs/ValueStyle",
+          "description": "The look its measure's format gives it; null without a format."
+        },
+        "change": {
+          "$ref": "#/$defs/Favorable",
+          "description": "For a change, which way is good; null for other values."
+        }
+      },
+      "required": [
+        "caption"
+      ]
+    },
+    "ValueFormat": {
+      "description": "How the values of a measure look in a table, a matrix or a KPI: a fixed style, then conditional formats. Colors are names of the theme's colors (ThemeColors) or #RRGGBB. In a chart, the rules and the color scale color the bars, points and slices, and a rule can show its zone on the value axis.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string",
+          "description": "Text color of every value; a matching rule overrides it."
+        },
+        "isBold": {
+          "type": "boolean"
+        },
+        "isItalic": {
+          "type": "boolean"
+        },
+        "alignment": {
+          "$ref": "#/$defs/TextAlign",
+          "description": "Alignment of the values; null keeps the default (numbers to the right)."
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FormatRule"
+          },
+          "description": "Conditions on the value, checked in order: the first one that matches styles it."
+        },
+        "scale": {
+          "$ref": "#/$defs/ColorScale",
+          "description": "Background going from one color to another with the value, from the smallest to the largest shown."
+        },
+        "bar": {
+          "$ref": "#/$defs/DataBar",
+          "description": "A bar in the cell, as long as the value compared with the largest one shown."
+        },
+        "icons": {
+          "$ref": "#/$defs/IconSet",
+          "description": "An icon before the value: high, middle or low."
+        }
+      }
+    },
+    "ValueStyle": {
+      "description": "The look of one value once its measure's ValueFormat is applied; a color is null where the renderer keeps its own. Theme colors are named: In gives those of a theme.",
+      "type": "object",
+      "properties": {
+        "foreground": {
+          "$ref": "#/$defs/ColorRef"
+        },
+        "background": {
+          "$ref": "#/$defs/ColorRef"
+        },
+        "isBold": {
+          "type": "boolean"
+        },
+        "isItalic": {
+          "type": "boolean"
+        },
+        "alignment": {
+          "$ref": "#/$defs/TextAlign"
+        },
+        "bar": {
+          "$ref": "#/$defs/Number",
+          "description": "Length of the data bar, from -1 to 1 (negative values to the left); null without a bar."
+        },
+        "barColor": {
+          "$ref": "#/$defs/ColorRef"
+        },
+        "icon": {
+          "type": "string",
+          "description": "A symbol shown before the value (▲, ●...), in iconColor."
+        },
+        "iconColor": {
+          "$ref": "#/$defs/ColorRef"
+        }
+      }
+    },
+    "VisualCondition": {
+      "description": "What a visual must be, described as data rather than code, so that every client checks it the same way: which visuals an option applies to (appliesTo), what a type requires (VisualRule). A visual matches when it meets everything the condition says; what is null is not checked.",
+      "type": "object",
+      "properties": {
+        "types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VisualType"
+          },
+          "description": "The visual is of one of these types."
+        },
+        "axis": {
+          "$ref": "#/$defs/FieldCount",
+          "description": "The number of fields on the axis."
+        },
+        "legend": {
+          "$ref": "#/$defs/FieldCount",
+          "description": "The number of fields in the legend."
+        },
+        "values": {
+          "$ref": "#/$defs/FieldCount",
+          "description": "The number of measures."
+        },
+        "fields": {
+          "$ref": "#/$defs/FieldCount",
+          "description": "The number of fields of the axis, the legend and the values together."
+        },
+        "maxTop": {
+          "type": "integer",
+          "description": "The visual keeps at most this many items when it has a Top N; one without a Top N matches."
+        },
+        "content": {
+          "$ref": "#/$defs/VisualContent",
+          "description": "The visual has this content."
+        }
+      }
+    },
+    "VisualContent": {
+      "description": "What a visual shows besides the fields of a model.",
+      "type": "string",
+      "enum": [
+        "Text",
+        "Image",
+        "Variable"
+      ]
+    },
+    "VisualData": {
+      "description": "The data of a visual: its ResultSet, and the pivoted MatrixData of a matrix.",
+      "type": "object",
+      "properties": {
+        "result": {
+          "$ref": "#/$defs/ResultSet"
+        },
+        "matrix": {
+          "$ref": "#/$defs/MatrixData",
+          "description": "The pivoted data of a matrix; null for the other types."
+        }
+      },
+      "required": [
+        "result"
+      ]
+    },
+    "VisualDataRequest": {
+      "description": "What a visual asks its ISemanticModel for. It only holds data that serializes, so that it can travel to a server: the visual with the filters of its page applied, and what its result depends on beside it.",
+      "type": "object",
+      "properties": {
+        "visual": {
+          "$ref": "#/$defs/VisualDefinition",
+          "description": "The visual, with the filters of its page and the selections of other visuals applied."
+        },
+        "measures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CalculatedMeasure"
+          },
+          "description": "The end user's calculated measures the visual uses, with those they use."
+        },
+        "comparisonPeriods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReportComparisonPeriod"
+          },
+          "description": "The end user's periods of comparison the visual uses (ReportComparisonPeriod)."
+        },
+        "comparisonOutputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReportComparisonOutput"
+          },
+          "description": "The end user's presentations of comparisons the visual uses (ReportComparisonOutput)."
+        },
+        "hasTooltips": {
+          "type": "boolean",
+          "description": "Whether the visual's type shows tooltips, whose measures are then queried with it. Its type may be one of the application's, which the source does not know."
+        },
+        "today": {
+          "type": "string",
+          "format": "date",
+          "description": "The user's date of today, for relative periods (this year, last 12 months) and comparisons with a year earlier: only its date counts (a DateTime keeps this package free of a DateOnly polyfill)."
+        },
+        "uiCulture": {
+          "type": "string",
+          "description": "Name of the culture of the captions in the result (\"fr-FR\"); null for the source's own."
+        },
+        "formatCulture": {
+          "type": "string",
+          "description": "Name of the culture of the texts of values in the result (a matrix's members); null for the source's own."
+        }
+      },
+      "required": [
+        "visual"
+      ]
+    },
+    "VisualDefinition": {
+      "description": "Definition of a visual, independent of any charting library. This is what the user builds in the designer and what is saved as JSON.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string",
+          "description": "Name of the queried semantic model; empty for a text, image or variable visual."
+        },
+        "type": {
+          "$ref": "#/$defs/VisualType",
+          "description": "Type of the visual. For a cartesian chart, it is also the type of the measures that do not set their own seriesType."
+        },
+        "axis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "description": "Categories (X axis of a chart, rows of a table)."
+        },
+        "legend": {
+          "$ref": "#/$defs/FieldRef",
+          "description": "Dimension that splits the values into several series."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MeasureRef"
+          }
+        },
+        "x": {
+          "$ref": "#/$defs/MeasureRef",
+          "description": "The measure placing the points of a scatter horizontally, values placing them vertically: each value of the axis and the legend is then a point. Null: the points stand on the categories."
+        },
+        "size": {
+          "$ref": "#/$defs/MeasureRef",
+          "description": "The measure giving the size of the points of a scatter; null for points of one size."
+        },
+        "axisScale": {
+          "$ref": "#/$defs/AxisScale",
+          "description": "Whether the horizontal axis places categories side by side or along a scale of dates or numbers."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FilterSpec"
+          }
+        },
+        "sort": {
+          "$ref": "#/$defs/SortSpec"
+        },
+        "top": {
+          "type": "integer"
+        },
+        "topVariable": {
+          "type": "string",
+          "description": "A number parameter of the report (ReportVariable) giving top; null for top itself."
+        },
+        "text": {
+          "$ref": "#/$defs/TextContent",
+          "description": "Content of a text visual."
+        },
+        "image": {
+          "$ref": "#/$defs/ImageContent",
+          "description": "Content of a image visual."
+        },
+        "variable": {
+          "type": "string",
+          "description": "The name of the report's variable a variable visual shows."
+        },
+        "legendPosition": {
+          "$ref": "#/$defs/ChartLegend",
+          "description": "Where the legend of a chart goes; Auto (the default) follows the chart's size."
+        },
+        "tooltip": {
+          "$ref": "#/$defs/TooltipSettings",
+          "description": "What the tooltips of a chart show; null for the defaults."
+        },
+        "gauge": {
+          "$ref": "#/$defs/GaugeSettings",
+          "description": "The scale and the target of a gauge; null for the other types or the defaults."
+        },
+        "extensions": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "description": "Settings the contract does not know, by owner: a renderer (its options, under its name), a visual type, the application. Each one is the text of a JSON object, written as an object in the report."
+        }
+      }
+    },
+    "VisualDescription": {
+      "description": "A visual ready to draw: everything a connector reads, whatever its charting library. It is data only and travels as JSON (DataSerializer): the engine describes (Describe), a client draws. A chart has its axes (x, y) and its series; a KPI its values; a gauge, a table, a matrix, a text and an image their own part. A type EasyBI does not know is described as a chart, with the result of its query as a table.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/VisualType"
+        },
+        "id": {
+          "type": "string",
+          "description": "The id of the visual."
+        },
+        "title": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string",
+          "description": "The model of its data: a selection made in the visual filters the visuals of the same model."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "description": "The dimensions identifying a category, a row of a table or of a matrix."
+        },
+        "legendField": {
+          "$ref": "#/$defs/FieldRef",
+          "description": "The dimension identifying a series, or a column of a matrix; null without a legend."
+        },
+        "x": {
+          "$ref": "#/$defs/AxisDescription",
+          "description": "The horizontal axis of a chart (the slices of a pie); null for a visual that is no chart."
+        },
+        "y": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AxisDescription"
+          },
+          "description": "The value axes of a chart: the left one, then the right one when a series uses it."
+        },
+        "size": {
+          "$ref": "#/$defs/AxisDescription",
+          "description": "What the size of the points stands for (size), up to its maximum; null when they all have the same. PointSize turns it into pixels."
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SeriesDescription"
+          },
+          "description": "The series of a chart, in the order of the palette (ColorAt)."
+        },
+        "legend": {
+          "$ref": "#/$defs/LegendDescription",
+          "description": "The legend of a chart; null for a visual that is no chart."
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChartBand"
+          },
+          "description": "Zones of the value axes to shade."
+        },
+        "outlines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StackOutline"
+          },
+          "description": "Stacks of bars to frame."
+        },
+        "tooltip": {
+          "$ref": "#/$defs/TooltipDescription",
+          "description": "What the tooltips of a chart show (Build); null for a visual without tooltips."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ValueDescription"
+          },
+          "description": "The values of a kpi."
+        },
+        "gauge": {
+          "$ref": "#/$defs/GaugeDescription"
+        },
+        "table": {
+          "$ref": "#/$defs/TableDescription"
+        },
+        "matrix": {
+          "$ref": "#/$defs/MatrixDescription"
+        },
+        "text": {
+          "$ref": "#/$defs/TextContent"
+        },
+        "image": {
+          "$ref": "#/$defs/ImageContent"
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "description": "The settings of the visual's type and of each connector (extensions): read them with GetRendererOption and GetTypeOption."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "VisualRule": {
+      "description": "A rule of a visual type: what its visuals must be, and what the end user is told otherwise.",
+      "type": "object",
+      "properties": {
+        "requires": {
+          "$ref": "#/$defs/VisualCondition",
+          "description": "What the visual must be to be drawn."
+        },
+        "message": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Shown instead of the visual when it is not."
+        }
+      },
+      "required": [
+        "requires",
+        "message"
+      ]
+    },
+    "VisualType": {
+      "description": "What a visual shows: one of EasyBI's types, or a type an application declares, identified by its id. text and image carry their own content (text, image) and query no model. The cartesian types (bar, stackedBar, line, area, scatter) can be mixed in one chart, one per measure (seriesType). A matrix crosses its axis (rows) with its legend (columns), with totals. A pie is a full disc, a donut a ring with the total in its center. A gauge shows one value on an arc between a minimum and a maximum, with an optional target (gauge). A waterfall stacks each category's value on the running total, up or down, and ends with the total. A variable shows a variable of the report (variable) and lets the end user change it.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "Bar",
+            "Line",
+            "Pie",
+            "Kpi",
+            "Table",
+            "Text",
+            "Image",
+            "Area",
+            "Scatter",
+            "StackedBar",
+            "Matrix",
+            "Donut",
+            "Gauge",
+            "Waterfall",
+            "Variable"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "VisualTypeDefinition": {
+      "description": "Everything EasyBI needs to know about a VisualType besides drawing it (a renderer's job): its name, the fields it takes, its settings and its rules. The icon the designer shows for it is a WPF resource (EasyBI.Wpf's VisualTypeIcons). It is plain data, which travels as JSON (DataSerializer), except validate.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/VisualType"
+        },
+        "caption": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "group": {
+          "$ref": "#/$defs/VisualTypeGroup",
+          "description": "The section of the designer's gallery offering the type; null when the gallery does not offer it."
+        },
+        "axis": {
+          "$ref": "#/$defs/VisualWell",
+          "description": "The categories: up to three dimensions by default."
+        },
+        "legend": {
+          "$ref": "#/$defs/VisualWell",
+          "description": "The dimension splitting the values into series."
+        },
+        "values": {
+          "$ref": "#/$defs/VisualWell",
+          "description": "The measures: at least one by default."
+        },
+        "x": {
+          "$ref": "#/$defs/VisualWell",
+          "description": "The measure placing the points horizontally (x): unused by default, one at most."
+        },
+        "size": {
+          "$ref": "#/$defs/VisualWell",
+          "description": "The measure giving the size of the points (size): unused by default, one at most."
+        },
+        "hasTooltips": {
+          "type": "boolean",
+          "description": "True when the type shows tooltips, which the end user can enrich with other measures."
+        },
+        "format": {
+          "$ref": "#/$defs/FormatTarget",
+          "description": "What the format of the type's values is edited for."
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RendererOption"
+          },
+          "description": "Settings of the type, offered by the designer whatever the renderer drawing it, and saved in extensions under the type's id (GetTypeOption reads them)."
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VisualRule"
+          },
+          "description": "The rules of the type. The first one the visual breaks gives the message for the end user. They are checked before the number of fields of each well, so that their messages, more precise, come first."
+        }
+      },
+      "required": [
+        "type",
+        "caption"
+      ]
+    },
+    "VisualTypeGroup": {
+      "description": "The sections of the designer's gallery of visual types, by what a visual shows.",
+      "type": "string",
+      "enum": [
+        "Comparison",
+        "Trend",
+        "Composition",
+        "IndicatorsAndTables"
+      ]
+    },
+    "VisualWell": {
+      "description": "What a visual type takes in one of its wells (axis, legend, values, X or size): whether it uses it, how many fields, and the name the designer gives it.",
+      "type": "object",
+      "properties": {
+        "isUsed": {
+          "type": "boolean"
+        },
+        "minFields": {
+          "type": "integer",
+          "description": "The fields the type needs to be drawn."
+        },
+        "maxFields": {
+          "type": "integer",
+          "description": "The fields the type takes at most; null without limit."
+        },
+        "caption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "The name of the well for the type; null for its usual name (Axis, Legend, Values, X, Size)."
+        }
+      }
+    }
+  }
+}

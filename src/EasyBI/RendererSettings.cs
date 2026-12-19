@@ -5,8 +5,8 @@ namespace EasyBI;
 
 /// <summary>
 /// Values of the <see cref="RendererOption"/>s of a visual. They are stored in <see cref="VisualDefinition.Extensions"/>:
-/// one JSON object per renderer, under the renderer's name (<c>"LiveCharts2": "{\"scrollable\":true}"</c>), so that
-/// the report format does not change and the settings of a renderer are kept while another one draws the visual.
+/// one JSON object per renderer, under the renderer's name (<c>"LiveCharts2": {"scrollable":true}</c>), so that the
+/// settings of a renderer are kept while another one draws the visual.
 /// </summary>
 public static class RendererSettings
 {

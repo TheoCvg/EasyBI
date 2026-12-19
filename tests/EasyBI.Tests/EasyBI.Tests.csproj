@@ -27,6 +27,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' != 'net8.0'">
     <Compile Remove="EfCoreTranslationTests.cs" />
+    <!-- The schemas are generated from the .NET 8 contracts (nullability, JSON metadata) -->
+    <Compile Remove="JsonSchema*.cs" />
   </ItemGroup>
 
   <ItemGroup>

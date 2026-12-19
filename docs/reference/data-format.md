@@ -47,9 +47,9 @@ sample's server follows the request's `Accept-Language`).
     "model": "sales",
     "type": "Bar",
     "axis": [ { "field": "Date", "grain": "Quarter" } ],
-    "legend": { "field": "Channel", "grain": "None" },
+    "legend": { "field": "Channel" },
     "values": [ { "measure": "Amount" }, { "measure": "WebRevenue" } ],
-    "filters": [ { "field": "Region", "operator": "In", "values": [ "North" ], "grain": "None" } ]
+    "filters": [ { "field": "Region", "operator": "In", "values": [ "North" ] } ]
   },
   "measures": [ { "name": "WebRevenue", "caption": "Web revenue", "model": "sales", "formula": "SUM([Amount]; [Channel] = \"Web\")" } ],
   "hasTooltips": true,
@@ -125,6 +125,13 @@ tells whether there were more than the limit:
 { "values": [ "Alice Dupont", "Hugo Dupont", null ], "isTruncated": false }
 ```
 
+## Schema
+
+Every contract of this page has its definition in a [JSON schema](../schemas/easybi-data.json), made from the C# contracts:
+`#/$defs/VisualDataRequest`, `VisualData`, `ModelMetadata`, `DistinctValuesRequest`, `DistinctValues`, `VisualDescription`,
+`DataSelection`, `InteractionContext`, `VisualTypeDefinition` and `TimeCatalog`. A client in another language generates
+its types from it.
+
 ## Compatibility
 
 Like the report format, this format only grows with optional properties: a reader ignores properties it does not know
@@ -192,7 +199,7 @@ A visual ready to draw, as a [connector](../customization/connectors.md#the-desc
   "id": "regions",
   "title": "Revenue by region",
   "model": "sales",
-  "fields": [ { "field": "Region", "grain": "None" } ],
+  "fields": [ { "field": "Region" } ],
   "x": {
     "kind": "Category",
     "caption": "Region",

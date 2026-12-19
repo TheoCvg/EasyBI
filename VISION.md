@@ -65,7 +65,7 @@ Everything a client and a server exchange is a serializable record with a JSON s
 | Contract | Content |
 |---|---|
 | Metadata | Tables, columns, measures, relations, hierarchies. Catalogs (visual types, aggregations, comparisons over time) appear as **descriptors**: an id, a caption, declarative rules. |
-| Report | The report definition, schema `easybi/v2` (no migration from `easybi/v1`). |
+| Report | The report definition, schema `easybi/v2` (no migration from `easybi/v1`), published with the one of the data exchange. |
 | Visual request / response | The response carries the **described chart, ready to draw**. |
 | Chart description | See below. |
 | Context | Filters (report, page, visual), selection, parameters, drill path. |

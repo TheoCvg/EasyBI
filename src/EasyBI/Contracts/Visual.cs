@@ -50,7 +50,7 @@ public sealed record VisualType
 
     public bool IsBuiltIn => BuiltIn.Contains(this);
 
-    /// <summary>The type with this id: EasyBI's own whatever the case (as the enum it replaces read it), otherwise a declared one.</summary>
+    /// <summary>The type with this id: EasyBI's own whatever the case, otherwise a declared one.</summary>
     public static VisualType Parse(string id) =>
         BuiltIn.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase)) ?? new VisualType(id);
 
@@ -179,7 +179,11 @@ public sealed record VisualDefinition
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public GaugeSettings? Gauge { get; init; }
 
-    /// <summary>Options specific to a given renderer (key = renderer name), so the contract does not limit them.</summary>
+    /// <summary>
+    /// Settings the contract does not know, by owner: a renderer (its options, under its name), a visual type, the
+    /// application. Each one is the text of a JSON object, written as an object in the report.
+    /// </summary>
+    [JsonConverter(typeof(ExtensionsJsonConverter))]
     public IReadOnlyDictionary<string, string>? Extensions { get; init; }
 }
 
@@ -189,11 +193,11 @@ public sealed record ReportFilter(string Model, FilterSpec Filter);
 /// <summary>A report = a set of visuals and global filters. The schema is versioned.</summary>
 public sealed record ReportDefinition
 {
-    public const string CurrentSchema = "easybi/v1";
+    public const string CurrentSchema = "easybi/v2";
 
     public string Schema { get; init; } = CurrentSchema;
 
-    public string Title { get; init; } = "Rapport";
+    public string Title { get; init; } = "";
 
     public IReadOnlyList<VisualDefinition> Visuals { get; init; } = [];
 

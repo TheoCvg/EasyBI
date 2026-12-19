@@ -171,7 +171,7 @@ public FrameworkElement Render(VisualDescription visual, IVisualHost host)
 - `appliesTo` is a `VisualCondition`: `VisualCondition.Cartesian`, `VisualCondition.OfType(VisualType.Pie)`, or a number
   of fields (`new() { Legend = FieldCount.AtLeast(1) }`).
 - Values are stored in `VisualDefinition.Extensions`, one JSON object per renderer under its name
-  (`"LiveCharts2": "{\"scrollable\":true}"`); a value equal to the option's default is not stored. The settings of a
+  (`"LiveCharts2": {"scrollable":true}` in the report); a value equal to the option's default is not stored. The settings of a
   renderer are kept while another one draws the visual. `WithRendererOption` sets one in code.
 - The LiveCharts2 connector offers **Scroll bar** (`LiveCharts2Renderer.ScrollableOption`) on cartesian charts: the chart
   shows the first 20 categories (`ScrollWindow`) above a small chart of all of them, where a band marks the visible

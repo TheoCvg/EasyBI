@@ -246,24 +246,12 @@ public sealed record ReportComparisonOutput
     public bool IsChange { get; init; }
 }
 
-/// <summary>
-/// Reads a <see cref="MeasureTime"/> as an object, or as the name of a calculation of the reports written before
-/// time calculations were made of catalogs (<c>"time": "PreviousYear"</c>).
-/// </summary>
+/// <summary>Writes only the parts of a <see cref="MeasureTime"/> its calculation uses.</summary>
 public sealed class MeasureTimeJsonConverter : JsonConverter<MeasureTime>
 {
     public override MeasureTime? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.Null) return null;
-        if (reader.TokenType == JsonTokenType.String)
-            return reader.GetString() switch
-            {
-                "PreviousYear" => MeasureTime.PreviousYear,
-                "ChangeFromPreviousYear" => MeasureTime.ChangeFromPreviousYear,
-                "PercentChangeFromPreviousYear" => MeasureTime.PercentChangeFromPreviousYear,
-                "YearToDate" => MeasureTime.YearToDate,
-                _ => null,
-            };
         var data = JsonSerializer.Deserialize<Data>(ref reader, options) ?? new();
         return new MeasureTime
         {

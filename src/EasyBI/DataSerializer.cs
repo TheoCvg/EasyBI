@@ -28,7 +28,7 @@ public static class DataSerializer
         // An empty ratio can be NaN: it travels as "NaN" instead of failing
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new JsonStringEnumConverter(), new ResultSetConverter(), new TimeCatalogConverter(), new ValueConverter() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteTodayAsDate, OmitUnused } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteTodayAsDate, OmitUnused, ReportSerializer.OmitEmpty } },
     };
 
     // The user's today is a day, not an instant: written with its offset, it could become yesterday in another time zone

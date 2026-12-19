@@ -117,7 +117,7 @@ Replace the hard-coded visual with a designer: users drag fields, pick a type, a
 
 ## 6. Save and open reports
 
-Visuals and reports are plain records, saved as JSON (the `easybi/v1` format):
+Visuals and reports are plain records, saved as JSON (the `easybi/v2` format):
 
 ```csharp
 var report = new ReportDefinition { Title = "Sales", Visuals = [RevenueByRegion] };
@@ -128,7 +128,7 @@ var opened = ReportSerializer.Deserialize(File.ReadAllText("sales.json"));
 
 ```json
 {
-  "schema": "easybi/v1",
+  "schema": "easybi/v2",
   "title": "Sales",
   "visuals": [
     { "title": "Revenue by region", "model": "sales", "type": "Bar", "axis": [ { "field": "Region" } ], ... }

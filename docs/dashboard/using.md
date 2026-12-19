@@ -87,7 +87,7 @@ dashboard. They take along the calculated measures they use; a measure whose nam
 renamed. Visuals of a model the target does not know are left out.
 
 ??? info "The clipboard"
-    The clipboard holds an `easybi/v1` report with the visuals and their calculated measures
+    The clipboard holds an `easybi/v2` report with the visuals and their calculated measures
     (`VisualTransfer.ClipboardFormat`), their titles as text, and their layout (`DashboardView.LayoutClipboardFormat`).
     `CreateCopy` and `Paste(data)` work without the clipboard.
 

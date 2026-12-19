@@ -26,7 +26,7 @@ public class DashboardSerializerTests
         var json = DashboardSerializer.Serialize(document);
         var back = DashboardSerializer.Deserialize(json);
 
-        Assert.Contains("\"schema\": \"easybi-dashboard/v1\"", json);
+        Assert.Contains("\"schema\": \"easybi-dashboard/v2\"", json);
         Assert.DoesNotContain("\"id\": \"" + document.Layout.Bands[0].Id, json); // operation ids are not saved
         Assert.Equal("Sales", back.Report.Visuals[0].Text!.Text);
         Assert.Equal("AQID", back.Report.Visuals[1].Image!.Data);
@@ -62,4 +62,8 @@ public class DashboardSerializerTests
     {
         Assert.Throws<NotSupportedException>(() => DashboardSerializer.Deserialize("""{ "schema": "easybi-dashboard/v9", "report": {} }"""));
     });
+
+    [Fact]
+    public void A_plain_report_of_another_version_is_refused_with_its_name() =>
+        Assert.Contains("easybi/v1", Assert.Throws<NotSupportedException>(() => DashboardSerializer.Deserialize("""{ "schema": "easybi/v1", "visuals": [] }""")).Message);
 }

@@ -3,9 +3,10 @@ using System.Text.Json.Serialization;
 namespace EasyBI;
 
 /// <summary>Reference to a dimension, with an optional granularity for dates.</summary>
-public sealed record FieldRef(string Field, DateGrain Grain = DateGrain.None)
+public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DateGrain Grain = DateGrain.None)
 {
     /// <summary>Name of the column produced in the <see cref="ResultSet"/>.</summary>
+    [JsonIgnore]
     public string Key => (Grain == DateGrain.None ? Field : $"{Field}.{Grain}") + (Set is null ? "" : $"@{Set}");
 
     /// <summary>
@@ -41,6 +42,8 @@ public sealed record FieldRef(string Field, DateGrain Grain = DateGrain.None)
 /// <summary>Reference to a measure; the model's default aggregation can be overridden.</summary>
 public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
 {
+    /// <summary>Name of the column produced in the <see cref="ResultSet"/>.</summary>
+    [JsonIgnore]
     public string Key => (Aggregation is null ? Measure : $"{Measure}.{Aggregation}") + (Time is { } time ? $".{time.Key}" : "");
 
     /// <summary>
@@ -88,7 +91,8 @@ public enum FilterOperator { In, NotIn, Between, Current, Last, Previous, AnyOf,
 /// granularity, the date is first reduced to its period (<see cref="DatePeriod.Key"/>: 2024, 20241, 202403...) before
 /// the comparison; for a relative period, the granularity is its unit (12 last months: Last, ["12"], Month).
 /// </summary>
-public sealed record FilterSpec(string Field, FilterOperator Operator, IReadOnlyList<string?> Values, DateGrain Grain = DateGrain.None)
+public sealed record FilterSpec(string Field, FilterOperator Operator, IReadOnlyList<string?> Values,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DateGrain Grain = DateGrain.None)
 {
     /// <summary>
     /// For <see cref="FilterOperator.AnyOf"/>: groups of filters, a row is kept when it matches every filter of one of
@@ -103,7 +107,7 @@ public sealed record FilterSpec(string Field, FilterOperator Operator, IReadOnly
         new("", FilterOperator.AnyOf, []) { Alternatives = alternatives };
 }
 
-public sealed record SortSpec(string Key, bool Descending = false);
+public sealed record SortSpec(string Key, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Descending = false);
 
 /// <summary>
 /// Abstract analytic query: "group by ... and aggregate ...".
