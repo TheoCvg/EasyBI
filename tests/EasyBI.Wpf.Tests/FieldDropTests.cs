@@ -59,6 +59,25 @@ public class FieldDropTests
     }
 
     [Fact]
+    public void A_column_dropped_on_a_visual_that_aggregates_it_keeps_both_apart()
+    {
+        var counted = new VisualDefinition
+        {
+            Model = "sales", Type = VisualType.Bar, Axis = [new("Region")], Values = [new("Channel")], Sort = new("Channel", Descending: true),
+        };
+
+        var grouped = FieldVisuals.AddField(counted, Model, Field("Channel"))!;
+
+        Assert.Equal("Channel", grouped.Legend!.Key);
+        Assert.Equal(new MeasureRef("Channel", Aggregation.Count), Assert.Single(grouped.Values));
+        Assert.Equal(new SortSpec("Channel.Count", Descending: true), grouped.Sort);
+        // The other way round: an amount added to a table that lists the amounts
+        var table = counted with { Type = VisualType.Table, Axis = [new("Amount")], Values = [], Sort = new("Amount") };
+        var summed = FieldVisuals.AddField(table, Model, Field("Amount"))!;
+        Assert.Equal((new MeasureRef("Amount", Aggregation.Sum), new SortSpec("Amount")), (Assert.Single(summed.Values), summed.Sort));
+    }
+
+    [Fact]
     public void Dimensions_dropped_on_a_chart_go_on_the_axis_then_in_the_legend()
     {
         var visual = new VisualDefinition { Model = "sales", Values = [new MeasureRef("Amount")] };

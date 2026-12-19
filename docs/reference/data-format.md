@@ -1,7 +1,7 @@
 # Data format
 
 When a model is reached remotely, these travel between the application and the server: a model's metadata, the request
-of a visual, its data, the distinct values of a dimension, the visual types, the comparisons over time, and, for a
+of a visual, its data, the distinct values of a column, the visual types, the comparisons over time, and, for a
 client that only draws, the description of a visual and what the user points at in it. `DataSerializer` (EasyBI) writes and reads
 them as plain JSON, so that the server can be written in .NET or in any other language. The transport is yours (see
 [Your own data source](../guide/semantic-model.md#your-own-data-source)).
@@ -29,13 +29,16 @@ them as plain JSON, so that the server can be written in .NET or in any other la
   "name": "sales",
   "caption": "Sales",
   "fields": [
-    { "name": "Date", "caption": "Date", "kind": "Dimension", "dataType": "Date", "isCalculated": false },
-    { "name": "Region", "caption": "Region", "kind": "Dimension", "dataType": "Text", "isCalculated": false },
-    { "name": "Amount", "caption": "Revenue", "kind": "Measure", "dataType": "Number", "defaultAggregation": "Sum", "format": "#,##0 €", "isCalculated": false },
+    { "name": "Date", "caption": "Date", "kind": "Column", "dataType": "Date", "isCalculated": false },
+    { "name": "Region", "caption": "Region", "kind": "Column", "dataType": "Text", "isCalculated": false },
+    { "name": "Amount", "caption": "Revenue", "kind": "Column", "dataType": "Number", "defaultAggregation": "Sum", "format": "#,##0 €", "isCalculated": false },
     { "name": "MarginRate", "caption": "Margin rate", "kind": "Measure", "dataType": "Number", "format": "P1", "isCalculated": true }
   ]
 }
 ```
+
+A `Column` is grouped by, aggregated or filtered on; its `defaultAggregation` is how it is aggregated when a visual does not
+say it, and without one, its values are counted. A `Measure` is computed by the server: it is only a value.
 
 Captions are in one language: a server that translates them returns them in the language the application asks for (the
 sample's server follows the request's `Accept-Language`).
@@ -113,14 +116,14 @@ The column's `dataType` tells a date from a text: in a `Date` column, `"2024-03-
 
 ## Distinct values
 
-A filter asks for the values of a dimension, at most `limit` (10,000 by default); when the list was truncated, a search
+A filter asks for the values of a column, at most `limit` (10,000 by default); when the list was truncated, a search
 asks for the values containing a text, ignoring case:
 
 ```json
 { "field": "Customer", "search": "dupont", "limit": 10000 }
 ```
 
-The answer lists the values in order, read with the type of their dimension (`Metadata.GetField(field).DataType`), and
+The answer lists the values in order, read with the type of their column (`Metadata.GetField(field).DataType`), and
 tells whether there were more than the limit:
 
 ```json

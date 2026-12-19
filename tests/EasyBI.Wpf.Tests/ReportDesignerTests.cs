@@ -65,7 +65,7 @@ public class ReportDesignerTests
         designer.SetBinding(ReportDesigner.VisualProperty, new Binding(nameof(Holder.Visual)) { Source = holder });
         Assert.Equal("Sales", designer.State!.Title);
 
-        designer.State.Drop(designer.State.Dimensions.Single(d => d.Name == "Channel"), Shelf.Legend);
+        designer.State.Drop(designer.State.Fields.Single(d => d.Name == "Channel"), Shelf.Legend);
 
         Assert.Equal("Channel", holder.Visual!.Legend!.Field);
     });

@@ -32,6 +32,6 @@ public sealed class MyViewModel : IDropHandler
 - Style keys `DragSource.PreviewStyleKey` (a `ContentControl`; `DragSource.PreviewTemplate` sets the content),
   `DropTarget.InsertionLineStyleKey` (a `Border`) and `DropTarget.RefusalStyleKey` (a `ContentControl` holding the reason).
 
-In the designer, fields are dropped between chips, chips are reordered within a shelf, and dimensions move between
-Axis and Legend keeping their granularity. A refused field says why (`DesignerContext.RefusalReason`): only measures
-in Values, only dimensions elsewhere, a field already on the shelf, a full axis, a field of another model.
+In the designer, fields are dropped between chips, chips are reordered within a shelf, and move to another one: between
+Axis and Legend, or between the shelves of values, they keep their settings. A refused field says why
+(`DesignerContext.RefusalReason`): a measure on the axis, a field already on the shelf, a full axis, a field of another model.

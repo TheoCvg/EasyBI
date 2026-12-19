@@ -169,15 +169,15 @@ public class ChartTooltipTests
     }
 
     private static FieldDescriptor Field(DesignerContext designer, string name) =>
-        designer.Dimensions.Concat(designer.Measures).Single(f => f.Name == name);
+        designer.Fields.Single(f => f.Name == name);
 
     [Fact]
-    public void The_tooltip_well_takes_measures_of_charts_only()
+    public void The_tooltip_well_takes_values_of_charts_only()
     {
         var designer = Designer();
 
         Assert.True(designer.TooltipWell.IsUsed);
-        Assert.False(designer.CanDrop(Field(designer, "Channel"), Shelf.Tooltip));
+        Assert.True(designer.CanDrop(Field(designer, "Channel"), Shelf.Tooltip)); // counted
         designer.Drop(Field(designer, "Quantity"), Shelf.Tooltip);
         Assert.False(designer.CanDrop(Field(designer, "Quantity"), Shelf.Tooltip)); // already there
 

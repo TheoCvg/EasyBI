@@ -89,9 +89,8 @@ public class VariableTests
     [InlineData("\"Mail\" IN (\"Web\"; \"Shop\")", "Mail")]
     [InlineData("10 IN (10; \"Web\")", "Web")]
     [InlineData("SELECT TOP x [Région]", "TOP")]
-    [InlineData("SELECT [CA]", "CA")]
     [InlineData("SELECT [Région] IN (\"Nord\"", ")")]
-    [InlineData("SELECT [Région] WHERE [Canal] = [Région]", "compared with a value")]
+    [InlineData("SELECT [Région] WHERE [Canal] = [Région]", "compare a column with a value")]
     [InlineData("SELECT [Jour] IN (12)", "12")]
     [InlineData("SELECT [Région] ORDER BY [Canal]", "Canal")]
     [InlineData("SELECT [Région] WHERE", "")]
@@ -248,12 +247,11 @@ public class VariableTests
     [Theory]
     [InlineData("MAX([CA] BY [Région])", null)]
     [InlineData("COUNT([CA] BY [Région])", "BY goes in")]
-    [InlineData("MAX([CA] BY [CA])", "not a dimension")]
-    [InlineData("MAX([CA] BY)", "Write MAX([value] BY [dimension])")]
-    [InlineData("MAX([CA] BY [Région]; [Canal] = \"Web\")", "Write MAX([value] BY [dimension])")]
+    [InlineData("MAX([CA] BY)", "Write MAX([value] BY [column])")]
+    [InlineData("MAX([CA] BY [Région]; [Canal] = \"Web\")", "Write MAX([value] BY [column])")]
     [InlineData("SUM(MAX([CA] BY [Région]))", "cannot be used inside")]
     [InlineData("SELECT [Région] WHERE [CA] > MAX([CA] BY [Canal])", "only written in a variable")]
-    public void By_reads_a_value_for_each_value_of_a_dimension_in_a_computed_value_only(string formula, string? expected)
+    public void By_reads_a_value_for_each_value_of_a_column_in_a_computed_value_only(string formula, string? expected)
     {
         var problem = VariableFormula.Check(formula, Model().Metadata, out var stored);
 
@@ -263,6 +261,7 @@ public class VariableTests
             Assert.Equal("MAX([Amount] BY [Region])", stored);
         }
         else Assert.Contains(expected, problem!.Message);
+        Assert.Contains("not a column", VariableFormula.Check("MAX([CA] BY [Ventes])", Model().Count("Ventes").Metadata, out _)!.Message);
         Assert.Contains("only written in a variable", MeasureFormula.Validate("MAX([Amount] BY [Region])", Model().Metadata));
     }
 

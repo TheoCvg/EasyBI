@@ -44,8 +44,9 @@ public static class VisualPipeline
         var groupBy = visual.Legend is null ? visual.Axis : [.. visual.Axis, visual.Legend];
         // A chart's tooltips may show other measures: they are queried with it, not drawn
         IEnumerable<MeasureRef> tooltip = hasTooltips ? visual.Tooltip?.Values ?? [] : [];
-        // Shown, in a tooltip, or filtered on, and what they use
+        // Shown, in a tooltip, grouped by (a column may be renamed) or filtered on, and what they use
         var names = visual.Measures.Concat(tooltip).Select(v => v.Measure)
+            .Concat(groupBy.Select(g => g.Field))
             .Concat(visual.Filters.Where(f => f.Operator.IsComparison()).Select(f => f.Field));
         var used = measures is null ? null : MeasureContext.Needed(names, measures.Where(m => m.Model == visual.Model), metadata);
         return new AnalyticQuery(

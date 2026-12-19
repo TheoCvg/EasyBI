@@ -226,7 +226,7 @@ public class VariableUiTests
         taken.Caption = "a[b]";
         Assert.NotNull(taken.Error);
         taken.Caption = "Ok";
-        taken.Formula = "SELECT [CA]";
+        taken.Formula = "SELECT [Nobody]";
         Assert.NotNull(taken.Problem);
     });
 

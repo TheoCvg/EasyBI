@@ -47,11 +47,13 @@ under its name, those of a visual type under its id, those of your application. 
 
 `null` in `values` means a missing value. Besides `In` and `NotIn`, a date filter's `operator` can be `Between`
 (values: from and to as `yyyy-MM-dd`, inclusive, `null` for an open end), `Current`, `Last` or `Previous` (value: the
-number of periods; `grain` is their unit). A number dimension or, in a visual, a measure can be compared:
+number of periods; `grain` is their unit). A column of numbers or, in a visual, a measure can be compared:
 `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual` (value: the number, invariant) or `Range` (values:
-minimum and maximum, inclusive, `null` for an open end). An `AnyOf` filter keeps the rows matching every filter of one of its
+minimum and maximum, inclusive, `null` for an open end). In a visual, a comparison with an `"aggregation"`
+compares the aggregated values of the column, group by group:
+`{ "field": "Amount", "operator": "GreaterThan", "values": ["1000"], "aggregation": "Sum" }`. An `AnyOf` filter keeps the rows matching every filter of one of its
 `alternatives` (its `field` and `values` are empty): cross-filtering builds one when several selected elements differ
-on more than one dimension, `{ "field": "", "operator": "AnyOf", "values": [], "alternatives": [[...], [...]] }`.
+on more than one column, `{ "field": "", "operator": "AnyOf", "values": [], "alternatives": [[...], [...]] }`.
 `EasyBIContext.Validate(report)` reports the unknown
 models and fields of a loaded report, and the formulas that no longer match their model.
 

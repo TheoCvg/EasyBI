@@ -51,6 +51,14 @@ public class TimeCalculationTests
     }
 
     [Fact]
+    public async Task The_number_of_dates_of_a_group_is_not_a_period_to_compare()
+    {
+        var result = await Run(new([new("Region")], [Amount(), Amount(MeasureTime.PreviousYear)], [NumericFilters.Range("Date", 1, null, Aggregation.Count)]));
+
+        Assert.All(result.Rows, row => Assert.Null(row[2]));
+    }
+
+    [Fact]
     public async Task A_kpi_filtered_on_a_period_is_compared_with_the_same_period_a_year_earlier()
     {
         var thisYear = await Run(new([], [Amount(), Amount(MeasureTime.PercentChangeFromPreviousYear)],

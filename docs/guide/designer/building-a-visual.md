@@ -7,20 +7,18 @@ your application's user help.
 
 ## Add fields
 
-Drag a field from the list onto a well, or **double-click** it: a dimension goes to the axis, a measure to the values.
+Drag a field from the list onto a well, or **double-click** it: what the model adds up (Σ)
+and measures go to the values, the other columns to the axis.
 
-While a field is dragged, the wells tell whether they take it. Below, `Channel` (a dimension) is dragged over a bar
-chart: the axis, the legend and the filters take it, the values do not.
-
-![The wells while a dimension is dragged: Axis, Legend and Filters framed, Values dimmed](../../images/designer/drag.png#only-light)
-![The wells while a dimension is dragged: Axis, Legend and Filters framed, Values dimmed](../../images/designer/drag-dark.png#only-dark)
+While a field is dragged, the wells tell whether they take it. A column goes
+everywhere: grouped by on the axis and in the legend, aggregated in the values. A measure is only a value or a filter.
 
 A well that refuses a field says why, in the end user's language:
 
 | Refusal | When |
 |---|---|
-| *Only measures go in Values* | A dimension dropped on the values, on X or on the size. |
-| *Only dimensions go in Axis* | A measure dropped on the axis or the legend. |
+| *Margin rate is a measure: only columns go in Axis* | A measure dropped on the axis or the legend. |
+| *Top customers is a set of values...* | A [set](../variables.md) dropped on the values, on X or on the size. |
 | *Region is already in Axis* | The field is already there. |
 | *Category holds a single field* | The type allows one field there (a pie's category). |
 | *Axis is not used by this type of visual* | A KPI has no axis, for instance. |
@@ -43,8 +41,8 @@ The **wells follow the type**: their names and limits change, and the wells a ty
 | Waterfall | Axis (1 to 3), Value (1), Tooltip, Filters |
 | KPI | Values, Filters |
 | Gauge | Value (1), Filters |
-| Table | Rows (up to 3), Values, Filters |
-| Matrix | Rows (up to 4), Columns (1), Values, Filters |
+| Table | Rows (up to 8), Values, Filters |
+| Matrix | Rows (up to 7), Columns (1), Values, Filters |
 
 !!! note "Nothing is lost when the type changes"
     A well the new type does not use keeps its fields and stays shown, marked *Not used by this type of visual*, until
@@ -55,7 +53,8 @@ The **wells follow the type**: their names and limits change, and the wells a ty
 A field in a well is a **chip**. Its badges sum its settings up: `Σ` or `avg` (aggregation), `Quarter` (grain), `Δ% Y-1`
 (time comparison), `Y2` (secondary axis), `↓` (sort).
 
-- **Move** a chip by dragging it, within its well (the order of the axis or of the series) or to another well.
+- **Move** a chip by dragging it, within its well (the order of the axis or of the series) or to another well: a column
+  moved from the axis to the values is aggregated instead of grouped by.
 - **Remove** it with its `×`, or with ++delete++ once selected.
 - **Select** it with a click: the properties panel shows its settings.
 
@@ -72,8 +71,8 @@ The properties panel shows the settings of the selected chip, in sections:
 
 | Selection | Sections |
 |---|---|
-| A measure | Aggregation, [chart type and secondary axis](../../visuals/combined-charts.md), sort; [over time](../../visuals/time-comparisons.md) (added up, compared, favorable direction); [formatting](../../visuals/conditional-formatting.md) |
-| A dimension | Grain (dates), sort, [value labels](../../visuals/value-labels.md) |
+| A value | Aggregation (of a column), [chart type and secondary axis](../../visuals/combined-charts.md), sort; [over time](../../visuals/time-comparisons.md) (added up, compared, favorable direction); [formatting](../../visuals/conditional-formatting.md) |
+| A field of the axis or the legend | Grain (dates), sort, [value labels](../../visuals/value-labels.md) |
 | A filter | Its values, or a period for a date |
 | Nothing (Escape) | Title, sort, Top N, [legend](../../visuals/legends.md), [horizontal axis](../../visuals/axis-scale.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
 

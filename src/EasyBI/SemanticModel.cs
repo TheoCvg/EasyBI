@@ -252,8 +252,8 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         var dataType = TypeMapping.ToDataType(type);
         if (aggregation is null && dataType == DataType.Number && !ColumnDiscovery.IsIdentifier(property, type)) aggregation = Aggregation.Sum;
         return aggregation is null || aggregation == Aggregation.None
-            ? new FieldDescriptor(name, caption, FieldKind.Dimension, dataType, Format: format)
-            : new FieldDescriptor(name, caption, FieldKind.Measure, dataType, aggregation, format) { Favorable = favorable };
+            ? new FieldDescriptor(name, caption, FieldKind.Column, dataType, Format: format) { Favorable = favorable }
+            : new FieldDescriptor(name, caption, FieldKind.Column, dataType, aggregation, format) { Favorable = favorable };
     }
 
     // A formula measure has no selector: the engine builds it from its formula

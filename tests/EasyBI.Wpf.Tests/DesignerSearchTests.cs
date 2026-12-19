@@ -31,12 +31,11 @@ public class DesignerSearchTests
 
         fields.Search = "chif";
 
-        Assert.Empty(fields.Dimensions);
-        Assert.Equal(["Chiffre d'affaires"], fields.Measures.Select(f => f.Caption));
+        Assert.Equal(["Chiffre d'affaires"], fields.Columns.Select(f => f.Caption));
+        Assert.Empty(fields.Measures);
 
         fields.Search = "";
-        Assert.Equal(2, fields.Dimensions.Count);
-        Assert.Equal(2, fields.Measures.Count);
+        Assert.Equal(fields.SelectedModel!.Metadata.Fields, fields.Columns.Concat(fields.Measures).Select(f => f.Field));
     });
 
     [Fact]

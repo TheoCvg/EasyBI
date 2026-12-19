@@ -114,11 +114,8 @@
   <data name="ReportMissingField" xml:space="preserve">
     <value>{0} : champ '{1}' absent du modèle '{2}'.</value>
   </data>
-  <data name="ReportNotADimension" xml:space="preserve">
-    <value>{0} : '{1}' n'est pas une dimension.</value>
-  </data>
-  <data name="ReportNotAMeasure" xml:space="preserve">
-    <value>{0} : '{1}' n'est pas une mesure.</value>
+  <data name="ReportNotAColumn" xml:space="preserve">
+    <value>{0} : '{1}' est une mesure, seule une colonne a une valeur pour chaque ligne.</value>
   </data>
   <data name="FormulaEmpty" xml:space="preserve">
     <value>La formule est vide.</value>
@@ -234,8 +231,14 @@
   <data name="ReportComparisonOnNonNumber" xml:space="preserve">
     <value>{0} : comparaison sur &apos;{1}&apos;, qui n&apos;est pas un nombre.</value>
   </data>
+  <data name="ReportGroupedAndAggregated" xml:space="preserve">
+    <value>{0} : '{1}' est à la fois regroupé et agrégé, la valeur doit donner son agrégation.</value>
+  </data>
+  <data name="ReportAggregationNotCompared" xml:space="preserve">
+    <value>{0} : le filtre sur '{1}' a une agrégation, qui ne peut qu'être comparée à des nombres.</value>
+  </data>
   <data name="ReportMeasureFilterOnReport" xml:space="preserve">
-    <value>{0} : &apos;{1}&apos; est une mesure, qui ne peut filtrer qu&apos;un visuel.</value>
+    <value>{0} : le filtre sur '{1}' compare une valeur agrégée, ce qui ne peut filtrer qu'un visuel.</value>
   </data>
   <data name="ValidationGauge" xml:space="preserve">
     <value>Une jauge montre une seule valeur, sans axe ni légende.</value>
@@ -249,8 +252,8 @@
   <data name="FormulaMissingQuote" xml:space="preserve">
     <value>Il manque un guillemet fermant « " ».</value>
   </data>
-  <data name="FormulaDimensionOutsideFunction" xml:space="preserve">
-    <value>{0} est une dimension : utilisez-la dans une fonction, comme DISTINCTCOUNT({0}) ou SUM(valeur; {0} = "...").</value>
+  <data name="FormulaColumnOutsideFunction" xml:space="preserve">
+    <value>{0} n'a pas de valeur à elle seule pour un groupe : utilisez-la dans une fonction, comme DISTINCTCOUNT({0}) ou SUM(valeur; {0} = "...").</value>
   </data>
   <data name="FormulaNotAggregatable" xml:space="preserve">
     <value>{0} est calculée pour chaque groupe : elle ne peut pas être utilisée dans {1}(...).</value>
@@ -259,13 +262,13 @@
     <value>{0}(...) ne peut pas être utilisée dans {1}(...).</value>
   </data>
   <data name="FormulaByUsage" xml:space="preserve">
-    <value>Écrivez {0}([valeur] BY [dimension]).</value>
+    <value>Écrivez {0}([valeur] BY [colonne]).</value>
   </data>
   <data name="FormulaByFunction" xml:space="preserve">
     <value>BY s'écrit dans SUM, AVERAGE, MIN ou MAX : MAX([CA] BY [Client]).</value>
   </data>
-  <data name="FormulaByNotDimension" xml:space="preserve">
-    <value>{0} n'est pas une dimension : BY lit la valeur pour chaque valeur d'une dimension.</value>
+  <data name="FormulaByNotColumn" xml:space="preserve">
+    <value>{0} n'est pas une colonne : BY lit la valeur pour chaque valeur d'une colonne.</value>
   </data>
   <data name="FormulaByInVariables" xml:space="preserve">
     <value>BY ne s'écrit que dans une variable, dont la valeur est calculée une fois.</value>
@@ -487,13 +490,13 @@
     <value>Après TOP, écrivez un nombre de valeurs ou une variable nombre : TOP 10, TOP [@N]</value>
   </data>
   <data name="VariableSelectField" xml:space="preserve">
-    <value>Après SELECT, écrivez la dimension dont l'ensemble garde des valeurs : SELECT [Client]</value>
+    <value>Après SELECT, écrivez la colonne dont l'ensemble garde des valeurs : SELECT [Client]</value>
   </data>
   <data name="VariableExpected" xml:space="preserve">
     <value>{0} manque à la position {1}</value>
   </data>
-  <data name="VariableSetNotDimension" xml:space="preserve">
-    <value>[{0}] n'est pas une dimension : un ensemble garde des valeurs d'une dimension</value>
+  <data name="VariableSetNotColumn" xml:space="preserve">
+    <value>[{0}] n'est pas une colonne : un ensemble garde des valeurs d'une colonne</value>
   </data>
   <data name="VariableMemberType" xml:space="preserve">
     <value>{0} n'est pas une valeur de [{1}]</value>
@@ -502,7 +505,7 @@
     <value>Une variable ne peut pas s'utiliser elle-même : {0}</value>
   </data>
   <data name="VariableRowCondition" xml:space="preserve">
-    <value>Sur les dimensions, écrivez une dimension comparée à une valeur : [Région] = "Nord"</value>
+    <value>Pour garder des lignes, comparez une colonne à une valeur : [Région] = "Nord"</value>
   </data>
   <data name="VariableBetweenNumbers" xml:space="preserve">
     <value>Seul un nombre a un minimum et un maximum</value>

@@ -105,7 +105,7 @@ public class DesignerPropertiesTests
     public void A_selected_dimension_shows_the_settings_it_has()
     {
         var designer = Designer();
-        designer.Drop(designer.Dimensions.Single(d => d.Name == "Date"), Shelf.Legend);
+        designer.Drop(designer.Fields.Single(d => d.Name == "Date"), Shelf.Legend);
 
         designer.SelectedItem = designer.Axis.Single();
         Assert.Equal(["Sort"], Keys(designer.Properties[0]));
@@ -168,7 +168,7 @@ public class DesignerPropertiesTests
     public void A_click_on_a_chip_or_a_filter_selects_it()
     {
         var designer = Designer();
-        designer.Drop(designer.Dimensions.Single(d => d.Name == "Region"), Shelf.Filters);
+        designer.Drop(designer.Fields.Single(d => d.Name == "Region"), Shelf.Filters);
         var filter = designer.Filters.Single();
 
         designer.Values.Single().SelectCommand.Execute(null);
@@ -194,7 +194,7 @@ public class DesignerPropertiesTests
         amount.SortDirection = ListSortDirection.Descending;
 
         Assert.Equal(["avg", "Y-1", "↓"], amount.Badges);
-        designer.Drop(designer.Dimensions.Single(d => d.Name == "Date"), Shelf.Legend);
+        designer.Drop(designer.Fields.Single(d => d.Name == "Date"), Shelf.Legend);
         Assert.Equal(["Month"], designer.Legend.Single().Badges);
     }
 
@@ -263,7 +263,7 @@ public class DesignerPropertiesTests
         Assert.False(designer.AxisWell.IsUsed);
         Assert.True(designer.AxisWell.IsVisible); // to remove Region
         Assert.False(designer.LegendWell.IsVisible);
-        var date = designer.Dimensions.Single(d => d.Name == "Date");
+        var date = designer.Fields.Single(d => d.Name == "Date");
         Assert.False(designer.CanDrop(date, Shelf.Axis));
         Assert.Equal("Axis is not used by this type of visual", designer.RefusalReason(date, Shelf.Axis));
 
@@ -275,7 +275,7 @@ public class DesignerPropertiesTests
     public void A_well_takes_no_more_fields_than_the_visual_type_allows()
     {
         var designer = Designer(); // Region on the axis
-        var date = designer.Dimensions.Single(d => d.Name == "Date");
+        var date = designer.Fields.Single(d => d.Name == "Date");
         Assert.True(designer.CanDrop(date, Shelf.Axis));
 
         designer.SelectedType = VisualType.Pie; // one category
@@ -290,6 +290,7 @@ public class DesignerPropertiesTests
         var designer = Designer();
         Assert.Null(designer.ValuesWell.IsDropAllowed);
 
+        designer.Context.Measures.Set(new CalculatedMeasure { Name = "calc_1", Caption = "Double", Model = "sales", Formula = "[Amount] * 2" });
         designer.DraggedItem = designer.Measures.Single();
         // A measure can filter the visual (compared after aggregation)
         Assert.Equal((false, false, true, true), (designer.AxisWell.IsDropAllowed, designer.LegendWell.IsDropAllowed, designer.ValuesWell.IsDropAllowed, designer.FiltersWell.IsDropAllowed));
@@ -308,7 +309,7 @@ public class DesignerPropertiesTests
 
         designer.Title = "Renamed";
         designer.Values.Single().Aggregation = Aggregation.Average;
-        designer.Drop(designer.Dimensions.Single(d => d.Name == "Date"), Shelf.Legend);
+        designer.Drop(designer.Fields.Single(d => d.Name == "Date"), Shelf.Legend);
         Assert.True(designer.CanUndo);
 
         designer.Undo();
@@ -359,8 +360,8 @@ public class DesignerPropertiesTests
     private static DesignerContext Filled()
     {
         var designer = Designer(); // Region on the axis, Amount in the values
-        designer.Drop(designer.Dimensions.Single(d => d.Name == "Date"), Shelf.Axis);
-        designer.Drop(designer.Dimensions.Single(d => d.Name == "Region"), Shelf.Filters);
+        designer.Drop(designer.Fields.Single(d => d.Name == "Date"), Shelf.Axis);
+        designer.Drop(designer.Fields.Single(d => d.Name == "Region"), Shelf.Filters);
         return designer;
     }
 
@@ -465,7 +466,7 @@ public class DesignerPropertiesTests
         var control = new ReportDesigner { Context = EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount")) };
         var designer = control.State!;
-        designer.Drop(designer.Measures.Single(), Shelf.Values);
+        designer.Drop(designer.Fields.Last(), Shelf.Values);
         control.IsPropertiesPanelOpen = false;
 
         designer.SelectedItem = null; // the visual itself: the panel stays as the user left it

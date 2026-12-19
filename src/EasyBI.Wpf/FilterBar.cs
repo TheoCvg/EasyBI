@@ -166,22 +166,26 @@ public class FilterBar : Control
         var menu = new ContextMenu { PlacementTarget = target };
         foreach (var model in context.Models)
         {
-            var fields = model.Metadata.Dimensions
+            var fields = model.Metadata.Columns
                 .Where(f => !_slicers.Any(s => s.Model == model.Metadata.Name && s.Filter.Field == f));
             var parent = context.Models.Count > 1 ? new MenuItem { Header = model.Metadata.Caption } : null;
             foreach (var field in fields)
             {
                 var item = new MenuItem { Header = field.Caption };
-                item.Click += (_, _) => _slicers.Add(CreateSlicer(model, field, null, FilterOperator.In));
+                item.Click += (_, _) => _slicers.Add(CreateSlicer(model, field, null, DefaultOperator(field)));
                 if (parent is not null) parent.Items.Add(item);
                 else menu.Items.Add(item);
             }
             if (parent is { HasItems: true }) menu.Items.Add(parent);
         }
         if (menu.Items.Count == 0)
-            menu.Items.Add(new MenuItem { Header = Strings.NoDimensionAvailable, IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = Strings.NoColumnAvailable, IsEnabled = false });
         menu.IsOpen = true;
     }
+
+    // Amounts are many and all different: a range says more than their list
+    private static FilterOperator DefaultOperator(FieldDescriptor field) =>
+        field is { IsAggregated: true, DataType: DataType.Number } ? FilterOperator.Range : FilterOperator.In;
 
     private void Remove(Slicer slicer)
     {

@@ -199,7 +199,7 @@ public static partial class MeasureFormula
             _measures = (measures ?? []).Where(m => m.Model == metadata.Name && m.Name != name).ToArray();
             Fields =
             [
-                .. metadata.Fields.Select(f => f.Kind == FieldKind.Measure && _measures.FirstOrDefault(m => m.Name == f.Name) is { } redefined
+                .. metadata.Fields.Select(f => f.IsAggregated && _measures.FirstOrDefault(m => m.Name == f.Name) is { } redefined
                     ? MeasureContext.ToField(redefined, f)
                     : f),
                 .. _measures.Where(m => !metadata.Fields.Any(f => f.Name == m.Name)).Select(MeasureContext.ToField),
@@ -348,11 +348,11 @@ public static partial class MeasureFormula
                     if (resolve(reference.Text, out var unknown) is not { } field) return Fail(unknown!, reference);
                     if (aggregation is null)
                     {
-                        if (field.Kind == FieldKind.Dimension)
-                            return Fail(Strings.Format(Strings.FormulaDimensionOutsideFunction, Text(node)), node);
+                        if (!field.IsAggregated)
+                            return Fail(Strings.Format(Strings.FormulaColumnOutsideFunction, Text(node)), node);
                         return ValueKind.Number;
                     }
-                    // Read row by row, a measure is the model's: what the report redefines is the measure of the group
+                    // Read row by row, a column is the model's: what the report redefines is the measure of the group
                     field = metadata.Fields.FirstOrDefault(f => f.Name == field.Name) ?? field;
                     if (field.Kind == FieldKind.Measure)
                     {
@@ -417,7 +417,7 @@ public static partial class MeasureFormula
             return ValueKind.Number;
         }
 
-        // AGGREGATION(value BY [dimension]): the value of each of the dimension's values, aggregated
+        // AGGREGATION(value BY [column]): the value of each of the column's values, aggregated
         private ValueKind GroupedBy(CallNode call, FieldNode by, string? aggregation)
         {
             var function = call.Function;
@@ -426,8 +426,8 @@ public static partial class MeasureFormula
             if (call.Arguments.Count != 1) return Fail(Strings.Format(Strings.FormulaByUsage, function.Name), call);
             if (aggregation is not null) return Fail(Strings.Format(Strings.FormulaNestedAggregation, function.Name, aggregation), call);
             if (resolve(by.Text, out var unknown) is not { } field) return Fail(unknown!, by);
-            if (field.Kind != FieldKind.Dimension) return Fail(Strings.Format(Strings.FormulaByNotDimension, Text(by)), by);
-            // The value is read for each of the dimension's values, as a measure is for each group
+            if (metadata.Fields.FirstOrDefault(f => f.Name == field.Name)?.Kind != FieldKind.Column) return Fail(Strings.Format(Strings.FormulaByNotColumn, Text(by)), by);
+            // The value is read for each of the column's values, as a measure is for each group
             Require(call.Arguments[0], Kind(call.Arguments[0], null), ValueKind.Number);
             return ValueKind.Number;
         }

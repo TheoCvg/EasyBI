@@ -73,7 +73,7 @@ public class ScatterTests
     public void A_point_without_a_place_on_X_is_missing()
     {
         var chart = VisualPipeline.Describe(Scatter with { Size = null }, new VisualData(new ResultSet(
-            [new("Product", "Product", FieldKind.Dimension, DataType.Text), new("Cost", "Cost", FieldKind.Measure, DataType.Number), new("Amount", "Revenue", FieldKind.Measure, DataType.Number)],
+            [new("Product", "Product", ResultRole.Dimension, DataType.Text), new("Cost", "Cost", ResultRole.Measure, DataType.Number), new("Amount", "Revenue", ResultRole.Measure, DataType.Number)],
             [["A", 1d, null], ["B", 2d, double.NaN], ["C", 3d, 30d]])));
 
         Assert.Equal([null, null, 3d], chart.Series[0].Points.Select(p => p.Value));

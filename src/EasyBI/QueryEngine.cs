@@ -13,9 +13,11 @@ namespace EasyBI;
 /// </summary>
 internal static class QueryEngine<T>
 {
-    private const int MaxGroupFields = 4;
-
-    private static readonly Type[] GroupKeyTypes = [typeof(GroupKey<>), typeof(GroupKey<,>), typeof(GroupKey<,,>), typeof(GroupKey<,,,>)];
+    private static readonly Type[] GroupKeyTypes =
+    [
+        typeof(GroupKey<>), typeof(GroupKey<,>), typeof(GroupKey<,,>), typeof(GroupKey<,,,>),
+        typeof(GroupKey<,,,,>), typeof(GroupKey<,,,,,>), typeof(GroupKey<,,,,,,>), typeof(GroupKey<,,,,,,,>),
+    ];
 
     public static async Task<ResultSet> ExecuteAsync(
         IQueryable<T> source,
@@ -25,13 +27,15 @@ internal static class QueryEngine<T>
         AnalyticQuery query,
         CancellationToken cancellationToken)
     {
-        if (query.GroupBy.Count > MaxGroupFields)
-            throw new NotSupportedException($"At most {MaxGroupFields} grouping dimensions are supported.");
+        if (query.GroupBy.Count > GroupKeyTypes.Length)
+            throw new NotSupportedException($"A visual groups by {GroupKeyTypes.Length} columns at most.");
+        if (query.Measures.FirstOrDefault(m => query.GroupBy.Any(g => g.Key == m.Key)) is { } ambiguous)
+            throw new InvalidOperationException($"'{ambiguous.Key}' is both grouped by and aggregated: give the value its aggregation.");
 
         var parameter = Expression.Parameter(typeof(T), "x");
-        // Filters on measures keep groups (HAVING), the others keep rows (WHERE)
-        var measureFilters = (query.Filters ?? []).Where(f => NumericFilters.IsOnMeasure(f, metadata, query.Calculations)).ToList();
-        var rowFilters = (query.Filters ?? []).Except(measureFilters);
+        // Filters on aggregated values keep groups (HAVING), the others keep rows (WHERE)
+        var groupFilters = (query.Filters ?? []).Where(f => NumericFilters.IsOnGroups(f, metadata, query.Calculations)).ToList();
+        var rowFilters = (query.Filters ?? []).Except(groupFilters);
         var filtered = ApplyFilters(Cancellable(source, cancellationToken), metadata, selectors, rowFilters, parameter);
         var columns = new List<ResultColumn>();
 
@@ -39,7 +43,7 @@ internal static class QueryEngine<T>
         var keyBodies = new List<Expression>();
         foreach (var fieldRef in query.GroupBy)
         {
-            var field = RequireKind(metadata.GetField(fieldRef.Field), FieldKind.Dimension);
+            var field = RequireColumn(metadata.GetField(fieldRef.Field));
             // Grouped by a set: true for its values, false for the others
             var body = fieldRef.Set is not null
                 ? Predicate(metadata, selectors, new FilterSpec(field.Name, FilterOperator.In, fieldRef.SetMembers ?? [], fieldRef.Grain), parameter)
@@ -52,8 +56,9 @@ internal static class QueryEngine<T>
                 _ => DataType.Text,
             };
             keyBodies.Add(body);
-            var caption = DateGrains.Caption(field.Caption, fieldRef.Grain);
-            columns.Add(new ResultColumn(fieldRef.Key, caption, FieldKind.Dimension, dataType));
+            // The name the report gives a column applies wherever the column is
+            var renamed = MeasureContext.FieldOf(metadata, query.Calculations, field.Name) is { Kind: FieldKind.Column } own ? own.Caption : field.Caption;
+            columns.Add(new ResultColumn(fieldRef.Key, DateGrains.Caption(renamed, fieldRef.Grain), ResultRole.Dimension, dataType));
         }
 
         // One slot per grouped field: a constant slot would end up in SQL's GROUP BY, behind a subquery, and slow the
@@ -81,28 +86,30 @@ internal static class QueryEngine<T>
                 // The end user's formula: the model's measures aggregated as declared, functions over the group's rows
                 cells.Add(values.Formula(calculation));
                 var named = calculation.Caption is { Length: > 0 } own ? own : declared?.Caption ?? calculation.Name;
-                columns.Add(new ResultColumn(measureRef.Key, named, FieldKind.Measure, DataType.Number, calculation.Format));
+                columns.Add(new ResultColumn(measureRef.Key, named, ResultRole.Measure, DataType.Number, calculation.Format));
                 continue;
             }
-            // A measure of the model, possibly renamed and reformatted by the report
-            var field = RequireKind(declared ?? metadata.GetField(measureRef.Measure), FieldKind.Measure);
+            // A measure or an aggregated column of the model, possibly renamed and reformatted by the report
+            var field = declared ?? metadata.GetField(measureRef.Measure);
             if (calculation is not null)
                 field = field with { Caption = calculation.Caption is { Length: > 0 } own ? own : field.Caption, Format = calculation.Format };
             // A calculated measure is computed from the group's rows by the model: an aggregation saved with the visual does not apply
-            var aggregation = field.IsCalculated ? null : measureRef.Aggregation;
+            Aggregation? aggregation = field.IsCalculated ? null : measureRef.Aggregation ?? field.ValueAggregation;
             cells.Add(values.Declared(field.Name, aggregation));
-            var caption = aggregation is { } chosen ? $"{field.Caption} ({aggregations.Caption(chosen)})" : field.Caption;
+            // Said when it is not the one expected, or to tell the value from the column the visual also groups by
+            var isExpected = aggregation == field.DefaultAggregation && query.GroupBy.All(g => g.Field != field.Name);
+            var caption = aggregation is null || isExpected ? field.Caption : $"{field.Caption} ({aggregations.Caption(aggregation)})";
             // A number of sales is not an amount: the format of the column is not the one of its count
             var format = field.Format;
-            if ((aggregation ?? field.DefaultAggregation) is { } used && (format is null || used != field.DefaultAggregation))
-                format = aggregations.Describe(used)?.Format ?? format;
-            columns.Add(new ResultColumn(measureRef.Key, caption, FieldKind.Measure, DataType.Number, format));
+            if (aggregation is not null && (format is null || aggregation != field.DefaultAggregation))
+                format = aggregations.Describe(aggregation)?.Format ?? format;
+            columns.Add(new ResultColumn(measureRef.Key, caption, ResultRole.Measure, DataType.Number, format));
         }
 
         var grouped = CallQueryable(filtered, nameof(Queryable.GroupBy), [typeof(T), keyType], keySelector);
-        foreach (var filter in measureFilters)
+        foreach (var filter in groupFilters)
         {
-            var cell = values.Measure(filter.Field);
+            var cell = values.Measure(filter.Field, filter.Aggregation);
             grouped = CallQueryable(grouped, nameof(Queryable.Where), [groupType], Expression.Lambda(Comparison(cell, filter), group));
         }
         var ordered = ApplySort(grouped, groupType, group, columns, cells, query);
@@ -248,13 +255,15 @@ internal static class QueryEngine<T>
             return groups.Count == 0 ? Expression.Constant(false) : groups.Aggregate(Expression.OrElse);
         }
 
-        var field = RequireKind(metadata.GetField(filter.Field), FieldKind.Dimension);
+        if (filter.Aggregation is not null)
+            throw new InvalidOperationException($"A filter on the aggregated values of '{filter.Field}' compares them with numbers, for the groups of a visual.");
+        var field = RequireColumn(metadata.GetField(filter.Field));
         if (filter.Operator.IsPeriod())
             return InPeriod(field, Rebind(selectors[field.Name], parameter), filter);
         if (filter.Operator.IsComparison())
         {
             if (field.DataType != DataType.Number)
-                throw new InvalidOperationException($"A comparison requires a number dimension ('{field.Name}').");
+                throw new InvalidOperationException($"A comparison requires a column of numbers ('{field.Name}').");
             return Comparison(Rebind(selectors[field.Name], parameter), filter);
         }
 
@@ -311,7 +320,7 @@ internal static class QueryEngine<T>
     private static Expression InPeriod(FieldDescriptor field, Expression date, FilterSpec filter)
     {
         if (field.DataType != DataType.Date)
-            throw new InvalidOperationException($"A period filter requires a date dimension ('{field.Name}').");
+            throw new InvalidOperationException($"A period filter requires a column of dates ('{field.Name}').");
         var (start, end) = PeriodFilters.Range(filter, DateOnly.FromDateTime(DateTime.Today));
         Expression? body = null;
         if (start is { } from) body = Expression.GreaterThanOrEqual(date, Bound(from, date.Type));
@@ -337,7 +346,7 @@ internal static class QueryEngine<T>
     {
         if (grain == DateGrain.None) return body;
         if (field.DataType != DataType.Date)
-            throw new InvalidOperationException($"Granularity '{grain}' requires a date dimension ('{field.Name}').");
+            throw new InvalidOperationException($"Granularity '{grain}' requires a column of dates ('{field.Name}').");
         return DateGrains.Apply(body, grain);
     }
 
@@ -357,27 +366,30 @@ internal static class QueryEngine<T>
         // The measures being computed, to read a measure's own name as the model's one and to stop a loop
         private readonly List<string> _computing = [];
 
-        public Expression Measure(string name)
+        public Expression Measure(string name) => Measure(name, null);
+
+        /// <summary>The same, a column being combined with an aggregation unless the report computes it from a formula.</summary>
+        public Expression Measure(string name, Aggregation? aggregation)
         {
             var calculation = calculations.FirstOrDefault(c => c.Name == name);
             var declared = metadata.Fields.Any(f => f.Name == name);
             if (calculation is null || (declared && (_computing.Contains(name) || MeasureFormula.IsOnly(calculation.Formula, name))))
-                return Declared(name, null);
+                return Declared(name, aggregation);
             if (_computing.Contains(name)) throw new InvalidOperationException($"The measure '{name}' uses itself.");
             return Formula(calculation);
         }
 
         public Expression Formula(CalculatedMeasure calculation) => Computing(calculation.Name, calculation.Formula);
 
-        /// <summary>The model's measure: aggregated, or computed by the model.</summary>
+        /// <summary>The model's field: a column aggregated, or a measure computed by the model.</summary>
         public Expression Declared(string name, Aggregation? aggregation)
         {
-            var field = RequireKind(metadata.GetField(name), FieldKind.Measure);
+            var field = metadata.GetField(name);
             if (field.Formula is { } formula) return Computing(field.Name, formula);
             var selector = selectors[field.Name];
             return field.IsCalculated
                 ? new ParameterReplacer(selector.Parameters[0], group).Visit(selector.Body)
-                : Aggregate(group, selector, aggregation ?? field.DefaultAggregation ?? Aggregation.Sum, aggregations);
+                : Aggregate(group, selector, aggregation ?? field.ValueAggregation, aggregations);
         }
 
         private Expression Computing(string name, string formula)
@@ -458,8 +470,8 @@ internal static class QueryEngine<T>
         }
     }
 
-    private static FieldDescriptor RequireKind(FieldDescriptor field, FieldKind kind) =>
-        field.Kind == kind ? field : throw new InvalidOperationException($"'{field.Name}' is not a {(kind == FieldKind.Dimension ? "dimension" : "measure")}.");
+    private static FieldDescriptor RequireColumn(FieldDescriptor field) =>
+        field.Kind == FieldKind.Column ? field : throw new InvalidOperationException($"'{field.Name}' is a measure: only a column has a value for each row.");
 
     private static Expression Rebind(LambdaExpression lambda, ParameterExpression parameter) =>
         new ParameterReplacer(lambda.Parameters[0], parameter).Visit(lambda.Body);
@@ -486,7 +498,7 @@ internal static class QueryEngine<T>
     }
 }
 
-// Grouping keys of 1 to 4 fields. Classes initialized by member, which providers such as EF Core translate into
+// Grouping keys of 1 to 8 fields. Classes initialized by member, which providers such as EF Core translate into
 // GROUP BY columns; LINQ to objects compares them by value.
 
 internal sealed class GroupKey<T1> : IEquatable<GroupKey<T1>>
@@ -549,4 +561,100 @@ internal sealed class GroupKey<T1, T2, T3, T4> : IEquatable<GroupKey<T1, T2, T3,
     public override bool Equals(object? obj) => Equals(obj as GroupKey<T1, T2, T3, T4>);
 
     public override int GetHashCode() => HashCode.Combine(K1, K2, K3, K4);
+}
+
+internal sealed class GroupKey<T1, T2, T3, T4, T5> : IEquatable<GroupKey<T1, T2, T3, T4, T5>>
+{
+    public T1 K1 { get; set; } = default!;
+    public T2 K2 { get; set; } = default!;
+    public T3 K3 { get; set; } = default!;
+    public T4 K4 { get; set; } = default!;
+    public T5 K5 { get; set; } = default!;
+
+    public bool Equals(GroupKey<T1, T2, T3, T4, T5>? other) =>
+        other is not null
+        && EqualityComparer<T1>.Default.Equals(K1, other.K1)
+        && EqualityComparer<T2>.Default.Equals(K2, other.K2)
+        && EqualityComparer<T3>.Default.Equals(K3, other.K3)
+        && EqualityComparer<T4>.Default.Equals(K4, other.K4)
+        && EqualityComparer<T5>.Default.Equals(K5, other.K5);
+
+    public override bool Equals(object? obj) => Equals(obj as GroupKey<T1, T2, T3, T4, T5>);
+
+    public override int GetHashCode() => HashCode.Combine(K1, K2, K3, K4, K5);
+}
+
+internal sealed class GroupKey<T1, T2, T3, T4, T5, T6> : IEquatable<GroupKey<T1, T2, T3, T4, T5, T6>>
+{
+    public T1 K1 { get; set; } = default!;
+    public T2 K2 { get; set; } = default!;
+    public T3 K3 { get; set; } = default!;
+    public T4 K4 { get; set; } = default!;
+    public T5 K5 { get; set; } = default!;
+    public T6 K6 { get; set; } = default!;
+
+    public bool Equals(GroupKey<T1, T2, T3, T4, T5, T6>? other) =>
+        other is not null
+        && EqualityComparer<T1>.Default.Equals(K1, other.K1)
+        && EqualityComparer<T2>.Default.Equals(K2, other.K2)
+        && EqualityComparer<T3>.Default.Equals(K3, other.K3)
+        && EqualityComparer<T4>.Default.Equals(K4, other.K4)
+        && EqualityComparer<T5>.Default.Equals(K5, other.K5)
+        && EqualityComparer<T6>.Default.Equals(K6, other.K6);
+
+    public override bool Equals(object? obj) => Equals(obj as GroupKey<T1, T2, T3, T4, T5, T6>);
+
+    public override int GetHashCode() => HashCode.Combine(K1, K2, K3, K4, K5, K6);
+}
+
+internal sealed class GroupKey<T1, T2, T3, T4, T5, T6, T7> : IEquatable<GroupKey<T1, T2, T3, T4, T5, T6, T7>>
+{
+    public T1 K1 { get; set; } = default!;
+    public T2 K2 { get; set; } = default!;
+    public T3 K3 { get; set; } = default!;
+    public T4 K4 { get; set; } = default!;
+    public T5 K5 { get; set; } = default!;
+    public T6 K6 { get; set; } = default!;
+    public T7 K7 { get; set; } = default!;
+
+    public bool Equals(GroupKey<T1, T2, T3, T4, T5, T6, T7>? other) =>
+        other is not null
+        && EqualityComparer<T1>.Default.Equals(K1, other.K1)
+        && EqualityComparer<T2>.Default.Equals(K2, other.K2)
+        && EqualityComparer<T3>.Default.Equals(K3, other.K3)
+        && EqualityComparer<T4>.Default.Equals(K4, other.K4)
+        && EqualityComparer<T5>.Default.Equals(K5, other.K5)
+        && EqualityComparer<T6>.Default.Equals(K6, other.K6)
+        && EqualityComparer<T7>.Default.Equals(K7, other.K7);
+
+    public override bool Equals(object? obj) => Equals(obj as GroupKey<T1, T2, T3, T4, T5, T6, T7>);
+
+    public override int GetHashCode() => HashCode.Combine(K1, K2, K3, K4, K5, K6, K7);
+}
+
+internal sealed class GroupKey<T1, T2, T3, T4, T5, T6, T7, T8> : IEquatable<GroupKey<T1, T2, T3, T4, T5, T6, T7, T8>>
+{
+    public T1 K1 { get; set; } = default!;
+    public T2 K2 { get; set; } = default!;
+    public T3 K3 { get; set; } = default!;
+    public T4 K4 { get; set; } = default!;
+    public T5 K5 { get; set; } = default!;
+    public T6 K6 { get; set; } = default!;
+    public T7 K7 { get; set; } = default!;
+    public T8 K8 { get; set; } = default!;
+
+    public bool Equals(GroupKey<T1, T2, T3, T4, T5, T6, T7, T8>? other) =>
+        other is not null
+        && EqualityComparer<T1>.Default.Equals(K1, other.K1)
+        && EqualityComparer<T2>.Default.Equals(K2, other.K2)
+        && EqualityComparer<T3>.Default.Equals(K3, other.K3)
+        && EqualityComparer<T4>.Default.Equals(K4, other.K4)
+        && EqualityComparer<T5>.Default.Equals(K5, other.K5)
+        && EqualityComparer<T6>.Default.Equals(K6, other.K6)
+        && EqualityComparer<T7>.Default.Equals(K7, other.K7)
+        && EqualityComparer<T8>.Default.Equals(K8, other.K8);
+
+    public override bool Equals(object? obj) => Equals(obj as GroupKey<T1, T2, T3, T4, T5, T6, T7, T8>);
+
+    public override int GetHashCode() => HashCode.Combine(K1, K2, K3, K4, K5, K6, K7, K8);
 }

@@ -22,8 +22,8 @@ SemanticModel.For(sales, "sales", "Sales")
          format: "P1");
 ```
 
-![The fields of the sample's model in the designer: dimensions, then measures](../images/semantic-model/fields.png#only-light){ width="230" }
-![The fields of the sample's model in the designer: dimensions, then measures](../images/semantic-model/fields-dark.png#only-dark){ width="230" }
+![The fields of the sample's model in the designer: columns, then measures](../images/semantic-model/fields.png#only-light){ width="230" }
+![The fields of the sample's model in the designer: columns, then measures](../images/semantic-model/fields-dark.png#only-dark){ width="230" }
 
 </div>
 
@@ -57,19 +57,22 @@ What users can do with a column depends on its type:
 
 | Type | Examples | Users can |
 |---|---|---|
-| Number | `int`, `decimal`, `double` | Add it up, average it...: it is a **measure** |
-| Number not added up | `Aggregation.None`; whole numbers named as identifiers (`Id`, `CustomerId`), by default | Group, filter on values or ranges (≥, <, between) |
+| Number | `int`, `decimal`, `double` | Add it up, average it... (Σ in the list of fields), group by it, filter on values or ranges (≥, <, between) |
+| Number not added up | `Aggregation.None`; whole numbers named as identifiers (`Id`, `CustomerId`), by default | The same, but a double-click groups by it |
 | Text | `string` | Group, filter on values, search among all of them |
 | Other values | `enum`, `Guid`, `TimeSpan` | Group, filter on values (the first 10,000) |
 | Date | `DateTime`, `DateOnly`, `DateTimeOffset` | Group by year, quarter, month or day; filter on periods (this year, last 12 months, between) |
 | Boolean | `bool` | Group, filter on yes / no |
 
-To both add a property up and group by it, declare it twice, the second time under another name:
+The aggregation only says what a column is **by default**. In any visual, users can group by a column of amounts, count the
+customers of a region or the distinct products of a month: every column goes on the axis, in the legend, in the values
+and in the filters.
 
-```csharp
-.Column(s => s.Price)
-.Column(s => s.Price, "Price (value)", Aggregation.None, name: "PriceValue")
-```
+| In a visual | A column is |
+|---|---|
+| Axis, legend | Grouped by: one group for each of its values. A measure has none. |
+| Values, X, size, tooltip | Aggregated: as the model says, or counted when it says nothing; users pick another [aggregation](#aggregations) |
+| Filters | Filtered row by row, or [group by group](filtering.md#groups) once aggregated |
 
 Declare the columns before the formulas that read them: changing or hiding a column that a formula reads throws an
 `InvalidOperationException`.
@@ -90,7 +93,8 @@ you write in C# still can.
 
 ## Measures
 
-A measure is a number computed for each group: the sum of a column of numbers, as above, or one you declare.
+A measure is a number computed for each group from its rows, for what an aggregated column does not say: a number of rows, a
+rate. Users show it and filter on it; they cannot group by it.
 
 ```csharp
 .Count("Number of sales")   // counts rows; its name is Count unless you give another

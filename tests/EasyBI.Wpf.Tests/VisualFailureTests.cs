@@ -12,8 +12,8 @@ public class VisualFailureTests
 {
     private static readonly ResultColumn[] Columns =
     [
-        new("Region", "Region", FieldKind.Dimension, DataType.Text),
-        new("Amount", "Amount", FieldKind.Measure, DataType.Number),
+        new("Region", "Region", ResultRole.Dimension, DataType.Text),
+        new("Amount", "Amount", ResultRole.Measure, DataType.Number),
     ];
 
     /// <summary>A model whose first queries fail.</summary>
@@ -23,8 +23,8 @@ public class VisualFailureTests
 
         public ModelMetadata Metadata { get; } = new("sales", "sales",
         [
-            new FieldDescriptor("Region", "Region", FieldKind.Dimension, DataType.Text),
-            new FieldDescriptor("Amount", "Amount", FieldKind.Measure, DataType.Number, Aggregation.Sum),
+            new FieldDescriptor("Region", "Region", FieldKind.Column, DataType.Text),
+            new FieldDescriptor("Amount", "Amount", FieldKind.Column, DataType.Number, Aggregation.Sum),
         ]);
 
         public Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default) =>

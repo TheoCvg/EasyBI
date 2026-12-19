@@ -44,7 +44,7 @@
                 <DataTrigger Binding="{Binding Kind}" Value="Measure">
                     <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MeasureBrushKey}}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Kind}" Value="Dimension">
+                <DataTrigger Binding="{Binding Kind}" Value="Column">
                     <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.FormulaDimensionBrushKey}}" />
                     <Setter TargetName="Glyph" Property="FontSize" Value="10" />
                 </DataTrigger>

@@ -181,6 +181,13 @@ public sealed class DesignerPropertySection : ObservableObject
         set => SetProperty(ref _isExpanded, value);
     }
 
+    /// <summary>Reads the header and the values again (the designer calls it after each change of the visual).</summary>
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(Header));
+        foreach (var property in Properties) property.Refresh();
+    }
+
     /// <summary>The property of a key, if any.</summary>
     public DesignerProperty? this[string key] => Properties.FirstOrDefault(p => p.Key == key);
 }

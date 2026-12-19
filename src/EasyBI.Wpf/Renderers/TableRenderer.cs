@@ -43,14 +43,14 @@ public sealed class TableRenderer : IVisualRenderer
         {
             var column = data.Columns[i];
             var index = i;
-            if (column.Role == FieldKind.Measure && table.Styles?.Any(row => row[index] is not null) == true)
+            if (column.Role == ResultRole.Measure && table.Styles?.Any(row => row[index] is not null) == true)
             {
                 grid.Columns.Add(FormattedColumn(column.Caption, $"{nameof(Line.Values)}[{i}]", column.Format,
                     new Binding($"{nameof(Line.Styles)}[{i}]") { Converter = new ThemeConverter(host.Theme) }));
                 continue;
             }
             // A dimension shows its text (the visual's labels, the periods...)
-            var binding = column.Role == FieldKind.Measure
+            var binding = column.Role == ResultRole.Measure
                 ? new Binding($"{nameof(Line.Values)}[{i}]")
                 {
                     ConverterCulture = EasyBILocalization.FormatCulture,
@@ -59,7 +59,7 @@ public sealed class TableRenderer : IVisualRenderer
                 : new Binding($"{nameof(Line.Texts)}[{i}]");
 
             var style = new Style(typeof(TextBlock));
-            if (column.Role == FieldKind.Measure)
+            if (column.Role == ResultRole.Measure)
                 style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right));
 
             grid.Columns.Add(new DataGridTextColumn

@@ -60,7 +60,7 @@ public sealed class ColumnDiscoveryTests
         var model = Model();
 
         Assert.Equal(["Id", "Customer", "Date", "Paid", "Channel", "Batch", "Amount", "Cost", "Year", "ProductId", "Margin", "Note", "Pieces", "Rating"], Names(model));
-        Assert.Equal(["Amount", "Cost", "Year", "Margin", "Pieces", "Rating"], model.Metadata.Measures.Select(f => f.Name));
+        Assert.Equal(["Amount", "Cost", "Year", "Margin", "Pieces", "Rating"], model.Metadata.Columns.Where(f => f.IsAggregated).Select(f => f.Name));
         Assert.Equal([DataType.Number, DataType.Text, DataType.Date, DataType.Boolean, DataType.Text, DataType.Text],
             model.Metadata.Fields.Take(6).Select(f => f.DataType));
         var result = await model.ExecuteAsync(new([new("Customer")], [new("Margin")]));
@@ -72,7 +72,7 @@ public sealed class ColumnDiscoveryTests
     {
         var model = Model();
 
-        foreach (var column in model.Metadata.Dimensions)
+        foreach (var column in model.Metadata.Columns)
         {
             var value = (await model.GetDistinctValuesAsync(new(column.Name))).Values.Last();
             var rows = (await model.ExecuteAsync(new([new("Id")], [], [new(column.Name, FilterOperator.In, [InvariantValue.Format(value)])]))).Rows;
@@ -94,7 +94,7 @@ public sealed class ColumnDiscoveryTests
         Assert.Equal(["Amount", "Year", "Product.Category", "Buyer", "Id", "Date"], Names(model).Take(6));
         Assert.DoesNotContain("Customer", Names(model));
         Assert.Equal(("Revenue", "C0", Aggregation.Sum), (model.Metadata.Fields[0].Caption, model.Metadata.Fields[0].Format, model.Metadata.Fields[0].DefaultAggregation));
-        Assert.Equal(("Year", FieldKind.Dimension), (model.Metadata.Fields[1].Caption, model.Metadata.Fields[1].Kind));
+        Assert.Equal(("Year", false), (model.Metadata.Fields[1].Caption, model.Metadata.Fields[1].IsAggregated));
         Assert.Equal("Category", model.Metadata.Fields[2].Caption);
     }
 
@@ -172,8 +172,8 @@ public sealed class ColumnDiscoveryTests
         Numbers[] rows = [new(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1), new(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, null)];
         var model = SemanticModel.For(rows, "numbers");
 
-        Assert.Equal(12, model.Metadata.Measures.Count());
-        foreach (var column in model.Metadata.Measures.ToArray())
+        Assert.Equal(12, model.Metadata.Fields.Count(f => f.IsAggregated));
+        foreach (var column in model.Metadata.Fields.ToArray())
         {
             var row = (await model.ExecuteAsync(new([], [new(column.Name), new(column.Name, Aggregation.Average), new(column.Name, Aggregation.Max)]))).Rows[0];
             Assert.Equal(column.Name == "OptionalShort" ? [1d, 1d, 1d] : [4d, 2d, 3d], row.Select(Convert.ToDouble));
@@ -190,8 +190,8 @@ public sealed class ColumnDiscoveryTests
     [Fact]
     public void Whole_numbers_identifying_a_row_are_grouped_by_even_renamed()
     {
-        Assert.Equal(["id", "customer_id", "CustomerID"], SemanticModel.For(Array.Empty<Keys>(), "keys").Metadata.Dimensions.Select(f => f.Name));
-        Assert.Equal(FieldKind.Dimension, Model().Column(o => o.ProductId, "Product no", name: "Number").Metadata.GetField("Number").Kind);
+        Assert.Equal(["id", "customer_id", "CustomerID"], SemanticModel.For(Array.Empty<Keys>(), "keys").Metadata.Columns.Where(f => !f.IsAggregated).Select(f => f.Name));
+        Assert.False(Model().Column(o => o.ProductId, "Product no", name: "Number").Metadata.GetField("Number").IsAggregated);
     }
 
     [Fact]
@@ -256,9 +256,13 @@ public sealed class ColumnDiscoveryTests
 
         Assert.Equal(["Id", "Customer", "Date", "Paid", "Channel", "Batch", "Amount", "Cost", "Year", "ProductId", "Pieces", "Rating"], Names(perQuery));
         Assert.Equal(Names(perQuery), Names(SemanticModel.For(shared.Orders, "orders")));
-        foreach (var column in perQuery.Metadata.Dimensions.ToArray())
-            Assert.Equal(2, (await perQuery.ExecuteAsync(new([new(column.Name)], [new("Amount")]))).Rows.Count);
-        foreach (var column in perQuery.Metadata.Measures.ToArray())
+        // Grouped by, whatever its type
+        foreach (var column in perQuery.Metadata.Columns.ToArray())
+        {
+            var values = (await perQuery.GetDistinctValuesAsync(new(column.Name))).Values;
+            Assert.Equal(values.Count, (await perQuery.ExecuteAsync(new([new(column.Name)], [new("Amount", Aggregation.Sum)]))).Rows.Count);
+        }
+        foreach (var column in perQuery.Metadata.Columns.Where(c => c.IsAggregated).ToArray())
             Assert.Single((await perQuery.ExecuteAsync(new([], [new(column.Name), new(column.Name, Aggregation.Average)]))).Rows);
     }
 

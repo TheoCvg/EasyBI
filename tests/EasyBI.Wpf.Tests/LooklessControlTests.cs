@@ -102,9 +102,11 @@ public class LooklessControlTests
 
         Assert.True(fields.CanAddMeasure);
         Assert.True(FieldList.AddMeasureCommand.CanExecute(null, fields));
-        Assert.Equal(["Region"], fields.Dimensions.Select(f => f.Caption));
-        // A measure of the model is not a calculated measure: it cannot be edited or deleted
-        Assert.False(FieldList.DeleteMeasureCommand.CanExecute(fields.Measures.Single(), fields));
+        Assert.Equal(["Region", "Amount"], fields.Columns.Select(f => f.Caption));
+        // What the model computes is redefined, not deleted; a column users group by has nothing to compute
+        Assert.False(FieldList.DeleteMeasureCommand.CanExecute(fields.Columns[1], fields));
+        Assert.True(FieldList.EditMeasureCommand.CanExecute(fields.Columns[1], fields));
+        Assert.False(FieldList.EditMeasureCommand.CanExecute(fields.Columns[0], fields));
     });
 
     [Fact]

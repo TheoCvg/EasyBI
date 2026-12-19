@@ -141,7 +141,7 @@ public sealed class VisualTypeCatalog
         yield return new(VisualType.Table, Text(nameof(Strings.VisualTypeTable)))
         {
             Group = VisualTypeGroup.IndicatorsAndTables,
-            Axis = rows,
+            Axis = rows with { MaxFields = 8 },
             Legend = VisualWell.Unused,
             Values = new(),
             Format = FormatTarget.Grid,
@@ -150,7 +150,7 @@ public sealed class VisualTypeCatalog
         yield return new(VisualType.Matrix, Text(nameof(Strings.VisualTypeMatrix)))
         {
             Group = VisualTypeGroup.IndicatorsAndTables,
-            Axis = rows with { MaxFields = 4 },
+            Axis = rows with { MaxFields = 7 },
             Legend = new() { MaxFields = 1, Caption = Text(nameof(Strings.WellColumns)) },
             Format = FormatTarget.Grid,
         };

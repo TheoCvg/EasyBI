@@ -4,8 +4,8 @@ using EasyBI.Resources;
 namespace EasyBI;
 
 /// <summary>
-/// Comparisons with numbers (<see cref="FilterOperator.GreaterThan"/>... <see cref="FilterOperator.Range"/>), on a number
-/// dimension or on a measure of a visual: how to build them, read their bounds and word them.
+/// Comparisons with numbers (<see cref="FilterOperator.GreaterThan"/>... <see cref="FilterOperator.Range"/>), on a column of
+/// numbers or on a value of a visual: how to build them, read their bounds and word them.
 /// </summary>
 public static class NumericFilters
 {
@@ -13,28 +13,33 @@ public static class NumericFilters
         @operator is FilterOperator.GreaterThan or FilterOperator.GreaterThanOrEqual
             or FilterOperator.LessThan or FilterOperator.LessThanOrEqual or FilterOperator.Range;
 
-    /// <summary>A comparison with one number (greater or less than).</summary>
-    public static FilterSpec Compare(string field, FilterOperator @operator, double value) =>
+    /// <summary>
+    /// A comparison with one number (greater or less than): of the value of each row, or of each group of a visual for a measure
+    /// and for a column with an <paramref name="aggregation"/>.
+    /// </summary>
+    public static FilterSpec Compare(string field, FilterOperator @operator, double value, Aggregation? aggregation = null) =>
         @operator is FilterOperator.Range || !@operator.IsComparison()
             ? throw new ArgumentException($"'{@operator}' does not compare with one number.", nameof(@operator))
-            : new(field, @operator, [Format(value)]);
+            : new(field, @operator, [Format(value)]) { Aggregation = aggregation };
 
-    /// <summary>Between two numbers (included); null leaves that end open.</summary>
-    public static FilterSpec Range(string field, double? minimum, double? maximum) =>
-        new(field, FilterOperator.Range, [minimum is { } min ? Format(min) : null, maximum is { } max ? Format(max) : null]);
+    /// <summary>Between two numbers (included); null leaves that end open. See <see cref="Compare"/> for the aggregation.</summary>
+    public static FilterSpec Range(string field, double? minimum, double? maximum, Aggregation? aggregation = null) =>
+        new(field, FilterOperator.Range, [minimum is { } min ? Format(min) : null, maximum is { } max ? Format(max) : null]) { Aggregation = aggregation };
 
     /// <summary>The numbers of a comparison: its value, or the minimum and maximum of a range (null when open or unreadable).</summary>
     public static (double? First, double? Second) Bounds(FilterSpec filter) =>
         (Parse(filter.Values.ElementAtOrDefault(0)), Parse(filter.Values.ElementAtOrDefault(1)));
 
     /// <summary>
-    /// True when a filter applies to a measure (a model's or a calculated one) rather than
-    /// to a dimension: it keeps groups, not rows.
+    /// True when a filter compares the value of each group (a measure, a column with the aggregation of the filter) rather than
+    /// the one of each row.
     /// </summary>
-    public static bool IsOnMeasure(FilterSpec filter, ModelMetadata metadata, IEnumerable<CalculatedMeasure>? calculations = null) =>
+    public static bool IsOnGroups(FilterSpec filter, ModelMetadata metadata, IEnumerable<CalculatedMeasure>? calculations = null) =>
         filter.Operator.IsComparison()
-        && (metadata.Fields.FirstOrDefault(f => f.Name == filter.Field)?.Kind == FieldKind.Measure
-            || calculations?.Any(c => c.Name == filter.Field) == true);
+        && (filter.Aggregation is not null
+            || (metadata.Fields.FirstOrDefault(f => f.Name == filter.Field) is { } declared
+                ? declared.Kind == FieldKind.Measure
+                : calculations?.Any(c => c.Name == filter.Field) == true));
 
     /// <summary>The condition as the user reads it, "≥ 1,000" or "between 10 and 20", numbers in <paramref name="format"/>.</summary>
     public static string Describe(FilterSpec filter, string? format = null)

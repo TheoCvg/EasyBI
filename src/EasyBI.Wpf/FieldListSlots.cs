@@ -13,8 +13,8 @@ public static class FieldListSlots
     /// <summary>The box searching the fields by caption.</summary>
     public const string Search = "FieldList.Search";
 
-    /// <summary>The "Dimensions" header and the list of dimensions.</summary>
-    public const string Dimensions = "FieldList.Dimensions";
+    /// <summary>The "Columns" header and the list of columns.</summary>
+    public const string Columns = "FieldList.Columns";
 
     /// <summary>The "Measures" header and the list of measures.</summary>
     public const string Measures = "FieldList.Measures";

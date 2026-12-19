@@ -17,10 +17,11 @@ public class ShelfDragDropTests
                 .Column(s => s.Store, "Store")
                 .Column(s => s.Date, "Date")
                 .Column(s => s.Amount, "Revenue")
-                .Column(s => s.Quantity, "Units")));
+                .Column(s => s.Quantity, "Units")
+                .Count("Sales")));
 
     private static FieldDescriptor Field(DesignerContext designer, string name) =>
-        designer.Dimensions.Concat(designer.Measures).Single(f => f.Name == name);
+        designer.Fields.Single(f => f.Name == name);
 
     private static string[] Names(IEnumerable<ShelfItem> items) => items.Select(i => i.Field.Name).ToArray();
 
@@ -102,7 +103,7 @@ public class ShelfDragDropTests
     public void Measures_and_filters_stay_on_their_shelf()
     {
         var designer = Designer();
-        designer.Drop(Field(designer, "Amount"), Shelf.Values);
+        designer.Drop(Field(designer, "Count"), Shelf.Values);
         designer.Drop(Field(designer, "Quantity"), Shelf.Values);
         designer.Drop(Field(designer, "Channel"), Shelf.Filters);
         designer.Drop(Field(designer, "Region"), Shelf.Filters);
@@ -113,8 +114,61 @@ public class ShelfDragDropTests
         designer.Drop(designer.Values[1], Shelf.Values, 0);
         designer.Drop(designer.Filters[1], Shelf.Filters, 0);
 
-        Assert.Equal(["Quantity", "Amount"], Names(designer.Values));
+        Assert.Equal(["Quantity", "Count"], Names(designer.Values));
         Assert.Equal(["Region", "Channel"], designer.Filters.Select(f => f.Field.Name));
+    }
+
+    [Fact]
+    public void A_column_moves_between_what_is_grouped_by_and_what_is_aggregated()
+    {
+        var designer = Designer();
+        designer.Drop(Field(designer, "Date"), Shelf.Axis);
+        designer.Drop(Field(designer, "Amount"), Shelf.Values);
+        designer.Values[0].Aggregation = Aggregation.Average;
+        designer.Values[0].SortDirection = System.ComponentModel.ListSortDirection.Descending;
+
+        designer.Drop(designer.Axis[0], Shelf.Values);
+        designer.Drop(designer.Values[0], Shelf.Legend);
+
+        // The settings of a value do not follow it on the legend, nor the grain of a date among the values; the sort does
+        Assert.Equal(new FieldRef("Amount"), designer.Visual!.Legend);
+        Assert.Equal(new SortSpec("Amount", Descending: true), designer.Visual.Sort);
+        Assert.Equal(new MeasureRef("Date"), Assert.Single(designer.Visual.Values));
+        Assert.Equal((Aggregation.Count, false, true), (designer.Values[0].Aggregation, designer.Values[0].HasGrain, designer.Values[0].HasAggregation));
+
+        designer.Drop(designer.Values[0], Shelf.Axis);
+        Assert.Equal(new FieldRef("Date", DateGrain.Month), Assert.Single(designer.Visual.Axis));
+    }
+
+    [Fact]
+    public void A_column_grouped_by_and_aggregated_says_its_aggregation()
+    {
+        var designer = Designer();
+        designer.Drop(Field(designer, "Amount"), Shelf.Values);
+        Assert.Null(designer.Visual!.Values[0].Aggregation);
+        designer.Values[0].SortDirection = System.ComponentModel.ListSortDirection.Ascending;
+
+        designer.Drop(Field(designer, "Amount"), Shelf.Axis);
+
+        Assert.Equal(("Amount", "Amount.Sum", "Amount.Sum"), (designer.Visual.Axis[0].Key, designer.Visual.Values[0].Key, designer.Visual.Sort!.Key));
+        // Loaded again, the visual is the same
+        var visual = designer.Visual;
+        designer.Load(visual);
+        Assert.Equal((visual.Values[0], visual.Sort), (designer.Visual!.Values[0], designer.Visual.Sort));
+
+        designer.RemoveCommand.Execute(designer.Axis[0]);
+        Assert.Equal(("Amount", "Amount"), (designer.Visual!.Values[0].Key, designer.Visual.Sort!.Key));
+    }
+
+    [Fact]
+    public void A_double_click_aggregates_what_the_model_aggregates_and_groups_by_the_rest()
+    {
+        var designer = Designer();
+        foreach (var name in new[] { "Region", "Amount", "Count" }) designer.AddToDefaultShelf(Field(designer, name));
+
+        Assert.Equal(["Region"], Names(designer.Axis));
+        Assert.Equal(["Amount", "Count"], Names(designer.Values));
+        Assert.Equal((true, false), (designer.Values[0].HasAggregation, designer.Values[1].HasAggregation));
     }
 
     [Fact]
@@ -149,8 +203,9 @@ public class ShelfDragDropTests
         designer.Drop(Field(designer, "Region"), Shelf.Axis);
         designer.Drop(Field(designer, "Channel"), Shelf.Filters);
 
-        Assert.Equal("Only dimensions go in Axis", Refusal(designer, Field(designer, "Amount"), Shelf.Axis));
-        Assert.Equal("Only measures go in Values", Refusal(designer, Field(designer, "Store"), Shelf.Values));
+        Assert.Equal("Sales is a measure: only columns go in Axis", Refusal(designer, Field(designer, "Count"), Shelf.Axis));
+        Assert.Null(Refusal(designer, Field(designer, "Amount"), Shelf.Axis)); // a column is grouped by
+        Assert.Null(Refusal(designer, Field(designer, "Store"), Shelf.Values)); // or counted
         Assert.Equal("Region is already in Axis", Refusal(designer, Field(designer, "Region"), Shelf.Axis));
         Assert.Equal("Channel is already in Filters", Refusal(designer, Field(designer, "Channel"), Shelf.Filters));
         Assert.Null(Refusal(designer, Field(designer, "Store"), Shelf.Axis)); // accepted
@@ -170,10 +225,10 @@ public class ShelfDragDropTests
     {
         var designer = Designer();
         designer.Drop(Field(designer, "Region"), Shelf.Axis);
-        designer.Drop(Field(designer, "Amount"), Shelf.Values);
+        designer.Drop(Field(designer, "Count"), Shelf.Values);
         designer.Drop(Field(designer, "Channel"), Shelf.Filters);
 
-        Assert.Equal("Only dimensions go in Axis", Refusal(designer, designer.Values[0], Shelf.Axis));
+        Assert.Equal("Sales is a measure: only columns go in Axis", Refusal(designer, designer.Values[0], Shelf.Axis));
         Assert.Equal("To filter on Region, drag it from the field list", Refusal(designer, designer.Axis[0], Shelf.Filters));
         Assert.Equal("A filter stays in Filters", Refusal(designer, designer.Filters[0], Shelf.Legend));
     }

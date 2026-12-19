@@ -71,7 +71,7 @@ public class ValueLabelsUiTests
     public void Dates_have_no_value_labels()
     {
         var designer = Designer();
-        designer.Drop(designer.Dimensions.Single(f => f.Name == "Date"), Shelf.Axis);
+        designer.Drop(designer.Fields.Single(f => f.Name == "Date"), Shelf.Axis);
 
         designer.SelectedItem = designer.Axis.Single(c => c.Field.Name == "Date");
 

@@ -92,12 +92,12 @@ public class CustomVisualTypeTests
         Assert.Equal(("Groups", false, "Size"), (designer.AxisWell.Label, designer.LegendWell.IsUsed, designer.ValuesWell.Label));
         Assert.True(designer.TooltipWell.IsUsed);
 
-        var quantity = designer.Measures.Single(m => m.Name == "Quantity");
+        var quantity = designer.Fields.Single(m => m.Name == "Quantity");
         Assert.False(designer.CanDrop(quantity, Shelf.Values));
         Assert.Equal("Size holds a single field", designer.RefusalReason(quantity, Shelf.Values));
 
-        designer.Drop(designer.Dimensions.Single(d => d.Name == "Product"), Shelf.Axis);
-        var channel = designer.Dimensions.Single(d => d.Name == "Channel");
+        designer.Drop(designer.Fields.Single(d => d.Name == "Product"), Shelf.Axis);
+        var channel = designer.Fields.Single(d => d.Name == "Channel");
         Assert.False(designer.CanDrop(channel, Shelf.Axis));
         Assert.Equal("Groups holds at most 2 fields", designer.RefusalReason(channel, Shelf.Axis));
     }

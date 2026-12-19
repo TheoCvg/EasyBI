@@ -68,7 +68,7 @@ public sealed record ReportLink(string Target, string Caption)
         return [.. filters.Where(Alone), FilterSpec.AnyOf(groups)];
     }
 
-    // The filter on the target's field; null when the target has no such dimension (a filter on a measure stays behind)
+    // The filter on the target's field; null when the target has no such column (a filter on a measure stays behind)
     private FilterSpec? Map(FilterSpec filter, ModelMetadata? target)
     {
         if (filter.Operator == FilterOperator.AnyOf)
@@ -82,8 +82,10 @@ public sealed record ReportLink(string Target, string Caption)
             }
             return FilterSpec.AnyOf(groups);
         }
+        // The groups of one visual mean nothing to another report
+        if (filter.Aggregation is not null) return null;
         var field = Fields.TryGetValue(filter.Field, out var renamed) ? renamed : filter.Field;
-        if (target is not null && target.Fields.FirstOrDefault(f => f.Name == field) is not { Kind: FieldKind.Dimension }) return null;
+        if (target is not null && target.Fields.FirstOrDefault(f => f.Name == field) is not { Kind: FieldKind.Column }) return null;
         return filter with { Field = field };
     }
 }

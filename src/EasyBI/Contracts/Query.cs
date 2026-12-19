@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace EasyBI;
 
-/// <summary>Reference to a dimension, with an optional granularity for dates.</summary>
+/// <summary>Reference to a column a visual groups by, with an optional granularity for dates.</summary>
 public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DateGrain Grain = DateGrain.None)
 {
     /// <summary>
@@ -41,7 +41,11 @@ public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = Js
     public override int GetHashCode() => HashCode.Combine(Field, Grain, Set);
 }
 
-/// <summary>Reference to a measure; the model's default aggregation can be overridden.</summary>
+/// <summary>
+/// Reference to a value of a visual: a measure, or a column with its <paramref name="Aggregation"/>. Without one, a column is
+/// aggregated as the model says (<see cref="FieldDescriptor.DefaultAggregation"/>), and counted when it says nothing. A visual
+/// that also groups by the column must say it, to tell them apart.
+/// </summary>
 public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
 {
     /// <summary>The key of its column in the result, as the one of a <see cref="FieldRef"/>.</summary>
@@ -75,19 +79,20 @@ public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
 }
 
 /// <summary>
-/// How a filter compares. <see cref="In"/> and <see cref="NotIn"/> list values. The others filter a date dimension on
+/// How a filter compares. <see cref="In"/> and <see cref="NotIn"/> list values. The others filter a column of dates on
 /// a period: <see cref="Between"/> two dates (values: from, to, as yyyy-MM-dd, inclusive, null for an open end), or a
 /// period relative to today whose unit is the filter's granularity: the <see cref="Current"/> one, the <see cref="Last"/>
 /// n ending with the current one (value: n), the n complete periods <see cref="Previous"/> to the current one (value: n).
 /// <see cref="AnyOf"/> keeps the rows matching at least one of its <see cref="FilterSpec.Alternatives"/>.
-/// The comparisons filter a number dimension, or a measure of a visual (after aggregation, for each group): greater or
+/// The comparisons filter a column of numbers, or a value of a visual (after aggregation, for each group): greater or
 /// less than a value (value: the number, invariant), or <see cref="Range"/> between two numbers (values: minimum and
 /// maximum, inclusive, null for an open end).
 /// </summary>
 public enum FilterOperator { In, NotIn, Between, Current, Last, Previous, AnyOf, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual, Range }
 
 /// <summary>
-/// Filter on a dimension, or with a comparison on a measure of a visual. Values are stored in invariant form so they stay serializable
+/// Filter on the rows, by the values of a column, or on the groups of a visual, by comparing a measure or an aggregated column
+/// (<see cref="Aggregation"/>). Values are stored in invariant form so they stay serializable
 /// (<c>null</c> = missing value). With <see cref="FilterOperator.In"/> or <see cref="FilterOperator.NotIn"/> and a
 /// granularity, the date is first reduced to its period (<see cref="DatePeriod.Key"/>: 2024, 20241, 202403...) before
 /// the comparison; for a relative period, the granularity is its unit (12 last months: Last, ["12"], Month).
@@ -102,6 +107,13 @@ public sealed record FilterSpec(string Field, FilterOperator Operator, IReadOnly
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<IReadOnlyList<FilterSpec>>? Alternatives { get; init; }
+
+    /// <summary>
+    /// For a comparison on a column: how its values are aggregated before they are compared, for each group of the visual (the
+    /// customers whose amounts add up to more than 1,000). Null compares the value of each row (the sales of more than 1,000).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Aggregation? Aggregation { get; init; }
 
     /// <summary>A filter keeping the rows that match every filter of at least one group.</summary>
     public static FilterSpec AnyOf(IReadOnlyList<IReadOnlyList<FilterSpec>> alternatives) =>

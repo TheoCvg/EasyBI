@@ -11,6 +11,48 @@
                 <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                 <Setter Property="Margin" Value="0,14,0,6" />
             </Style>
+            <DataTemplate x:Key="FieldTemplate">
+                <!-- A column (◆), a value (Σ: a measure, or a column that is aggregated) or a calculated measure of the report (ƒx).
+                     Values can be edited from their buttons, shown on hover: the measures of the report can be deleted, and the
+                     values of the model it redefines restored -->
+                <DockPanel>
+                    <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                        <Button Content="✎" ToolTip="{bi:Localize EditMeasure}" Command="{x:Static bi:FieldList.EditMeasureCommand}"
+                                Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                        <Button x:Name="Delete" Content="✕" ToolTip="{bi:Localize DeleteMeasure}" Command="{x:Static bi:FieldList.DeleteMeasureCommand}"
+                                Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand" Visibility="Collapsed"
+                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                        <Button x:Name="Reset" Content="↺" ToolTip="{bi:Localize RestoreMeasureTooltip}" Command="{x:Static bi:FieldList.ResetMeasureCommand}"
+                                Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand" Visibility="Collapsed"
+                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                    </StackPanel>
+                    <TextBlock x:Name="Glyph" Text="Σ" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MeasureBrushKey}}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,7,0" />
+                    <TextBlock Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsAggregated}" Value="False">
+                        <Setter TargetName="Glyph" Property="Text" Value="◆" />
+                        <Setter TargetName="Glyph" Property="FontSize" Value="10" />
+                        <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsReportMeasure}" Value="True">
+                        <Setter TargetName="Glyph" Property="Text" Value="ƒx" />
+                        <Setter TargetName="Glyph" Property="FontStyle" Value="Italic" />
+                        <Setter TargetName="Delete" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsRedefined}" Value="True">
+                        <Setter TargetName="Reset" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding IsEditable}" Value="True" />
+                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter TargetName="Actions" Property="Visibility" Value="Visible" />
+                    </MultiDataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
         </Style.Resources>
         <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
         <Setter Property="Focusable" Value="False" />
@@ -49,21 +91,13 @@
                         <ScrollViewer x:Name="PART_Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                       Focusable="False">
                         <StackPanel>
-                        <bi:SlotHost Slot="{x:Static bi:FieldListSlots.Dimensions}" Orientation="Vertical">
+                        <bi:SlotHost Slot="{x:Static bi:FieldListSlots.Columns}" Orientation="Vertical">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="{bi:Localize DimensionsHeader}" Style="{StaticResource SectionHeader}" />
-                                <ListBox x:Name="DimensionList" ItemsSource="{TemplateBinding Dimensions}" BorderThickness="0" Background="Transparent"
+                                <TextBlock DockPanel.Dock="Top" Text="{bi:Localize ColumnsHeader}" Style="{StaticResource SectionHeader}" />
+                                <ListBox x:Name="ColumnList" ItemsSource="{TemplateBinding Columns}" ItemTemplate="{StaticResource FieldTemplate}" BorderThickness="0" Background="Transparent"
                                          Foreground="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          dnd:DragSource.IsEnabled="True" dnd:DragSource.AllowedEffects="Copy">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="◆" Foreground="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" FontSize="10" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                <TextBlock Text="{Binding Caption}" Padding="0,3" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
                                 </ListBox>
                             </DockPanel>
                         </bi:SlotHost>
@@ -71,48 +105,10 @@
                         <bi:SlotHost Slot="{x:Static bi:FieldListSlots.Measures}" Orientation="Vertical">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="{bi:Localize MeasuresHeader}" Style="{StaticResource SectionHeader}" />
-                                <ListBox x:Name="MeasureList" ItemsSource="{TemplateBinding Measures}" BorderThickness="0" Background="Transparent"
+                                <ListBox x:Name="MeasureList" ItemsSource="{TemplateBinding Measures}" ItemTemplate="{StaticResource FieldTemplate}" BorderThickness="0" Background="Transparent"
                                          Foreground="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          dnd:DragSource.IsEnabled="True" dnd:DragSource.AllowedEffects="Copy">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <!-- Measures can be edited from their buttons, shown on hover: the report's calculated measures (ƒx) can be
-                                                 deleted, the model's measures it redefines restored -->
-                                            <DockPanel>
-                                                <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
-                                                    <Button Content="✎" ToolTip="{bi:Localize EditMeasure}" Command="{x:Static bi:FieldList.EditMeasureCommand}"
-                                                            Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand"
-                                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
-                                                    <Button x:Name="Delete" Content="✕" ToolTip="{bi:Localize DeleteMeasure}" Command="{x:Static bi:FieldList.DeleteMeasureCommand}"
-                                                            Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand" Visibility="Collapsed"
-                                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
-                                                    <Button x:Name="Reset" Content="↺" ToolTip="{bi:Localize RestoreMeasureTooltip}" Command="{x:Static bi:FieldList.ResetMeasureCommand}"
-                                                            Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand" Visibility="Collapsed"
-                                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
-                                                </StackPanel>
-                                                <TextBlock x:Name="Glyph" Text="Σ" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MeasureBrushKey}}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                                <TextBlock Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                            <DataTemplate.Triggers>
-                                                <DataTrigger Binding="{Binding IsReportMeasure}" Value="True">
-                                                    <Setter TargetName="Glyph" Property="Text" Value="ƒx" />
-                                                    <Setter TargetName="Glyph" Property="FontStyle" Value="Italic" />
-                                                    <Setter TargetName="Delete" Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding IsRedefined}" Value="True">
-                                                    <Setter TargetName="Reset" Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                                <MultiDataTrigger>
-                                                    <MultiDataTrigger.Conditions>
-                                                        <Condition Binding="{Binding IsEditable}" Value="True" />
-                                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
-                                                    </MultiDataTrigger.Conditions>
-                                                    <Setter TargetName="Actions" Property="Visibility" Value="Visible" />
-                                                </MultiDataTrigger>
-                                            </DataTemplate.Triggers>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
                                 </ListBox>
                             </DockPanel>
                         </bi:SlotHost>
@@ -122,7 +118,7 @@
                                     Margin="0,8,0,0" Padding="8,3" FontSize="12" />
                         </bi:SlotHost>
 
-                        <!-- The report's variables: parameters (@), computed values (ƒ) and sets of values ({ }), which are dragged like dimensions -->
+                        <!-- The report's variables: parameters (@), computed values (ƒ) and sets of values ({ }), which are dragged like columns -->
                         <bi:SlotHost Slot="{x:Static bi:FieldListSlots.Variables}" Orientation="Vertical">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="{bi:Localize VariablesHeader}" Style="{StaticResource SectionHeader}" />

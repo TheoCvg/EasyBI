@@ -59,6 +59,24 @@ public class VisualTransferTests
         Assert.Equal(new SortSpec(added.Name + ".Sum", Descending: true), pasted.Sort);
     }
 
+    [Theory]
+    [InlineData("Amount", false)]
+    [InlineData("Amount.Sum", true)]
+    public void A_sort_on_a_column_grouped_by_is_not_the_one_of_its_renamed_value(string key, bool follows)
+    {
+        var ticket = new CalculatedMeasure { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]" };
+        var chart = Chart("a") with { Axis = [new("Amount")], Values = [new("Amount", Aggregation.Sum)], Sort = new(key) };
+        var metadata = SemanticModel.For(new[] { new { Amount = 1m } }, "sales").Metadata;
+        var target = Measures();
+
+        var pasted = Assert.Single(VisualTransfer.Paste(VisualTransfer.Copy([chart], Measures(ticket)), target, Sales, _ => metadata)).Visual;
+
+        var value = Assert.Single(pasted.Values);
+        Assert.Equal(Assert.Single(target.Measures).Name, value.Measure);
+        Assert.Equal(new FieldRef("Amount"), Assert.Single(pasted.Axis));
+        Assert.Equal(follows ? value.Key : "Amount", pasted.Sort!.Key);
+    }
+
     [Fact]
     public void Visuals_of_a_model_the_target_does_not_know_are_left_out_but_texts_are_kept()
     {

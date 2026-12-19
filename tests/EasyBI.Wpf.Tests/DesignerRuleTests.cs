@@ -33,7 +33,7 @@ public class DesignerRuleTests
     private static string? FixedFields(VisualChange change) => change.FieldsChanged ? "Fixed fields" : null;
 
     private FieldDescriptor Field(DesignerContext designer, string name) =>
-        designer.Dimensions.Concat(designer.Measures).Single(f => f.Name == name);
+        designer.Fields.Single(f => f.Name == name);
 
     [Fact]
     public void A_refused_change_leaves_the_visual_as_it_was_and_tells_why()

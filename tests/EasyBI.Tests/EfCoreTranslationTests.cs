@@ -123,6 +123,24 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_column_is_grouped_by_aggregated_and_filtered_both_ways_in_the_database()
+    {
+        FieldRef[] groups =
+        [
+            new("Amount"), new("Shipped"), new("Shipped", DateGrain.Year), new("Shipped", DateGrain.Quarter), new("Shipped", DateGrain.Month),
+            new("Day"), new("Day", DateGrain.Year), new("Id"),
+        ];
+        var eight = await Model().ExecuteAsync(new(groups, [new("Amount", Aggregation.Sum), new("Shipped", Aggregation.Count)], [NumericFilters.Compare("Amount", FilterOperator.LessThan, 3)]));
+        Assert.Equal([1d, 2d], eight.Rows.Select(r => r[0]));
+        Assert.Equal([1, 0], eight.Rows.Select(r => r[9])); // the dates counted
+
+        // The rows first, then the groups
+        var filtered = await Model().ExecuteAsync(new([new("Shipped", DateGrain.Year)], [new("Amount")],
+            [NumericFilters.Compare("Amount", FilterOperator.LessThan, 3), NumericFilters.Compare("Shipped", FilterOperator.GreaterThan, 0, Aggregation.DistinctCount)]));
+        Assert.Equal(1d, Assert.Single(filtered.Rows)[1]);
+    }
+
+    [Fact]
     public async Task A_set_chosen_by_conditions_and_an_order_runs_in_the_database()
     {
         var model = Model();

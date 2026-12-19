@@ -26,8 +26,8 @@ public class VisualDataSourceTests
 
     private static readonly ResultColumn[] Columns =
     [
-        new("Region", "Région", FieldKind.Dimension, DataType.Text),
-        new("Amount", "CA", FieldKind.Measure, DataType.Number),
+        new("Region", "Région", ResultRole.Dimension, DataType.Text),
+        new("Amount", "CA", ResultRole.Measure, DataType.Number),
     ];
 
     /// <summary>A source that answers visuals itself, as a server would: it records what it is asked.</summary>

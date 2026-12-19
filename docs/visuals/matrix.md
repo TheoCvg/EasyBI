@@ -1,6 +1,6 @@
 # Matrix
 
-A matrix crosses **rows** (up to four dimensions) with **columns** (one dimension), for each measure, and adds the
+A matrix crosses **rows** (up to seven columns of the model) with **columns** (one), for each value, and adds the
 totals of every row, every column and the whole.
 
 ![Revenue by category and product in rows, by year in columns, with totals](../images/visuals/matrix.png#only-light)

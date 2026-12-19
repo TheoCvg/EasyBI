@@ -65,12 +65,12 @@ public class CalculatedMeasureUiTests
     }
 
     [Fact]
-    public async Task The_editor_offers_functions_and_dimensions_read_row_by_row()
+    public async Task The_editor_offers_functions_and_columns_read_row_by_row()
     {
         var context = EasyBIContext.Create().AddModel(Model());
         var editor = new CalculatedMeasureEditor(context, context.Models[0]) { Caption = "CA Nord" };
 
-        Assert.Equal(["[Région]"], editor.InsertableDimensions);
+        Assert.Equal(["[Région]", "[Chiffre d'affaires]", "[Marge]"], editor.InsertableColumns);
         Assert.Contains(editor.Functions, f => f.Name == "DISTINCTCOUNT");
         editor.Formula = "SUM([Chiffre d'affaires]; [Région] = \"Nord\")";
         await editor.PreviewTask;
@@ -79,7 +79,7 @@ public class CalculatedMeasureUiTests
         Assert.Equal("SUM([Amount]; [Region] = \"Nord\")", editor.Result!.Formula);
         Assert.Equal(ValueFormatter.Format(400d, null), editor.Preview);
         editor.Formula = "[Région]";
-        Assert.StartsWith("[Région] is a dimension", editor.Error);
+        Assert.StartsWith("[Région] has no value of its own", editor.Error);
     }
 
     [Fact]
@@ -143,13 +143,13 @@ public class CalculatedMeasureUiTests
         var list = new FieldList { Context = context };
         context.Measures.Set(Rate());
 
-        var fields = list.Measures.ToArray();
-        Assert.Equal(["Chiffre d'affaires", "Marge", "Taux de marge"], fields.Select(f => f.Caption));
-        Assert.True(fields[^1].IsReportMeasure);
-        Assert.False(fields[0].IsReportMeasure);
+        Assert.Equal(["Région", "Chiffre d'affaires", "Marge"], list.Columns.Select(f => f.Caption));
+        Assert.Equal([false, true, true], list.Columns.Select(f => f.IsAggregated));
+        Assert.DoesNotContain(list.Columns, f => f.IsReportMeasure);
+        Assert.Equal(("Taux de marge", true), (Assert.Single(list.Measures).Caption, list.Measures[0].IsReportMeasure));
 
         context.Measures.Remove("calc_rate");
-        Assert.Equal(2, list.Measures.Count);
+        Assert.Empty(list.Measures);
     });
 
     [Fact]
@@ -178,14 +178,17 @@ public class CalculatedMeasureUiTests
     {
         var context = EasyBIContext.Create().AddModel(Model());
         var list = new FieldList { Context = context };
-        var amount = list.Measures[0];
+        Assert.False(list.Columns[0].IsEditable); // a column users group by computes nothing
+        var amount = list.Columns[1];
         Assert.Equal((true, false, false), (amount.IsEditable, amount.IsRedefined, amount.IsReportMeasure));
         Assert.Equal("[Amount]", amount.Definition!.Formula);
 
         context.Measures.Set(Redefinition("AVERAGE([Amount])"));
 
-        amount = list.Measures[0];
-        Assert.Equal(["Ventes", "Marge"], list.Measures.Select(f => f.Caption));
+        // Computed by the report's formula, it is a measure
+        amount = Assert.Single(list.Measures);
+        Assert.Equal(["Région", "Marge"], list.Columns.Select(f => f.Caption));
+        Assert.Equal("Ventes", amount.Caption);
         Assert.Equal((true, false), (amount.IsRedefined, amount.IsReportMeasure));
         Assert.Equal("AVERAGE([Amount])", amount.Definition!.Formula);
         Assert.True(FieldList.ResetMeasureCommand.CanExecute(amount, list));
@@ -242,6 +245,119 @@ public class CalculatedMeasureUiTests
 
         context.Measures.Remove("sales", "Amount");
         Assert.Equal(("Chiffre d'affaires", true), (designer.Values[0].Caption, designer.Values[0].HasAggregation));
+    }
+
+    [Fact]
+    public void A_column_the_report_computes_stays_apart_from_the_groups_of_the_visual()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Measures.Set(Redefinition("MAX([Amount])"));
+        var designer = new DesignerContext(context);
+
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Amount")], Values = [new("Amount", Aggregation.Sum)], Sort = new("Amount.Sum", true) });
+
+        Assert.Equal(("Amount", "Amount.Sum", "Amount.Sum"), (designer.Visual!.Axis[0].Key, designer.Visual.Values[0].Key, designer.Visual.Sort!.Key));
+        // Moved from the rows to the values, the column is the one the report computes
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Region"), new("Amount")] });
+        designer.Drop(designer.Axis[1], Shelf.Values);
+        Assert.Equal(("Ventes", false), (designer.Values[0].Caption, designer.Values[0].HasAggregation));
+        Assert.Equal(new MeasureRef("Amount"), Assert.Single(designer.Visual!.Values));
+    }
+
+    [Fact]
+    public void The_sort_of_a_visual_that_writes_the_usual_aggregation_is_kept()
+    {
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(Model()));
+
+        designer.Load(new() { Model = "sales", Type = VisualType.Bar, Axis = [new("Amount")], Values = [new("Region", Aggregation.Count)], Sort = new("Region.Count", true) });
+
+        Assert.Equal(new SortSpec(designer.Visual!.Values[0].Key, Descending: true), designer.Visual.Sort);
+    }
+
+    [Fact]
+    public void A_column_renamed_by_the_report_is_renamed_wherever_the_designer_shows_it()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        var designer = new DesignerContext(context);
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Amount")], Filters = [NumericFilters.Range("Margin", 1, null)] });
+        var changed = new List<string?>();
+        designer.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        context.Measures.Set(new() { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]" });
+        context.Measures.Set(new() { Name = "Margin", Caption = "Gain", Model = "sales", Formula = "[Margin]" });
+
+        Assert.Equal(("Ticket", "Gain"), (designer.Axis[0].Caption, designer.Filters[0].Caption));
+        Assert.Contains(nameof(DesignerContext.Columns), changed);
+        Assert.Contains(nameof(DesignerContext.Fields), changed);
+        // Still the same column: it is not grouped by twice
+        Assert.False(designer.CanDrop(designer.Columns.Single(c => c.Name == "Amount"), Shelf.Axis));
+        Assert.False(designer.CanDrop(context.Models[0].Metadata.GetField("Amount"), Shelf.Axis));
+    }
+
+    [Fact]
+    public void A_filter_not_filled_in_yet_stays_when_its_column_is_renamed()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Measures.Set(Rate());
+        var designer = new DesignerContext(context);
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Region")] });
+        foreach (var name in new[] { "Amount", "calc_rate" }) designer.Drop(designer.Fields.Single(f => f.Name == name), Shelf.Filters);
+
+        context.Measures.Set(new() { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]" });
+        Assert.Equal(["Ticket (Sum)", "Taux de marge"], designer.Filters.Select(f => f.Caption));
+
+        context.Measures.Remove("calc_rate");
+        Assert.Equal(["Ticket (Sum)"], designer.Filters.Select(f => f.Caption));
+    }
+
+    [Fact]
+    public void A_filter_on_a_measure_that_is_deleted_goes_with_it()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Measures.Set(Rate());
+        var designer = new DesignerContext(context);
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Region")], Filters = [NumericFilters.Range("calc_rate", 0.1, null)] });
+        Assert.Single(designer.Visual!.Filters);
+
+        context.Measures.Remove("calc_rate");
+
+        Assert.Empty(designer.Filters);
+        Assert.Empty(designer.Visual!.Filters);
+    }
+
+    [Fact]
+    public void The_lists_of_the_formula_editor_style_every_kind_they_name() => Sta.Run(() =>
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        var window = new CalculatedMeasureWindow(new CalculatedMeasureEditor(context, context.Models[0]));
+
+        var kinds = ((DataTemplate)window.FindResource("ItemRow")).Triggers.OfType<DataTrigger>().Select(t => t.Value.ToString()).ToArray();
+
+        Assert.Contains(nameof(FormulaItemKind.Column), kinds);
+        Assert.All(kinds, kind => Assert.Contains(kind, Enum.GetNames(typeof(FormulaItemKind))));
+    });
+
+    [Fact]
+    public void The_designer_keeps_what_a_visual_does_of_a_column_the_report_redefines()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Measures.Set(Redefinition("MAX([Amount])"));
+        var designer = new DesignerContext(context);
+        var visual = new VisualDefinition
+        {
+            Model = "sales",
+            Type = VisualType.Table,
+            Axis = [new("Amount")],
+            Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1), NumericFilters.Compare("Amount", FilterOperator.LessThan, 9, Aggregation.Average)],
+        };
+
+        designer.Load(visual);
+
+        // Grouped by and filtered row by row, it is the model's column; compared for each group, the report's measure
+        Assert.Equal(["Chiffre d'affaires", "Ventes"], designer.Filters.Select(f => f.Caption));
+        Assert.Equal([false, true], designer.Filters.Select(f => f.IsOnGroups));
+        Assert.Equal(visual.Axis, designer.Visual!.Axis);
+        Assert.Equal([null, Aggregation.Average], designer.Visual.Filters.Select(f => f.Aggregation));
     }
 
     // --- Dashboards
@@ -366,7 +482,7 @@ public class CalculatedMeasureUiTests
         var editor = new CalculatedMeasureEditor(context, context.Models[0], Rate());
 
         Assert.Equal(["[Chiffre d'affaires]", "[Marge]", "[Coût]"], editor.Insertable);
-        var cost = editor.Tabs[1].Items.Single(i => i.Caption == "Coût");
+        var cost = editor.Tabs[2].Items.Single(i => i.Caption == "Coût");
         Assert.Equal(("ƒx", true), (cost.Glyph, cost.IsReportMeasure));
 
         editor.Formula = "[Coût] / [Chiffre d'affaires]";
@@ -376,7 +492,6 @@ public class CalculatedMeasureUiTests
         Assert.Equal(ValueFormatter.Format(410d / 600d, "P1"), editor.Preview);
 
         // Not inside a function, and not itself
-        Assert.Equal(["Chiffre d'affaires", "Marge"], editor.Tabs[1].Items.Where(i => !i.IsReportMeasure).Select(i => i.Caption));
         editor.Formula = "SUM([";
         editor.Suggest(editor.Formula.Length);
         Assert.DoesNotContain(editor.Suggestions, s => s.Caption == "Coût");

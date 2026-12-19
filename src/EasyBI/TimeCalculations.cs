@@ -63,7 +63,7 @@ public static class TimeCalculations
             var shifted = baseQuery with
             {
                 Filters = query.Filters?
-                    .Where(f => !NumericFilters.IsOnMeasure(f, metadata, query.Calculations))
+                    .Where(f => !NumericFilters.IsOnGroups(f, metadata, query.Calculations))
                     .Select(f => ShiftFilter(metadata, f, s, today))
                     .ToArray(),
                 Sort = null,
@@ -84,7 +84,8 @@ public static class TimeCalculations
     private static bool FiltersDates(ModelMetadata metadata, FilterSpec filter) =>
         filter.Operator == FilterOperator.AnyOf
             ? filter.Alternatives?.Any(group => group.Any(f => FiltersDates(metadata, f))) == true
-            : filter.Operator.IsPeriod() || filter.Grain != DateGrain.None || IsDate(metadata, filter.Field);
+            // The number of dates of a group says nothing of when they are
+            : filter.Aggregation is null && (filter.Operator.IsPeriod() || filter.Grain != DateGrain.None || IsDate(metadata, filter.Field));
 
     private static bool IsDate(ModelMetadata metadata, string field) =>
         metadata.Fields.FirstOrDefault(f => f.Name == field)?.DataType == DataType.Date;
