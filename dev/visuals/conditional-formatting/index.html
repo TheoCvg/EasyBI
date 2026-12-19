@@ -317,6 +317,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -967,6 +971,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1057,6 +1065,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../scatter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Scatter charts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../axis-fields/" class="md-nav__link">
         
   
@@ -1065,6 +1100,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axis-scale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dates and numbers on the axis
 
     
   </span>
@@ -2140,6 +2202,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2258,9 +2324,10 @@ matrix leaves its totals unformatted. A format only changes the drawing: the sou
 </div>
 <details class="info">
 <summary>For connector and application authors</summary>
-<p><code>ValueStyler</code> (EasyBI) computes the <code>ValueStyle</code> of a value for any renderer, and the lookless <code>FormattedValue</code>
-control draws it in the built-in grids. <code>ChartFormatting.For(request)</code> gives a connector the color of each point
-(<code>PointColor</code>) and the zones (<code>Bands</code>); each <code>ChartSeries</code> carries the <code>MeasureKey</code> of its measure. LiveCharts2
+<p>The description of a visual holds the <code>ValueStyle</code> of each value (<code>Table.Styles</code>, <code>Matrix.Styles</code>,
+<code>Values[].Style</code>), which <code>ValueStyler</code> computes, the color of each point (<code>Series[].Points[].Color</code>), the zones
+(<code>Bands</code>) and the framed stacks (<code>Outlines</code>). Their colors may name one of the theme: <code>BiTheme.ColorOf</code> and
+<code>ValueStyle.In(theme)</code> give it. The lookless <code>FormattedValue</code> control draws a style in the built-in grids. LiveCharts2
 uses <code>OnPointMeasured</code> and <code>RectangularSection</code>, OxyPlot <code>RectangleAnnotation</code>.</p>
 </details>
 

@@ -14,7 +14,7 @@
       
       
       
-        <link rel="prev" href="../axis-fields/">
+        <link rel="prev" href="../axis-scale/">
       
       
         <link rel="next" href="../time-comparisons/">
@@ -299,6 +299,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -967,6 +971,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1057,6 +1065,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../scatter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Scatter charts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../axis-fields/" class="md-nav__link">
         
   
@@ -1065,6 +1100,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axis-scale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dates and numbers on the axis
 
     
   </span>
@@ -2096,6 +2158,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2168,8 +2234,7 @@ margin rate of the whole, an average stays an average. EasyBI runs one query per
 total on its column.</p>
 <details class="info">
 <summary>For connector authors</summary>
-<p><code>VisualPipeline.PrepareAsync</code> (with <code>MatrixBuilder</code>) hands the pivoted data to the renderer in
-<code>RenderRequest.Matrix</code> (<code>MatrixData</code>); a click reports a <code>MatrixSelection</code>. The built-in <code>MatrixRenderer</code> draws it
+<p>The renderer gets the cells, the totals (<code>MatrixData</code>) and the look of each cell in <code>VisualDescription.Matrix</code>; a click reports a <code>MatrixSelection</code>. The built-in <code>MatrixRenderer</code> draws it
 in a grid styled like the table.</p>
 </details>
 
@@ -2211,7 +2276,7 @@ in a grid styled like the table.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../axis-fields/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Several axis fields">
+          <a href="../axis-scale/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Dates and numbers on the axis">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2221,7 +2286,7 @@ in a grid styled like the table.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Several axis fields
+                Dates and numbers on the axis
               </div>
             </div>
           </a>

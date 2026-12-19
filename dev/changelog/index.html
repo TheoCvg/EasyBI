@@ -315,6 +315,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -965,6 +969,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1052,6 +1060,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../visuals/scatter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Scatter charts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../visuals/axis-fields/" class="md-nav__link">
         
   
@@ -1060,6 +1095,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../visuals/axis-scale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dates and numbers on the axis
 
     
   </span>
@@ -1933,6 +1995,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fixed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#changed" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1983,7 +2056,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Fixed
@@ -2033,7 +2106,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Fixed
@@ -2194,7 +2267,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_2" class="md-nav__link">
+  <a href="#fixed_3" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Fixed
@@ -2329,6 +2402,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fixed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#changed" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2379,7 +2463,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Fixed
@@ -2429,7 +2513,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Fixed
@@ -2590,7 +2674,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_2" class="md-nav__link">
+  <a href="#fixed_3" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Fixed
@@ -2691,11 +2775,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <li><strong>Favorable direction of a measure</strong>: a model declares that a rise of a measure is bad news
   (<code>favorable: Favorable.Lower</code>, on costs), a visual can say otherwise (<code>MeasureRef.Favorable</code>); a KPI shows the trend
   of a change in the measure's color when it goes the good way, in the error color otherwise. Result columns and chart
-  series of changes tell it (<code>ResultColumn.Change</code>, <code>ChartSeries.Change</code>).</li>
+  series of changes tell it (<code>ResultColumn.Change</code>, <code>SeriesDescription.Change</code>).</li>
 <li>The sample's model has a <strong>Cost</strong> measure, whose rise is bad news.</li>
 <li><strong>Menu of a visual</strong>: a right click on a visual or one of its elements (or the menu key) raises
   <code>EasyBIContext.VisualMenuOpening</code>, whose <code>Menu</code> the application fills; no menu opens without entries. Renderers
-  report the element under the pointer through <code>RenderRequest.OpenMenu</code> (LiveCharts2, OxyPlot, tables and matrices
+  report the element under the pointer through <code>IVisualHost.OpenMenu</code> (LiveCharts2, OxyPlot, tables and matrices
   do). See <a href="../customization/visual-menu/">Visual menu</a>.</li>
 <li><strong>What the user points at</strong>: <code>InteractionContext</code> gives the visual, the element (its dimensions and values), its
   measure, every filter restricting the visual (its own, the report's, the selections of the other visuals) and the
@@ -2716,6 +2800,26 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <li><strong>Comparisons over time as data</strong>: the entries of a <code>TimeCatalog</code> travel as JSON without their code
   (<code>DataSerializer.Serialize(TimeCatalog)</code>, <code>DeserializeTimeCatalog</code>, <code>TimeCatalog.From</code>): an application offers those its
   server computes.</li>
+<li><strong>A visual ready to draw, as data</strong>: <code>VisualDescription</code> holds everything a connector reads (axes, series, points,
+  colors, legend, zones, tooltips; the values of a KPI, a gauge, a table, a matrix), and travels as JSON, as do the
+  element the user points at (<code>DataSelection</code>) and its <code>InteractionContext</code>. A theme color stays a name (<code>ColorRef</code>)
+  until the visual is drawn. <code>VisualPipeline.DescribeAsync</code> and <code>Describe</code> make it, <code>VisualHost</code> draws it without a
+  view. See <a href="../reference/data-format/#description">Data format</a>.</li>
+<li><strong>Scatter charts of two or three measures</strong>: a measure on X (<code>VisualDefinition.X</code>), one on Y, one for the size of the
+  points (<code>Size</code>), a point per value of the detail and of the legend, with their wells in the designer
+  (<code>ReportDesignerSlots.XShelf</code>, <code>SizeShelf</code>). Without a measure on X, points stand on the categories as before. A type of
+  the application takes them by declaring <code>VisualTypeDefinition.X</code> and <code>Size</code>. See <a href="../visuals/scatter/">Scatter charts</a>.</li>
+<li><strong>Axes of dates and numbers</strong>: a horizontal axis can follow a scale, where the place of a month without data stays
+  empty, with round dates as labels (<code>VisualDefinition.AxisScale</code>, <strong>Horizontal axis</strong> in the designer). See
+  <a href="../visuals/axis-scale/">Dates and numbers on the axis</a>.</li>
+<li>For connectors, <code>AxisDescription.Kind</code> can be <code>Date</code> or <code>Number</code> on X, with the place and the size of each point
+  (<code>PointDescription.X</code>, <code>Size</code>); <code>ChartFitting.ScaleTicks</code>, <code>LabelAt</code>, <code>PointSize</code> and <code>CategoryWidth</code>, <code>DatePosition</code> and
+  <code>ChartFit.PlotWidth</code> help drawing them.</li>
+</ul>
+<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The share of the total in the tooltips of a waterfall counted the total itself: each share showed half of its value.</li>
+<li>A chart turned into a matrix without another change to its fields failed with « The request has no matrix data ».</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2725,6 +2829,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   use them.</li>
 <li>Columns of time calculations have shorter captions, which a KPI card shows whole: « Revenue Y-1 »,
   « Revenue Δ% vs Y-1 », « Revenue YTD » (« CA N-1 », « CA écart % vs N-1 », « CA cumul annuel » in French).</li>
+<li><strong>Lines and areas over dates follow a scale of time</strong>: a month without data keeps its place, and labels are round dates.
+  Set <code>AxisScale</code> to <code>Categories</code> (<strong>Horizontal axis</strong> in the designer) for the points side by side, as before.</li>
+<li>The wells of the type Points are named <em>Detail</em> and <em>Y axis</em> instead of <em>Axis</em> and <em>Values</em>.</li>
 <li>With OxyPlot, the right button opens the menu of the visual instead of panning the chart.</li>
 </ul>
 <h3 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
@@ -2734,8 +2841,86 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   <code>"time": "PreviousYear"</code> reads as the same calculation; they are saved as an object
   (<code>"time": {"period": "lastYear"}</code>). The keys of time columns change (<code>Amount.lastYear.value</code> instead of
   <code>Amount.PreviousYear</code>); a report's sort on a time column is read with its new key.</li>
-<li><code>VisualPipeline.PrepareAsync</code> takes the report's <code>ComparisonContext</code> before the cancellation token: a call passing
-  the token by position names it (<code>cancellationToken: token</code>).</li>
+<li>
+<p><strong>Connectors draw a <code>VisualDescription</code></strong> instead of a <code>RenderRequest</code>:
+  <code>IVisualRenderer.Render(VisualDescription visual, IVisualHost host)</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>request.Chart.Categories</code>, <code>CategoryCaption</code>, <code>CategoryValues</code></td>
+<td><code>visual.X.Categories</code>, <code>Caption</code>, <code>CategoryValues</code></td>
+</tr>
+<tr>
+<td><code>request.Chart.Series[i].Values[c]</code></td>
+<td><code>visual.Series[i].Points[c].Value</code></td>
+</tr>
+<tr>
+<td><code>ChartSeries.SeriesType</code></td>
+<td><code>SeriesDescription.Type</code></td>
+</tr>
+<tr>
+<td><code>request.Result</code></td>
+<td><code>visual.Table.Data</code>, for a table and the types of the application; EasyBI's own charts get their points only</td>
+</tr>
+<tr>
+<td><code>request.Matrix</code></td>
+<td><code>visual.Matrix.Data</code></td>
+</tr>
+<tr>
+<td><code>request.Visual.GetRendererOption(...)</code>, <code>GetTypeOption(...)</code></td>
+<td><code>visual.GetRendererOption(...)</code>, <code>GetTypeOption(...)</code></td>
+</tr>
+<tr>
+<td><code>request.Theme</code>, <code>Highlight</code>, <code>LegendPager</code></td>
+<td><code>host.Theme</code>, <code>Highlight</code>, <code>LegendPager</code></td>
+</tr>
+<tr>
+<td><code>request.Select?.Invoke(...)</code>, <code>OpenMenu?.Invoke(...)</code></td>
+<td><code>host.Select(...)</code>, <code>OpenMenu(...)</code> (<code>CanSelect</code>, <code>HasMenu</code>)</td>
+</tr>
+<tr>
+<td><code>request.TooltipFor(...)</code>, <code>IsEmphasized(...)</code></td>
+<td><code>host.TooltipFor(...)</code>, <code>host.Highlight.IsEmphasized(...)</code></td>
+</tr>
+<tr>
+<td><code>ChartFitting.Cartesian(chart, width, height, preferred, metrics)</code></td>
+<td><code>ChartFitting.Cartesian(visual, width, height, metrics)</code>, and <code>Pie</code> the same way</td>
+</tr>
+<tr>
+<td><code>ChartFitting.ZeroBounds(...)</code></td>
+<td><code>visual.Y[i].Minimum</code>, <code>Maximum</code></td>
+</tr>
+<tr>
+<td><code>CategoryLevels.Of(chart)</code></td>
+<td><code>visual.X.Levels</code></td>
+</tr>
+<tr>
+<td><code>ChartFormatting.For(request)</code></td>
+<td><code>visual.Series[i].Points[c].Color</code>, <code>visual.Bands</code>, <code>visual.Outlines</code></td>
+</tr>
+<tr>
+<td><code>Waterfall.Of(chart)</code></td>
+<td><code>visual.Series[0].Points</code> (<code>Start</code>, <code>End</code>, <code>IsTotal</code>), the total being the last category</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p><code>VisualPipeline.PrepareAsync</code> becomes <code>DescribeAsync</code>, without a theme; <code>Prepare</code>, <code>PrepareContent</code> and <code>Redraw</code> become
+  <code>Describe(visual, data)</code>, and <code>ChartDataBuilder</code> is gone. <code>FilterContext.Select</code> and <code>HighlightFor</code>,
+  <code>InteractionContext.Create</code> and <code>Tooltips.Build</code> take a <code>VisualDescription</code>.</p>
+</li>
+<li>The colors of a <code>ValueStyle</code>, a <code>ChartBand</code> and a <code>StackOutline</code> are <code>ColorRef</code>s, which <code>BiTheme.ColorOf</code> turns into
+  <code>#RRGGBB</code>; <code>ValueStyler</code> takes no theme any more (<code>style.In(theme)</code>).</li>
+<li><code>TooltipOpeningEventArgs.Request</code> becomes <code>Description</code>.</li>
+<li>The <code>Shelf</code> enum has <code>X</code> and <code>Size</code>, in the order of the wells: code compiled against the previous version must be
+  compiled again.</li>
 <li><code>ShelfItem.TimeOptions</code> (<code>ShelfItemViewModel</code> until now) is replaced by the entries of the context's catalog, and the chip's time settings
   move from the <em>Field</em> section to the <em>Time</em> section of the properties panel.</li>
 <li><strong><code>EasyBI.Abstractions</code> and <code>EasyBI.Core</code> are merged into one package, <code>EasyBI</code></strong>, whose public types are all in
@@ -2878,7 +3063,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   variables: <code>VariableContext</code> (<code>EasyBIContext.Variables</code>) replaces them before asking for data, inside the
   <code>IQueryable</code>. See <a href="../guide/variables/">Variables</a> (#81).</li>
 </ul>
-<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Designer: typing the name or the formula of a calculated measure no longer freezes an application being debugged;
   checking a formula throws no exception anymore, where it threw one per key typed (#79).</li>
@@ -2943,7 +3128,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   the details of what happened (to copy into a bug report) instead of the exception's message;
   <code>EasyBIContext.VisualFailed</code> lets the application log the failure, change the message or hide the details (#73).</li>
 </ul>
-<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>LiveCharts2: the labels under groups turn like other category labels instead of being skipped (#51).</li>
 <li>Designer: the measure preview no longer cancels a query on every keystroke (#52).</li>
@@ -3046,7 +3231,7 @@ operators <code>Between</code>, <code>Current</code>, <code>Last</code>, <code>P
 <li><strong>Drag and drop</strong> infrastructure, reusable by applications (#13).</li>
 <li><strong>Themes</strong>: EasyBI light and dark, following WPF UI and Material Design (#17).</li>
 </ul>
-<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_3">Fixed<a class="headerlink" href="#fixed_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Small LiveCharts2 and OxyPlot charts stay readable (#12).</li>
 </ul>

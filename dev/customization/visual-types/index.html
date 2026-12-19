@@ -315,6 +315,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -965,6 +969,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1052,6 +1060,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../visuals/scatter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Scatter charts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../visuals/axis-fields/" class="md-nav__link">
         
   
@@ -1060,6 +1095,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../visuals/axis-scale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dates and numbers on the axis
 
     
   </span>
@@ -2249,9 +2311,10 @@ dropped on a dashboard, cross-filtering and tooltips.</p>
 </ul>
 <h2 id="drawing-it">Drawing it<a class="headerlink" href="#drawing-it" title="Permanent link">&para;</a></h2>
 <p>A renderer draws the type when its capabilities list it, like any type (see <a href="../connectors/#writing-a-connector">Writing a connector</a>). It
-receives the usual <code>RenderRequest</code>: the query result (<code>Result</code>) and the pivoted data (<code>Chart</code>: one category per axis
-value, one series per measure and legend value). It reports clicks with <code>request.Select(new CategorySelection(...))</code>,
-which cross-filters the other visuals, and shows tooltips with <code>request.TooltipFor(category, series)</code>.</p>
+receives a <code>VisualDescription</code>, where a type EasyBI does not know is described both as a chart (<code>X.Categories</code>: one per
+axis value, <code>Series</code>: one per measure and legend value) and as the rows of its query (<code>Table.Data</code>). It reports clicks
+with <code>host.Select(new CategorySelection(...))</code>, which cross-filters the other visuals, and shows tooltips with
+<code>host.TooltipFor(category, series)</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">TreemapRenderer</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">IVisualRenderer</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="p">{</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="n">Name</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">"Treemap"</span><span class="p">;</span>
@@ -2262,7 +2325,7 @@ which cross-filters the other visuals, and shows tooltips with <code>request.Too
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">        </span><span class="n">VisualTypes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">BusinessTypes</span><span class="p">.</span><span class="n">TreemapDefinition</span><span class="p">],</span>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="p">};</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">FrameworkElement</span><span class="w"> </span><span class="nf">Render</span><span class="p">(</span><span class="n">RenderRequest</span><span class="w"> </span><span class="n">request</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">TreemapView</span><span class="p">(</span><span class="n">request</span><span class="p">);</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">FrameworkElement</span><span class="w"> </span><span class="nf">Render</span><span class="p">(</span><span class="n">VisualDescription</span><span class="w"> </span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">IVisualHost</span><span class="w"> </span><span class="n">host</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">TreemapView</span><span class="p">(</span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">);</span>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="p">}</span>
 </code></pre></div>
 <p>When the renderer lists the definition in <code>VisualTypes</code>, <code>UseRenderer</code> declares the type, unless the catalog already
@@ -2300,10 +2363,11 @@ types.</p>
 that no renderer draws it.</p>
 <h2 id="what-a-type-cannot-do-yet">What a type cannot do yet<a class="headerlink" href="#what-a-type-cannot-do-yet" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Have other wells than Axis, Legend and Values (a size and a color, for instance).</li>
+<li>Have other wells than Axis, Legend, Values, X and Size (<code>VisualTypeDefinition.X</code> and <code>Size</code> take one measure each; they are
+  unused unless the type declares them).</li>
 <li>Show its own content without querying a model, like the text and image visuals.</li>
-<li>Get its data in another shape than the result and the pivoted chart data: a renderer needing another shape builds it
-  from <code>request.Result</code>.</li>
+<li>Get its data in another shape than the chart and the rows of its query: a renderer needing another shape builds it
+  from <code>visual.Table</code>.</li>
 </ul>
 
 

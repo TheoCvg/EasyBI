@@ -317,6 +317,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -967,6 +971,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1057,6 +1065,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../scatter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Scatter charts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../axis-fields/" class="md-nav__link">
         
   
@@ -1065,6 +1100,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axis-scale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dates and numbers on the axis
 
     
   </span>
@@ -2162,6 +2224,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2371,7 +2437,7 @@ their code:</p>
 <h2 id="how-another-period-is-computed">How another period is computed<a class="headerlink" href="#how-another-period-is-computed" title="Permanent link">&para;</a></h2>
 <p>The same query runs again with its dates moved back (period filters, clicked periods), once for each period the
 visual compares with, and its groups are matched with the first: each month with the month its dates moved back fall
-in, per series. It works on any model, in <code>VisualPipeline.PrepareAsync</code>.</p>
+in, per series. It works on any model, in the request of each visual.</p>
 <div class="admonition info">
 <p class="admonition-title">A period under way is compared with the same days</p>
 <p>On February 15th, <em>this year</em> is compared with January 1st to February 15th of last year, not with the whole of

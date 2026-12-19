@@ -315,6 +315,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -965,6 +969,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1052,6 +1060,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../visuals/scatter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Scatter charts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../visuals/axis-fields/" class="md-nav__link">
         
   
@@ -1060,6 +1095,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../visuals/axis-scale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dates and numbers on the axis
 
     
   </span>
@@ -2124,6 +2186,9 @@
 <p>A visual's <code>type</code> is the id of its visual type: one of EasyBI's (<code>Bar</code>, <code>StackedBar</code>, <code>Line</code>, <code>Area</code>, <code>Scatter</code>, <code>Pie</code>,
 <code>Donut</code>, <code>Waterfall</code>, <code>Kpi</code>, <code>Gauge</code>, <code>Table</code>, <code>Matrix</code>, <code>Text</code>, <code>Image</code>, <code>Variable</code>, read whatever their case) or one an application
 declares. A measure's <code>seriesType</code> draws its series with another cartesian type than the visual's.</p>
+<p>A scatter chart can have a measure on <code>x</code> and one for the <code>size</code> of its points, written like those of <code>values</code>:
+<code>"x": { "measure": "Amount" }</code>. <code>"axisScale"</code> is <code>Categories</code> or <code>Continuous</code>, omitted when the chart
+<a href="../../visuals/axis-scale/">decides</a>.</p>
 <p><code>null</code> in <code>values</code> means a missing value. Besides <code>In</code> and <code>NotIn</code>, a date filter's <code>operator</code> can be <code>Between</code>
 (values: from and to as <code>yyyy-MM-dd</code>, inclusive, <code>null</code> for an open end), <code>Current</code>, <code>Last</code> or <code>Previous</code> (value: the
 number of periods; <code>grain</code> is their unit). A number dimension or, in a visual, a measure can be compared:
