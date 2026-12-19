@@ -137,6 +137,8 @@ internal static class QueryEngine<T>
         {
             var split = cells.Skip(keyBodies.Count).Select(cell => ValueParts.Of(cell, group)).ToArray();
             measures = [.. split.Select(s => s?.Value)];
+            // Refused by the caller, with the name of the measure
+            if (measures.Contains(null)) return (columns, [], measures);
             cells = [.. cells.Take(keyBodies.Count), .. split.SelectMany(s => s?.Cells ?? [])];
         }
 

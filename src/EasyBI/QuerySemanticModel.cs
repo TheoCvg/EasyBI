@@ -28,15 +28,19 @@ public abstract class QuerySemanticModel : ISemanticModel
 
     /// <summary>
     /// The measures of a query in parts that combine over several of its groups, for totals over time. A model that runs its
-    /// own queries gives those of its aggregated columns: what its measures are computed from is not known here.
+    /// own queries gives those of its aggregated columns and of the measures it declares with an aggregation: what its calculated
+    /// measures are computed from is not known here.
     /// </summary>
     internal virtual async Task<MeasureParts> ExecutePartsAsync(AnalyticQuery query, CancellationToken cancellationToken)
     {
         var parts = query.Measures.Select(m => PartsOf(m, query)).ToArray();
+        // Refused by the caller, with the name of the measure
+        if (parts.Any(p => p.Value is null)) return new MeasureParts([], [.. parts.Select(p => p.Value)]);
         var result = await ExecuteAsync(query with { Measures = [.. parts.SelectMany(p => p.Refs).DistinctBy(r => r.Key)], Sort = null, Top = null }, cancellationToken).ConfigureAwait(false);
-        var groups = Enumerable.Range(0, query.GroupBy.Count);
-        var columns = groups.Concat(parts.SelectMany(p => p.Refs).Select(r => result.IndexOf(r.Key))).ToArray();
-        return new MeasureParts([.. result.Rows.Select(row => columns.Select(c => row[c]).ToArray())], [.. parts.Select(p => p.Value)]);
+        var groups = query.GroupBy.Count;
+        var columns = parts.SelectMany(p => p.Refs).Select(r => result.IndexOf(r.Key)).ToArray();
+        // A source may give a whole number in a row and a decimal one in the next
+        return new MeasureParts([.. result.Rows.Select(row => row.Take(groups).Concat(columns.Select(c => (object?)TimeCalculations.Number(row[c]))).ToArray())], [.. parts.Select(p => p.Value)]);
     }
 
     private (MeasureRef[] Refs, AccumulatedValue? Value) PartsOf(MeasureRef measure, AnalyticQuery query)
@@ -45,8 +49,11 @@ public abstract class QuerySemanticModel : ISemanticModel
         var isFormula = query.Calculations?.Any(c => c.Name == measure.Measure && !MeasureFormula.IsOnly(c.Formula, c.Name)) == true;
         if (field is null || field.IsCalculated || isFormula) return ([], null);
         var aggregation = measure.Aggregation ?? field.ValueAggregation;
+        // Replaced by the application, it no longer has the meaning known here
+        if (Aggregations.Find(aggregation)?.Compute is not null) return ([], null);
         if (aggregation == Aggregation.Average)
         {
+            if (field.Kind == FieldKind.Measure) return ([], null);
             return ([new(field.Name, Aggregation.Sum), new(field.Name, Aggregation.Count)], new([PartKind.Sum, PartKind.Sum],
                 parts => TimeCalculations.Number(parts[1]) is { } count && count != 0 ? TimeCalculations.Number(parts[0]) / count : null));
         }

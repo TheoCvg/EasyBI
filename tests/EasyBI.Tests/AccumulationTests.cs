@@ -28,6 +28,10 @@ public class AccumulationTests
             .Ratio(s => s.Cost, s => s.Amount, "Cost rate", "CostRate")
             .Measure(g => g.Where(s => s.Region == "Nord").Select(s => s.Cost).DefaultIfEmpty().Max(), "North cost", "NorthCost")
             .Measure(g => g.Average(s => s.Cost) * g.Count(s => s.Region == "Sud"), "Mixed", "Mixed")
+            .Measure(g => g.Sum(s => s.Cents) - g.Count() * 10 / 3, "Balance", "Balance")
+            .Measure(g => g.Any(s => s.Region == "Sud") ? g.Where(s => s.Region == "Sud").Max(s => s.Cost) : -1, "Guarded", "Guarded")
+            .Measure(g => g.Select(s => s.Cost).DefaultIfEmpty().Sum(), "Costs", "Costs")
+            .Measure(g => g.Any(s => s.Cost > 0) ? g.Select(s => s.Cost).Where(c => c > 0).Average() : 0, "Positive cost", "PositiveCost")
             .Measure("IF(COUNT() > 3; AVERAGE([Amount]; [Region] = \"Nord\"); 0)", "Formula", "Formula");
         model.Aggregations = Catalog;
         return model;
@@ -52,6 +56,10 @@ public class AccumulationTests
         { "Count", null, rows => Of(rows).Count() },
         { "CostRate", null, rows => Of(rows).Sum(s => s.Cost) / Of(rows).Sum(s => (double?)s.Amount) },
         { "Mixed", null, rows => Of(rows).Average(s => s.Cost) * Of(rows).Count(s => s.Region == "Sud") },
+        { "Balance", null, rows => Of(rows).Sum(s => s.Cents) - Of(rows).Count() * 10 / 3 },
+        { "Guarded", null, rows => Of(rows).Any(s => s.Region == "Sud") ? Of(rows).Where(s => s.Region == "Sud").Max(s => s.Cost) : -1 },
+        { "Costs", null, rows => Of(rows).Sum(s => s.Cost) },
+        { "PositiveCost", null, rows => Of(rows).Where(s => s.Cost > 0).Average(s => s.Cost) },
         { "Formula", null, rows => Of(rows).Count() > 3 ? Of(rows).Where(s => s.Region == "Nord").Average(s => (double?)s.Amount) : 0 },
     };
 
@@ -120,16 +128,54 @@ public class AccumulationTests
     {
         Sale Large(int month) => new(new(2024, month, 1), "Nord", "Ada", 2_000_000_000, 0m, 0);
 
-        var result = await Model([Large(1), Large(2)]).ExecuteWithTimeAsync(new([Month], [new("Cents") { Time = new() { Accumulation = TimeIds.Running } }]));
+        MeasureRef Running(string measure) => new(measure) { Time = new() { Accumulation = TimeIds.Running } };
+        var model = Model([Large(1), Large(2)])
+            .Measure(g => g.Sum(s => s.Cents) - g.Count(), "Less", "Less")
+            .Measure(g => g.Sum(s => s.Cents) / 2_000_000_000 * 1_500_000_000, "Times", "Times")
+            .Measure(g => (int?)g.Sum(s => s.Cents), "Nullable", "Nullable")
+            .Measure(g => g.Any() ? -g.Max(s => s.Cents) - g.Count() + 5 : 0, "Negative", "Negative");
 
-        Assert.Equal([2e9, 4e9], result.Rows.Select(r => Num(r[1])));
+        var result = await model.ExecuteWithTimeAsync(new([Month], [Running("Cents"), Running("Less"), Running("Times"), Running("Nullable"), Running("Negative")]));
+
+        Assert.Equal([2e9, 2e9 - 1, 1.5e9, 2e9, 4 - 2e9], result.Rows[0].Skip(1).Select(v => Num(v)));
+        Assert.Equal([4e9, 4e9 - 2, 3e9, 4e9, 3 - 2e9], result.Rows[1].Skip(1).Select(v => Num(v)));
     }
 
+    [Fact]
+    public async Task The_cells_of_a_matrix_count_the_months_that_it_hides_as_the_totals_of_its_rows_do()
+    {
+        var visual = new VisualDefinition
+        {
+            Model = "sales", Type = VisualType.Matrix, Axis = [Month], Legend = new("Region"),
+            Values = [new("Amount"), Ytd("Amount")], Sort = new("Amount", Descending: true), Top = 1,
+        };
+
+        var (cells, matrix) = await MatrixBuilder.ExecuteAsync(Model(), visual);
+
+        // March: only the South sold then, 300 in January and 900 in March
+        Assert.Equal(1540d, Assert.Single(matrix.RowTotals)[1]);
+        Assert.Equal([900d, 1200d], Assert.Single(matrix.Cells)[0]);
+        Assert.Single(cells.Rows);
+    }
+
+    // Its numbers come as a JSON or a database gives them: whole when they can be
     private sealed class OwnQueries(QuerySemanticModel inner) : QuerySemanticModel
     {
-        public override ModelMetadata Metadata => inner.Metadata;
+        public override ModelMetadata Metadata { get; } = inner.Metadata with
+        {
+            Fields = [.. inner.Metadata.Fields.Select(f => f.Name == "Balance" ? f with { IsCalculated = false, DefaultAggregation = Aggregation.Sum } : f)],
+        };
 
-        public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) => inner.ExecuteAsync(query, cancellationToken);
+        public override async Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default)
+        {
+            Assert.NotEmpty(query.Measures);
+            var result = await inner.ExecuteAsync(query, cancellationToken);
+            return new ResultSet(result.Columns, [.. result.Rows.Select(row => row.Select(Loose).ToArray())]);
+        }
+
+        private static object? Loose(object? value) => value is int or double or decimal && Convert.ToDouble(value) is var number
+            ? number == Math.Floor(number) ? (long)number : number
+            : value;
 
         public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) =>
             inner.GetDistinctValuesAsync(request, cancellationToken);
@@ -143,7 +189,13 @@ public class AccumulationTests
         var result = await model.ExecuteWithTimeAsync(new([Month], [Ytd("Amount"), Ytd("Amount", Aggregation.Average), Ytd("Amount", Aggregation.Max), Ytd("Count")]));
 
         Assert.Equal([1540d, 308d, 900d, 6d], result.Rows[^1].Skip(1).Select(v => Num(v)));
-        // How it computes its measures is not known
+        // A measure declared with the aggregation that combines it
+        var balance = await model.ExecuteWithTimeAsync(new([Month], [Ytd("Balance")]));
+        Assert.Equal(300d - 10 + 200 - 6 + 100 - 3, Num(balance.Rows[^1][1]));
+        // How it computes the others is not known, nor what an aggregation replaced by the application means
+        await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteWithTimeAsync(new([Month], [Ytd("Customer", Aggregation.DistinctCount)])));
+        model.Aggregations = new AggregationCatalog().Replace(new(Aggregation.Average.Id, "Average", values => values.Max()));
+        await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteWithTimeAsync(new([Month], [Ytd("Amount", Aggregation.Average)])));
         await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteWithTimeAsync(new([Month], [Ytd("CostRate")])));
     }
 }

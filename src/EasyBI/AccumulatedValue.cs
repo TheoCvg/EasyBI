@@ -73,74 +73,150 @@ internal sealed class ValueParts : ExpressionVisitor
 
     protected override Expression VisitMethodCall(MethodCallExpression node)
     {
-        if (node.Method.DeclaringType != typeof(Enumerable) || !IsRows(node.Arguments[0]) || node.Arguments.Skip(1).Any(a => Uses(a, _group)))
-            return base.VisitMethodCall(node);
+        if (node.Method.DeclaringType != typeof(Enumerable) || node.Arguments.Skip(1).Any(a => Uses(a, _group))) return base.VisitMethodCall(node);
+        var rows = node.Arguments[0];
+        // Without rows, the default value of a sum is zero: it adds nothing. It would count in a minimum or an average
+        if (node.Method.Name == nameof(Enumerable.Sum) && node.Arguments.Count == 1 && rows is MethodCallExpression { Method.Name: nameof(Enumerable.DefaultIfEmpty), Arguments.Count: 1 } or)
+            rows = or.Arguments[0];
+        if (!IsRows(rows)) return base.VisitMethodCall(node);
         return node.Method.Name switch
         {
             nameof(Enumerable.Sum) or nameof(Enumerable.Count) or nameof(Enumerable.LongCount) => Part(node, PartKind.Sum),
-            // With a comparer, the order is not the one of the values
-            nameof(Enumerable.Min) when IsPlain(node) => Part(node, PartKind.Min),
-            nameof(Enumerable.Max) when IsPlain(node) => Part(node, PartKind.Max),
             nameof(Enumerable.Any) => Part(node, PartKind.Any),
-            nameof(Enumerable.Average) => Average(node),
+            nameof(Enumerable.Min) when SelectorOf(node) is { } selector => Extreme(node, rows, selector, PartKind.Min),
+            nameof(Enumerable.Max) when SelectorOf(node) is { } selector => Extreme(node, rows, selector, PartKind.Max),
+            nameof(Enumerable.Average) when SelectorOf(node) is { } selector => Average(node, rows, selector),
             _ => base.VisitMethodCall(node),
         };
     }
 
+    // g.Max(x => x.Amount), or g.Select(x => x.Amount).Max() which reads its rows as they are; null with a comparer, whose order
+    // is not the one of the values
+    private static LambdaExpression? SelectorOf(MethodCallExpression node)
+    {
+        if (node.Arguments.Count > 1) return node.Arguments.Count == 2 ? node.Arguments[1] as LambdaExpression : null;
+        var value = Expression.Parameter(node.Arguments[0].Type.GetInterfaces().Append(node.Arguments[0].Type)
+            .First(t => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(IEnumerable<>)).GetGenericArguments()[0], "v");
+        return Expression.Lambda(value, value);
+    }
+
+    // --- Whole numbers: what is computed from the combined parts is computed with longs, the total of years not fitting where
+    //     the one of a month does. A result that does not fit either is an error, never another number.
+
     protected override Expression VisitUnary(UnaryExpression node)
     {
         var operand = Visit(node.Operand);
-        // Read at its full width rather than through the narrower type of one group's value
-        return node.NodeType == ExpressionType.Convert && (node.Method is null || node.Method.DeclaringType == typeof(decimal)) && _narrowed.Contains(operand)
-            ? Expression.Convert(((UnaryExpression)operand).Operand, node.Type)
-            : node.Update(operand);
+        if (node.NodeType is ExpressionType.Negate or ExpressionType.NegateChecked && IsWhole(node.Type))
+            return Narrow(Expression.NegateChecked(Widen(operand)), node.Type);
+        if (node.NodeType is ExpressionType.Convert or ExpressionType.ConvertChecked && _narrowed.Contains(operand)
+            && (node.Method is null || node.Method.DeclaringType == typeof(decimal)))
+        {
+            // Read at its full width rather than through the narrower type of one group's value
+            if (IsWhole(node.Type)) return Narrow(Widen(operand), node.Type);
+            if (Underlying(node.Type) is var target && (target == typeof(double) || target == typeof(decimal)))
+                return Expression.Convert(((UnaryExpression)operand).Operand, node.Type);
+        }
+        return node.Update(operand);
+    }
+
+    protected override Expression VisitBinary(BinaryExpression node)
+    {
+        var (left, right) = (Visit(node.Left), Visit(node.Right));
+        if (node.Method is null && IsWhole(left.Type) && IsWhole(right.Type))
+        {
+            ExpressionType? arithmetic = node.NodeType switch
+            {
+                ExpressionType.Add or ExpressionType.AddChecked => ExpressionType.AddChecked,
+                ExpressionType.Subtract or ExpressionType.SubtractChecked => ExpressionType.SubtractChecked,
+                ExpressionType.Multiply or ExpressionType.MultiplyChecked => ExpressionType.MultiplyChecked,
+                ExpressionType.Divide or ExpressionType.Modulo => node.NodeType,
+                _ => null,
+            };
+            if (arithmetic is { } checkedType) return Narrow(Expression.MakeBinary(checkedType, Widen(left), Widen(right)), node.Type);
+            if (node.NodeType is ExpressionType.Equal or ExpressionType.NotEqual or ExpressionType.LessThan or ExpressionType.LessThanOrEqual
+                or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual)
+                return Expression.MakeBinary(node.NodeType, Widen(left), Widen(right), node.IsLiftedToNull, null);
+        }
+        return node.Update(left, node.Conversion, right);
+    }
+
+    protected override Expression VisitConditional(ConditionalExpression node)
+    {
+        var (test, then, otherwise) = (Visit(node.Test), Visit(node.IfTrue), Visit(node.IfFalse));
+        return IsWhole(node.Type)
+            ? Narrow(Expression.Condition(test, Widen(then), Widen(otherwise)), node.Type)
+            : node.Update(test, then, otherwise);
+    }
+
+    private static Type Underlying(Type type) => Nullable.GetUnderlyingType(type) ?? type;
+
+    private static bool IsWhole(Type type) => Underlying(type) == typeof(int) || Underlying(type) == typeof(long);
+
+    private Expression Widen(Expression value)
+    {
+        var type = Underlying(value.Type) == value.Type ? typeof(long) : typeof(long?);
+        var wide = _narrowed.Contains(value) ? ((UnaryExpression)value).Operand : value;
+        return wide.Type == type ? wide : Expression.Convert(wide, type);
+    }
+
+    private Expression Narrow(Expression wide, Type type)
+    {
+        if (wide.Type == type) return wide;
+        var narrowed = Expression.ConvertChecked(wide, type);
+        _narrowed.Add(narrowed);
+        return narrowed;
     }
 
     private Expression Part(Expression cell, PartKind kind)
     {
         _cells.Add((cell, kind));
-        var type = Nullable.GetUnderlyingType(cell.Type) ?? cell.Type;
+        var type = Underlying(cell.Type);
         var wide = type == typeof(int) ? typeof(long) : type == typeof(float) ? typeof(double) : type;
-        if (wide != cell.Type && cell.Type != type) wide = typeof(Nullable<>).MakeGenericType(wide);
-        var read = Expression.Convert(Expression.ArrayIndex(_parts, Expression.Constant(_cells.Count - 1)), wide);
-        if (wide == cell.Type) return read;
-        var narrowed = Expression.ConvertChecked(read, cell.Type);
-        _narrowed.Add(narrowed);
-        return narrowed;
+        if (cell.Type != type) wide = typeof(Nullable<>).MakeGenericType(wide);
+        return Narrow(Expression.Convert(Expression.ArrayIndex(_parts, Expression.Constant(_cells.Count - 1)), wide), cell.Type);
     }
 
-    private Expression Average(MethodCallExpression node)
+    // Without rows in a group, the part is missing: an expression that tests it first reads it when there are some
+    private Expression Extreme(MethodCallExpression node, Expression rows, LambdaExpression selector, PartKind kind)
     {
-        // g.Average(x => x.Amount), or g.Select(x => x.Amount).Average()
-        var (rows, selector) = node.Arguments.Count > 1 ? (node.Arguments[0], node.Arguments[1] as LambdaExpression)
-            : node.Arguments[0] is MethodCallExpression { Method.Name: nameof(Enumerable.Select) } select ? (select.Arguments[0], select.Arguments[1] as LambdaExpression)
-            : (node.Arguments[0], null);
-        if (selector is null) return base.VisitMethodCall(node);
+        if (!node.Type.IsValueType || Nullable.GetUnderlyingType(node.Type) is not null) return Part(node, kind);
+        var (row, type) = (selector.Parameters[0], typeof(Nullable<>).MakeGenericType(node.Type));
+        var lambda = Expression.Lambda(Expression.Convert(selector.Body, type), row);
+        var isSpecialized = Underlying(type) is var number
+            && (number == typeof(int) || number == typeof(long) || number == typeof(float) || number == typeof(double) || number == typeof(decimal));
+        var part = Part(Expression.Call(typeof(Enumerable), node.Method.Name, isSpecialized ? [row.Type] : [row.Type, type], rows, lambda), kind);
+        return IsWhole(type) ? Narrow(Expression.Convert(Widen(part), typeof(long)), node.Type) : Expression.Convert(part, node.Type);
+    }
 
+    private Expression Average(MethodCallExpression node, Expression rows, LambdaExpression selector)
+    {
         var (row, value) = (selector.Parameters[0], selector.Body);
-        var type = (Nullable.GetUnderlyingType(value.Type) ?? value.Type) == typeof(decimal) ? typeof(decimal?) : typeof(double?);
+        var type = Underlying(value.Type) == typeof(decimal) ? typeof(decimal?) : typeof(double?);
         var sum = Part(Expression.Call(typeof(Enumerable), nameof(Enumerable.Sum), [row.Type], rows, Expression.Lambda(Expression.Convert(value, type), row)), PartKind.Sum);
         // The missing values are not averaged
         var counted = value.Type.IsValueType && Nullable.GetUnderlyingType(value.Type) is null
             ? rows
             : Expression.Call(typeof(Enumerable), nameof(Enumerable.Where), [row.Type], rows,
                 Expression.Lambda(Expression.NotEqual(value, Expression.Constant(null, value.Type)), row));
-        var count = Part(Expression.Call(typeof(Enumerable), nameof(Enumerable.Count), [row.Type], counted), PartKind.Sum);
-        return Expression.Condition(
-            Expression.Equal(count, Expression.Constant(0)),
-            Expression.Default(node.Type),
-            Expression.Convert(Expression.Divide(sum, Expression.Convert(count, type)), node.Type));
+        var count = Widen(Part(Expression.Call(typeof(Enumerable), nameof(Enumerable.Count), [row.Type], counted), PartKind.Sum));
+        return Expression.Convert(
+            Expression.Condition(
+                Expression.Equal(count, Expression.Constant(0L)),
+                Expression.Constant(null, type),
+                Expression.Divide(sum, Expression.Convert(count, type))),
+            node.Type);
     }
 
     // The rows of the group, filtered or read one by one: those of two groups together are those of one, then of the other
     private bool IsRows(Expression expression) => expression == _group
-        || expression is MethodCallExpression { Method.Name: nameof(Enumerable.Where) or nameof(Enumerable.Select) } call
+        || expression is MethodCallExpression
+            {
+                Method.Name: nameof(Enumerable.Where) or nameof(Enumerable.Select) or nameof(Enumerable.SelectMany), Arguments.Count: 2,
+            } call
             && call.Method.DeclaringType == typeof(Enumerable)
             && call.Arguments[1] is LambdaExpression { Parameters.Count: 1 } lambda
             && !Uses(lambda, _group)
             && IsRows(call.Arguments[0]);
-
-    private static bool IsPlain(MethodCallExpression node) => node.Arguments.Skip(1).All(a => a is LambdaExpression);
 
     private static bool Uses(Expression expression, ParameterExpression parameter)
     {

@@ -145,15 +145,16 @@ public sealed class EfCoreTranslationTests : IDisposable
     {
         var model = Model()
             .Ratio(s => s.Amount, s => s.Amount + 1, "Ratio", "Ratio")
+            .Measure(g => g.Any(s => s.Amount > 3) ? g.Where(s => s.Amount > 3).Max(s => s.Amount) : 0, "Guarded", "Guarded")
             .Measure("IF(COUNT() > 1; AVERAGE([Amount]; [Amount] > 1); MAX([Amount]))", "Formule", "Formula");
         MeasureRef Running(string measure, Aggregation? aggregation = null) => new(measure, aggregation) { Time = new() { Accumulation = TimeIds.Running } };
 
         var result = await model.ExecuteWithTimeAsync(new([new("Shipped", DateGrain.Year)],
-            [Running("Amount", Aggregation.Average), Running("Amount", Aggregation.Max), Running("Ratio"), Running("Formula"), Running("Day", Aggregation.Count)],
+            [Running("Amount", Aggregation.Average), Running("Amount", Aggregation.Max), Running("Ratio"), Running("Formula"), Running("Day", Aggregation.Count), Running("Guarded")],
             [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 0)]));
 
         // 2024: 1; 2025: 4 (the row without a date is on its own)
-        Assert.Equal([2.5, 4d, 5d / 7, 4d, 2d], result.Rows[^1].Skip(1).Select(Convert.ToDouble));
+        Assert.Equal([2.5, 4d, 5d / 7, 4d, 2d, 4d], result.Rows[^1].Skip(1).Select(Convert.ToDouble));
     }
 
     [Fact]

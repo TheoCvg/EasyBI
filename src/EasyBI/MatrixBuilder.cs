@@ -54,11 +54,20 @@ public static class MatrixBuilder
             Sort = query.Sort?.Where(s => rowKeys.Contains(s.Key)).ToArray() is { Length: > 0 } sort ? sort : null,
         };
         var rows = visual.Axis.Count > 0 ? await model.ExecuteWithTimeAsync(rowsQuery, today, time, cancellationToken).ConfigureAwait(false) : null;
+        var allRows = rowFilters.ToArray();
         if (rows is not null && (query.Top is not null || rowFilters.Count < (query.Filters?.Count ?? 0)))
             rowFilters.Add(RowsFilter(visual.Axis, rows));
 
         var detailQuery = query with { Filters = rowFilters, Sort = null, Top = null };
-        var cells = await model.ExecuteWithTimeAsync(detailQuery, today, time, cancellationToken).ConfigureAwait(false);
+        // Added up along the dates of the rows, a cell counts those that are not shown, as the total of its row does
+        var followsRows = rows is not null && query.Measures.Any(m => m.Time?.Accumulation is not null)
+            && visual.Axis.Any(a => metadata.Fields.FirstOrDefault(f => f.Name == a.Field)?.DataType == DataType.Date);
+        var cells = await model.ExecuteWithTimeAsync(followsRows ? detailQuery with { Filters = allRows } : detailQuery, today, time, cancellationToken).ConfigureAwait(false);
+        if (followsRows)
+        {
+            var shown = rows!.Rows.Select(r => Key(r.Take(visual.Axis.Count))).ToHashSet();
+            cells = new ResultSet(cells.Columns, [.. cells.Rows.Where(r => shown.Contains(Key(r.Take(visual.Axis.Count))))]);
+        }
         var columns = columnFields.Count > 0
             ? await model.ExecuteWithTimeAsync(detailQuery with { GroupBy = columnFields }, today, time, cancellationToken).ConfigureAwait(false)
             : null;

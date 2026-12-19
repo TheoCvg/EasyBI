@@ -130,7 +130,8 @@ TimeCatalog.Default.RemoveAccumulation(TimeIds.Running);     // EasyBI's entries
   color, `Symbol` stands for it on the designer's chips ("Δ%").
 - An **accumulation** gives the start of the period a date belongs to: values add up from there. Sums, counts, minimums,
   maximums, averages and what is computed from them can be (`Ratio`, formulas, `Measure` in C#, your own aggregations); for anything else, the visual
-  shows the message of a `VisualQueryException`. A `QuerySemanticModel` running its own queries accumulates its columns, not its calculated measures.
+  shows the message of a `VisualQueryException`. A `QuerySemanticModel` running its own queries accumulates its columns, and the measures it declares
+  with the aggregation that combines them (`DefaultAggregation`: a margin whose monthly values add up has `Aggregation.Sum`).
 - Texts are `LocalizedText`s: a string, or a text and its translations, which follow the EasyBI language (see
   [Localization](../customization/localization.md#texts-described-as-data)). `ShortCaptionFor` takes code for a short
   caption that depends on the visual.
