@@ -232,8 +232,12 @@ public class VisualView : ContentControl
 
     private bool UsesVariables(EasyBIContext context, VisualDefinition visual) =>
         VariableReferences.UsedBy(FilterContext?.Apply(visual) ?? visual).Count > 0
-        || context.Measures.UsedBy(visual, context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model)?.Metadata)
-            .Any(m => MeasureFormula.Variables(m.Formula).Count > 0);
+        || MeasuresOf(context, visual).Any(m => MeasureFormula.Variables(m.Formula).Count > 0);
+
+    // Those of its tooltips only when its type shows them, as the query does
+    private static IReadOnlyList<CalculatedMeasure> MeasuresOf(EasyBIContext context, VisualDefinition visual) =>
+        context.Measures.UsedBy(Tooltips.Has(visual.Type, context.VisualTypes) ? visual : visual with { Tooltip = null },
+            context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model)?.Metadata);
 
     // Captions and formatted values come with the result: the culture is part of the query key
     private void OnCultureChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Refresh);
@@ -269,7 +273,7 @@ public class VisualView : ContentControl
             if (!visual.Type.IsContent())
             {
                 // Only the measures the visual uses: a variable failing elsewhere must not break it
-                var used = context.Measures.UsedBy(visual, context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model)?.Metadata);
+                var used = MeasuresOf(context, visual);
                 var resolved = (await context.Variables.ResolveAsync(used, source)).ToDictionary(m => (m.Model, m.Name));
                 measures = [.. measures.Select(m => resolved.TryGetValue((m.Model, m.Name), out var value) ? value : m)];
             }

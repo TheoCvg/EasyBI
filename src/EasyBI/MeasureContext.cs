@@ -18,6 +18,8 @@ public sealed class MeasureContext
     /// <summary>A new name, unique and distinct from any field name of a model.</summary>
     public static string NewName() => "calc_" + Guid.NewGuid().ToString("N")[..12];
 
+    internal static bool IsNewName(string name) => name.StartsWith("calc_");
+
     /// <summary>The measure as a field of its model: a calculated measure, with no aggregation to choose.</summary>
     public static FieldDescriptor ToField(CalculatedMeasure measure) =>
         new(measure.Name, measure.Caption, FieldKind.Measure, DataType.Number, Format: measure.Format, IsCalculated: true);

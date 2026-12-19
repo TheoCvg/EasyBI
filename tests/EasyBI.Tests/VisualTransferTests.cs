@@ -127,6 +127,39 @@ public class VisualTransferTests
         Assert.Empty(target.Measures);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_renamed_column_keeps_its_new_name_where_the_visuals_do_not_choose_its_aggregation(bool hasMetadata)
+    {
+        var ticket = new CalculatedMeasure { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]", Format = "C2" };
+        var metadata = SemanticModel.For(new[] { new { Region = "", Amount = 1m } }, "sales").Metadata;
+        // Without metadata, the target's own definition tells that the name is taken
+        var target = hasMetadata ? Measures() : Measures(ticket with { Caption = "Other" });
+        MeasureRef average = new("Amount", Aggregation.Average);
+        var both = Chart("a") with { Values = [average, new("Amount")], Sort = new("Amount.Average") };
+
+        var pasted = VisualTransfer.Paste(VisualTransfer.Copy([both, Chart("b") with { Sort = new("Amount") }], Measures(ticket)), target, Sales, hasMetadata ? _ => metadata : null);
+
+        var name = Assert.Single(target.Measures, m => m.Caption == "Ticket").Name;
+        Assert.NotEqual("Amount", name);
+        Assert.Equal([average, new(name)], pasted[0].Visual.Values);
+        Assert.Equal("Amount.Average", pasted[0].Visual.Sort!.Key);
+        Assert.Equal(new MeasureRef(name), Assert.Single(pasted[1].Visual.Values));
+        Assert.Equal(name, pasted[1].Visual.Sort!.Key);
+    }
+
+    [Fact]
+    public void Without_metadata_a_comparison_on_a_field_still_filters_the_rows()
+    {
+        var largest = new CalculatedMeasure { Name = "Amount", Caption = "Largest", Model = "sales", Formula = "MAX([Amount])" };
+        var chart = Chart("a") with { Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 15)] };
+
+        var pasted = Assert.Single(VisualTransfer.Paste(VisualTransfer.Copy([chart], Measures(largest)), Measures(largest with { Caption = "Other" }), Sales)).Visual;
+
+        Assert.Equal("Amount", Assert.Single(pasted.Filters).Field);
+    }
+
     [Fact]
     public void Visuals_of_a_model_the_target_does_not_know_are_left_out_but_texts_are_kept()
     {
