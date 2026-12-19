@@ -315,7 +315,8 @@ internal static class QueryEngine<T>
 
         Expression body = Expression.Call(
             typeof(Enumerable), nameof(Enumerable.Contains), [valueType],
-            values.Count < LongList<object>.Threshold ? Expression.Constant(values) : Parameter(values, valueType), selector);
+            // SQLite would not find a TimeSpan in a parameter: EF Core writes it there otherwise than in the table
+            values.Count < LongList<object>.Threshold || (Nullable.GetUnderlyingType(valueType) ?? valueType) == typeof(TimeSpan) ? Expression.Constant(values) : Parameter(values, valueType), selector);
         return filter.Operator == FilterOperator.NotIn ? Expression.Not(body) : body;
     }
 

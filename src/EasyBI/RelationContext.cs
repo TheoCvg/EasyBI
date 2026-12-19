@@ -14,7 +14,7 @@ public sealed class RelationContext
     private const int CacheSize = 64;
 
     private readonly List<ModelRelation> _relations = [];
-    private readonly Dictionary<string, Task<IReadOnlyList<string?>>> _keys = [];
+    private readonly Dictionary<(ISemanticModel Model, string Request), Task<IReadOnlyList<string?>>> _keys = [];
     private readonly object _gate = new();
 
     public IReadOnlyList<ModelRelation> Relations => _relations;
@@ -51,8 +51,12 @@ public sealed class RelationContext
     /// <param name="variables">The variables of the report, which the filters may use.</param>
     /// <param name="cancellationToken">Stops waiting for the keys.</param>
     public Task<IReadOnlyList<FilterSpec>> FiltersAsync(string model, Func<string, IEnumerable<FilterSpec>> filters, SetSource source,
-        VariableContext? variables = null, CancellationToken cancellationToken = default) =>
-        FiltersAsync(model, filters, source, variables, [model], cancellationToken);
+        VariableContext? variables = null, CancellationToken cancellationToken = default)
+    {
+        // Read now, on the thread of the caller: the user may change them while the keys are asked for
+        var now = _relations.SelectMany(r => new[] { r.Model, r.To }).Distinct().Where(m => m != model && Reaches(m, model)).ToDictionary(m => m, m => filters(m).ToArray());
+        return FiltersAsync(model, m => now[m], source with { Measures = [.. source.Measures] }, variables, [model], cancellationToken);
+    }
 
     private async Task<IReadOnlyList<FilterSpec>> FiltersAsync(string model, Func<string, IEnumerable<FilterSpec>> filters, SetSource source,
         VariableContext? variables, IReadOnlyList<string> path, CancellationToken cancellationToken)
@@ -111,7 +115,7 @@ public sealed class RelationContext
         var axis = new FieldRef(field);
         var visual = new VisualDefinition { Id = "keys", Model = model.Metadata.Name, Type = VisualType.Table, Axis = [axis], Filters = filters, Sort = new SortSpec(axis.Key) };
         // The periods relative to today are not the same tomorrow
-        var key = JsonSerializer.Serialize(new { visual, DateTime.Today }, ReportSerializer.Options);
+        var key = (model, JsonSerializer.Serialize(new { visual, DateTime.Today }, ReportSerializer.Options));
         Task<IReadOnlyList<string?>> task;
         lock (_gate)
         {

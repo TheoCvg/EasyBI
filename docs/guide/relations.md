@@ -35,7 +35,7 @@ Two models with many rows for each value can be related as well, such as sales a
 ## What goes through
 
 - The filters of the page: those of the [filter bar](filtering.md) and the [elements picked](cross-filtering.md) in visuals, with
-  their [variables](variables.md). The data of the variables follow them too.
+  their [variables](variables.md). The data of the variables follow the filter bar too, not the elements picked.
 - Not the filters of one visual, nor those on a measure (*Revenue > 1000*), which compare the groups of each visual.
 
 A sale without a customer, or of one that the customers do not have, has a blank country, as in Power BI: *Country = France* leaves it

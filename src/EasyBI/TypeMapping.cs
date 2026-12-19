@@ -89,8 +89,8 @@ public static class InvariantValue
         if (target == typeof(DateTimeOffset)) return DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         if (target == typeof(DateOnly))
         {
-            // Written by a column of dates with a time, at midnight
-            var date = DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            // Written by a column of dates with a time, at midnight: its own, whatever the time zone of the machine
+            var date = DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).DateTime;
             return date.TimeOfDay == TimeSpan.Zero ? DateOnly.FromDateTime(date) : throw new FormatException($"'{text}' is not a date without a time.");
         }
         if (target == typeof(Guid)) return Guid.Parse(text);

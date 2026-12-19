@@ -158,6 +158,66 @@ public class RelationTests
         Assert.Equal(["1", "3"], Assert.Single(await both.FiltersAsync("customers", m => m == "sales" ? [new("Month", FilterOperator.NotIn, ["1"])] : [], Source())).Values);
     }
 
+    private sealed record Day(DateTime Date, int Year, int MonthOfYear);
+
+    private sealed record Visit(DateTime Date);
+
+    // The same as a filter on the dates themselves: a leap year, shorter months, a year under way
+    [Theory]
+    [InlineData(2025, 0, DateGrain.None)]
+    [InlineData(2025, 2, DateGrain.None)]
+    [InlineData(2024, 2, DateGrain.None)]
+    [InlineData(2026, 0, DateGrain.None)]
+    [InlineData(2025, 0, DateGrain.Month)]
+    [InlineData(2026, 0, DateGrain.Month)]
+    public async Task Comparisons_over_time_follow_a_calendar(int year, int month, DateGrain grain)
+    {
+        var first = new DateTime(2023, 1, 1);
+        var days = Enumerable.Range(0, 1461).Select(i => first.AddDays(i)).ToList();
+        var calendar = SemanticModel.For(days.Select(d => new Day(d, d.Year, d.Month)), "calendar")
+            .Column(d => d.Year, aggregation: Aggregation.None).Column(d => d.MonthOfYear, aggregation: Aggregation.None);
+        // A visit a day, until the 19th of December 2026
+        var today = new DateTime(2026, 12, 19);
+        var visits = SemanticModel.For(days.Where(d => d <= today).Select(d => new Visit(d)), "visits").Count("Visits", "Visits");
+        var relations = new RelationContext();
+        relations.Add(new("visits", "Date", "calendar", "Date"));
+        FilterSpec[] filters = [In("Year", $"{year}"), .. month == 0 ? (FilterSpec[])[] : [In("MonthOfYear", $"{month}")]];
+        var through = await relations.FiltersAsync("visits", _ => filters, new(_ => calendar));
+        var direct = month == 0 ? new FilterSpec("Date", FilterOperator.In, [$"{year}"], DateGrain.Year) : new FilterSpec("Date", FilterOperator.In, [$"{year}{month:00}"], DateGrain.Month);
+
+        async Task<string> Compared(IReadOnlyList<FilterSpec> kept)
+        {
+            var visual = new VisualDefinition
+            {
+                Model = "visits",
+                Type = VisualType.Table,
+                Axis = grain == DateGrain.None ? [] : [new("Date", grain)],
+                Values =
+                [
+                    new("Visits"),
+                    new("Visits") { Time = MeasureTime.PreviousYear },
+                    new("Visits") { Time = new MeasureTime { Period = TimeIds.PreviousPeriod } },
+                    new("Visits") { Time = MeasureTime.YearToDate },
+                ],
+                Filters = kept,
+            };
+            var data = await visits.GetDataAsync(visual.ToDataRequest(visits.Metadata) with { Today = today });
+            return string.Join("\n", data.Result.Rows.Select(r => string.Join(" ", r)));
+        }
+
+        Assert.Equal(await Compared([direct]), await Compared(through));
+    }
+
+    [Fact]
+    public async Task Two_models_of_the_same_name_do_not_share_their_keys()
+    {
+        SetSource Of(params Customer[] customers) => new(name => name == "customers" ? SemanticModel.For(customers, name).Column(c => c.Id) : null);
+        Task<IReadOnlyList<FilterSpec>> Filters(SetSource source) => _relations.FiltersAsync("sales", m => m == "customers" ? [In("Country", "FR")] : [], source);
+
+        Assert.Equal(["1"], Assert.Single(await Filters(Of(new Customer(1, "Ada", "FR")))).Values);
+        Assert.Equal(["2"], Assert.Single(await Filters(Of(new Customer(2, "Bob", "FR")))).Values);
+    }
+
     private sealed record Keys(decimal Number, double Real, long Long, DateTime Time, DateOnly Day, string Text);
 
     private sealed record Rows(int Number, Guid Text, DateOnly Time, DateTime Day, decimal Real, int Long);
@@ -187,6 +247,14 @@ public class RelationTests
 
         Assert.Equal(expected, Convert.ToInt32(result.Rows.Single()[0]));
     }
+
+    [Theory]
+    [InlineData("2024-01-05")]
+    [InlineData("2024-01-05T00:00:00.0000000")]
+    [InlineData("2024-01-05T00:00:00.0000000+05:00")]
+    [InlineData("2024-01-05T00:00:00.0000000-11:00")]
+    public void A_day_reads_a_date_written_with_a_time(string text) =>
+        Assert.Equal(new DateOnly(2024, 1, 5), InvariantValue.Parse(text, typeof(DateOnly)));
 
     [Fact]
     public async Task The_keys_are_asked_for_once_until_the_data_change()

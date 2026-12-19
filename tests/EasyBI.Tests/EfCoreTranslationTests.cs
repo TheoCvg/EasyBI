@@ -16,6 +16,7 @@ public sealed class EfCoreTranslationTests : IDisposable
         public DateTime? Shipped { get; set; }
         public DateOnly? Day { get; set; }
         public double Amount { get; set; }
+        public TimeSpan Delay { get; set; }
         public Carrier? Carrier { get; set; }
     }
 
@@ -41,7 +42,7 @@ public sealed class EfCoreTranslationTests : IDisposable
         using var context = new Shipments(_connection);
         context.Database.EnsureCreated();
         context.Rows.AddRange(
-            new Shipment { Shipped = new(2024, 2, 10), Day = new(2024, 2, 10), Amount = 1, Carrier = new() { Age = 12 } },
+            new Shipment { Shipped = new(2024, 2, 10), Day = new(2024, 2, 10), Amount = 1, Delay = TimeSpan.FromHours(30), Carrier = new() { Age = 12 } },
             new Shipment { Shipped = new(2025, 5, 3), Day = new(2025, 5, 3), Amount = 4 },
             new Shipment { Amount = 2 });
         context.SaveChanges();
@@ -88,6 +89,18 @@ public sealed class EfCoreTranslationTests : IDisposable
         // The shipments without a carrier have no age
         Assert.Equal("7", await Amounts(FilterOperator.In));
         Assert.Equal("", await Amounts(FilterOperator.NotIn));
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(600)]
+    public async Task A_filter_on_durations_finds_them_however_long_it_is(int count)
+    {
+        var delays = Enumerable.Range(25, count).Select(h => InvariantValue.Format(TimeSpan.FromHours(h))).ToArray();
+
+        var result = await Model().ExecuteAsync(new([], [new("Amount")], [new("Delay", FilterOperator.In, delays)]));
+
+        Assert.Equal(1d, Assert.Single(result.Rows)[0]);
     }
 
     [Fact]
