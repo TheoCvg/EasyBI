@@ -229,6 +229,9 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) =>
         RunAsync(source => QueryEngine<T>.ExecuteAsync(source, Metadata, _selectors, Aggregations, query, cancellationToken), cancellationToken);
 
+    internal override Task<MeasureParts> ExecutePartsAsync(AnalyticQuery query, CancellationToken cancellationToken) =>
+        RunAsync(source => QueryEngine<T>.ExecutePartsAsync(source, Metadata, _selectors, Aggregations, query, cancellationToken), cancellationToken);
+
     public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) =>
         RunAsync(source => QueryEngine<T>.DistinctValuesAsync(source, _selectors[Metadata.GetField(request.Field).Name], request, cancellationToken), cancellationToken);
 

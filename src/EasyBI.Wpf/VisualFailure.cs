@@ -29,8 +29,10 @@ public sealed class VisualFailedEventArgs(VisualDefinition visual, Exception exc
     /// <summary>The renderer that failed to draw the visual; null when its query failed.</summary>
     public string? Renderer { get; } = renderer;
 
-    /// <summary>What the visual shows in place of its content: a short text for the end user.</summary>
-    public string Message { get; set; } = Strings.VisualFailed;
+    /// <summary>
+    /// What the visual shows in place of its content: a short text for the end user, the one of a <see cref="VisualQueryException"/>.
+    /// </summary>
+    public string Message { get; set; } = exception is VisualQueryException ? exception.Message : Strings.VisualFailed;
 
     /// <summary>Whether the end user can open the details (<see cref="Details"/>) of the failure. True by default.</summary>
     public bool ShowDetails { get; set; } = true;

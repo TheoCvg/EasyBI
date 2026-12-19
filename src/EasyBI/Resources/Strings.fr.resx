@@ -594,6 +594,9 @@
   <data name="TimeLetterPeriod" xml:space="preserve">
     <value>P</value>
   </data>
+  <data name="TimeNotAccumulable" xml:space="preserve">
+    <value>« {0} » ne peut pas être cumulé dans le temps : les valeurs de chaque période ne donnent pas celle de l'ensemble. Un nombre de valeurs distinctes, par exemple, compterait le même client chaque mois.</value>
+  </data>
   <data name="TimeBadgeAccumulation" xml:space="preserve">
     <value>Cumul</value>
   </data>
