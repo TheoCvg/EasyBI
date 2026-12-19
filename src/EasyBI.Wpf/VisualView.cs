@@ -241,7 +241,7 @@ public class VisualView : ContentControl
     // The data changed behind the same query: forget the last one so that it runs again
     private void OnDataChanged(object? sender, DataChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
     {
-        if (e.Model is not null && e.Model != Definition?.Model) return;
+        if (e.Model is { } changed && Definition?.Model is { } model && changed != model && Context?.Relations.Reaches(changed, model) != true) return;
         _lastQueryKey = null;
         Refresh();
     });
@@ -266,6 +266,9 @@ public class VisualView : ContentControl
 
     private bool UsesVariables(EasyBIContext context, VisualDefinition visual) =>
         VariableReferences.UsedBy(FilterContext?.Apply(visual) ?? visual).Count > 0
+        // Those of the filters that reach it through a relation
+        || FilterContext is { } filters && context.Models.Select(m => m.Metadata.Name).Any(m => context.Relations.Reaches(m, visual.Model)
+            && VariableReferences.UsedBy(new VisualDefinition { Filters = filters.FiltersFor(visual, m) }).Count > 0)
         || MeasuresOf(context, visual).Any(m => MeasureFormula.Variables(m.Formula).Count > 0);
 
     // Those of its tooltips only when its type shows them, as the query does
@@ -310,6 +313,9 @@ public class VisualView : ContentControl
             effective = await context.Variables.ResolveAsync(visual.Type.IsContent() ? visual : FilterContext?.Apply(visual) ?? visual, source);
             if (!visual.Type.IsContent())
             {
+                // The filters of the related models
+                if (FilterContext is { } filters && await context.Relations.FiltersAsync(visual.Model, m => filters.FiltersFor(visual, m), source, context.Variables) is { Count: > 0 } related)
+                    effective = effective with { Filters = [.. effective.Filters, .. related] };
                 // Only the measures the visual uses: a variable failing elsewhere must not break it
                 var used = MeasuresOf(context, visual);
                 var resolved = (await context.Variables.ResolveAsync(used, source)).ToDictionary(m => (m.Model, m.Name));

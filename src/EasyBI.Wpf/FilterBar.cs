@@ -148,7 +148,10 @@ public class FilterBar : Control
         Slicer? slicer = null;
         var caption = Context!.Models.Count > 1 ? $"{model.Metadata.Caption} › {field.Caption}" : field.Caption;
         slicer = new Slicer(model.Metadata.Name, caption,
-            new FilterItem(field, model, () => Apply(slicer!), values, @operator, grain));
+            new FilterItem(field, model, () => Apply(slicer!), values, @operator, grain)
+            {
+                KeepsListed = Context?.Relations.Relations.Any(r => r.To == model.Metadata.Name) == true,
+            });
         return slicer;
     }
 

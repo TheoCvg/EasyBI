@@ -309,14 +309,22 @@ internal static class QueryEngine<T>
         var values = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(valueType))!;
         foreach (var text in filter.Values)
         {
-            var value = InvariantValue.Parse(text, valueType);
-            if (value is not null || acceptsNull) values.Add(value);
+            // The values of a related model may be of a wider type: no row has those that the column cannot hold
+            if (InvariantValue.TryParse(text, valueType, out var value) && (value is not null || acceptsNull)) values.Add(value);
         }
 
         Expression body = Expression.Call(
             typeof(Enumerable), nameof(Enumerable.Contains), [valueType],
-            Expression.Constant(values), selector);
+            // SQLite would not find a TimeSpan in a parameter: EF Core writes it there otherwise than in the table
+            values.Count < LongList<object>.Threshold || (Nullable.GetUnderlyingType(valueType) ?? valueType) == typeof(TimeSpan) ? Expression.Constant(values) : Parameter(values, valueType), selector);
         return filter.Operator == FilterOperator.NotIn ? Expression.Not(body) : body;
+    }
+
+    private static Expression Parameter(IList values, Type valueType)
+    {
+        var list = typeof(List<>).MakeGenericType(valueType);
+        var captured = Activator.CreateInstance(typeof(Captured<>).MakeGenericType(list), Activator.CreateInstance(typeof(LongList<>).MakeGenericType(valueType), values))!;
+        return Expression.Field(Expression.Constant(captured), nameof(Captured<object>.Value));
     }
 
     /// <summary>

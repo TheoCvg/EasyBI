@@ -215,7 +215,42 @@ public static class TimeCalculations
         }
         if (filter.Grain is not (DateGrain.None or DateGrain.Day) || !IsDate(metadata, filter.Field) || filter.Operator is not (FilterOperator.In or FilterOperator.NotIn))
             return filter;
-        return filter with { Values = filter.Values.Select(v => v is null ? null : ShiftDay(v, shift)).ToArray() };
+        return filter with { Values = ShiftDays(filter.Values, shift, filter.Operator == FilterOperator.In ? Tomorrow(today) : null) };
+    }
+
+    // A list of days in a row longer than that is a period, not days picked one by one
+    private const int PickedDays = 7;
+
+    /// <summary>
+    /// The days of a list moved by <paramref name="shift"/>. Days in a row move as a period does: the 29th of February is between the
+    /// 28th and the 1st of March, whatever the year they come from, and the month before February ends on the 31st. A list under way
+    /// stops at today (before <paramref name="tomorrow"/>), as in <see cref="ShiftedRange"/>. A filter on a calendar reaches the models
+    /// related to it as such a list.
+    /// </summary>
+    private static string?[] ShiftDays(IReadOnlyList<string?> values, TimeShift shift, DateTime? tomorrow)
+    {
+        var days = values.OfType<string>().Select(v => (Text: v, Date: DayOf(v))).OrderBy(d => d.Date).ToList();
+        if (days.Any(d => d.Date < tomorrow)) days.RemoveAll(d => d.Date >= tomorrow);
+        var moved = days.Select(d => ShiftDay(d.Text, shift)).ToList();
+        // A time is not a day of a period
+        var midnights = days.Where(d => d.Date == d.Date.Date).GroupBy(d => d.Date).Select(g => g.First()).ToList();
+        var inRow = 0;
+        for (var i = 0; i < midnights.Count; i++)
+        {
+            var (text, day) = midnights[i];
+            var isFollowed = i + 1 < midnights.Count && (midnights[i + 1].Date - day).Days == 1;
+            inRow++;
+            // Up to the day after, moved as well
+            var endsMonth = day < DateTime.MaxValue.Date && day.AddDays(1).Day == 1;
+            if (isFollowed || (endsMonth && inRow > PickedDays))
+            {
+                for (var (filled, end) = (shift.Apply(day).AddDays(1), shift.Apply(day.AddDays(1))); filled < end; filled = filled.AddDays(1))
+                    moved.Add(text.Length == 10 ? filled.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : InvariantValue.Format(filled));
+            }
+            if (!isFollowed) inRow = 0;
+        }
+        if (values.Contains(null)) moved.Add(null);
+        return [.. moved.Distinct()];
     }
 
     /// <summary>
