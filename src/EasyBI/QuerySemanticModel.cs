@@ -17,6 +17,12 @@ public abstract class QuerySemanticModel : ISemanticModel
     /// </summary>
     public TimeCatalog Time { get; set; } = TimeCatalog.Default;
 
+    /// <summary>
+    /// How the values of a column can be combined (<see cref="MeasureRef.Aggregation"/>): <see cref="AggregationCatalog.Default"/>
+    /// unless the application gives the model its own.
+    /// </summary>
+    public AggregationCatalog Aggregations { get; set; } = AggregationCatalog.Default;
+
     /// <summary>Runs a query: its filters, groups, aggregates, sort and Top, and the calculated measures it defines.</summary>
     public abstract Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default);
 

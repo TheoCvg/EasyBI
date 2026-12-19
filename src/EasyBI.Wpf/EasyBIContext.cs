@@ -108,6 +108,13 @@ public sealed class EasyBIContext
     public TimeCatalog Time { get; set; } = TimeCatalog.Default;
 
     /// <summary>
+    /// The aggregations the designer offers for the columns (see <see cref="AggregationCatalog"/>):
+    /// <see cref="AggregationCatalog.Default"/>, the one models compute with, unless the application gives another one. A chip
+    /// offers what the catalog holds when it is selected.
+    /// </summary>
+    public AggregationCatalog Aggregations { get; set; } = AggregationCatalog.Default;
+
+    /// <summary>
     /// The periods of comparison and the presentations the end user added to the open report: the designer offers them
     /// after those of <see cref="Time"/>, and visuals send those they use to their model. A
     /// <see cref="Dashboard.DashboardView"/> loads and saves them with its document.

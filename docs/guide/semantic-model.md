@@ -45,9 +45,9 @@ Call `Column` for what the class does not say:
 .Column(s => s.Price * s.Quantity, "Total", name: "Total")           // (5)!
 ```
 
-1. How its values are combined by default; users can switch to `Sum`, `Average`, `Min`, `Max` or `Count` in the designer.
+1. How its values are combined by default; users can pick another [aggregation](#aggregations) in the designer.
 2. A number users group by instead of adding it up.
-3. Navigation properties work: with EF Core, they become joins in SQL.
+3. Navigation properties work: with EF Core, they become joins in SQL. A row without the object has no value.
 4. The name is the member path by default (`Customer.Country`); give your own to keep reports stable when the class changes.
 5. An expression is a column too; it needs a name.
 
@@ -95,6 +95,25 @@ A measure is a number computed for each group: the sum of a column of numbers, a
 ```csharp
 .Count("Number of sales")   // counts rows; its name is Count unless you give another
 ```
+
+### Aggregations
+
+Users choose how a column is combined: sum, average, min, max, count (of the rows that have a value) or distinct count. Add
+your own to the catalog at startup, with a prefixed id that reports keep:
+
+```csharp
+AggregationCatalog.Default.Add(new("acme.range", new("Range", ("fr", "Étendue")),
+    values => values.Max() - values.Min()));            // (1)!
+
+AggregationCatalog.Default.Remove(Aggregation.Min);     // not offered any more
+```
+
+1. An expression over the numbers of a group, null for the missing ones. It runs inside the query: with EF Core, write what
+   your database can translate.
+
+The designer offers the entries of `EasyBIContext.Aggregations`, and a model computes with its own `Aggregations`: both are
+`AggregationCatalog.Default` unless you give them another one. With a server, send the catalog of the model to the application with
+`DataSerializer.Serialize(model.Aggregations)`, and read it there with `DeserializeAggregations`.
 
 **Formats** are .NET format strings, applied in the user's culture: `N0` (`12,345`), `#,##0 €` (`12,345 €`), `C2`
 (currency of the culture), `P1` (`12.3%`). Users can override them per visual, with [conditional

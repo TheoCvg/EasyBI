@@ -37,6 +37,32 @@ internal static class ColumnDiscovery
         && (property.Equals("id", StringComparison.OrdinalIgnoreCase) || property.EndsWith("_id", StringComparison.OrdinalIgnoreCase)
             || property.EndsWith("Id", StringComparison.Ordinal) || property.EndsWith("ID", StringComparison.Ordinal));
 
+    /// <summary>
+    /// A path through other objects (<c>s => s.Customer.Age</c>) gives no value for a row without the object: the type of the
+    /// column says so, which a database needs to leave these rows out of a count, and the rows in memory are not read further.
+    /// </summary>
+    public static LambdaExpression Optional(LambdaExpression path, bool inMemory)
+    {
+        var objects = new Stack<Expression>();
+        for (var owner = (path.Body as MemberExpression)?.Expression; owner is MemberExpression member; owner = member.Expression)
+        {
+            // Through a date or a nullable value (s.Date.Year): nothing to check
+            if (member.Type.IsValueType) return path;
+            objects.Push(member);
+        }
+        if (objects.Count == 0) return path;
+
+        var type = path.ReturnType;
+        if (type.IsValueType && Nullable.GetUnderlyingType(type) is null) type = typeof(Nullable<>).MakeGenericType(type);
+        var value = type == path.ReturnType ? path.Body : Expression.Convert(path.Body, type);
+        if (inMemory)
+        {
+            var missing = objects.Select(o => (Expression)Expression.Equal(o, Expression.Constant(null, o.Type))).Aggregate(Expression.OrElse);
+            value = Expression.Condition(missing, Expression.Constant(null, type), value);
+        }
+        return Expression.Lambda(value, path.Parameters);
+    }
+
     private static bool IsValue(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;

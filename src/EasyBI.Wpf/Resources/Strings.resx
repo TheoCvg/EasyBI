@@ -354,18 +354,6 @@
   <data name="PropertiesVisual" xml:space="preserve">
     <value>Visual</value>
   </data>
-  <data name="BadgeAverage" xml:space="preserve">
-    <value>avg</value>
-  </data>
-  <data name="BadgeMin" xml:space="preserve">
-    <value>min</value>
-  </data>
-  <data name="BadgeMax" xml:space="preserve">
-    <value>max</value>
-  </data>
-  <data name="BadgeCount" xml:space="preserve">
-    <value>count</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>Properties</value>
   </data>

@@ -18,6 +18,12 @@ internal static class Strings
     public static string AggregationMin => Get();
     public static string AggregationMax => Get();
     public static string AggregationCount => Get();
+    public static string AggregationDistinctCount => Get();
+    public static string AggregationAverageBadge => Get();
+    public static string AggregationMinBadge => Get();
+    public static string AggregationMaxBadge => Get();
+    public static string AggregationCountBadge => Get();
+    public static string AggregationDistinctCountBadge => Get();
     public static string Blank => Get();
     public static string Yes => Get();
     public static string No => Get();

@@ -15,11 +15,6 @@ public sealed class ShelfItem : ObservableObject
     public static IReadOnlyList<Option<DateGrain>> GrainOptions { get; } =
         Compat.GetValues<DateGrain>().Select(g => new Option<DateGrain>(g, () => DateGrains.Caption(g))).ToArray();
 
-    public static IReadOnlyList<Option<Aggregation>> AggregationOptions { get; } =
-        new[] { Aggregation.Sum, Aggregation.Average, Aggregation.Min, Aggregation.Max, Aggregation.Count }
-            .Select(a => new Option<Aggregation>(a, () => Aggregations.Caption(a)))
-            .ToArray();
-
     /// <summary>Chart types a measure can take in a cartesian chart; null follows the visual's type.</summary>
     public static IReadOnlyList<Option<VisualType?>> SeriesTypeOptions { get; } =
     [
@@ -100,14 +95,7 @@ public sealed class ShelfItem : ObservableObject
         get
         {
             var badges = new List<string>();
-            if (HasAggregation) badges.Add(Aggregation switch
-            {
-                Aggregation.Average => Strings.BadgeAverage,
-                Aggregation.Min => Strings.BadgeMin,
-                Aggregation.Max => Strings.BadgeMax,
-                Aggregation.Count => Strings.BadgeCount,
-                _ => "Σ",
-            });
+            if (HasAggregation) badges.Add(Aggregations.Describe(Aggregation)?.Badge?.ToString() ?? Aggregations.Caption(Aggregation));
             if (HasGrain) badges.Add(DateGrains.Caption(Grain));
             if (IsValue && Time is { } time) badges.Add(TimeCatalog.Badge(time));
             if (ShowSeriesType && SeriesType is not null) badges.Add(SeriesTypeOption.Label);
@@ -250,6 +238,31 @@ public sealed class ShelfItem : ObservableObject
 
     // A row count and a calculated measure (ratio...) have no other meaningful aggregation
     public bool HasAggregation => Field.Kind == FieldKind.Measure && !Field.IsCalculated && Field.DefaultAggregation != Aggregation.Count;
+
+    /// <summary>The aggregations of the catalog that apply to the field, and the visual's own when the catalog does not have it.</summary>
+    public IReadOnlyList<Option<Aggregation>> AggregationOptions
+    {
+        get
+        {
+            var offered = Aggregations.For(Field.DataType).Select(d => new Aggregation(d.Id)).ToList();
+            if (!offered.Contains(_aggregation)) offered.Add(_aggregation);
+            return [.. offered.Select(a => new Option<Aggregation>(a, () => Aggregations.Caption(a)))];
+        }
+    }
+
+    /// <summary>The catalog the aggregations come from: the designer's context's.</summary>
+    internal AggregationCatalog Aggregations
+    {
+        get => _aggregations;
+        set
+        {
+            if (ReferenceEquals(_aggregations, value)) return;
+            _aggregations = value;
+            OnPropertyChanged(nameof(Badges));
+        }
+    }
+
+    private AggregationCatalog _aggregations = AggregationCatalog.Default;
 
     public DateGrain Grain
     {

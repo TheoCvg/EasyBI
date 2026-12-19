@@ -21,6 +21,7 @@ internal static class QueryEngine<T>
         IQueryable<T> source,
         ModelMetadata metadata,
         IReadOnlyDictionary<string, LambdaExpression> selectors,
+        AggregationCatalog aggregations,
         AnalyticQuery query,
         CancellationToken cancellationToken)
     {
@@ -70,7 +71,7 @@ internal static class QueryEngine<T>
         for (var i = 0; i < keyBodies.Count; i++)
             cells.Add(Expression.Property(key, $"K{i + 1}"));
 
-        var values = new GroupValues(group, metadata, selectors, query.Calculations ?? []);
+        var values = new GroupValues(group, metadata, selectors, aggregations, query.Calculations ?? []);
         foreach (var measureRef in query.Measures)
         {
             var calculation = query.Calculations?.FirstOrDefault(c => c.Name == measureRef.Measure);
@@ -90,8 +91,12 @@ internal static class QueryEngine<T>
             // A calculated measure is computed from the group's rows by the model: an aggregation saved with the visual does not apply
             var aggregation = field.IsCalculated ? null : measureRef.Aggregation;
             cells.Add(values.Declared(field.Name, aggregation));
-            var caption = aggregation is { } chosen ? $"{field.Caption} ({Aggregations.Caption(chosen)})" : field.Caption;
-            columns.Add(new ResultColumn(measureRef.Key, caption, FieldKind.Measure, DataType.Number, field.Format));
+            var caption = aggregation is { } chosen ? $"{field.Caption} ({aggregations.Caption(chosen)})" : field.Caption;
+            // A number of sales is not an amount: the format of the column is not the one of its count
+            var format = field.Format;
+            if ((aggregation ?? field.DefaultAggregation) is { } used && (format is null || used != field.DefaultAggregation))
+                format = aggregations.Describe(used)?.Format ?? format;
+            columns.Add(new ResultColumn(measureRef.Key, caption, FieldKind.Measure, DataType.Number, format));
         }
 
         var grouped = CallQueryable(filtered, nameof(Queryable.GroupBy), [typeof(T), keyType], keySelector);
@@ -346,6 +351,7 @@ internal static class QueryEngine<T>
         ParameterExpression group,
         ModelMetadata metadata,
         IReadOnlyDictionary<string, LambdaExpression> selectors,
+        AggregationCatalog aggregations,
         IReadOnlyList<CalculatedMeasure> calculations)
     {
         // The measures being computed, to read a measure's own name as the model's one and to stop a loop
@@ -371,7 +377,7 @@ internal static class QueryEngine<T>
             var selector = selectors[field.Name];
             return field.IsCalculated
                 ? new ParameterReplacer(selector.Parameters[0], group).Visit(selector.Body)
-                : Aggregate(group, selector, aggregation ?? field.DefaultAggregation ?? Aggregation.Sum);
+                : Aggregate(group, selector, aggregation ?? field.DefaultAggregation ?? Aggregation.Sum, aggregations);
         }
 
         private Expression Computing(string name, string formula)
@@ -388,30 +394,56 @@ internal static class QueryEngine<T>
         }
     }
 
-    private static Expression Aggregate(Expression group, LambdaExpression selector, Aggregation aggregation)
+    private static Expression Aggregate(Expression group, LambdaExpression selector, Aggregation aggregation, AggregationCatalog aggregations)
     {
-        if (aggregation == Aggregation.Count)
-            return Expression.Call(typeof(Enumerable), nameof(Enumerable.Count), [typeof(T)], group);
-
-        var method = aggregation switch
+        var isNumber = TypeMapping.ToDataType(selector.ReturnType) == DataType.Number;
+        if (aggregations.Find(aggregation)?.Compute is { } compute)
         {
-            Aggregation.Sum => nameof(Enumerable.Sum),
-            Aggregation.Average => nameof(Enumerable.Average),
-            Aggregation.Min => nameof(Enumerable.Min),
-            Aggregation.Max => nameof(Enumerable.Max),
-            _ => throw new NotSupportedException(aggregation.ToString()),
+            if (!isNumber) throw NotANumber();
+            var number = Expression.Lambda<Func<T, double?>>(Expression.Convert(selector.Body, typeof(double?)), selector.Parameters);
+            var values = Expression.Call(typeof(Enumerable), nameof(Enumerable.Select), [typeof(T), typeof(double?)], group, number);
+            return new ParameterReplacer(compute.Parameters[0], values).Visit(compute.Body);
+        }
+        if (aggregation == Aggregation.Count || aggregation == Aggregation.DistinctCount)
+        {
+            // Missing values are not counted, as in SQL's COUNT(column)
+            var value = selector.Body;
+            var rows = value.Type.IsValueType && Nullable.GetUnderlyingType(value.Type) is null
+                ? group
+                : Expression.Call(typeof(Enumerable), nameof(Enumerable.Where), [typeof(T)], group,
+                    Expression.Lambda(Expression.NotEqual(value, Expression.Constant(null, value.Type)), selector.Parameters));
+            if (aggregation == Aggregation.Count) return Expression.Call(typeof(Enumerable), nameof(Enumerable.Count), [typeof(T)], rows);
+            var values = Expression.Call(typeof(Enumerable), nameof(Enumerable.Select), [typeof(T), value.Type], rows, selector);
+            var distinct = Expression.Call(typeof(Enumerable), nameof(Enumerable.Distinct), [value.Type], values);
+            return Expression.Call(typeof(Enumerable), nameof(Enumerable.Count), [value.Type], distinct);
+        }
+
+        var method = aggregation.Id switch
+        {
+            nameof(Aggregation.Sum) => nameof(Enumerable.Sum),
+            nameof(Aggregation.Average) => nameof(Enumerable.Average),
+            nameof(Aggregation.Min) => nameof(Enumerable.Min),
+            nameof(Aggregation.Max) => nameof(Enumerable.Max),
+            nameof(Aggregation.None) => throw new NotSupportedException("A value of a visual is aggregated: Aggregation.None is for a column to group by."),
+            _ => throw new NotSupportedException($"The model does not know the aggregation '{aggregation}': add it to its AggregationCatalog, with its code."),
         };
-        if (aggregation is Aggregation.Sum or Aggregation.Average) selector = TypeMapping.Summable(selector);
+        if (aggregation == Aggregation.Sum || aggregation == Aggregation.Average)
+        {
+            if (!isNumber) throw NotANumber();
+            selector = TypeMapping.Summable(selector);
+        }
         try
         {
             // Specialized numeric overloads (Sum(Func<T, decimal>), ...)
             return Expression.Call(typeof(Enumerable), method, [typeof(T)], group, selector);
         }
-        catch (InvalidOperationException) when (aggregation is Aggregation.Min or Aggregation.Max)
+        catch (InvalidOperationException) when (aggregation == Aggregation.Min || aggregation == Aggregation.Max)
         {
             // Generic Min/Max (dates, etc.)
             return Expression.Call(typeof(Enumerable), method, [typeof(T), selector.ReturnType], group, selector);
         }
+
+        NotSupportedException NotANumber() => new($"The aggregation '{aggregation}' only applies to numbers, not to '{selector.Body}'.");
     }
 
     /// <summary>Integer granularity keys become <see cref="DatePeriod"/> values (label + filter key).</summary>
@@ -448,7 +480,7 @@ internal static class QueryEngine<T>
         }
     }
 
-    private sealed class ParameterReplacer(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    private sealed class ParameterReplacer(ParameterExpression from, Expression to) : ExpressionVisitor
     {
         protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : node;
     }

@@ -54,6 +54,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     private readonly SemaphoreSlim? _gate;
     private readonly string _name;
     private readonly string _caption;
+    private readonly bool _inMemory;
     // What the code declares, in its order, then the columns found in the class that it does not mention
     private readonly List<FieldDescriptor> _declared = [];
     private readonly List<FieldDescriptor> _discovered = [];
@@ -67,6 +68,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         _gate = serialize ? new SemaphoreSlim(1, 1) : null;
         _name = name;
         _caption = caption;
+        _inMemory = inMemory;
         foreach (var (column, selector) in ColumnDiscovery.Find(typeof(T), inMemory))
         {
             _discovered.Add(Describe(column, column, column, selector.ReturnType, null, null, Favorable.Higher));
@@ -134,7 +136,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         name ??= path ?? throw new ArgumentException("Cannot infer the field name: specify the 'name' parameter.", nameof(selector));
         var property = path?.Substring(path.LastIndexOf('.') + 1) ?? name;
         // Declared under another name, the property is not a second column under its own
-        return Add(Describe(name, caption ?? property, property, typeof(TValue), aggregation, format, favorable), selector, replaces: path);
+        return Add(Describe(name, caption ?? property, property, typeof(TValue), aggregation, format, favorable), path is null ? selector : ColumnDiscovery.Optional(selector, _inMemory), replaces: path);
     }
 
     /// <summary>
@@ -225,7 +227,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
             (Expression<Func<T, int>>)(_ => 1));
 
     public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) =>
-        RunAsync(source => QueryEngine<T>.ExecuteAsync(source, Metadata, _selectors, query, cancellationToken), cancellationToken);
+        RunAsync(source => QueryEngine<T>.ExecuteAsync(source, Metadata, _selectors, Aggregations, query, cancellationToken), cancellationToken);
 
     public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) =>
         RunAsync(source => QueryEngine<T>.DistinctValuesAsync(source, _selectors[Metadata.GetField(request.Field).Name], request, cancellationToken), cancellationToken);
@@ -249,9 +251,9 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     {
         var dataType = TypeMapping.ToDataType(type);
         if (aggregation is null && dataType == DataType.Number && !ColumnDiscovery.IsIdentifier(property, type)) aggregation = Aggregation.Sum;
-        return aggregation is null or Aggregation.None
+        return aggregation is null || aggregation == Aggregation.None
             ? new FieldDescriptor(name, caption, FieldKind.Dimension, dataType, Format: format)
-            : new FieldDescriptor(name, caption, FieldKind.Measure, DataType.Number, aggregation, format) { Favorable = favorable };
+            : new FieldDescriptor(name, caption, FieldKind.Measure, dataType, aggregation, format) { Favorable = favorable };
     }
 
     // A formula measure has no selector: the engine builds it from its formula
