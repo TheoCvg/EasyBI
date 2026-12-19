@@ -50,7 +50,8 @@ variable: a measure's value depends on each group of a visual.
 The value of each of the column's values is queried in the `IQueryable`; their aggregation is done on the values
 returned, one for each of the column's values.
 
-A set and a computed value are computed on the data the report's filters of their model keep, then cached until a
+A set and a computed value are computed on the data the report's filters of their model keep (a filter that needs
+the variable itself is left aside), then cached until a
 variable, a filter or the data changes. Everything stays in the `IQueryable`: EF Core translates it to SQL.
 
 ## Where they are used

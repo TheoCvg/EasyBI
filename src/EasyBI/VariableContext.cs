@@ -107,6 +107,9 @@ public sealed record SetSource(Func<string, ISemanticModel?> Model)
 
     /// <summary>The end user's calculated measures, which a variable may use.</summary>
     public IEnumerable<CalculatedMeasure> Measures { get; init; } = [];
+
+    /// <summary>The variables being computed, each needed by the one before it: one of them again would never end.</summary>
+    internal IReadOnlyList<string> Computing { get; init; } = [];
 }
 
 /// <summary>
@@ -386,13 +389,27 @@ public sealed class VariableContext
     // The values of a set, or the value of a computed variable, queried once
     private async Task<IReadOnlyList<string?>> ComputeAsync(ReportVariable variable, SetSource source, CancellationToken cancellationToken)
     {
+        if (source.Computing.Contains(variable.Name))
+        {
+            var cycle = source.Computing.SkipWhile(n => n != variable.Name).Append(variable.Name).Select(VariableReferences.Reference);
+            throw new VisualQueryException(Strings.Format(Strings.VariableCycle, string.Join(" → ", cycle)));
+        }
+        source = source with { Computing = [.. source.Computing, variable.Name] };
         var model = source.Model(variable.Model) ?? throw new InvalidOperationException($"Unknown model '{variable.Model}'.");
         var metadata = model.Metadata;
         var reportMeasures = source.Measures.Where(m => m.Model == variable.Model).ToArray();
         var filters = new List<FilterSpec>();
-        foreach (var filter in source.Filters(variable.Model).Where(f => !Names(f).Any(n => Definition(n)?.Kind == VariableKind.Set)))
+        // The measures that a filter on the groups compares: one on the rows reads the column, whatever the report makes of its name
+        IReadOnlyList<CalculatedMeasure> MeasuresOf(FilterSpec filter) =>
+            NumericFilters.IsOnGroups(filter, metadata, reportMeasures) ? MeasureContext.Needed([filter.Field], reportMeasures, metadata) : [];
+        // A filter that needs the variable, even through others, applies once it has its value
+        foreach (var filter in source.Filters(variable.Model).Where(f => !Names(f).Any(n => Definition(n)?.Kind == VariableKind.Set)
+                     && !Names(f).Concat(MeasuresOf(f).SelectMany(m => MeasureFormula.Variables(m.Formula))).Any(n => Needs(n, source))))
             filters.Add(await ResolveValuesAsync(filter, source, cancellationToken).ConfigureAwait(false));
 
+        // Only the measures it uses: another one may read this variable, or one that fails
+        var usedMeasures = MeasureContext.Needed(
+            MeasureFormula.MeasuresOfVariable(variable.Formula).Concat(filters.SelectMany(MeasuresOf).Select(m => m.Name)), reportMeasures, metadata);
         VisualDefinition visual;
         List<CalculatedMeasure> extra = [];
         CalculatedMeasure Measure(string measureName, string formula) =>
@@ -431,7 +448,7 @@ public sealed class VariableContext
         }
         else
         {
-            extra.Add(Measure(ValueMeasure, await WithGroupsAsync(variable, model, filters, reportMeasures, source, cancellationToken).ConfigureAwait(false)));
+            extra.Add(Measure(ValueMeasure, await WithGroupsAsync(variable, model, filters, usedMeasures, source, cancellationToken).ConfigureAwait(false)));
             visual = new VisualDefinition
             {
                 Id = "value:" + variable.Name,
@@ -441,14 +458,31 @@ public sealed class VariableContext
                 Filters = filters,
             };
         }
-        var measures = await ResolveAsync([.. reportMeasures, .. extra], source, cancellationToken).ConfigureAwait(false);
+        var measures = await ResolveAsync([.. usedMeasures, .. extra], source, cancellationToken).ConfigureAwait(false);
         return await CachedAsync(model, visual, measures, visual.Axis.Count > 0 ? visual.Axis[0].Key : ValueMeasure, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Whether a variable, or one that its formula or its measures use, is being computed
+    private bool Needs(string name, SetSource source)
+    {
+        var (visited, pending) = (new HashSet<string>(), new Queue<string>([name]));
+        while (pending.Count > 0)
+        {
+            var next = pending.Dequeue();
+            if (source.Computing.Contains(next)) return true;
+            if (!visited.Add(next) || Find(next) is not { } variable) continue;
+            var measures = MeasureContext.Needed(MeasureFormula.MeasuresOfVariable(variable.Formula), source.Measures.Where(m => m.Model == variable.Model),
+                source.Model(variable.Model)?.Metadata);
+            foreach (var used in VariableFormula.Variables(variable.Formula).Concat(measures.SelectMany(m => MeasureFormula.Variables(m.Formula))))
+                pending.Enqueue(used);
+        }
+        return false;
     }
 
     // A computed value's formula with each aggregation BY a dimension replaced by its value: the value is queried for
     // each of the dimension's values (inside the IQueryable), then those values are aggregated
     private async Task<string> WithGroupsAsync(ReportVariable variable, ISemanticModel model, IReadOnlyList<FilterSpec> filters,
-        IReadOnlyList<CalculatedMeasure> reportMeasures, SetSource source, CancellationToken cancellationToken)
+        IReadOnlyList<CalculatedMeasure> usedMeasures, SetSource source, CancellationToken cancellationToken)
     {
         var formula = variable.Formula;
         var parts = MeasureFormula.GroupedParts(formula);
@@ -466,7 +500,7 @@ public sealed class VariableContext
                 Filters = filters,
                 Sort = new SortSpec(axis.Key),
             };
-            CalculatedMeasure[] measures = [.. reportMeasures, new() { Name = GroupMeasure, Model = variable.Model, Formula = value }];
+            CalculatedMeasure[] measures = [.. usedMeasures, new() { Name = GroupMeasure, Model = variable.Model, Formula = value }];
             var resolved = await ResolveAsync(measures, source, cancellationToken).ConfigureAwait(false);
             var values = (await CachedAsync(model, visual, resolved, GroupMeasure, cancellationToken).ConfigureAwait(false))
                 .Select(v => double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : (double?)null)

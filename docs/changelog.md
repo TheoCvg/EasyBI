@@ -99,6 +99,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Fixed
 
+- A calculated measure using a computed variable (`[Amount] - [@Average]`) closed the application. A variable that needs itself,
+  through a measure or a filter of the report, now shows a message instead, and a measure that fails no longer breaks the variables that do not use it.
 - A calculated measure that a visual only uses in a filter or in its tooltips is copied, and renamed if needed, with the visual; a
   variable used by its formula refreshes the visual.
 - The calculated measures used by the formula of a copied variable (the five best customers by a calculated rate) are copied with it, and
