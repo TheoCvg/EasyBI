@@ -456,11 +456,11 @@ public class HierarchyUiTests
         var view = new Dashboard.DashboardView { Context = context };
         view.Load(new() { Report = new() { Visuals = [visual], Hierarchies = [Cities] } });
         var geo = new ModelHierarchy(context.Models[0], context.Models[0].Metadata.Hierarchies[0]);
-        Assert.Null(FieldVisuals.AddHierarchy(context.Hierarchies.Clean(visual), geo.Model, geo.Hierarchy));
+        Assert.Null(FieldVisuals.AddHierarchy(context.Clean(visual), geo.Model, geo.Hierarchy));
 
         context.Hierarchies.Remove(Cities.Model, Cities.Name);
 
-        Assert.Equal([new FieldRef("City"), new("Region") { Hierarchy = "Geo" }], FieldVisuals.AddHierarchy(context.Hierarchies.Clean(visual), geo.Model, geo.Hierarchy)!.Axis);
+        Assert.Equal([new FieldRef("City"), new("Region") { Hierarchy = "Geo" }], FieldVisuals.AddHierarchy(context.Clean(visual), geo.Model, geo.Hierarchy)!.Axis);
         var saved = view.Capture().Report;
         Assert.Equal([new FieldRef("City")], Assert.Single(saved.Visuals).Axis);
         Assert.Empty(context.Validate(saved));
@@ -484,7 +484,17 @@ public class HierarchyUiTests
         Assert.True(FieldList.EditHierarchyCommand.CanExecute(broken, list) && FieldList.DeleteHierarchyCommand.CanExecute(broken, list));
         var designer = new DesignerContext(context);
         Assert.False(designer.CanDrop(broken, Shelf.Axis));
-        Assert.Equal("Region › Gone: a level is missing from the model. Edit the hierarchy to replace it.", designer.RefusalReason(broken, Shelf.Axis));
+        Assert.Equal("Region › Gone: this hierarchy does not fit its model. Edit it to repair it.", designer.RefusalReason(broken, Shelf.Axis));
+
+        // A visual that names it takes another one, on a dashboard as in the designer, which shows it under its caption
+        var visual = ByPlace with { Axis = [new("Region") { Hierarchy = Cities.Name }] };
+        var (model, date) = (context.Models[0], Drilling.Find(context.Models[0].Metadata, "Date")!);
+        Assert.Null(FieldVisuals.AddHierarchy(visual, model, date));
+        Assert.NotNull(FieldVisuals.AddHierarchy(visual, model, date, metadata: context.MetadataOf(model)));
+        designer.Load(visual);
+        Assert.Equal(visual.Axis, designer.Visual!.Axis);
+        Assert.Equal(Cities.Caption, designer.Axis[0].HierarchyOptions.Single(o => o.Value == Cities.Name).Label);
+        Assert.DoesNotContain("levels", designer.Axis[0].Badges);
 
         var editor = new HierarchyEditor(context, context.Models[0], broken.Definition);
         editor.RemoveCommand.Execute(editor.Levels[1]);
@@ -492,6 +502,18 @@ public class HierarchyUiTests
         editor.Save();
         Assert.False(list.Hierarchies.Single(h => h.IsReportHierarchy).IsBroken);
     });
+
+    [Fact]
+    public void A_hierarchy_whose_name_the_model_took_gets_another_one()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Hierarchies.Set(Cities with { Name = "Geo" });
+        Assert.False(HierarchyContext.IsUsable(context.Hierarchies.Hierarchies[0], context.Models[0].Metadata));
+
+        new HierarchyEditor(context, context.Models[0], context.Hierarchies.Hierarchies[0]).Save();
+
+        Assert.True(HierarchyContext.IsUsable(Assert.Single(context.Hierarchies.Hierarchies), context.Models[0].Metadata));
+    }
 
     [Fact]
     public void A_name_made_from_the_levels_follows_them()

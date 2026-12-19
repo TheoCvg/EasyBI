@@ -291,7 +291,7 @@ public class DashboardView : Control
         // Visuals are saved in reading order
         var visuals = Enumerable.Range(0, Panel.BandCount).SelectMany(Panel.ChildrenOf)
             .OfType<DashboardItem>().Select(i => i.Visual).OfType<VisualDefinition>()
-            .Select(v => Context?.Hierarchies.Clean(v) ?? v).ToArray();
+            .Select(v => Context?.Clean(v) ?? v).ToArray();
         var measures = Context?.Measures.Measures.ToArray() ?? _pendingMeasures ?? _report.Measures;
         // Values imposed for a while (the report the user came from) are not saved
         var variables = Context?.Variables.SavedVariables ?? _pendingVariables ?? _report.Variables;

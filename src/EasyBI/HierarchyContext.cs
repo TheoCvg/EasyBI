@@ -42,10 +42,15 @@ public sealed class HierarchyContext
 
     /// <summary>
     /// The visual without the references to the hierarchies that the user deleted, or whose level it opens on they took off: it
-    /// shows that level alone, as it does already. A dashboard saves its visuals so.
+    /// shows that level alone, as it does already. Those of its model (<paramref name="metadata"/>, null when it is not known) stay,
+    /// whatever the report names its own. A dashboard saves its visuals so.
     /// </summary>
-    public VisualDefinition Clean(VisualDefinition visual) =>
-        visual.Axis.Any(a => IsLost(visual.Model, a)) ? visual with { Axis = [.. visual.Axis.Select(a => IsLost(visual.Model, a) ? a with { Hierarchy = null } : a)] } : visual;
+    public VisualDefinition Clean(VisualDefinition visual, ModelMetadata? metadata)
+    {
+        return visual.Axis.Any(IsLeft) ? visual with { Axis = [.. visual.Axis.Select(a => IsLeft(a) ? a with { Hierarchy = null } : a)] } : visual;
+
+        bool IsLeft(FieldRef field) => IsLost(visual.Model, field) && (metadata is null || Drilling.HierarchyOf(metadata, field) is null);
+    }
 
     /// <summary>Whether a field of a visual names a hierarchy that the user deleted or that it is no longer a level of.</summary>
     private bool IsLost(string model, FieldRef field) =>

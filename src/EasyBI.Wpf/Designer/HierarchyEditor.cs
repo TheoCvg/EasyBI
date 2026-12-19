@@ -11,6 +11,7 @@ public sealed class HierarchyEditor : ObservableObject
 {
     private readonly EasyBIContext _context;
     private readonly ReportHierarchy _edited;
+    private readonly ISemanticModel _model;
     private readonly IReadOnlyList<Option<FieldRef>> _columns;
     private string _caption;
 
@@ -20,6 +21,7 @@ public sealed class HierarchyEditor : ObservableObject
     public HierarchyEditor(EasyBIContext context, ISemanticModel model, ReportHierarchy? hierarchy = null)
     {
         _context = context;
+        _model = model;
         _edited = hierarchy ?? new() { Name = HierarchyContext.NewName(), Model = model.Metadata.Name };
         // The columns of the model, under the names the report gives them
         var columns = model.Metadata.Columns.Select(c => c with { Caption = context.GetField(model, c.Name).Caption }).ToArray();
@@ -87,7 +89,10 @@ public sealed class HierarchyEditor : ObservableObject
     public ReportHierarchy? Save()
     {
         if (!CanSave) return null;
-        var hierarchy = _edited with { Caption = string.IsNullOrWhiteSpace(Caption) ? DefaultCaption : Caption.Trim(), Levels = [.. Levels.Select(l => l.Value)] };
+        // A name its model took since: another one, or no visual could use it
+        var isTaken = Drilling.Find(_model.Metadata, _edited.Name) is not null;
+        var hierarchy = _edited with { Name = isTaken ? HierarchyContext.NewName() : _edited.Name, Caption = string.IsNullOrWhiteSpace(Caption) ? DefaultCaption : Caption.Trim(), Levels = [.. Levels.Select(l => l.Value)] };
+        if (isTaken) _context.Hierarchies.Remove(_edited.Model, _edited.Name);
         _context.Hierarchies.Set(hierarchy);
         return hierarchy;
     }

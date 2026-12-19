@@ -97,7 +97,7 @@ public sealed class ShelfItem : ObservableObject
         {
             var badges = new List<string>();
             if (HasAggregation) badges.Add(Aggregations.Describe(Aggregation)?.Badge?.ToString() ?? Aggregations.Caption(Aggregation));
-            if (Hierarchy is not null) badges.Add(Strings.HierarchyBadge);
+            if (IsExplored) badges.Add(Strings.HierarchyBadge);
             if (HasGrain) badges.Add(DateGrains.Caption(Grain));
             if (IsValue && Time is { } time) badges.Add(TimeCatalog.Badge(time));
             if (ShowSeriesType && SeriesType is not null) badges.Add(SeriesTypeOption.Label);
@@ -309,7 +309,7 @@ public sealed class ShelfItem : ObservableObject
         get
         {
             var options = Hierarchies.Where(h => h.Levels.Any(l => l.Field == Field.Name)).Select(h => (h.Name, h.Caption)).ToList();
-            if (_hierarchy is { } own && options.All(o => o.Name != own)) options.Add((own, own));
+            if (_hierarchy is { } own && options.All(o => o.Name != own)) options.Add((own, ReportHierarchy?.Invoke(own)?.Caption ?? own));
             return [new(null, () => Strings.HierarchyNone), .. options.Select(o => new Option<string?>(o.Name, () => o.Caption))];
         }
     }
@@ -335,6 +335,9 @@ public sealed class ShelfItem : ObservableObject
     }
 
     private IReadOnlyList<HierarchyDescriptor> _hierarchies = [];
+
+    /// <summary>A hierarchy of the report by its name, even one that does not fit the model: the user reads its caption.</summary>
+    internal Func<string, ReportHierarchy?>? ReportHierarchy { get; init; }
 
     /// <summary>Starts from a hierarchy, without changing the visual.</summary>
     internal void LoadHierarchy(string? name)

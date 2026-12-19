@@ -391,7 +391,7 @@
     <value>{0} is a hierarchy: it goes in {1}</value>
   </data>
   <data name="HierarchyBroken" xml:space="preserve">
-    <value>{0}: a level is missing from the model. Edit the hierarchy to replace it.</value>
+    <value>{0}: this hierarchy does not fit its model. Edit it to repair it.</value>
   </data>
   <data name="DropSingleHierarchy" xml:space="preserve">
     <value>{0} already has a hierarchy</value>

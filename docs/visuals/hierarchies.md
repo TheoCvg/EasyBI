@@ -37,7 +37,8 @@ leaves the visual on that level alone. One with a column that your model no long
 can use it, but users can change or delete it.
 
 They are saved in the report (`ReportDefinition.Hierarchies`) and copied with the visuals that use them. A `DashboardView` loads
-and saves them with its document; without one, use `EasyBIContext.Hierarchies`. `HierarchyContext.Apply` gives the metadata of a
+and saves them with its document; without one, use `EasyBIContext.Hierarchies`, and pass each visual through `HierarchyContext.Clean` before saving it, so that it no
+longer names a hierarchy that the user deleted. `HierarchyContext.Apply` gives the metadata of a
 model with them, to explore them without WPF.
 
 ## What users do

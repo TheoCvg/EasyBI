@@ -37,8 +37,8 @@ public sealed class FieldDropBehavior : DashboardBehavior
 
     public FieldDropBehavior()
     {
-        AddField = (visual, field) => FieldVisuals.AddField(AssociatedObject?.Context?.Hierarchies.Clean(visual) ?? visual, field.Model, field.Field, AssociatedObject?.Context?.VisualTypes);
-        AddHierarchy = (visual, item) => FieldVisuals.AddHierarchy(AssociatedObject?.Context?.Hierarchies.Clean(visual) ?? visual, item.Model, item.Hierarchy, AssociatedObject?.Context?.VisualTypes);
+        AddField = (visual, field) => FieldVisuals.AddField(AssociatedObject?.Context?.Clean(visual) ?? visual, field.Model, field.Field, AssociatedObject?.Context?.VisualTypes, AssociatedObject?.Context?.MetadataOf(field.Model));
+        AddHierarchy = (visual, item) => FieldVisuals.AddHierarchy(AssociatedObject?.Context?.Clean(visual) ?? visual, item.Model, item.Hierarchy, AssociatedObject?.Context?.VisualTypes, AssociatedObject?.Context?.MetadataOf(item.Model));
         AddVariable = (visual, variable) => FieldVisuals.AddVariable(visual, variable, AssociatedObject?.Context?.VisualTypes);
     }
 

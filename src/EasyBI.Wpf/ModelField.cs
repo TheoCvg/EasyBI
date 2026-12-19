@@ -44,7 +44,7 @@ public sealed record ModelHierarchy(ISemanticModel Model, HierarchyDescriptor Hi
 
     public string Caption => Hierarchy.Caption;
 
-    /// <summary>It has a level that its model no longer has: no visual can explore it, but the user can change or delete it.</summary>
+    /// <summary>It does not fit its model (a column that left it): no visual can explore it, but the user can change or delete it.</summary>
     public bool IsBroken { get; init; }
 
     /// <summary>Its levels, from the widest: "Region › City".</summary>
@@ -107,11 +107,13 @@ public static class FieldVisuals
 
     /// <summary>
     /// The visual with a hierarchy added to its axis, or null when it does not take it: another model, no room, or an axis
-    /// that has one already (only one is explored). Dropped on a KPI, it breaks it down.
+    /// that has one already (only one is explored). Dropped on a KPI, it breaks it down. <paramref name="metadata"/> is the one of
+    /// the model with the hierarchies of the report (<see cref="EasyBIContext.MetadataOf"/>): given, a hierarchy that is not there
+    /// does not count.
     /// </summary>
-    public static VisualDefinition? AddHierarchy(VisualDefinition visual, ISemanticModel model, HierarchyDescriptor hierarchy, VisualTypeCatalog? types = null)
+    public static VisualDefinition? AddHierarchy(VisualDefinition visual, ISemanticModel model, HierarchyDescriptor hierarchy, VisualTypeCatalog? types = null, ModelMetadata? metadata = null)
     {
-        if (visual.Type.IsContent() || visual.Model != model.Metadata.Name || visual.Axis.Any(a => a.Hierarchy is not null)) return null;
+        if (visual.Type.IsContent() || visual.Model != model.Metadata.Name || IsExplored(visual, metadata)) return null;
         var definition = (types ?? VisualTypeCatalog.Default).Get(visual.Type);
         var reference = Drilling.Reference(hierarchy);
         if (visual.Axis.Any(a => a.Field == reference.Field)) return null;
@@ -122,9 +124,9 @@ public static class FieldVisuals
     /// The visual with a field added, or null when it does not take it (a text or an image, another model, a field it
     /// already shows, no room left in the wells of its type in <paramref name="types"/>, EasyBI's types when null). A
     /// measure or an aggregated column joins the values; another column goes on the axis, then in the legend, then on the axis
-    /// again. One dropped on a KPI breaks it down: it becomes bars.
+    /// again. One dropped on a KPI breaks it down: it becomes bars. <paramref name="metadata"/>: see <see cref="AddHierarchy"/>.
     /// </summary>
-    public static VisualDefinition? AddField(VisualDefinition visual, ISemanticModel model, FieldDescriptor field, VisualTypeCatalog? types = null)
+    public static VisualDefinition? AddField(VisualDefinition visual, ISemanticModel model, FieldDescriptor field, VisualTypeCatalog? types = null, ModelMetadata? metadata = null)
     {
         if (visual.Type.IsContent() || visual.Model != model.Metadata.Name) return null;
         var definition = (types ?? VisualTypeCatalog.Default).Get(visual.Type);
@@ -137,9 +139,12 @@ public static class FieldVisuals
 
         if (visual.Axis.Any(a => a.Field == field.Name) || visual.Legend?.Field == field.Name) return null;
         // A date on the axis is explored from its years, unless another hierarchy already is; by month elsewhere
-        var axis = visual.Axis.Any(a => a.Hierarchy is not null) ? AxisOf(field) : LevelsOf(model, field);
+        var axis = IsExplored(visual, metadata) ? AxisOf(field) : LevelsOf(model, field);
         return WithAxis(visual, definition, axis, AxisOf(field)) is { } grouped ? TellApart(grouped, model) : null;
     }
+
+    private static bool IsExplored(VisualDefinition visual, ModelMetadata? metadata) =>
+        visual.Axis.Any(a => metadata is null ? a.Hierarchy is not null : Drilling.HierarchyOf(metadata, a) is not null);
 
     /// <summary>A visual showing a variable: a parameter's control, a computed value or a set's values.</summary>
     public static VisualDefinition Create(ReportVariable variable) => new() { Type = VisualType.Variable, Variable = variable.Name };

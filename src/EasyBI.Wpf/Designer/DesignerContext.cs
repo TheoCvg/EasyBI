@@ -607,7 +607,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     private ShelfItem NewChip(FieldDescriptor field, Shelf shelf, Action changed)
     {
-        var chip = new ShelfItem(field, shelf, changed) { Hierarchies = HierarchiesOf(_selectedModel!) };
+        var chip = new ShelfItem(field, shelf, changed) { Hierarchies = HierarchiesOf(_selectedModel!), ReportHierarchy = ReportHierarchyOf(_selectedModel!) };
         chip.LoadAggregation(DefaultAggregationOf(_selectedModel!, field.Name));
         return chip;
     }
@@ -631,6 +631,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     }
 
     private IReadOnlyList<HierarchyDescriptor> HierarchiesOf(ISemanticModel model) => Drilling.HierarchiesOf(Context.MetadataOf(model));
+
+    private Func<string, ReportHierarchy?> ReportHierarchyOf(ISemanticModel model) => name => Context.Hierarchies.Find(model.Metadata.Name, name);
 
     private void OnHierarchiesChanged(object? sender, EventArgs e)
     {
@@ -877,9 +879,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         var keys = new Dictionary<ShelfItem, string>();
         foreach (var (a, shelf) in visual.Axis.Select(a => (a, Shelf.Axis)).Concat(visual.Legend is { } legend ? [(legend, Shelf.Legend)] : []))
         {
-            var chip = new ShelfItem(ColumnOf(model, a.Field), shelf, Rebuild) { Hierarchies = HierarchiesOf(model), Grain = a.Grain, Labels = a.Labels, Set = a.Set };
+            var chip = new ShelfItem(ColumnOf(model, a.Field), shelf, Rebuild) { Hierarchies = HierarchiesOf(model), ReportHierarchy = ReportHierarchyOf(model), Grain = a.Grain, Labels = a.Labels, Set = a.Set };
             // Deleted since (undo): the field alone
-            chip.LoadHierarchy(Context.Hierarchies.Clean(visual with { Axis = [a] }).Axis[0].Hierarchy);
+            chip.LoadHierarchy(Context.Clean(visual with { Axis = [a] }).Axis[0].Hierarchy);
             Collection(shelf).Add(chip);
             keys[chip] = a.Key;
         }

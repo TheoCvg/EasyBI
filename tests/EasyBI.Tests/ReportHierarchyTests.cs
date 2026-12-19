@@ -104,20 +104,39 @@ public class ReportHierarchyTests
         var context = new HierarchyContext();
         context.Set(Places);
         var visual = ByPlace();
-        Assert.Same(visual, context.Clean(visual));
+        Assert.Same(visual, context.Clean(visual, Model().Metadata));
 
         // Another level to open on
         context.Set(Places with { Levels = [new("City"), new("Date", DateGrain.Year)] });
-        Assert.Equal([new FieldRef("Region")], context.Clean(visual).Axis);
+        Assert.Equal([new FieldRef("Region")], context.Clean(visual, Model().Metadata).Axis);
         context.Set(Places);
         context.Remove("sales", Places.Name);
-        Assert.Equal([new FieldRef("Region")], context.Clean(visual).Axis);
+        Assert.Equal([new FieldRef("Region")], context.Clean(visual, Model().Metadata).Axis);
         Assert.DoesNotContain("hierarchy_1", VisualTransfer.Copy([visual], new(), hierarchies: context));
 
         // One that was never there is not theirs: the validator tells the developer
-        Assert.Equal("Other", context.Clean(ByPlace("Other")).Axis[0].Hierarchy);
+        Assert.Equal("Other", context.Clean(ByPlace("Other"), Model().Metadata).Axis[0].Hierarchy);
         context.Load([]);
-        Assert.Same(visual, context.Clean(visual));
+        Assert.Same(visual, context.Clean(visual, Model().Metadata));
+    }
+
+    [Theory]
+    [InlineData("Declared", "City", DateGrain.None)]
+    [InlineData("Date", "Date", DateGrain.Year)]
+    public void A_visual_keeps_the_hierarchy_of_its_model_when_the_report_has_one_of_the_same_name(string name, string field, DateGrain grain)
+    {
+        var visual = ByPlace() with { Axis = [new(field, grain) { Hierarchy = name }] };
+        var context = new HierarchyContext();
+        context.Set(Places with { Name = name, Levels = [new("Region"), new("Amount")] });
+
+        Assert.Same(visual, context.Clean(visual, Model().Metadata));
+        var target = new HierarchyContext();
+        var json = VisualTransfer.Copy([visual], new(), _ => Model().Metadata, hierarchies: context);
+        Assert.Equal(visual.Axis, Assert.Single(VisualTransfer.Paste(json, new(), _ => true, _ => Model().Metadata, hierarchies: target)).Visual.Axis);
+        Assert.Empty(target.Hierarchies);
+
+        context.Remove("sales", name);
+        Assert.Same(visual, context.Clean(visual, Model().Metadata));
     }
 
     [Fact]
