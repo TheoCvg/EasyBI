@@ -1321,7 +1321,15 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     // A reload of the same visual (other language, renamed measure): its history goes on
     private void Reload(VisualDefinition visual)
     {
+        // The filters not filled in yet are not in the visual: their chips stay, for the fields that still exist
+        var unfilled = Filters.Where(f => !f.IsSet && f.ToFilterSpec() is null).ToArray();
         LoadCore(visual);
+        if (_selectedModel is { } model)
+        {
+            foreach (var f in unfilled.Where(f => Context.FieldsOf(model).Any(field => field.Name == f.Field.Name)))
+                Filters.Add(new(f.IsOnGroups ? Context.GetField(model, f.Field.Name) : ColumnOf(model, f.Field.Name), model, Rebuild,
+                    aggregation: f.Aggregation, aggregations: Context.Aggregations));
+        }
         _current = Visual;
         _currentJson = Json(Visual);
     }

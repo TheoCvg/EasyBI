@@ -37,8 +37,9 @@ public static class ReportValidator
                 FindField(model, value.Measure, where, problems);
             // Grouped by and aggregated, a column gives two columns of the result: only the aggregation tells them apart
             var groups = visual.Axis.Append(visual.Legend).Select(g => g?.Key).ToArray();
-            foreach (var value in visual.Measures.Concat(visual.Tooltip?.Values ?? []).Where(v => groups.Contains(v.Key)).DistinctBy(v => v.Key))
-                problems.Add(Strings.Format(Strings.ReportGroupedAndAggregated, where, value.Measure));
+            var tooltip = Tooltips.Has(visual.Type) ? visual.Tooltip?.Values ?? [] : [];
+            foreach (var name in visual.Measures.Concat(tooltip).Where(v => v.Aggregation is null && groups.Contains(v.Measure)).Select(v => v.Measure).Distinct())
+                problems.Add(Strings.Format(Strings.ReportGroupedAndAggregated, where, name));
             string[] calculated = [.. report.Measures.Where(m => m.Model == visual.Model).Select(m => m.Name)];
             foreach (var filter in visual.Filters)
                 CheckFilter(model, filter, where, problems, calculated);

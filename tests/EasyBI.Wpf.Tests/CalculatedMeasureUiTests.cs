@@ -295,6 +295,22 @@ public class CalculatedMeasureUiTests
     }
 
     [Fact]
+    public void A_filter_not_filled_in_yet_stays_when_its_column_is_renamed()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Measures.Set(Rate());
+        var designer = new DesignerContext(context);
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Region")] });
+        foreach (var name in new[] { "Amount", "calc_rate" }) designer.Drop(designer.Fields.Single(f => f.Name == name), Shelf.Filters);
+
+        context.Measures.Set(new() { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]" });
+        Assert.Equal(["Ticket (Sum)", "Taux de marge"], designer.Filters.Select(f => f.Caption));
+
+        context.Measures.Remove("calc_rate");
+        Assert.Equal(["Ticket (Sum)"], designer.Filters.Select(f => f.Caption));
+    }
+
+    [Fact]
     public void A_filter_on_a_measure_that_is_deleted_goes_with_it()
     {
         var context = EasyBIContext.Create().AddModel(Model());

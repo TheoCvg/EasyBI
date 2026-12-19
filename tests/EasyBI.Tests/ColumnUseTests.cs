@@ -118,6 +118,11 @@ public class ColumnUseTests
 
         Assert.Contains("'Amount' is both grouped by and aggregated", Assert.Single(Validate(visual)));
         Assert.Empty(Validate(visual with { Values = [new("Amount", Aggregation.Sum)] }));
+        Assert.Single(Validate(visual with { Values = [new("Amount") { Time = MeasureTime.PreviousYear }] }));
+        // A table has no tooltips: it never computes their values
+        var tooltip = visual with { Values = [], Tooltip = new() { Values = [new("Amount")] } };
+        Assert.Empty(Validate(tooltip));
+        Assert.Single(Validate(tooltip with { Type = VisualType.Bar }));
         var listed = new FilterSpec("Amount", FilterOperator.In, ["10"]) { Aggregation = Aggregation.Sum };
         Assert.Contains("can only be compared with numbers", Assert.Single(Validate(visual with { Values = [], Filters = [listed] })));
     }
