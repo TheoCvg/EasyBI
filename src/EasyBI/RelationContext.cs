@@ -13,8 +13,9 @@ public sealed class RelationContext
     // Enough for the states a user goes back to; the keys of older ones are asked again
     private const int CacheSize = 64;
 
-    private readonly List<ModelRelation> _relations = [];
-    private readonly Dictionary<(ISemanticModel Model, string Request), Task<IReadOnlyList<string?>>> _keys = [];
+    // Replaced rather than changed: visuals read it from the threads of their queries
+    private IReadOnlyList<ModelRelation> _relations = [];
+    private readonly Dictionary<(ISemanticModel Model, string Request), Task<IReadOnlyList<object>>> _keys = [];
     private readonly object _gate = new();
 
     public IReadOnlyList<ModelRelation> Relations => _relations;
@@ -26,7 +27,7 @@ public sealed class RelationContext
         if (relation.Model == relation.To) throw new ArgumentException($"'{relation.Model}' cannot be related to itself.", nameof(relation));
         if (_relations.Any(r => r.Model == relation.Model && r.To == relation.To || r.Model == relation.To && r.To == relation.Model))
             throw new ArgumentException($"'{relation.Model}' and '{relation.To}' are already related.", nameof(relation));
-        _relations.Add(relation);
+        _relations = [.. _relations, relation];
     }
 
     /// <summary>Forgets the keys already asked for: the data of a model changed.</summary>
@@ -37,6 +38,17 @@ public sealed class RelationContext
 
     /// <summary>Whether the filters of <paramref name="from"/> reach <paramref name="model"/>, directly or through others.</summary>
     public bool Reaches(string from, string model) => Reaches(from, model, [model]);
+
+    /// <summary>
+    /// Whether the filters of <paramref name="from"/> reach <paramref name="model"/> in several ways: the country of a sale may be the one
+    /// of its customer or of its store.
+    /// </summary>
+    internal bool IsAmbiguous(string from, string model)
+    {
+        return Count(model, [model]) > 1;
+
+        int Count(string name, IReadOnlyList<string> path) => Into(name, path).Sum(link => link.Other == from ? 1 : Count(link.Other, [.. path, link.Other]));
+    }
 
     private bool Reaches(string from, string model, IReadOnlyList<string> path) =>
         Into(model, path).Any(link => link.Other == from || Reaches(from, link.Other, [.. path, link.Other]));
@@ -78,8 +90,8 @@ public sealed class RelationContext
             var passed = await FiltersAsync(other, filters, source, variables, [.. path, other], cancellationToken).ConfigureAwait(false);
             if (own.Count == 0 && passed.Count == 0) continue;
             // The customers are given: no need to ask for them
-            if (passed.Count == 0 && own.All(f => f.Field == otherField && f.Grain == DateGrain.None && f.Operator == FilterOperator.In && !f.Values.Contains(null)))
-                added.AddRange(own.Select(f => f with { Field = field }));
+            if (passed.Count == 0 && own.All(f => GivesKeys(f, otherField, isOne)))
+                added.AddRange(own.Select(f => OnField(f, field)));
             else
             {
                 var kept = await KeysAsync(related, otherField, [.. own, .. passed], cancellationToken).ConfigureAwait(false);
@@ -94,6 +106,20 @@ public sealed class RelationContext
         }
         return added;
     }
+
+    // Whether a filter lists the values of the column in common. Neither model has one row for each of them when the filters go to the
+    // one side: their columns are the same one, its missing values and its periods included
+    private static bool GivesKeys(FilterSpec filter, string field, bool isOne) => filter.Operator switch
+    {
+        FilterOperator.In => filter.Field == field && (!isOne || (filter.Grain == DateGrain.None && !filter.Values.Contains(null))),
+        FilterOperator.AnyOf => !isOne && (filter.Alternatives ?? []).All(group => group.All(f => GivesKeys(f, field, isOne))),
+        _ => false,
+    };
+
+    private static FilterSpec OnField(FilterSpec filter, string field) =>
+        filter.Operator == FilterOperator.AnyOf
+            ? filter with { Alternatives = filter.Alternatives?.Select(group => (IReadOnlyList<FilterSpec>)[.. group.Select(f => OnField(f, field))]).ToArray() }
+            : filter with { Field = field };
 
     // Whether a row with no value in any column matches
     private static bool KeepsBlank(FilterSpec filter) => filter.Operator switch
@@ -110,13 +136,26 @@ public sealed class RelationContext
             .Concat(_relations.Where(r => r.BothWays && r.To == model).Select(r => (r.Model, r.Field, r.ToField, false)))
             .Where(link => !path.Contains(link.Item1));
 
-    private async Task<IReadOnlyList<string?>> KeysAsync(ISemanticModel model, string field, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken)
+    /// <summary>
+    /// The values of the column in common that have no row on the one side, as filters have them: a sale of an unknown customer is with
+    /// those without a customer.
+    /// </summary>
+    internal async Task<IReadOnlyList<string?>> StraysAsync(ISemanticModel many, string field, ISemanticModel one, string oneField, CancellationToken cancellationToken)
+    {
+        var known = (await ValuesAsync(one, oneField, [], cancellationToken).ConfigureAwait(false)).Select(InvariantValue.KeyOf).ToHashSet();
+        return [.. (await ValuesAsync(many, field, [], cancellationToken).ConfigureAwait(false)).Where(v => !known.Contains(InvariantValue.KeyOf(v))).Select(InvariantValue.Format)];
+    }
+
+    private async Task<IReadOnlyList<string?>> KeysAsync(ISemanticModel model, string field, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken) =>
+        [.. (await ValuesAsync(model, field, filters, cancellationToken).ConfigureAwait(false)).Select(InvariantValue.Format)];
+
+    private async Task<IReadOnlyList<object>> ValuesAsync(ISemanticModel model, string field, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken)
     {
         var axis = new FieldRef(field);
         var visual = new VisualDefinition { Id = "keys", Model = model.Metadata.Name, Type = VisualType.Table, Axis = [axis], Filters = filters, Sort = new SortSpec(axis.Key) };
         // The periods relative to today are not the same tomorrow
         var key = (model, JsonSerializer.Serialize(new { visual, DateTime.Today }, ReportSerializer.Options));
-        Task<IReadOnlyList<string?>> task;
+        Task<IReadOnlyList<object>> task;
         lock (_gate)
         {
             if (!_keys.TryGetValue(key, out task!) || task.IsFaulted || task.IsCanceled)
@@ -128,12 +167,12 @@ public sealed class RelationContext
         }
         return await VariableContext.WithCancellation(task, cancellationToken).ConfigureAwait(false);
 
-        async Task<IReadOnlyList<string?>> AskAsync()
+        async Task<IReadOnlyList<object>> AskAsync()
         {
             var data = await model.GetDataAsync(visual.ToDataRequest(model.Metadata)).ConfigureAwait(false);
             var column = data.Result.IndexOf(axis.Key);
             // A missing value is not a value in common
-            return [.. data.Result.Rows.Where(r => r[column] is not null).Select(r => InvariantValue.Format(r[column]))];
+            return [.. data.Result.Rows.Select(r => r[column]).OfType<object>()];
         }
     }
 }

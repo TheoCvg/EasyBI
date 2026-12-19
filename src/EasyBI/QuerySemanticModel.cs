@@ -66,6 +66,27 @@ public abstract class QuerySemanticModel : ISemanticModel
         return kind is { } known ? ([measure], new([known], parts => TimeCalculations.Number(parts[0]))) : ([], null);
     }
 
+    // --- Through time: the filters that the rows of each measure go through, their dates moved
+
+    /// <summary>The name of the model a field of this one comes from.</summary>
+    internal virtual string ModelOf(string field) => Metadata.Name;
+
+    /// <summary>The filters on the rows that each model of the measures gets from those of the query, with their dates moved.</summary>
+    internal virtual Task<IReadOnlyList<LocalFilters>> FiltersAsync(AnalyticQuery query, DateMove move, CancellationToken cancellationToken)
+    {
+        var axis = TimeCalculations.DateField(Metadata, query.GroupBy);
+        var filters = query.Filters?.Select(f => move.Apply(f, Metadata, null, axis)).ToArray();
+        return Task.FromResult<IReadOnlyList<LocalFilters>>([new(Metadata.Name, filters, [.. (filters ?? []).Where(f => TimeCalculations.FiltersDates(Metadata, f))])]);
+    }
+
+    /// <summary>Runs a query with the filters of <see cref="FiltersAsync"/> in place of its own.</summary>
+    internal virtual Task<ResultSet> ExecuteAsync(AnalyticQuery query, IReadOnlyList<LocalFilters> filters, CancellationToken cancellationToken) =>
+        ExecuteAsync(query with { Filters = filters[0].Filters }, cancellationToken);
+
+    /// <summary>The parts of the measures of a query with the filters of <see cref="FiltersAsync"/> in place of its own.</summary>
+    internal virtual Task<MeasureParts> ExecutePartsAsync(AnalyticQuery query, IReadOnlyList<LocalFilters> filters, CancellationToken cancellationToken) =>
+        ExecutePartsAsync(query with { Filters = filters[0].Filters }, cancellationToken);
+
     public abstract Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -88,3 +109,6 @@ public abstract class QuerySemanticModel : ISemanticModel
         return new VisualData(await this.ExecuteWithTimeAsync(query, today, time, cancellationToken).ConfigureAwait(false));
     }
 }
+
+/// <summary>The filters on the rows of a model, with its own names; <paramref name="Dates"/> are those that bear on dates.</summary>
+internal sealed record LocalFilters(string Model, IReadOnlyList<FilterSpec>? Filters, IReadOnlyList<FilterSpec> Dates);

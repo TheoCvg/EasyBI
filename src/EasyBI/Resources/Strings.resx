@@ -609,6 +609,9 @@
   <data name="TimeLetterPeriod" xml:space="preserve">
     <value>P</value>
   </data>
+  <data name="RelatedAmbiguous" xml:space="preserve">
+    <value>The values of “{0}” cannot be shown by “{1}”: several paths of relations lead from one model to the other, each with values of its own.</value>
+  </data>
   <data name="RelatedNotCombinable" xml:space="preserve">
     <value>“{0}” cannot be shown by the columns of another model: its values for each row in common do not give the one of several of them together. A distinct count, for instance, would count the same product for each customer.</value>
   </data>

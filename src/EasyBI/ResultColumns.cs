@@ -47,7 +47,8 @@ internal static class ResultColumns
 
     /// <summary>Whether the report computes the measure from a formula, rather than renaming the one of the model.</summary>
     public static bool IsFormula(CalculatedMeasure calculation, FieldDescriptor? declared) =>
-        declared is null || !MeasureFormula.IsOnly(calculation.Formula, declared.Name);
+        // A formula names the fields as its own model does
+        declared is null || !MeasureFormula.IsOnly(calculation.Formula, declared.Model is { } model ? declared.Name.Substring(model.Length + 1) : declared.Name);
 
     /// <summary>A calculated measure is computed from the group's rows by the model: an aggregation saved with the visual does not apply.</summary>
     public static Aggregation? AggregationOf(FieldDescriptor field, MeasureRef measure) =>

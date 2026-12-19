@@ -260,6 +260,12 @@ public sealed class EfCoreTranslationTests : IDisposable
 
         Assert.Equal(["Road", 1d, 1d, null, 6d, 3d], byKind.Rows.SelectMany(r => r));
         Assert.Equal(1d, Assert.Single(road.Rows)[1]);
+
+        // An unknown company is with the missing ones, also in what is not put together here
+        models[1] = SemanticModel.For([new Company(2, "Air")], "companies").Column(c => c.Number);
+        var known = new RelatedSemanticModel(model, relations, name => models.FirstOrDefault(m => m.Metadata.Name == name));
+        var byNumber = await known.ExecuteAsync(new([new("companies.Number")], [new("Amount"), new("Carrier", Aggregation.DistinctCount)]));
+        Assert.Equal([null, 7d, 1d], Assert.Single(byNumber.Rows));
     }
 
     private sealed record Company(int Number, string Kind);

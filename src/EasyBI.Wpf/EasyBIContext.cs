@@ -12,7 +12,8 @@ public sealed class EasyBIContext
 {
     private static readonly IVisualRenderer[] BuiltInRenderers = [new KpiRenderer(), new GaugeRenderer(), new TableRenderer(), new MatrixRenderer(), new TextRenderer(), new ImageRenderer()];
 
-    private readonly List<ISemanticModel> _models = [];
+    // Replaced rather than changed: visuals read it from the threads of their queries
+    private IReadOnlyList<ISemanticModel> _models = [];
     private readonly ConcurrentDictionary<ISemanticModel, RelatedSemanticModel> _related = new();
     private readonly List<IVisualRenderer> _renderers = [];
     // Draws the charts until the application plugs in renderers of its own
@@ -173,7 +174,7 @@ public sealed class EasyBIContext
 
     public EasyBIContext AddModel(ISemanticModel model)
     {
-        _models.Add(model);
+        _models = [.. _models, model];
         return this;
     }
 

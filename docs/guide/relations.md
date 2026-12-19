@@ -63,13 +63,20 @@ Each value follows the relations of its own model, as in Power BI:
 
 | Axis | Value | Result |
 |---|---|---|
-| A column of the customers | Sales | The sales of these customers; a blank row for those without one |
+| A column of the customers | Sales | The sales of these customers; a blank row for those without one, or of an unknown one |
+| A column of the customers | None | Every customer, with or without sales |
 | A column of the countries | Sales and budget | Both, side by side, even for a country with a single one of them |
 | A column of the sales (*Product*) | Budget | Refused: the budget says nothing of the products |
 
 Each model runs its own query, and EasyBI puts the results together. So it refuses, with a message, what it cannot compute that way rather
 than show a wrong number: a distinct count or a measure in C# (`g => ...`) by a column of another model. A model that does not run
 queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model.
+
+Compared with another period, a value moves the dates of its own model: the page filter *Signed up in 2024* keeps the same customers a year
+earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.
+
+When several paths of relations lead from a model to another (a sale has the country of its customer and the one of its store), a visual
+cannot group the first by the columns of the second: it says so. A filter on these countries keeps the sales that match by every path.
 
 An element picked in such a visual filters each model by its own fields: a bar *France* of the sales also filters the visuals of the customers.
 
@@ -102,7 +109,12 @@ Two models are related once, on columns holding the same type of values; `Relate
     filters of the page:
 
     ```csharp
-    var model = new RelatedSemanticModel(sales, relations, name => models.FirstOrDefault(m => m.Metadata.Name == name));
+    ISemanticModel? Find(string name) => models.FirstOrDefault(m => m.Metadata.Name == name);
+    var related = models.OfType<QuerySemanticModel>().ToDictionary(m => m.Metadata.Name, m => new RelatedSemanticModel(m, relations, Find));
+
+    // A filter may have fields of several models: the source gives each with those of the others
+    var source = new SetSource(name => related.TryGetValue(name, out var found) ? found : Find(name));
+    var model = related["sales"];
     visual = await model.FilterAsync(filters.Apply(visual), m => filters.FiltersFor(visual, m), source, variables);
     var data = await model.GetDataAsync(visual.ToDataRequest(model.Metadata));
     ```

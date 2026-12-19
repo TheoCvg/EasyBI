@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using EasyBI.Resources;
 
 namespace EasyBI;
@@ -57,27 +58,29 @@ public static class TimeCalculations
         // accumulation starts on its own: a fiscal year does not add months to the calendar one next to it
         var starts = query.Measures.Select(m => m.Time?.Accumulation).OfType<string>().Distinct()
             .Select(id => (Id: id, time.Accumulation(id)?.Start)).Where(a => a.Start is not null).ToArray();
-        async Task<Dictionary<string, MeasureParts>> PartsAsync(IReadOnlyList<FilterSpec>? filters)
+        // Groups kept by a filter on a measure keep their value in the other period, whatever it is
+        var rowQuery = baseQuery with
+        {
+            Filters = query.Filters?.Where(f => !NumericFilters.IsOnGroups(f, model.Metadata, query.Calculations)).ToArray(),
+            Sort = null,
+            Top = null,
+        };
+        async Task<Dictionary<string, MeasureParts>> PartsAsync(TimeShift? shift)
         {
             var parts = new Dictionary<string, MeasureParts>();
             if (accumulated.Length == 0) return parts;
-            var axis = query.GroupBy[DateColumn(model.Metadata, query.GroupBy)!.Value].Field;
-            var ran = new List<(IReadOnlyList<FilterSpec>? Filters, MeasureParts Parts)>();
+            var partsQuery = rowQuery with { Measures = accumulated };
+            var ran = new Dictionary<string, MeasureParts>();
             foreach (var (id, start) in starts)
             {
-                var kept = filters?.Select(f => SinceStart(f, axis, start!, today)).ToArray();
-                var run = ran.FirstOrDefault(r => kept is null || kept.SequenceEqual(r.Filters!));
-                if (run.Parts is null)
-                {
-                    run = (kept, await model.ExecutePartsAsync(baseQuery with { Measures = accumulated, Filters = kept, Sort = null, Top = null }, cancellationToken).ConfigureAwait(false));
-                    ran.Add(run);
-                }
-                parts[id] = run.Parts;
+                var kept = await model.FiltersAsync(partsQuery, new(today) { Shift = shift, StartOf = start }, cancellationToken).ConfigureAwait(false);
+                var key = JsonSerializer.Serialize(kept.Select(k => k.Filters), ReportSerializer.Options);
+                if (!ran.TryGetValue(key, out var run)) ran[key] = run = await model.ExecutePartsAsync(partsQuery, kept, cancellationToken).ConfigureAwait(false);
+                parts[id] = run;
             }
             return parts;
         }
-        var rowFilters = query.Filters?.Where(f => !NumericFilters.IsOnGroups(f, model.Metadata, query.Calculations)).ToArray();
-        var parts = new Dictionary<ResultSet, Dictionary<string, MeasureParts>> { [current] = await PartsAsync(rowFilters).ConfigureAwait(false) };
+        var parts = new Dictionary<ResultSet, Dictionary<string, MeasureParts>> { [current] = await PartsAsync(null).ConfigureAwait(false) };
         for (var i = 0; i < accumulated.Length; i++)
         {
             if (parts[current].Values.First().Measures[i] is null)
@@ -87,28 +90,27 @@ public static class TimeCalculations
         // One more query for each period the measures are compared with
         var metadata = model.Metadata;
         var catalog = time;
-        var context = Context(metadata, query, today);
+        // The measures of several models do not follow the same dates: a budget of the year says nothing of the days of the sales
+        var followed = await model.FiltersAsync(rowQuery, new(today), cancellationToken).ConfigureAwait(false);
+        TimeComparisonContext ContextOf(MeasureRef measure) => Context(metadata, query.GroupBy, DatesOf(measure), today) with { Time = measure.Time! };
+        IReadOnlyList<FilterSpec> DatesOf(MeasureRef measure) => followed.First(f => f.Model == model.ModelOf(measure.Measure)).Dates;
         var shifts = new Dictionary<MeasureRef, TimeShift?>();
         var compared = new Dictionary<TimeShift, ResultSet>();
         foreach (var measure in query.Measures.Where(m => m.Time?.Period is not null))
         {
-            var shift = HasDates(metadata, query) ? catalog.Period(measure.Time!.Period!)?.Shift?.Invoke(context with { Time = measure.Time }) : null;
+            // Without a date in the groups or the filters, another period selects the same rows: it is left empty instead
+            var hasDates = DatesOf(measure).Count > 0 || query.GroupBy.Any(g => IsDate(metadata, g.Field));
+            var shift = hasDates ? catalog.Period(measure.Time!.Period!)?.Shift?.Invoke(ContextOf(measure)) : null;
             shifts[measure] = shift;
             if (shift is not { } s || compared.ContainsKey(s)) continue;
-            // Groups kept by a filter on a measure keep their value in the other period, whatever it is
-            var shifted = baseQuery with
-            {
-                Filters = rowFilters?.Select(f => ShiftFilter(metadata, f, s, today)).ToArray(),
-                Sort = null,
-                Top = null,
-            };
-            compared[s] = await model.ExecuteAsync(shifted, cancellationToken).ConfigureAwait(false);
-            parts[compared[s]] = await PartsAsync(shifted.Filters).ConfigureAwait(false);
+            var moved = await model.FiltersAsync(rowQuery, new(today) { Shift = s }, cancellationToken).ConfigureAwait(false);
+            compared[s] = await model.ExecuteAsync(rowQuery, moved, cancellationToken).ConfigureAwait(false);
+            parts[compared[s]] = await PartsAsync(s).ConfigureAwait(false);
         }
 
         var totals = new Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, object?[]>((measure, result, start) =>
             Accumulate(query.GroupBy, result, parts[result][measure.Time!.Accumulation!], accumulated, measure, DateColumn(metadata, query.GroupBy)!.Value, start));
-        var result = Combine(metadata, catalog, query, context, current, shifts, compared, totals);
+        var result = Combine(metadata, catalog, query, ContextOf, current, shifts, compared, totals);
         return sortsOnTime ? SortAndLimit(result, query.Sort!, query.Top) : result;
     }
 
@@ -117,7 +119,7 @@ public static class TimeCalculations
     /// the second quarter becomes the first half of the year. Another filter stays as it is, and all of them do for a running
     /// total, which never starts again: it starts with the first date kept.
     /// </summary>
-    private static FilterSpec SinceStart(FilterSpec filter, string axis, Func<DateTime, DateTime> startOf, DateOnly today)
+    internal static FilterSpec SinceStart(FilterSpec filter, string axis, Func<DateTime, DateTime> startOf, DateOnly today)
     {
         if (filter.Operator == FilterOperator.AnyOf)
         {
@@ -147,29 +149,25 @@ public static class TimeCalculations
         }
     }
 
-    // Without a date in the groups or the filters, another period selects the same rows: it is left empty instead
-    private static bool HasDates(ModelMetadata metadata, AnalyticQuery query) =>
-        query.GroupBy.Any(g => IsDate(metadata, g.Field))
-        || query.Filters?.Any(f => FiltersDates(metadata, f)) == true;
-
-    private static bool FiltersDates(ModelMetadata metadata, FilterSpec filter) =>
+    /// <summary>Whether a filter bears on dates, alone or among others.</summary>
+    internal static bool FiltersDates(ModelMetadata metadata, FilterSpec filter) =>
         filter.Operator == FilterOperator.AnyOf
             ? filter.Alternatives?.Any(group => group.Any(f => FiltersDates(metadata, f))) == true
             // The number of dates of a group says nothing of when they are
             : filter.Aggregation is null && (filter.Operator.IsPeriod() || filter.Grain != DateGrain.None || IsDate(metadata, filter.Field));
 
-    private static bool IsDate(ModelMetadata metadata, string field) =>
+    internal static bool IsDate(ModelMetadata metadata, string field) =>
         metadata.Fields.FirstOrDefault(f => f.Name == field)?.DataType == DataType.Date;
 
     /// <summary>
     /// The granularity of the date on the axis, and the days the first date filter keeps (a range left open ends today,
     /// as its data does).
     /// </summary>
-    private static TimeComparisonContext Context(ModelMetadata metadata, AnalyticQuery query, DateOnly today)
+    private static TimeComparisonContext Context(ModelMetadata metadata, IReadOnlyList<FieldRef> groupBy, IReadOnlyList<FilterSpec> dates, DateOnly today)
     {
-        var axis = query.GroupBy.FirstOrDefault(g => IsDate(metadata, g.Field));
+        var axis = groupBy.FirstOrDefault(g => IsDate(metadata, g.Field));
         var grain = axis is null ? DateGrain.None : axis.Grain == DateGrain.None ? DateGrain.Day : axis.Grain;
-        var range = (query.Filters ?? []).Where(f => f.Operator != FilterOperator.AnyOf && FiltersDates(metadata, f))
+        var range = dates.Where(f => f.Operator != FilterOperator.AnyOf)
             .Select(f => Days(f, today)).FirstOrDefault(r => r.Start is not null || r.End is not null);
         return new(grain, range.Start, range.Start is not null ? range.End ?? Tomorrow(today) : range.End, MeasureTime.PreviousYear);
     }
@@ -190,10 +188,12 @@ public static class TimeCalculations
 
     private static DateTime Tomorrow(DateOnly today) => today.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
-    private static FilterSpec ShiftFilter(ModelMetadata metadata, FilterSpec filter, TimeShift shift, DateOnly today)
+    /// <summary>A filter with its dates moved; only those of the fields that <paramref name="moves"/> accepts, when given.</summary>
+    internal static FilterSpec ShiftFilter(ModelMetadata metadata, FilterSpec filter, TimeShift shift, DateOnly today, Func<string, bool>? moves = null)
     {
         if (filter.Operator == FilterOperator.AnyOf)
-            return filter with { Alternatives = filter.Alternatives?.Select(group => (IReadOnlyList<FilterSpec>)[.. group.Select(f => ShiftFilter(metadata, f, shift, today))]).ToArray() };
+            return filter with { Alternatives = filter.Alternatives?.Select(group => (IReadOnlyList<FilterSpec>)[.. group.Select(f => ShiftFilter(metadata, f, shift, today, moves))]).ToArray() };
+        if (moves?.Invoke(filter.Field) == false) return filter;
         if (filter.Operator.IsPeriod())
         {
             var (start, end) = PeriodFilters.Range(filter, today);
@@ -284,7 +284,7 @@ public static class TimeCalculations
     private static DateTime DayOf(string value) =>
         value.Length == 10 ? DateOnly.Parse(value, CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue) : (DateTime)InvariantValue.Parse(value, typeof(DateTime))!;
 
-    private static ResultSet Combine(ModelMetadata metadata, TimeCatalog catalog, AnalyticQuery query, TimeComparisonContext context,
+    private static ResultSet Combine(ModelMetadata metadata, TimeCatalog catalog, AnalyticQuery query, Func<MeasureRef, TimeComparisonContext> context,
         ResultSet current, IReadOnlyDictionary<MeasureRef, TimeShift?> shifts, IReadOnlyDictionary<TimeShift, ResultSet> compared,
         Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, object?[]> totals)
     {
@@ -321,7 +321,7 @@ public static class TimeCalculations
             var period = catalog.Period(time.Period);
             var output = catalog.Output(time.Show);
             var shift = shifts.GetValueOrDefault(measure);
-            var shortCaption = period is null ? time.Period : TimeCatalog.ShortCaption(period, context with { Time = time });
+            var shortCaption = period is null ? time.Period : TimeCatalog.ShortCaption(period, context(measure));
             columns.Add(baseColumn with
             {
                 Key = measure.Key,
@@ -348,6 +348,9 @@ public static class TimeCalculations
         var rows = current.Rows.Select((row, index) => row.Take(groups).Concat(cells.Select(cell => cell(row, index))).ToArray()).ToList();
         return new ResultSet(columns, rows);
     }
+
+    /// <summary>The field of the dates to follow (<see cref="DateColumn"/>).</summary>
+    internal static string? DateField(ModelMetadata metadata, IReadOnlyList<FieldRef> groupBy) => DateColumn(metadata, groupBy) is { } index ? groupBy[index].Field : null;
 
     /// <summary>The column of the dates to follow: of a date grouped by at several granularities, the finest one. Null without a date.</summary>
     private static int? DateColumn(ModelMetadata metadata, IReadOnlyList<FieldRef> groupBy)
@@ -457,7 +460,7 @@ public static class TimeCalculations
     {
         DatePeriod p => p.Key,
         DateTime d => d.Ticks,
-        DateOnly d => d.DayNumber,
+        DateOnly d => d.ToDateTime(TimeOnly.MinValue).Ticks,
         DateTimeOffset d => d.UtcTicks,
         _ => 0,
     };
@@ -477,8 +480,25 @@ public static class TimeCalculations
 
     private static string KeyPart(object? value) => value switch
     {
-        null => "\u0000",
         DatePeriod p => $"{p.Grain}:{p.Key}",
-        _ => InvariantValue.Format(value) ?? "",
+        _ => InvariantValue.KeyOf(value),
     };
+}
+
+/// <summary>How the dates of the filters move: to another period, then back to the start of the one they are in.</summary>
+internal sealed record DateMove(DateOnly Today)
+{
+    public TimeShift? Shift { get; init; }
+
+    public Func<DateTime, DateTime>? StartOf { get; init; }
+
+    /// <param name="filter">A filter on the rows of a model.</param>
+    /// <param name="metadata">The fields it may have.</param>
+    /// <param name="moves">The fields whose dates go to the other period; null for all of them.</param>
+    /// <param name="axis">The dates that are followed from the start of their period; null for none.</param>
+    public FilterSpec Apply(FilterSpec filter, ModelMetadata metadata, Func<string, bool>? moves, string? axis)
+    {
+        if (Shift is { } shift) filter = TimeCalculations.ShiftFilter(metadata, filter, shift, Today, moves);
+        return StartOf is { } start && axis is not null ? TimeCalculations.SinceStart(filter, axis, start, Today) : filter;
+    }
 }

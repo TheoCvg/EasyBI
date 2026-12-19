@@ -80,8 +80,8 @@ public class RelatedModelTests
         Assert.Equal("Asia 80; Europe 100; - 485", await Ask(new([new("countries.Continent")], [new("Amount")])));
         Assert.Equal("DE 2025 40; FR 2024 40; FR 2025 20; JP 2025 80; - 2025 485",
             await Ask(new([new("customers.Country"), new("Date", DateGrain.Year)], [new("Amount")])));
-        // The column in common itself
-        Assert.Equal("1 30; 2 40; 3 80; 4 30; 5 5; 9 160; - 320", await Ask(new([new("customers.Id")], [new("Amount")])));
+        // The column in common itself: an unknown customer is none
+        Assert.Equal("1 30; 2 40; 3 80; 4 30; 5 5; - 480", await Ask(new([new("customers.Id")], [new("Amount")])));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class RelatedModelTests
         await Assert.ThrowsAsync<VisualQueryException>(() => Ask(new([new("customers.Country")], [new("Amount"), new("Products")])));
 
         // Nothing to put together
-        Assert.Equal("1 2; 2 1; 3 1; 4 1; 5 1; 9 1; - 1", await Ask(new([new("customers.Id")], [new("Products")])));
+        Assert.Equal("1 2; 2 1; 3 1; 4 1; 5 1; - 2", await Ask(new([new("customers.Id")], [new("Products")])));
         Assert.Equal("Bike 5; Lock 3", await Ask(new([new("Product")], [new("Count")], [])));
     }
 
@@ -141,7 +141,7 @@ public class RelatedModelTests
         relations.Add(new("budgets", "Country", "customers", "Country") { BothWays = true });
         var model = Of("customers", relations);
 
-        Assert.Equal("DE 1 60; FR 2 150; JP 1 -; US - 7; - 1 -", Text(await model.ExecuteAsync(new([new("Country")], [new("Count"), new("budgets.Amount")]))));
+        Assert.Equal("DE 1 60; FR 2 150; JP 1 -; - 1 7", Text(await model.ExecuteAsync(new([new("Country")], [new("Count"), new("budgets.Amount")]))));
         // Which of the French customers would the French budget be of?
         var error = await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteAsync(new([new("Name")], [new("budgets.Amount")])));
         Assert.Equal("“Customers” has several rows with different values for Country = FR: what is related to it cannot be shown by its columns.", error.Message);
@@ -398,6 +398,205 @@ public class RelatedModelTests
         Assert.Single(ReportValidator.Validate(report, Models.Select(m => Of(m.Metadata.Name).Metadata)));
     }
 
+    // --- Values and filters agree
+
+    private sealed record Day(DateTime Date, int Year);
+
+    private sealed record Signed(int Id, string Country, DateTime Signup);
+
+    private sealed record Plan(string Country, DateOnly Day, decimal Amount);
+
+    private static RelatedSemanticModel Over(RelationContext relations, params ISemanticModel[] models) =>
+        new((QuerySemanticModel)models[0], relations, name => models.FirstOrDefault(m => m.Metadata.Name == name));
+
+    private static MeasureRef Before(string measure, MeasureRef? of = null) => (of ?? new(measure)) with { Time = MeasureTime.PreviousYear };
+
+    private static async Task<string> On(RelatedSemanticModel model, AnalyticQuery query) =>
+        Text(await model.ExecuteWithTimeAsync(query, new DateOnly(2025, 12, 31), CancellationToken.None));
+
+    [Fact]
+    public async Task The_column_in_common_may_also_be_a_value()
+    {
+        var model = Over(Relations(), [SemanticModel.For(Sales, "sales"), .. Models.Skip(1)]);
+
+        // 1 + 4 + 1, and the unknown customer
+        Assert.Equal("DE 2; FR 6; JP 3; - 14", Text(await model.ExecuteAsync(new([new("customers.Country")], [new("Customer")]))));
+        Assert.Equal("1 2; 2 2; 3 3; 4 4; 5 5; - 9", Text(await model.ExecuteAsync(new([new("customers.Id")], [new("Customer")]))));
+        Assert.Equal("DE 60 1; FR 150 2; US 7 1", await Ask(new([new("countries.Code")], [new("budgets.Amount"), new("budgets.Country")])));
+    }
+
+    [Fact]
+    public async Task A_comparison_moves_the_dates_of_the_measure_only()
+    {
+        Signed[] customers = [new(1, "FR", new(2024, 1, 1)), new(2, "DE", new(2024, 6, 1)), new(3, "JP", new(2023, 1, 1)), new(4, "FR", new(2023, 1, 1))];
+        var model = Over(Relations(), SalesModel, SemanticModel.For(customers, "customers").Column(c => c.Id), Find("countries")!, Find("budgets")!);
+        FilterSpec[] filters = [In("customers.Signup", "2024") with { Grain = DateGrain.Year }, In("Date", "2025") with { Grain = DateGrain.Year }];
+        MeasureRef[] measures = [new("Amount"), Before("Amount")];
+
+        // The same customers a year before, not those who signed up then
+        Assert.Equal("60 10", await On(model, new([], measures, filters)));
+        Assert.Equal("DE 40 -; FR 20 10", await On(model, new([new("customers.Country")], measures, filters)));
+        // By the day they signed up, it is the one that moves
+        Assert.Equal("2024 70 110", await On(model, new([new("customers.Signup", DateGrain.Year)], measures, [filters[0]])));
+    }
+
+    [Fact]
+    public async Task A_calendar_filters_the_other_period_by_any_of_its_columns()
+    {
+        var days = Enumerable.Range(0, 731).Select(i => new DateTime(2024, 1, 1).AddDays(i)).Select(d => new Day(d, d.Year));
+        var relations = Relations();
+        relations.Add(new("sales", "Date", "calendar", "Date"));
+        var model = Over(relations, [.. Models, SemanticModel.For(days, "calendar").Column(d => d.Year, aggregation: Aggregation.None)]);
+        MeasureRef[] measures = [new("Amount"), Before("Amount")];
+        FilterSpec[] year = [In("calendar.Year", "2025")];
+
+        Assert.Equal("625 40", await On(model, new([], measures, year)));
+        Assert.Equal("DE 40 -; FR 20 40; JP 80 -; - 485 -", await On(model, new([new("customers.Country")], measures, year)));
+        Assert.Equal("202501 60 10; 202502 85 30; 202503 480 -", (await On(model, new([new("calendar.Date", DateGrain.Month)], measures, year))).Replace("2025-", "2025"));
+        Assert.Equal("202502 145; 202503 625", (await On(model, new([new("calendar.Date", DateGrain.Month)], [new("Amount") { Time = MeasureTime.YearToDate }],
+            [PeriodFilters.Between("calendar.Date", new(2025, 2, 1), new(2025, 3, 31))]))).Replace("2025-", "2025"));
+    }
+
+    [Fact]
+    public async Task A_measure_that_the_dates_do_not_reach_has_no_other_period()
+    {
+        MeasureRef[] measures = [new("budgets.Amount"), Before("budgets.Amount"), new("Amount"), Before("Amount")];
+
+        Assert.Equal("DE 60 - 40 -; FR 150 - 20 40; JP - - 80 -; US 7 - - -; - - - 485 -",
+            await On(Of("sales"), new([new("countries.Code")], measures, [In("Date", "2025") with { Grain = DateGrain.Year }])));
+    }
+
+    [Fact]
+    public async Task Totals_to_date_follow_dates_of_different_types()
+    {
+        Plan[] plans = [new("FR", new(2025, 1, 5), 100m), new("DE", new(2025, 1, 6), 60m), new("FR", new(2025, 2, 7), 50m)];
+        var relations = Relations();
+        relations.Add(new("sales", "Date", "calendar", "Date"));
+        relations.Add(new("plans", "Day", "calendar", "Date"));
+        var model = Over(relations, [.. Models, SemanticModel.For(Sales.Select(s => new Day(s.Date, s.Date.Year)).Distinct(), "calendar"), SemanticModel.For(plans, "plans")]);
+        var toDate = new MeasureRef("plans.Amount") { Time = MeasureTime.YearToDate };
+
+        var result = await model.ExecuteWithTimeAsync(new([new("calendar.Date")], [new("Amount"), new("plans.Amount"), toDate], [PeriodFilters.Between("calendar.Date", new(2025, 1, 1), new(2025, 2, 28))]));
+
+        Assert.Equal("20 100 100; 40 60 160; 80 50 210; 5 - -", string.Join("; ", result.Rows.Select(r => string.Join(" ", r.Skip(1).Select(v => v is null ? "-" : Convert.ToString(v, CultureInfo.InvariantCulture))))));
+    }
+
+    [Fact]
+    public async Task A_matrix_that_hides_nothing_has_the_totals_of_the_one_that_shows_all()
+    {
+        var both = new RelationContext();
+        both.Add(new("sales", "Product", "stock", "Country") { BothWays = true });
+        // The products of the budget, some of them unknown to the sales, some missing on both sides
+        var sales = SemanticModel.For(Sales.Append(new(1, null!, new(2025, 1, 1), 7m)), "sales").Column(s => s.Customer, aggregation: Aggregation.None);
+        var stock = SemanticModel.For(new Budget[] { new("Bike", 2025, 1m), new("Bike", 2024, 2m), new("Van", 2025, 4m), new(null!, 2025, 8m) }, "stock");
+        foreach (var (model, visual) in new[]
+        {
+            (Over(both, sales, stock), new VisualDefinition { Axis = [new("Product")], Values = [new("Amount"), new("stock.Amount")] }),
+            (Over(both, stock, sales), new VisualDefinition { Axis = [new("sales.Product")], Values = [new("Amount"), new("sales.Amount")] }),
+            (Over(both, stock, sales), new VisualDefinition { Axis = [new("Country")], Values = [new("Amount"), new("sales.Amount")] }),
+            (Of("sales"), new VisualDefinition { Axis = [new("customers.Id")], Values = [new("Amount")] }),
+            (Of("sales"), new VisualDefinition { Axis = [new("customers.Name"), new("Product")], Values = [new("Amount")] }),
+        })
+        {
+            var matrix = visual with { Model = model.Metadata.Name, Type = VisualType.Matrix };
+            var all = (await model.GetDataAsync(matrix.ToDataRequest(model.Metadata))).Matrix!;
+            var top = (await model.GetDataAsync((matrix with { Top = 1000 }).ToDataRequest(model.Metadata))).Matrix!;
+
+            Assert.Equal(all.GrandTotals, top.GrandTotals);
+            for (var i = 0; i < all.GrandTotals.Count; i++) Assert.Equal(all.GrandTotals[i], all.RowTotals.Sum(r => r[i] ?? 0));
+        }
+    }
+
+    [Fact]
+    public async Task Elements_picked_among_the_blank_ones_keep_their_rows()
+    {
+        var filters = new FilterContext();
+        filters.Load([new("customers", In("Id", [null]))]);
+
+        Assert.Equal("480", await Filtered(filters, new() { Model = "sales", Values = [new("Amount")] }));
+    }
+
+    [Fact]
+    public async Task Two_ways_to_the_same_model_are_refused()
+    {
+        var relations = Relations();
+        relations.Add(new("sales", "Product", "stores", "Country"));
+        relations.Add(new("stores", "Amount", "countries", "Code"));
+        var model = Over(relations, [.. Models, SemanticModel.For(Budgets, "stores")]);
+
+        var error = await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteAsync(new([new("countries.Code")], [new("Amount")])));
+
+        Assert.Equal("The values of “Sales” cannot be shown by “Code”: several paths of relations lead from one model to the other, each with values of its own.", error.Message);
+        // The customers have one country
+        Assert.Equal("DE 40; FR 60; JP 80; - 485", Text(await model.ExecuteAsync(new([new("customers.Country")], [new("Amount")]))));
+    }
+
+    [Fact]
+    public async Task Conditions_on_the_rows_of_the_other_side_hold_for_the_same_row()
+    {
+        var both = new RelationContext();
+        both.Add(new("sales", "Customer", "customers", "Id") { BothWays = true });
+        var model = Over(both, Models);
+        // Ada bought a bike in 2024, a lock in 2025
+        FilterSpec[] filters = [FilterSpec.AnyOf([[In("Product", "Bike"), In("customers.Country", "FR")], [In("Product", "Lock"), In("customers.Country", "JP")]]), In("Date", "2025") with { Grain = DateGrain.Year }];
+
+        Assert.Equal("3 80 1", Text(await model.ExecuteAsync(new([new("customers.Id")], [new("Amount"), new("customers.Count")], filters))));
+    }
+
+    [Fact]
+    public async Task The_rows_of_a_matrix_are_not_asked_for_one_by_one()
+    {
+        var customers = Enumerable.Range(0, 200).Select(i => new Customer(i, $"N{i % 150}", "FR")).ToArray();
+        var sales = Enumerable.Range(0, 400).Select(i => new Sale(i % 210, $"P{i % 2}", new(2025, 1, 1), i)).ToArray();
+        var counted = new Counted(SemanticModel.For(customers, "customers").Column(c => c.Id));
+        var model = Over(Relations(), SemanticModel.For(sales, "sales").Column(s => s.Customer, aggregation: Aggregation.None), counted);
+        var visual = new VisualDefinition { Model = "sales", Type = VisualType.Matrix, Axis = [new("customers.Name"), new("Product")], Values = [new("Amount")], Sort = new("Amount", Descending: true), Top = 100 };
+
+        var matrix = (await model.GetDataAsync(visual.ToDataRequest(model.Metadata))).Matrix!;
+
+        Assert.Equal(matrix.RowTotals.Sum(r => r[0]), matrix.GrandTotals[0]);
+        Assert.InRange(counted.Queries, 1, 8);
+    }
+
+    [Fact]
+    public async Task The_last_date_is_shown_by_the_column_in_common()
+    {
+        var model = Of("sales");
+
+        var result = await model.ExecuteAsync(new([new("customers.Id")], [new("Date", Aggregation.Max)], [In("customers.Id", "1", "2")]));
+
+        Assert.Equal([new DateTime(2025, 1, 5), new DateTime(2025, 1, 6)], result.Rows.Select(r => r[1]).Cast<DateTime>());
+    }
+
+    [Fact]
+    public async Task A_renamed_column_of_a_related_model_says_its_aggregation()
+    {
+        CalculatedMeasure[] measures = [new() { Name = "Amount", Caption = "Planned", Model = "budgets", Formula = "[Amount]" }];
+        var visual = new VisualDefinition { Model = "sales", Axis = [new("countries.Code")], Values = [new("budgets.Amount"), new("budgets.Amount", Aggregation.Average)] };
+        var model = Of("sales");
+
+        var result = (await model.GetDataAsync(visual.ToDataRequest(model.Metadata, measures))).Result;
+
+        Assert.Equal(["Code", "Planned", "Planned (Average)"], result.Columns.Select(c => c.Caption));
+    }
+
+    private sealed class Counted(QuerySemanticModel model) : QuerySemanticModel
+    {
+        private int _queries;
+
+        public int Queries => _queries;
+
+        public override ModelMetadata Metadata => model.Metadata;
+
+        public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _queries);
+            return model.ExecuteAsync(query, cancellationToken);
+        }
+
+        public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) => model.GetDistinctValuesAsync(request, cancellationToken);
+    }
+
     private sealed class Remote(ISemanticModel model) : ISemanticModel
     {
         public ModelMetadata Metadata => model.Metadata;
@@ -439,6 +638,43 @@ public class RelatedModelTests
             var actual = result.Rows.Select(r => (Key: string.Join("|", r.Take(groups.Length).Select(v => v ?? "-")), Value: Convert.ToDouble(r[groups.Length])))
                 .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}={Math.Round(g.Value, 6)}");
             Assert.Equal(expected, actual);
+        }
+    }
+
+    // What a group shows is what the visuals show once it is picked, and the rows of a matrix add up to its total
+    [Fact]
+    public async Task Random_groups_show_what_they_filter()
+    {
+        var random = new Random(11);
+        for (var round = 0; round < 25; round++)
+        {
+            var bothWays = random.Next(2) == 0;
+            var countries = Enumerable.Range(0, 4).Select(i => new Country($"C{i}", $"Z{random.Next(2)}")).ToArray();
+            // Some countries and customers are unknown, some missing
+            var customers = Enumerable.Range(0, 12).Select(i => new Customer(i, $"N{random.Next(9)}", random.Next(6) is var c && c == 5 ? null : $"C{c}")).ToArray();
+            var sales = Enumerable.Range(0, 60).Select(_ => new Sale(random.Next(15) is var c && c == 14 ? null : c, $"P{random.Next(3)}", new(2024, random.Next(1, 4), 1), random.Next(100))).ToArray();
+            var budgets = Enumerable.Range(0, 10).Select(_ => new Budget($"C{random.Next(6)}", 2024, random.Next(100))).ToArray();
+            var relations = new RelationContext();
+            relations.Add(new("sales", "Customer", "customers", "Id") { BothWays = bothWays });
+            relations.Add(new("customers", "Country", "countries", "Code"));
+            relations.Add(new("budgets", "Country", "countries", "Code"));
+            var model = Over(relations, SemanticModel.For(sales, "sales").Column(s => s.Customer, aggregation: Aggregation.None), SemanticModel.For(customers, "customers").Column(c => c.Id),
+                SemanticModel.For(countries, "countries"), SemanticModel.For(budgets, "budgets"));
+            string[][] axes = [["countries.Code"], ["countries.Continent"], ["customers.Id"], ["customers.Name", "Product"], ["customers.Country", "countries.Continent"], ["customers.Id", "Product"]];
+            var axis = axes[random.Next(axes.Length)];
+            MeasureRef[] measures = axis[0].StartsWith("countries", StringComparison.Ordinal) ? [new("Amount"), new("budgets.Amount")] : [new("Amount"), new("Product", Aggregation.Count)];
+            FilterSpec[] page = random.Next(2) == 0 ? [] : [In("Product", "P0", "P1")];
+
+            var groups = await model.ExecuteAsync(new([.. axis.Select(a => new FieldRef(a))], measures, page));
+            foreach (var row in groups.Rows)
+            {
+                var picked = axis.Select((a, i) => In(a, InvariantValue.Format(row[i])));
+                Assert.Equal(Text(new(groups.Columns, [[.. row.Skip(axis.Length)]])), Text(await model.ExecuteAsync(new([], measures, [.. page, .. picked]))));
+            }
+
+            var matrix = new VisualDefinition { Model = "sales", Type = VisualType.Matrix, Axis = [.. axis.Select(a => new FieldRef(a))], Values = [new("Amount")], Filters = page, Sort = new("Amount", Descending: true), Top = random.Next(1, 30) };
+            var shown = (await model.GetDataAsync(matrix.ToDataRequest(model.Metadata))).Matrix!;
+            Assert.Equal(shown.RowTotals.Sum(r => r[0] ?? 0), shown.GrandTotals[0] ?? 0);
         }
     }
 }

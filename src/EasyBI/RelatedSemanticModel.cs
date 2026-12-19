@@ -1,4 +1,3 @@
-using System.Globalization;
 using EasyBI.Resources;
 
 namespace EasyBI;
@@ -116,16 +115,24 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             : models(owner)!.GetDistinctValuesAsync(request with { Field = field }, cancellationToken);
     }
 
-    public override async Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default)
+    public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) =>
+        UsesOthers(query) ? ExecuteAsync(query, null, cancellationToken) : model.ExecuteAsync(query, cancellationToken);
+
+    internal override Task<ResultSet> ExecuteAsync(AnalyticQuery query, IReadOnlyList<LocalFilters> filters, CancellationToken cancellationToken) =>
+        UsesOthers(query) ? ExecuteAsync(query, Given(filters), cancellationToken) : model.ExecuteAsync(query, filters, cancellationToken);
+
+    private static Dictionary<string, IReadOnlyList<FilterSpec>> Given(IReadOnlyList<LocalFilters> filters) => filters.ToDictionary(f => f.Model, f => f.Filters ?? []);
+
+    /// <summary>Runs a query with fields of several models. The filters that each of them gets may be <paramref name="given"/>.</summary>
+    private async Task<ResultSet> ExecuteAsync(AnalyticQuery query, IReadOnlyDictionary<string, IReadOnlyList<FilterSpec>>? given, CancellationToken cancellationToken)
     {
-        if (!UsesOthers(query)) return await model.ExecuteAsync(query, cancellationToken).ConfigureAwait(false);
         var metadata = Metadata;
         var onGroups = (query.Filters ?? []).Where(f => NumericFilters.IsOnGroups(f, metadata, query.Calculations)).ToArray();
         var filters = (query.Filters ?? []).Except(onGroups).ToArray();
         if (query.GroupBy.All(g => IsOwn(g.Field)) && query.Measures.All(m => IsOwn(m.Measure)) && onGroups.All(f => IsOwn(f.Field)))
         {
             // Filtered only: its source still sorts and limits the groups
-            var own = await FiltersForAsync(Own, filters, cancellationToken).ConfigureAwait(false);
+            var own = given?[Own] ?? await FiltersForAsync(Own, filters, cancellationToken).ConfigureAwait(false);
             return await model.ExecuteAsync(query with { Filters = [.. own, .. onGroups] }, cancellationToken).ConfigureAwait(false);
         }
 
@@ -133,7 +140,7 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         var compared = onGroups.Select(f => new MeasureRef(f.Field, f.Aggregation)).ToArray();
         MeasureRef[] measures = [.. query.Measures.Concat(compared).DistinctBy(m => m.Key)];
         var groups = query.GroupBy.Count;
-        var parts = await RunAsync(query with { Measures = measures, Filters = filters }, inParts: false, cancellationToken).ConfigureAwait(false);
+        var parts = await RunAsync(query with { Measures = measures, Filters = filters }, given, inParts: false, cancellationToken).ConfigureAwait(false);
         for (var i = 0; i < measures.Length; i++)
         {
             if (parts.Measures[i] is null)
@@ -146,7 +153,9 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             var offset = groups;
             foreach (var value in parts.Measures)
             {
-                cells.Add(value!.Read([.. row.Skip(offset).Take(value.PartCount)]));
+                // A value that nothing combined may be something else than a number: the last date of a sale
+                cells.Add(value == Whole && row[offset] is { } whole && TypeMapping.ToDataType(whole.GetType()) != DataType.Number ? whole
+                    : value!.Read([.. row.Skip(offset).Take(value.PartCount)]));
                 offset += value.PartCount;
             }
             return cells.ToArray();
@@ -169,7 +178,42 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     }
 
     internal override Task<MeasureParts> ExecutePartsAsync(AnalyticQuery query, CancellationToken cancellationToken) =>
-        UsesOthers(query) ? RunAsync(query, inParts: true, cancellationToken) : model.ExecutePartsAsync(query, cancellationToken);
+        UsesOthers(query) ? RunAsync(query, null, inParts: true, cancellationToken) : model.ExecutePartsAsync(query, cancellationToken);
+
+    internal override Task<MeasureParts> ExecutePartsAsync(AnalyticQuery query, IReadOnlyList<LocalFilters> filters, CancellationToken cancellationToken) =>
+        UsesOthers(query) ? RunAsync(query, Given(filters), inParts: true, cancellationToken) : model.ExecutePartsAsync(query, filters, cancellationToken);
+
+    internal override string ModelOf(string field) => Split(field).Model;
+
+    /// <summary>
+    /// The filters that each model gets through the relations, then with their dates moved: the sales of the customers of 2024, compared
+    /// with the year before, are those of the same customers, and the days of a calendar are dates of the sales.
+    /// </summary>
+    internal override async Task<IReadOnlyList<LocalFilters>> FiltersAsync(AnalyticQuery query, DateMove move, CancellationToken cancellationToken)
+    {
+        if (!UsesOthers(query)) return await model.FiltersAsync(query, move, cancellationToken).ConfigureAwait(false);
+        var metadata = Metadata;
+        var filters = query.Filters ?? [];
+        var axis = TimeCalculations.DateField(metadata, query.GroupBy);
+        var result = new List<LocalFilters>();
+        foreach (var name in query.Measures.Select(m => Split(m.Measure).Model).Distinct())
+        {
+            var local = Queryable(name).Metadata;
+            var dates = query.GroupBy.Where(g => g.Set is null && TimeCalculations.IsDate(metadata, g.Field)).Select(g => (g.Field, Place: Place(name, g))).ToArray();
+            // Dates of the groups that the model only has through another (the day its customers signed up): they move there, with the
+            // groups. Once they are customers, it is too late
+            var far = dates.Where(d => d.Place?.Through is not null).ToDictionary(d => d.Field, d => d.Place!.Column.Field);
+            var near = dates.FirstOrDefault(d => d.Field == axis && !far.ContainsKey(d.Field)).Place?.Column.Field;
+            var before = filters.Select(f => move.Apply(f, metadata, far.ContainsKey, axis is not null && far.ContainsKey(axis) ? axis : null)).ToArray();
+            // Moved there, the days they leave here are not moved again
+            var moved = filters.SelectMany(FieldsOf).Where(far.ContainsKey).Select(f => far[f]).ToHashSet();
+            var reaching = await FiltersForAsync(name, before, cancellationToken).ConfigureAwait(false);
+            var after = reaching.Select(f => move.Apply(f, local, field => !moved.Contains(field), near)).ToArray();
+            result.Add(new(name, after,
+                [.. before.Where(f => FieldsOf(f).Any(far.ContainsKey)), .. after.Where(f => TimeCalculations.FiltersDates(local, f))]));
+        }
+        return result;
+    }
 
     // --- The results of the models put together
 
@@ -177,16 +221,18 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     /// The groups of a query with the parts of its measures, each from its model. Unless the caller combines the groups further
     /// (<paramref name="inParts"/>), a model that has every column of the groups gives its values as they are: a distinct count too.
     /// </summary>
-    private async Task<MeasureParts> RunAsync(AnalyticQuery query, bool inParts, CancellationToken cancellationToken)
+    private async Task<MeasureParts> RunAsync(AnalyticQuery query, IReadOnlyDictionary<string, IReadOnlyList<FilterSpec>>? given, bool inParts,
+        CancellationToken cancellationToken)
     {
         var owners = query.Measures.Select(m => Split(m.Measure).Model).ToArray();
         var asked = owners.Distinct().ToList();
-        // Without a measure, the rows of the first model that has the groups: its own if possible
+        // Without a measure, the rows of the first model that has the groups: every customer, with or without sales
         if (asked.Count == 0)
-            asked.Add(query.GroupBy.Select(g => Split(g.Field).Model).Prepend(Own).Distinct().FirstOrDefault(m => query.GroupBy.All(g => Place(m, g) is not null)) ?? Own);
+            asked.Add(query.GroupBy.Select(g => Split(g.Field).Model).Append(Own).Distinct().FirstOrDefault(m => query.GroupBy.All(g => Place(m, g) is not null && !IsAmbiguous(m, g))) ?? Own);
 
         var results = new Dictionary<string, MeasureParts>();
-        foreach (var name in asked) results[name] = await RunAsync(name, query, inParts, cancellationToken).ConfigureAwait(false);
+        foreach (var name in asked) 
+            results[name] = await RunAsync(name, query, given?[name] ?? await FiltersForAsync(name, query.Filters ?? [], cancellationToken).ConfigureAwait(false), inParts, cancellationToken).ConfigureAwait(false);
         // Each model has its measures in the order of the query
         var measures = owners.Select((owner, i) => results[owner].Measures[owners.Take(i).Count(o => o == owner)]).ToArray();
         // Refused by the caller, with the name of the measure
@@ -223,24 +269,26 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     }
 
     /// <summary>The groups of the query as one of the models sees them, with the measures that are its own.</summary>
-    private async Task<MeasureParts> RunAsync(string name, AnalyticQuery query, bool inParts, CancellationToken cancellationToken)
+    private async Task<MeasureParts> RunAsync(string name, AnalyticQuery query, IReadOnlyList<FilterSpec> filters, bool inParts, CancellationToken cancellationToken)
     {
         var source = Queryable(name);
-        var local = query.Measures.Where(m => Split(m.Measure).Model == name).Select(m => m with { Measure = Split(m.Measure).Field }).ToArray();
-        var places = query.GroupBy.Select(g => Place(name, g) ?? throw new VisualQueryException(Strings.Format(Strings.RelatedNotGrouped,
-            source.Metadata.Caption, ResultColumns.Group(Metadata, query.Calculations, g).Caption))).ToArray();
+        var places = new List<Location>();
+        foreach (var group in query.GroupBy)
+        {
+            var place = IsAmbiguous(name, group) ? null : Place(name, group);
+            if (place is null)
+                throw new VisualQueryException(Strings.Format(IsAmbiguous(name, group) ? Strings.RelatedAmbiguous : Strings.RelatedNotGrouped,
+                    source.Metadata.Caption, ResultColumns.Group(Metadata, query.Calculations, group).Caption));
+            places.Add(await SettleAsync(name, place, cancellationToken).ConfigureAwait(false));
+        }
         // The columns themselves, or the ones leading to them
         var columns = places.Select(p => p.Column).DistinctBy(c => c.Key).ToArray();
-        var filters = await FiltersForAsync(name, query.Filters ?? [], cancellationToken).ConfigureAwait(false);
+        var keys = places.SelectMany(p => new[] { p.Column, p.Direct }).OfType<FieldRef>().Select(c => c.Key).ToHashSet();
+        var local = query.Measures.Where(m => Split(m.Measure).Model == name).Select(m => Apart(m with { Measure = Split(m.Measure).Field })).ToArray();
         var calculations = (query.Calculations ?? []).Where(c => c.Model == name).Select(c => name == Own ? c : c with { Name = Split(c.Name).Field }).ToArray();
         var asked = new AnalyticQuery(columns, local, filters, Calculations: calculations.Length > 0 ? calculations : null);
 
-        if (places.All(p => p.Through is null) && !inParts)
-        {
-            var values = await source.ExecuteAsync(asked, cancellationToken).ConfigureAwait(false);
-            var indexes = places.Select(p => values.IndexOf(p.Column.Key)).Concat(local.Select(m => values.IndexOf(m.Key))).ToArray();
-            return new([.. values.Rows.Select(row => indexes.Select(i => row[i]).ToArray())], [.. local.Select(_ => Whole)]);
-        }
+        if (!inParts && places.All(p => p.Through is null || p.Direct is { Set: null })) return await WholeAsync().ConfigureAwait(false);
 
         var parts = local.Length > 0
             ? await source.ExecutePartsAsync(asked, cancellationToken).ConfigureAwait(false)
@@ -265,6 +313,33 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             combined[key] = known;
         }
         return new([.. combined.Values.Select(c => (object?[])[.. c.Group, .. c.Parts!.SelectMany(p => p)])], parts.Measures);
+
+        // The column in common may also be the one a value is computed from: its aggregation tells it apart
+        MeasureRef Apart(MeasureRef measure) =>
+            keys.Contains(measure.Key) ? measure with { Aggregation = source.Metadata.GetField(measure.Measure).ValueAggregation } : measure;
+
+        // The source gives the value of each group. The rows without a related one make a group of their own, whatever their values in the
+        // column in common: asked apart
+        async Task<MeasureParts> WholeAsync()
+        {
+            var strays = places.Where(p => p.Direct is not null).GroupBy(p => p.Column.Field).Select(g => (Field: g.Key, Values: (string?[])[.. g.First().Strays, null])).ToArray();
+            var rows = new List<object?[]>();
+            for (var blanks = 0; blanks < 1 << strays.Length; blanks++)
+            {
+                bool IsBlank(int stray) => (blanks >> stray & 1) == 1;
+                FieldRef? ColumnOf(Location place) => place.Direct is null ? place.Column : IsBlank(Array.FindIndex(strays, s => s.Field == place.Column.Field)) ? null : place.Direct;
+                var groups = places.Select(ColumnOf).OfType<FieldRef>()
+                    .Concat(strays.Where((_, i) => IsBlank(i)).Select(s => new FieldRef(s.Field) { Set = "blank", SetMembers = s.Values })).DistinctBy(c => c.Key).ToArray();
+                var values = await source.ExecuteAsync(asked with
+                {
+                    GroupBy = groups,
+                    Filters = [.. filters, .. strays.Select((s, i) => new FilterSpec(s.Field, IsBlank(i) ? FilterOperator.In : FilterOperator.NotIn, s.Values))],
+                }, cancellationToken).ConfigureAwait(false);
+                var indexes = places.Select(p => ColumnOf(p) is { } column ? values.IndexOf(column.Key) : -1).Concat(local.Select(m => values.IndexOf(m.Key))).ToArray();
+                rows.AddRange(values.Rows.Select(row => indexes.Select(i => i < 0 ? null : row[i]).ToArray()));
+            }
+            return new(rows, [.. local.Select(_ => Whole)]);
+        }
     }
 
     // A value that is not combined further
@@ -278,6 +353,15 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     /// </summary>
     private sealed record Location(FieldRef Column, Step? Through, object? Blank)
     {
+        /// <summary>The model on the one side, and its column, that has the values of <see cref="Column"/>; null when none is.</summary>
+        public (string Model, string Key)? Known { get; init; }
+
+        /// <summary>The column that gives the values itself, but for the <see cref="Strays"/>, which are with the blank ones.</summary>
+        public FieldRef? Direct { get; init; }
+
+        /// <summary>The values of the column without a related row.</summary>
+        public IReadOnlyList<string?> Strays { get; init; } = [];
+
         public int Length => Through is null ? 0 : 1 + Through.Place.Length;
     }
 
@@ -296,12 +380,36 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             if (name == owner) return new(group with { Field = field }, null, null);
             var links = relations.Into(name, path).ToArray();
             // The column in common has the same values here
-            if (links.FirstOrDefault(l => l.Other == owner && l.OtherField == field) is { Field: { } common }) return new(group with { Field = common }, null, null);
+            if (links.FirstOrDefault(l => l.Other == owner && l.OtherField == field) is { Field: { } common } link)
+                return new(group with { Field = common }, null, blank) { Known = link.IsOne ? (owner, field) : null };
             return links.Where(l => l.IsOne && models(l.Other) is not null)
                 .Select(l => Find(l.Other, [.. path, l.Other]) is { } place ? new Location(new FieldRef(l.Field), new Step(l.Other, l.OtherField, place), blank) : null)
                 .OfType<Location>().OrderBy(l => l.Length).FirstOrDefault();
         }
     }
+
+    private bool IsAmbiguous(string name, FieldRef group) => Split(group.Field).Model is var owner && owner != name && relations.IsAmbiguous(owner, name);
+
+    // More of them are too many for a condition
+    private const int MaxStrays = 1000;
+
+    /// <summary>
+    /// Where the column is once the values without a related row are known: when there are some, they are looked up, to be blank as they
+    /// are for the filters.
+    /// </summary>
+    private async Task<Location> SettleAsync(string name, Location place, CancellationToken cancellationToken)
+    {
+        if (place.Through is { } step)
+            return place with { Through = step with { Place = await SettleAsync(step.Model, step.Place, cancellationToken).ConfigureAwait(false) } };
+        if (place.Known is not { } known) return place;
+        var strays = await relations.StraysAsync(Source(name), place.Column.Field, Source(known.Model), known.Key, cancellationToken).ConfigureAwait(false);
+        return strays.Count == 0 ? place : LookedUp(place) with { Direct = strays.Count <= MaxStrays ? place.Column : null, Strays = strays };
+
+        ISemanticModel Source(string modelName) => modelName == Own ? model : models(modelName)!;
+    }
+
+    private static Location LookedUp(Location place) =>
+        new(new FieldRef(place.Column.Field), new Step(place.Known!.Value.Model, place.Known.Value.Key, new(place.Column with { Field = place.Known.Value.Key }, null, null)), place.Blank);
 
     /// <summary>Reads the columns looked for in the rows of a model, whose columns have the <paramref name="keys"/>.</summary>
     private async Task<Func<object?[], object?>[]> ReadersAsync(IReadOnlyList<Location> places, List<string> keys, CancellationToken cancellationToken)
@@ -319,7 +427,7 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             var column = keys.IndexOf(through.Key.Key);
             var lookup = await LookupAsync([.. through.Select(p => p.Place.Through!)], cancellationToken).ConfigureAwait(false);
             foreach (var ((place, i), position) in through.Select((p, position) => (p, position)))
-                readers[i] = row => lookup.TryGetValue(KeyOf(row[column]), out var found) ? found[position] : place.Blank;
+                readers[i] = row => lookup.TryGetValue(KeyOf(row[column]), out var found) ? found.Values[position] : place.Blank;
         }
         return readers;
     }
@@ -328,23 +436,23 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     /// For each value of the column in common, the columns looked for in the model on the one side: the country of each customer, or
     /// the continent of that country.
     /// </summary>
-    private async Task<Dictionary<string, object?[]>> LookupAsync(IReadOnlyList<Step> steps, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, (object Key, object?[] Values)>> LookupAsync(IReadOnlyList<Step> steps, CancellationToken cancellationToken)
     {
         var (source, key) = (Queryable(steps[0].Model), steps[0].Key);
         var columns = steps.Select(s => s.Place.Column).Prepend(new FieldRef(key)).DistinctBy(c => c.Key).ToArray();
         var result = await source.ExecuteAsync(new(columns, []), cancellationToken).ConfigureAwait(false);
         var read = await ReadersAsync([.. steps.Select(s => s.Place)], [.. result.Columns.Select(c => c.Key)], cancellationToken).ConfigureAwait(false);
 
-        var lookup = new Dictionary<string, object?[]>();
+        var lookup = new Dictionary<string, (object Key, object?[] Values)>();
         var keyIndex = result.IndexOf(key);
         // A missing value is not a value in common
         foreach (var row in result.Rows.Where(r => r[keyIndex] is not null))
         {
             var (text, found) = (KeyOf(row[keyIndex]), read.Select(r => r(row)).ToArray());
             // Which of the two would the sales be of?
-            if (lookup.TryGetValue(text, out var known) && KeyOf(known) != KeyOf(found))
+            if (lookup.TryGetValue(text, out var known) && KeyOf(known.Values) != KeyOf(found))
                 throw new VisualQueryException(Strings.Format(Strings.RelatedNotUnique, source.Metadata.Caption, source.Metadata.GetField(key).Caption, ValueFormatter.Display(row[keyIndex])));
-            lookup[text] = found;
+            lookup[text] = (row[keyIndex]!, found);
         }
         return lookup;
     }
@@ -411,19 +519,21 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     private async Task<IReadOnlyList<FilterSpec>> FiltersForAsync(string name, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken)
     {
         var local = new List<FilterSpec>();
-        var simple = new List<(string Model, FilterSpec Filter)>();
-        foreach (var filter in filters)
+        var simple = filters.Where(f => OwnersOf(f).Distinct().Count() <= 1).Select(f => (Model: OwnersOf(f).FirstOrDefault() ?? name, Filter: Localize(f))).ToArray();
+        // (Region = North and Country = France) or...: each condition on its own
+        var mixed = filters.Where(f => OwnersOf(f).Distinct().Count() > 1).ToArray();
+        for (var i = 0; i < mixed.Length; i++)
         {
-            var owners = OwnersOf(filter).Distinct().ToArray();
-            if (owners.Length <= 1)
+            if (mixed[i].Alternatives!.Count > ManyAlternatives && await LookedUpAsync(name, mixed[i], cancellationToken).ConfigureAwait(false) is { } found)
             {
-                simple.Add((owners.FirstOrDefault() ?? name, Localize(filter)));
+                local.Add(found);
                 continue;
             }
-            // (Region = North and Country = France) or...: each condition on its own
+            // With several sales for a customer, the conditions must be those of the same one: the bike was bought in 2025
+            var joint = relations.Relations.Any(r => r.BothWays) ? filters.Where(f => OwnersOf(f).Any(o => o != name)).Except(mixed.Take(i + 1)).ToArray() : [];
             var groups = new List<IReadOnlyList<FilterSpec>>();
-            foreach (var group in filter.Alternatives!)
-                groups.Add(await FiltersForAsync(name, group, cancellationToken).ConfigureAwait(false));
+            foreach (var group in mixed[i].Alternatives!)
+                groups.Add(await FiltersForAsync(name, [.. joint, .. group], cancellationToken).ConfigureAwait(false));
             local.Add(FilterSpec.AnyOf(groups));
         }
         local.AddRange(simple.Where(f => f.Model == name).Select(f => f.Filter));
@@ -431,6 +541,59 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             local.AddRange(await relations.FiltersAsync(name, m => simple.Where(f => f.Model == m).Select(f => f.Filter), new SetSource(models), null, cancellationToken).ConfigureAwait(false));
         return local;
     }
+
+    // The rows of a matrix, rather than elements picked one by one: the models are not asked for each of them
+    private const int ManyAlternatives = 8;
+
+    /// <summary>
+    /// A filter with many alternatives over several models, for one of them: the columns of the others are read once, with one row for each
+    /// value in common, rather than filtered for each alternative. Null when a condition cannot be read that way.
+    /// </summary>
+    private async Task<FilterSpec?> LookedUpAsync(string name, FilterSpec filter, CancellationToken cancellationToken)
+    {
+        var columns = new Dictionary<(string Field, DateGrain Grain), (string Field, (string? Key, object? Value)[] Rows, ILookup<string, string?> ByValue)>();
+        var alternatives = new List<IReadOnlyList<FilterSpec>>();
+        foreach (var group in filter.Alternatives!)
+        {
+            var local = new List<FilterSpec>();
+            foreach (var condition in group)
+            {
+                if (condition.Operator is not (FilterOperator.In or FilterOperator.NotIn) || condition.Aggregation is not null) return null;
+                var owner = Split(condition.Field).Model;
+                if (owner == name) local.Add(Localize(condition));
+                else if (relations.Reaches(owner, name))
+                {
+                    var column = new FieldRef(condition.Field, condition.Grain);
+                    if (!columns.TryGetValue((column.Field, column.Grain), out var read))
+                    {
+                        if (IsAmbiguous(name, column) || Place(name, column) is not { } place || (place.Through is null && place.Known is null)) return null;
+                        place = await SettleAsync(name, place.Through is null ? LookedUp(place) : place, cancellationToken).ConfigureAwait(false);
+                        var rows = (await LookupAsync([place.Through!], cancellationToken).ConfigureAwait(false)).Values.Select(r => (Key: InvariantValue.Format(r.Key), Value: r.Values[0])).ToArray();
+                        columns[(column.Field, column.Grain)] = read = (place.Column.Field, rows, rows.ToLookup(r => KeyOf(r.Value), r => r.Key));
+                    }
+                    local.Add(Keys(condition, read));
+                }
+            }
+            alternatives.Add(local);
+        }
+        return FilterSpec.AnyOf(alternatives);
+
+        static FilterSpec Keys(FilterSpec condition, (string Field, (string? Key, object? Value)[] Rows, ILookup<string, string?> ByValue) column)
+        {
+            var type = column.Rows.Select(r => r.Value).FirstOrDefault(v => v is not null)?.GetType();
+            // As the values of the column are written
+            var values = condition.Values.Select(v => v is null || type is null || type == typeof(DatePeriod) ? v ?? Missing
+                : InvariantValue.TryParse(v, type, out var value) ? KeyOf(value) : null).OfType<string>().ToHashSet();
+            var isIn = condition.Operator == FilterOperator.In;
+            // The rows without a related one are blank
+            if (values.Contains(Missing) == isIn)
+                return new(column.Field, FilterOperator.NotIn, [.. column.Rows.Where(r => values.Contains(KeyOf(r.Value)) != isIn).Select(r => r.Key)]);
+            return new(column.Field, FilterOperator.In, isIn ? [.. values.SelectMany(v => column.ByValue[v])] : [.. column.Rows.Where(r => !values.Contains(KeyOf(r.Value))).Select(r => r.Key)]);
+        }
+    }
+
+    private static IEnumerable<string> FieldsOf(FilterSpec filter) =>
+        filter.Operator == FilterOperator.AnyOf ? (filter.Alternatives ?? []).SelectMany(g => g).SelectMany(FieldsOf) : [filter.Field];
 
     private IEnumerable<string> OwnersOf(FilterSpec filter) =>
         filter.Operator == FilterOperator.AnyOf ? (filter.Alternatives ?? []).SelectMany(g => g).SelectMany(OwnersOf) : [Split(filter.Field).Model];
@@ -462,25 +625,11 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         return related as QuerySemanticModel ?? throw new VisualQueryException(Strings.Format(Strings.RelatedNotQueryable, related.Metadata.Caption));
     }
 
-    private static string KeyOf(IEnumerable<object?> values) => string.Join("\u001f", values.Select(KeyOf));
+    private static string KeyOf(IEnumerable<object?> values) => string.Join("\u001f", values.Select(InvariantValue.KeyOf));
 
-    // The same value has the same key in columns of different types: 1 and 1.0, a date and the same one at midnight
-    private static string KeyOf(object? value)
-    {
-        return value switch
-        {
-            null => "\u0000",
-            decimal number => number.ToString("0.############################", CultureInfo.InvariantCulture),
-            double or float when Convert.ToDouble(value) is var number && number == Math.Truncate(number) && Math.Abs(number) < 1e15 =>
-                ((long)number).ToString(CultureInfo.InvariantCulture),
-            DateTime date => Day(date),
-            DateTimeOffset date => Day(date.DateTime),
-            _ => InvariantValue.Format(value)!,
-        };
+    private static string KeyOf(object? value) => InvariantValue.KeyOf(value);
 
-        static string Day(DateTime date) =>
-            date.ToString(date.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm:ss.fffffff", CultureInfo.InvariantCulture);
-    }
+    private static readonly string Missing = InvariantValue.KeyOf(null);
 
     // The values of a column of the result have the type of the first one: they are compared to be sorted
     private static object? Like(object? value, ref Type? type)
