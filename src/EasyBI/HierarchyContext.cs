@@ -26,7 +26,7 @@ public sealed class HierarchyContext
     /// </summary>
     public static ModelMetadata Apply(ModelMetadata metadata, IEnumerable<ReportHierarchy> hierarchies)
     {
-        var added = hierarchies.Where(h => IsUsable(h, metadata)).DistinctBy(h => h.Name).ToArray();
+        var added = hierarchies.Where(h => IsUsable(h, metadata)).DistinctBy(h => (h.Model, h.Name)).Select(h => Seen(h, metadata.Name)).ToArray();
         return added.Length == 0 ? metadata : metadata with { Hierarchies = [.. metadata.Hierarchies, .. added.Select(h => new HierarchyDescriptor(h.Name, h.Caption, h.Levels))] };
     }
 
@@ -34,11 +34,21 @@ public sealed class HierarchyContext
     /// Whether a hierarchy can be explored in its model: it has at least two different levels, columns that the model has, and a
     /// name that the model does not use. Another one stays in the report, for the user to repair or delete it.
     /// </summary>
-    public static bool IsUsable(ReportHierarchy hierarchy, ModelMetadata metadata) =>
-        hierarchy.Model == metadata.Name
-        && hierarchy.Levels.Count > 1 && hierarchy.Levels.Select(l => l.Key).Distinct().Count() == hierarchy.Levels.Count
-        && hierarchy.Levels.All(l => metadata.Fields.Any(f => f.Name == l.Field && f.Kind == FieldKind.Column && (l.Grain == DateGrain.None || f.DataType == DataType.Date)))
-        && Drilling.Find(metadata, hierarchy.Name) is null;
+    public static bool IsUsable(ReportHierarchy hierarchy, ModelMetadata metadata)
+    {
+        // One of a related model, whose fields this one has
+        if (hierarchy.Model != metadata.Name) metadata = RelatedSemanticModel.PartOf(metadata, hierarchy.Model);
+        return hierarchy.Levels.Count > 1 && hierarchy.Levels.Select(l => l.Key).Distinct().Count() == hierarchy.Levels.Count
+            && hierarchy.Levels.All(l => metadata.Fields.Any(f => f.Name == l.Field && f.Kind == FieldKind.Column && (l.Grain == DateGrain.None || f.DataType == DataType.Date)))
+            && Drilling.Find(metadata, hierarchy.Name) is null;
+    }
+
+    // With the names that the visuals of a model give to it and to its levels
+    private static ReportHierarchy Seen(ReportHierarchy hierarchy, string model) => hierarchy.Model == model ? hierarchy : hierarchy with
+    {
+        Name = RelatedSemanticModel.NameOf(hierarchy.Model, hierarchy.Name),
+        Levels = [.. hierarchy.Levels.Select(l => l with { Field = RelatedSemanticModel.NameOf(hierarchy.Model, l.Field) })],
+    };
 
     /// <summary>
     /// The visual without the references to the hierarchies that the user deleted, or whose level it opens on they took off: it
@@ -54,14 +64,21 @@ public sealed class HierarchyContext
 
     /// <summary>Whether a field of a visual names a hierarchy that the user deleted or that it is no longer a level of.</summary>
     private bool IsLost(string model, FieldRef field) =>
-        field.Hierarchy is { } name && (Find(model, name) is { } hierarchy ? hierarchy.Levels.All(l => l.Key != field.Key) : _removed.Contains((model, name)));
+        field.Hierarchy is { } name && (Find(model, name) is { } hierarchy
+            ? Seen(hierarchy, model).Levels.All(l => l.Key != field.Key)
+            : _removed.Any(r => RelatedSemanticModel.NameIn(model, r.Model, r.Name) == name));
 
-    /// <summary>A hierarchy of the report; null when there is none of this name for the model.</summary>
-    public ReportHierarchy? Find(string model, string name) => _hierarchies.FirstOrDefault(h => h.Model == model && h.Name == name);
+    /// <summary>
+    /// A hierarchy of the report; null when there is none of this name for the model. One of a related model has the name that the
+    /// visuals of <paramref name="model"/> give to it (<see cref="RelatedSemanticModel.NameOf"/>).
+    /// </summary>
+    public ReportHierarchy? Find(string model, string name) =>
+        _hierarchies.FirstOrDefault(h => h.Model == model && h.Name == name)
+        ?? _hierarchies.FirstOrDefault(h => h.Model != model && RelatedSemanticModel.NameOf(h.Model, h.Name) == name);
 
     /// <summary>The hierarchies of the report that the axis of <paramref name="visual"/> uses.</summary>
     public IReadOnlyList<ReportHierarchy> UsedBy(VisualDefinition visual) =>
-        [.. _hierarchies.Where(h => h.Model == visual.Model && visual.Axis.Any(a => a.Hierarchy == h.Name))];
+        [.. visual.Axis.Select(a => a.Hierarchy is { } name ? Find(visual.Model, name) : null).OfType<ReportHierarchy>().Distinct()];
 
     /// <summary>Adds a hierarchy, or replaces the one of its model with the same name.</summary>
     public void Set(ReportHierarchy hierarchy)

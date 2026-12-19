@@ -45,11 +45,41 @@ public sealed record CrossFilter(string SourceVisualId, string Model, IReadOnlyL
     /// <summary>What the user had gone into when they picked the elements (a city of the North, not its namesake elsewhere); null for nothing.</summary>
     public SelectedElement? Within { get; init; }
 
+    /// <summary>The other models whose fields the elements may have (<see cref="RelatedSemanticModel"/>): these fields filter the visuals of their own model.</summary>
+    public IReadOnlyList<string> Related { get; init; } = [];
+
     /// <summary>
     /// Filters added to the other visuals: equality filters for one element, a list of values when the elements only
     /// differ on one dimension, otherwise one <see cref="FilterOperator.AnyOf"/> filter.
     /// </summary>
     public IReadOnlyList<FilterSpec> Filters => [.. Within?.Filters ?? [], .. ElementFilters];
+
+    /// <summary>
+    /// What the selection filters in the visuals of <paramref name="model"/>. The elements of a visual of the sales by country of their
+    /// customer filter the customers; several of them, each with a product and a country, filter the sales as they are and the customers on these countries.
+    /// </summary>
+    internal IEnumerable<FilterSpec> FiltersOn(string model)
+    {
+        if (Related.Count == 0) return model == Model ? Filters : [];
+        return Filters.Select(filter =>
+        {
+            var owners = OwnersOf(filter).Distinct().ToArray();
+            if (owners.Length <= 1) return (owners.FirstOrDefault() ?? Model) == model ? Local(filter) : null;
+            if (model == Model) return filter;
+            var groups = filter.Alternatives!.Select(g => (IReadOnlyList<FilterSpec>)[.. g.Where(f => OwnersOf(f).All(o => o == model)).Select(Local)]).ToArray();
+            return groups.All(g => g.Count > 0) ? FilterSpec.AnyOf(groups) : null;
+        }).OfType<FilterSpec>();
+
+        IEnumerable<string> OwnersOf(FilterSpec filter) =>
+            filter.Operator == FilterOperator.AnyOf ? (filter.Alternatives ?? []).SelectMany(g => g).SelectMany(OwnersOf) : [OwnerOf(filter.Field)];
+
+        string OwnerOf(string field) =>
+            Related.Where(m => field.StartsWith(RelatedSemanticModel.NameOf(m, ""), StringComparison.Ordinal)).OrderByDescending(m => m.Length).FirstOrDefault() ?? Model;
+
+        FilterSpec Local(FilterSpec filter) => filter.Operator == FilterOperator.AnyOf
+            ? filter with { Alternatives = filter.Alternatives?.Select(g => (IReadOnlyList<FilterSpec>)[.. g.Select(Local)]).ToArray() }
+            : OwnerOf(filter.Field) is var owner && owner == Model ? filter : filter with { Field = filter.Field.Substring(owner.Length + 1) };
+    }
 
     private IReadOnlyList<FilterSpec> ElementFilters
     {
@@ -204,10 +234,12 @@ public sealed class FilterContext
     /// <param name="selection">The element clicked.</param>
     /// <param name="extend">Whether the element joins the current selections.</param>
     /// <param name="drill">Where the user is in the hierarchy of the visual: the elements gone into restrict the selection too.</param>
-    public void Select(VisualDescription visual, DataSelection selection, bool extend = false, DrillState? drill = null)
+    /// <param name="metadata">The model of the visual, when it may have fields of related ones: they filter the visuals of their own model.</param>
+    public void Select(VisualDescription visual, DataSelection selection, bool extend = false, DrillState? drill = null, ModelMetadata? metadata = null)
     {
         if (SelectionFilters.Element(visual, selection) is not { } element) return;
         SelectedElement? Within(IReadOnlyList<SelectedElement> elements) => drill is null ? null : SelectedElement.Scope(drill.Elements, elements);
+        var related = RelatedSemanticModel.OthersIn(metadata ?? drill?.Metadata);
         var index = _selections.FindIndex(s => s.SourceVisualId == visual.Id);
         if (extend && index >= 0)
         {
@@ -219,13 +251,13 @@ public sealed class FilterContext
         }
         else if (extend)
         {
-            _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = Within([element]) });
+            _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = Within([element]), Related = related });
         }
         else
         {
             var same = _selections is [{ Elements: [var only] } previous] && previous.SourceVisualId == visual.Id && only.SameAs(element);
             _selections.Clear();
-            if (!same) _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = Within([element]) });
+            if (!same) _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = Within([element]), Related = related });
         }
         OnChanged();
     }
@@ -276,8 +308,8 @@ public sealed class FilterContext
     public IReadOnlyList<FilterSpec> FiltersFor(VisualDefinition visual, string model)
     {
         var filters = _filters.Where(f => f.Model == model).Select(f => f.Filter).ToList();
-        foreach (var selection in _selections.Where(s => s.Model == model && s.SourceVisualId != visual.Id))
-            filters.AddRange(selection.Filters);
+        foreach (var selection in _selections.Where(s => s.SourceVisualId != visual.Id))
+            filters.AddRange(selection.FiltersOn(model));
         return filters;
     }
 

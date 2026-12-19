@@ -74,17 +74,8 @@ internal static class QueryEngine<T>
             var body = fieldRef.Set is not null
                 ? Predicate(metadata, selectors, new FilterSpec(field.Name, FilterOperator.In, fieldRef.SetMembers ?? [], fieldRef.Grain), parameter)
                 : ApplyGrain(field, Rebind(selectors[field.Name], parameter), fieldRef.Grain);
-            var dataType = (fieldRef.Set, fieldRef.Grain) switch
-            {
-                ({ }, _) => DataType.Boolean,
-                (_, DateGrain.None) => field.DataType,
-                (_, DateGrain.Day) => DataType.Date,
-                _ => DataType.Text,
-            };
             keyBodies.Add(body);
-            // The name the report gives a column applies wherever the column is
-            var renamed = MeasureContext.FieldOf(metadata, query.Calculations, field.Name) is { Kind: FieldKind.Column } own ? own.Caption : field.Caption;
-            columns.Add(new ResultColumn(fieldRef.Key, DateGrains.Caption(renamed, fieldRef.Grain), ResultRole.Dimension, dataType));
+            columns.Add(ResultColumns.Group(metadata, query.Calculations, fieldRef));
         }
 
         // One slot per grouped field: a constant slot would end up in SQL's GROUP BY, behind a subquery, and slow the
@@ -107,29 +98,14 @@ internal static class QueryEngine<T>
         {
             var calculation = query.Calculations?.FirstOrDefault(c => c.Name == measureRef.Measure);
             var declared = metadata.Fields.FirstOrDefault(f => f.Name == measureRef.Measure);
-            if (calculation is not null && (declared is null || !MeasureFormula.IsOnly(calculation.Formula, declared.Name)))
+            // The end user's formula: the model's measures aggregated as declared, functions over the group's rows
+            if (calculation is not null && ResultColumns.IsFormula(calculation, declared)) cells.Add(values.Formula(calculation));
+            else
             {
-                // The end user's formula: the model's measures aggregated as declared, functions over the group's rows
-                cells.Add(values.Formula(calculation));
-                var named = calculation.Caption is { Length: > 0 } own ? own : declared?.Caption ?? calculation.Name;
-                columns.Add(new ResultColumn(measureRef.Key, named, ResultRole.Measure, DataType.Number, calculation.Format));
-                continue;
+                var field = declared ?? metadata.GetField(measureRef.Measure);
+                cells.Add(values.Declared(field.Name, ResultColumns.AggregationOf(field, measureRef)));
             }
-            // A measure or an aggregated column of the model, possibly renamed and reformatted by the report
-            var field = declared ?? metadata.GetField(measureRef.Measure);
-            if (calculation is not null)
-                field = field with { Caption = calculation.Caption is { Length: > 0 } own ? own : field.Caption, Format = calculation.Format };
-            // A calculated measure is computed from the group's rows by the model: an aggregation saved with the visual does not apply
-            Aggregation? aggregation = field.IsCalculated ? null : measureRef.Aggregation ?? field.ValueAggregation;
-            cells.Add(values.Declared(field.Name, aggregation));
-            // Said when it is not the one expected, or to tell the value from the column the visual also groups by
-            var isExpected = aggregation == field.DefaultAggregation && query.GroupBy.All(g => g.Field != field.Name);
-            var caption = aggregation is null || isExpected ? field.Caption : $"{field.Caption} ({aggregations.Caption(aggregation)})";
-            // A number of sales is not an amount: the format of the column is not the one of its count
-            var format = field.Format;
-            if (aggregation is not null && (format is null || aggregation != field.DefaultAggregation))
-                format = aggregations.Describe(aggregation)?.Format ?? format;
-            columns.Add(new ResultColumn(measureRef.Key, caption, ResultRole.Measure, DataType.Number, format));
+            columns.Add(ResultColumns.Measure(metadata, aggregations, query.Calculations, query.GroupBy, measureRef));
         }
 
         AccumulatedValue?[] measures = [];

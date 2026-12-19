@@ -42,6 +42,37 @@ A sale without a customer, or of one that the customers do not have, has a blank
 out, *Country is not France* keeps it. The filter bar shows the countries of the customers: unchecking one leaves out those sales too
 (`NotIn` with the missing value). A filter written in code or saved before keeps its meaning until the user changes it.
 
+## Fields of several models in a visual
+
+Once related, the models also meet inside a visual: the sales by the country of their customer, or the sales next to the budget of
+each country.
+
+```csharp
+new VisualDefinition
+{
+    Model = "sales",
+    Axis = [new("customers.Country")],                       // a column of another model: its name in front
+    Values = [new("Amount"), new("budgets.Amount")],
+}
+```
+
+In the designer, the list of fields shows those of the related models after the model's own, with the name of their model. A field of a
+related model can also be dropped on a visual of a dashboard.
+
+Each value follows the relations of its own model, as in Power BI:
+
+| Axis | Value | Result |
+|---|---|---|
+| A column of the customers | Sales | The sales of these customers; a blank row for those without one |
+| A column of the countries | Sales and budget | Both, side by side, even for a country with a single one of them |
+| A column of the sales (*Product*) | Budget | Refused: the budget says nothing of the products |
+
+Each model runs its own query, and EasyBI puts the results together. So it refuses, with a message, what it cannot compute that way rather
+than show a wrong number: a distinct count or a measure in C# (`g => ...`) by a column of another model. A model that does not run
+queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model.
+
+An element picked in such a visual filters each model by its own fields: a bar *France* of the sales also filters the visuals of the customers.
+
 ## How it works
 
 Each model keeps its own source: one may be a database, the other a list in memory or a server. EasyBI asks the filtered
@@ -66,5 +97,17 @@ Two models are related once, on columns holding the same type of values; `Relate
     var added = await relations.FiltersAsync("sales", model => filters.FiltersFor(visual, model), source, variables);
     visual = visual with { Filters = [.. visual.Filters, .. added] };
     ```
+
+    `RelatedSemanticModel` is a model with the fields of the related ones, which a visual of several models queries; its `FilterAsync` adds the
+    filters of the page:
+
+    ```csharp
+    var model = new RelatedSemanticModel(sales, relations, name => models.FirstOrDefault(m => m.Metadata.Name == name));
+    visual = await model.FilterAsync(filters.Apply(visual), m => filters.FiltersFor(visual, m), source, variables);
+    var data = await model.GetDataAsync(visual.ToDataRequest(model.Metadata));
+    ```
+
+    Pass `model.Metadata` to `FilterContext.Select`, so that the elements picked filter the model of each field. `EasyBIContext.WithRelated`
+    gives this model in WPF.
 
     In WPF, the filters of an [`InteractionContext`](../customization/visual-menu.md) include them; elsewhere, give this visual as its `queried` one.

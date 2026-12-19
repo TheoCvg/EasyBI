@@ -386,7 +386,7 @@ public static class TimeCalculations
         return [.. result.Rows.Select(row => (object?)(totals.TryGetValue(KeyOf(row, groupBy.Count, null), out var total) ? total : null))];
     }
 
-    private static ResultSet SortAndLimit(ResultSet result, IReadOnlyList<SortSpec> sort, int? top)
+    internal static ResultSet SortAndLimit(ResultSet result, IReadOnlyList<SortSpec> sort, int? top)
     {
         IEnumerable<object?[]> rows = result.Rows;
         IOrderedEnumerable<object?[]>? ordered = null;
@@ -408,8 +408,11 @@ public static class TimeCalculations
             (null, null) => 0,
             (null, _) => 1,
             (_, null) => -1,
-            _ => (descending ? -1 : 1) * Comparer<object>.Default.Compare(Number(x) ?? x, Number(y) ?? y),
+            _ => (descending ? -1 : 1) * Comparer<object>.Default.Compare(Comparable(x), Comparable(y)),
         };
+
+        // Numbers of different types compare as numbers; a text or a date is none
+        private static object Comparable(object value) => TypeMapping.ToDataType(value.GetType()) == DataType.Number ? Number(value) ?? value : value;
     }
 
     // --- Values

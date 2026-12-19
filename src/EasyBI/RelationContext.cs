@@ -105,7 +105,7 @@ public sealed class RelationContext
     };
 
     // The models whose filters apply to a model, with the column in common in each, and whether it has one row for each value
-    private IEnumerable<(string Other, string OtherField, string Field, bool IsOne)> Into(string model, IReadOnlyList<string> path) =>
+    internal IEnumerable<(string Other, string OtherField, string Field, bool IsOne)> Into(string model, IReadOnlyList<string> path) =>
         _relations.Where(r => r.Model == model).Select(r => (r.To, r.ToField, r.Field, true))
             .Concat(_relations.Where(r => r.BothWays && r.To == model).Select(r => (r.Model, r.Field, r.ToField, false)))
             .Where(link => !path.Contains(link.Item1));

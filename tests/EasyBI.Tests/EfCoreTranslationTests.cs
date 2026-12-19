@@ -244,4 +244,23 @@ public sealed class EfCoreTranslationTests : IDisposable
         Assert.Equal([true, false], result.Rows.Select(r => r[0]));
         Assert.Equal([1d, 6d], result.Rows.Select(r => r[1]));
     }
+
+    [Fact]
+    public async Task The_results_of_several_models_are_put_together_whatever_their_source()
+    {
+        var model = Model().Column(s => s.Carrier!.Id, "Carrier", name: "Carrier", aggregation: Aggregation.None);
+        // One in the database, the other in memory
+        ISemanticModel[] models = [model, SemanticModel.For([new Company(1, "Road"), new Company(2, "Air")], "companies").Column(c => c.Number)];
+        var relations = new RelationContext();
+        relations.Add(new("m", "Carrier", "companies", "Number"));
+        var several = new RelatedSemanticModel(model, relations, name => models.FirstOrDefault(m => m.Metadata.Name == name));
+
+        var byKind = await several.ExecuteAsync(new([new("companies.Kind")], [new("Amount"), new("Amount", Aggregation.Average)]));
+        var road = await several.ExecuteAsync(new([new("Shipped", DateGrain.Year)], [new("Amount")], Filters: [new("companies.Kind", FilterOperator.In, ["Road"])]));
+
+        Assert.Equal(["Road", 1d, 1d, null, 6d, 3d], byKind.Rows.SelectMany(r => r));
+        Assert.Equal(1d, Assert.Single(road.Rows)[1]);
+    }
+
+    private sealed record Company(int Number, string Kind);
 }

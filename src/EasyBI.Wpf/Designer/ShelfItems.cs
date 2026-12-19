@@ -863,7 +863,7 @@ public sealed class FilterItem : ObservableObject
             // Captions of the loaded values, the stored texts while loading
             var labels = Values.ToDictionary(v => InvariantValue.Format(v.Value) ?? "", v => v.Label);
             // Left out for the related models: nothing to say of it here
-            var said = FiltersOthers && !HasBlank ? filter.Values.Where(v => v is not null) : filter.Values;
+            var said = LeavesMissing && !HasBlank ? filter.Values.Where(v => v is not null) : filter.Values;
             var listed = said.Select(v => labels.TryGetValue(v ?? "", out var label) ? label : v ?? "").ToList();
             var summary = listed.Count <= 2 ? string.Join(", ", listed) : $"{listed[0]}, {listed[1]} +{listed.Count - 2}";
             return filter.Operator == FilterOperator.NotIn ? Strings.Format(Strings.FilterExcept, summary) : summary;
@@ -883,6 +883,9 @@ public sealed class FilterItem : ObservableObject
     /// not show: "all except" leaves them out, as "one of" does.
     /// </summary>
     internal bool FiltersOthers { get; init; }
+
+    // A column of a related model also filters the rows of the visual
+    private bool LeavesMissing => FiltersOthers || Field.Model is not null;
 
     private bool HasBlank => Values.Any(v => v.Value is null);
 
@@ -919,7 +922,7 @@ public sealed class FilterItem : ObservableObject
         if (left.Length == 0 && (allExcept || !IsTruncated)) return null;
         return allExcept
             ? new FilterSpec(Field.Name, FilterOperator.NotIn,
-                [.. left.Select(v => InvariantValue.Format(v.Value)), .. FiltersOthers && !_keepsMissing && !HasBlank ? new string?[] { null } : []])
+                [.. left.Select(v => InvariantValue.Format(v.Value)), .. LeavesMissing && !_keepsMissing && !HasBlank ? new string?[] { null } : []])
             : new FilterSpec(Field.Name, FilterOperator.In, kept.Select(v => InvariantValue.Format(v.Value)).ToArray());
     }
 
@@ -981,7 +984,7 @@ public sealed class FilterItem : ObservableObject
                 var listed = Values.Select(v => InvariantValue.Format(v.Value)).ToHashSet();
                 var type = Field.DataType switch { DataType.Number => typeof(double), DataType.Boolean => typeof(bool), _ => typeof(string) };
                 // Not the missing value that "all except" leaves out for the related models
-                var asked = pending.Where(t => t is not null || !FiltersOthers || Operator != FilterOperator.NotIn);
+                var asked = pending.Where(t => t is not null || !LeavesMissing || Operator != FilterOperator.NotIn);
                 foreach (var value in asked.Where(t => !listed.Contains(t)).Select(t => InvariantValue.Parse(t, type)))
                     Insert(new FilterValue(value, ValueFormatter.Display(value), IsCheckedByFilter(value), OnValueToggled));
             }

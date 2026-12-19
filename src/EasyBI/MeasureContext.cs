@@ -31,9 +31,11 @@ public sealed class MeasureContext
     public static FieldDescriptor ToField(CalculatedMeasure measure, FieldDescriptor declared)
     {
         var caption = measure.Caption.Length > 0 ? measure.Caption : declared.Caption;
-        return MeasureFormula.IsOnly(measure.Formula, declared.Name)
+        // The formula has the names of its own model
+        var name = declared.Model is { } model ? declared.Name.Substring(model.Length + 1) : declared.Name;
+        return MeasureFormula.IsOnly(measure.Formula, name)
             ? declared with { Caption = caption, Format = measure.Format }
-            : ToField(measure with { Caption = caption });
+            : ToField(measure with { Caption = caption }) with { Model = declared.Model };
     }
 
     /// <summary>
@@ -51,16 +53,20 @@ public sealed class MeasureContext
 
     public IEnumerable<CalculatedMeasure> For(string model) => _measures.Where(m => m.Model == model);
 
+    /// <summary>The measures of a model, then those of the related ones whose fields it has, named as they are (<see cref="RelatedSemanticModel.NameOf"/>).</summary>
+    public IEnumerable<CalculatedMeasure> For(ModelMetadata metadata) => For(metadata.Name)
+        .Concat(RelatedSemanticModel.OthersIn(metadata).SelectMany(For, (model, m) => m with { Name = RelatedSemanticModel.NameOf(model, m.Name) }));
+
     /// <summary>
     /// The fields a user can pick in a model: the model's own, as the report redefines them, then the report's calculated
     /// measures.
     /// </summary>
     public IEnumerable<FieldDescriptor> FieldsOf(ModelMetadata metadata) =>
         metadata.Fields.Select(f => GetField(metadata, f.Name))
-            .Concat(For(metadata.Name).Where(m => !metadata.Fields.Any(f => f.Name == m.Name)).Select(ToField));
+            .Concat(For(metadata).Where(m => !metadata.Fields.Any(f => f.Name == m.Name)).Select(m => GetField(metadata, m.Name)));
 
     /// <summary>A field of a model, as the report redefines it, or one of the report's calculated measures.</summary>
-    public FieldDescriptor GetField(ModelMetadata metadata, string name) => FieldOf(metadata, For(metadata.Name), name) ?? metadata.GetField(name);
+    public FieldDescriptor GetField(ModelMetadata metadata, string name) => FieldOf(metadata, For(metadata), name) ?? metadata.GetField(name);
 
     /// <summary>A field of a model as the report's <paramref name="measures"/> for it redefine it, or one of them; null when there is none.</summary>
     internal static FieldDescriptor? FieldOf(ModelMetadata metadata, IEnumerable<CalculatedMeasure>? measures, string name)
@@ -70,7 +76,7 @@ public sealed class MeasureContext
         {
             // Only what is a value can be redefined: a column users group by has no formula
             ({ } measure, { IsAggregated: true }) => ToField(measure, declared),
-            ({ } measure, null) => ToField(measure),
+            ({ } measure, null) => ToField(measure) with { Model = measure.Model == metadata.Name ? null : measure.Model },
             _ => declared,
         };
     }
@@ -83,10 +89,25 @@ public sealed class MeasureContext
     /// </summary>
     public IReadOnlyList<CalculatedMeasure> UsedBy(VisualDefinition visual, ModelMetadata? metadata = null)
     {
-        var measures = For(visual.Model).ToArray();
+        var seen = metadata is null ? For(visual.Model) : For(metadata);
         var names = visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(v => v.Measure)
-            .Concat(visual.Filters.Where(f => NumericFilters.IsOnGroups(f, metadata ?? new(visual.Model, "", []), measures)).Select(f => f.Field));
-        return Needed(names, measures, metadata);
+            .Concat(visual.Filters.Where(f => NumericFilters.IsOnGroups(f, metadata ?? new(visual.Model, "", []), seen)).Select(f => f.Field));
+        return [.. Needed(visual.Model, names, _measures, metadata)];
+    }
+
+    /// <summary>
+    /// The calculated measures that a visual of <paramref name="model"/> needs for <paramref name="names"/>, which may be those of
+    /// related models (<see cref="RelatedSemanticModel.NameOf"/>). Each has the name of its own model.
+    /// </summary>
+    internal static IEnumerable<CalculatedMeasure> Needed(string model, IEnumerable<string> names, IEnumerable<CalculatedMeasure> measures, ModelMetadata? metadata)
+    {
+        var asked = names.ToArray();
+        return measures.GroupBy(m => m.Model).SelectMany(g =>
+        {
+            var prefix = g.Key == model ? "" : RelatedSemanticModel.NameOf(g.Key, "");
+            return Needed(asked.Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).Select(n => n.Substring(prefix.Length)), g,
+                metadata is null ? null : RelatedSemanticModel.PartOf(metadata, g.Key));
+        });
     }
 
     /// <summary>The report's measures of a model whose formula uses the measure <paramref name="name"/>.</summary>

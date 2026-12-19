@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using EasyBI.Wpf.Designer;
 
 namespace EasyBI.Wpf.Tests;
 
@@ -65,6 +66,101 @@ public class RelationUiTests
         {
             window.Close();
         }
+    });
+
+    [Fact]
+    public void A_visual_shows_and_follows_the_fields_of_the_related_models() => Sta.Run(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var renderer = new RecordingRenderer();
+        List<Customer> customers = [new(1, "France"), new(2, "Japan")];
+        var context = Context(customers: customers).UseRenderer(renderer).Relate("sales", "Customer", "customers", "Id");
+        var filters = new FilterContext();
+        var view = new VisualView
+        {
+            Context = context,
+            FilterContext = filters,
+            Definition = new() { Model = "sales", Type = VisualType.Bar, Axis = [new("customers.Country")], Values = [new("Amount")] },
+        };
+        var window = new Window { Content = view, Width = 300, Height = 200, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            WaitFor(renderer, "France", "Japan");
+            filters.SetFilter("customers", new("Country", FilterOperator.In, ["Japan"]));
+            WaitFor(renderer, "Japan");
+            filters.RemoveFilter("customers", "Country");
+            WaitFor(renderer, "France", "Japan");
+
+            customers[0] = new(1, "Italy");
+            context.RefreshData("customers");
+            WaitFor(renderer, "Italy", "Japan");
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void The_designer_takes_the_fields_of_the_related_models() => Sta.Run(() =>
+    {
+        var context = Context(customers: [new(1, "France"), new(2, "Japan"), new(3, "Spain")]).Relate("sales", "Customer", "customers", "Id").AddModel(SemanticModel.For(new[] { new { Store = "North" } }, "stores"));
+        context.Measures.Set(new() { Name = "calc_1", Caption = "Highest", Model = "customers", Formula = "MAX([Id])" });
+        var designer = new DesignerContext(context);
+        var (sales, customers, stores) = (context.Models[0], context.Models[1], context.Models[2]);
+        ModelField Field(ISemanticModel model, string name) => new(model, context.GetField(model, name));
+
+        designer.Drop(Field(customers, "Country"), Shelf.Axis);
+        designer.Drop(Field(sales, "Amount"), Shelf.Values);
+        designer.Drop(Field(customers, "calc_1"), Shelf.Values);
+        designer.Drop(Field(customers, "Country"), Shelf.Filters);
+
+        Assert.Equal(("sales", "customers.Country"), (designer.Visual!.Model, Assert.Single(designer.Visual.Axis).Field));
+        Assert.Equal(["Amount", "customers.calc_1"], designer.Visual.Values.Select(v => v.Measure));
+        Assert.Equal("customers.Country", Assert.Single(designer.Filters).Field.Name);
+        Assert.Equal("Store belongs to the model “stores”: choose this model first", designer.RefusalReason(Field(stores, "Store"), Shelf.Axis));
+
+        // Its list does not show the sales without a customer: they are left out with a value unchecked
+        var filter = Assert.Single(designer.Filters);
+        Wait(() => filter.Values.Count == 3 && !filter.IsLoading);
+        filter.Values[0].IsChecked = false;
+        Assert.Equal((FilterOperator.NotIn, "France,"), (designer.Visual.Filters[0].Operator, string.Join(",", designer.Visual.Filters[0].Values)));
+        designer.RemoveCommand.Execute(filter);
+
+        // Loaded again as it was saved
+        var saved = designer.Visual;
+        designer.Load(saved);
+        Assert.Equal(["Amount", "Highest"], designer.Values.Select(v => v.Field.Caption));
+        Assert.Equal(saved.Values, designer.Visual!.Values);
+        Assert.Equal(saved.Axis, designer.Visual.Axis);
+        Assert.Same(sales, designer.SelectedModel);
+    });
+
+    [Fact]
+    public void A_dashboard_visual_takes_the_fields_of_the_related_models() => Sta.Run(() =>
+    {
+        var context = Context().Relate("sales", "Customer", "customers", "Id");
+        var behavior = new Dashboard.Behaviors.FieldDropBehavior();
+        var view = new Dashboard.DashboardView { Context = context };
+        Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(view).Add(behavior);
+        var customers = context.Models[1];
+        var visual = new VisualDefinition { Model = "sales", Type = VisualType.Bar, Values = [new("Amount")] };
+
+        Assert.Equal("customers.Country", behavior.AddField(visual, new(customers, customers.Metadata.GetField("Country")))!.Axis[0].Field);
+        Assert.Equal("customers.Country", behavior.AddVariable(visual, new() { Name = "Far", Model = "customers", Formula = "SELECT TOP 1 [Country] ORDER BY MAX([Id]) DESC" })?.Axis[0].Field);
+    });
+
+    [Fact]
+    public void A_field_list_shows_the_fields_of_the_related_models_when_asked() => Sta.Run(() =>
+    {
+        var list = new FieldList { Context = Context().Relate("sales", "Customer", "customers", "Id") };
+        Assert.All(list.Columns, c => Assert.Null(c.Origin));
+
+        list.ShowRelated = true;
+
+        Assert.Equal(("customers", "Country"), (list.Columns.Last().Origin, list.Columns.Last().Caption));
+        Assert.Same(list.ModelOptions[1].Value, list.Columns.Last().Model);
     });
 
     [Fact]

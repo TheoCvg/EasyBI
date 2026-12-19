@@ -11,6 +11,9 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
 {
     public string Caption => Field.Caption;
 
+    /// <summary>The caption of its model, when it is listed with the fields of another one (<see cref="FieldList.ShowRelated"/>).</summary>
+    public string? Origin { get; init; }
+
     public bool IsMeasure => Field.Kind == FieldKind.Measure;
 
     /// <summary>Whether the field is a value unless a visual groups by it (Σ): a measure, or a column with an aggregation.</summary>
@@ -41,6 +44,9 @@ public sealed record ModelHierarchy(ISemanticModel Model, HierarchyDescriptor Hi
 {
     /// <summary>Built in the report: the user can change and delete it.</summary>
     public bool IsReportHierarchy => Definition is not null;
+
+    /// <summary>The caption of its model, when it is listed with the fields of another one (<see cref="FieldList.ShowRelated"/>).</summary>
+    public string? Origin { get; init; }
 
     public string Caption => Hierarchy.Caption;
 
@@ -152,11 +158,17 @@ public static class FieldVisuals
     /// <summary>
     /// The visual with a set of values added, or null when it does not take it (not a set, another model, no room). On
     /// a visual showing the set's column, the set filters it on its values; otherwise the column joins the visual
-    /// as a field does, grouped into the set's values and the others.
+    /// as a field does, grouped into the set's values and the others. <paramref name="metadata"/> is the one of the model of the visual
+    /// (<see cref="EasyBIContext.WithRelated"/>): given, a set over a related model whose fields it has is taken too.
     /// </summary>
-    public static VisualDefinition? AddVariable(VisualDefinition visual, ReportVariable variable, VisualTypeCatalog? types = null)
+    public static VisualDefinition? AddVariable(VisualDefinition visual, ReportVariable variable, VisualTypeCatalog? types = null, ModelMetadata? metadata = null)
     {
-        if (visual.Type.IsContent() || visual.Model != variable.Model || VariableFormula.Definition(variable) is not SetDefinition set) return null;
+        if (visual.Type.IsContent() || VariableFormula.Definition(variable) is not SetDefinition set) return null;
+        if (visual.Model != variable.Model)
+        {
+            set = set with { Field = RelatedSemanticModel.NameOf(variable.Model, set.Field) };
+            if (metadata?.Fields.Any(f => f.Name == set.Field && f.Model == variable.Model) != true) return null;
+        }
         if (visual.Axis.Any(a => a.Field == set.Field) || visual.Legend?.Field == set.Field)
         {
             var values = new[] { "[@" + variable.Name + "]" };

@@ -609,6 +609,18 @@
   <data name="TimeLetterPeriod" xml:space="preserve">
     <value>P</value>
   </data>
+  <data name="RelatedNotCombinable" xml:space="preserve">
+    <value>“{0}” cannot be shown by the columns of another model: its values for each row in common do not give the one of several of them together. A distinct count, for instance, would count the same product for each customer.</value>
+  </data>
+  <data name="RelatedNotGrouped" xml:space="preserve">
+    <value>The values of “{0}” cannot be shown by “{1}”: no relation gives one for each of its rows.</value>
+  </data>
+  <data name="RelatedNotQueryable" xml:space="preserve">
+    <value>“{0}” cannot be shown with another model: its source only answers whole visuals.</value>
+  </data>
+  <data name="RelatedNotUnique" xml:space="preserve">
+    <value>“{0}” has several rows with different values for {1} = {2}: what is related to it cannot be shown by its columns.</value>
+  </data>
   <data name="TimeNotAccumulable" xml:space="preserve">
     <value>“{0}” cannot be added up over time: the values of each period do not give the one of all of them together. A distinct count, for instance, would count the same customer in each month.</value>
   </data>
