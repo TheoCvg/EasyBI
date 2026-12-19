@@ -196,7 +196,7 @@ public class ReportComparisonTests
 
         Assert.Equal([TwoYearsAgo], read.ComparisonPeriods);
         Assert.Equal([Index], read.ComparisonOutputs);
-        var older = ReportSerializer.Deserialize("""{ "schema": "easybi/v1", "title": "R", "visuals": [] }""");
+        var older = ReportSerializer.Deserialize("""{ "schema": "easybi/v2", "title": "R", "visuals": [] }""");
         Assert.Empty(older.ComparisonPeriods);
         Assert.Empty(older.ComparisonOutputs);
     }

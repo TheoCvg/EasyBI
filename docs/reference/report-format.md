@@ -1,23 +1,28 @@
-# Report format (`easybi/v1`)
+# Report format (`easybi/v2`)
+
+`ReportSerializer` writes and reads a report as JSON. The format has a [JSON schema](../schemas/easybi-v2.json), made from
+the C# contracts: an editor completes and checks a report that names it, and other languages generate their types from it.
 
 ```json
 {
-  "schema": "easybi/v1",
+  "$schema": "https://theocvg.github.io/EasyBI/latest/schemas/easybi-v2.json",
+  "schema": "easybi/v2",
   "title": "Dashboard",
   "visuals": [
     {
       "title": "Revenue by region and channel",
       "model": "sales",
       "type": "Bar",
-      "axis": [ { "field": "Region", "grain": "None", "labels": { "Île-de-France": "IDF" } } ],
-      "legend": { "field": "Channel", "grain": "None" },
+      "axis": [ { "field": "Region", "labels": { "Île-de-France": "IDF" } } ],
+      "legend": { "field": "Channel" },
       "legendPosition": "Bottom",
       "values": [ { "measure": "Amount" }, { "measure": "Count", "seriesType": "Line", "secondaryAxis": true } ],
       "tooltip": { "showPercent": true, "values": [ { "measure": "Quantity" } ], "template": "{category}: {value}" },
       "filters": [
         { "field": "Product.Category", "operator": "In", "values": [ "Services" ] },
         { "field": "Date", "operator": "Last", "values": [ "12" ], "grain": "Month" }
-      ]
+      ],
+      "extensions": { "LiveCharts2": { "scrollable": true } }
     }
   ],
   "filters": [
@@ -26,6 +31,9 @@
 }
 ```
 
+`schema` is the version of the format, required: another one is refused. `$schema` is optional, and EasyBI ignores it. A
+report only writes what it uses: a missing property has its default value.
+
 A visual's `type` is the id of its visual type: one of EasyBI's (`Bar`, `StackedBar`, `Line`, `Area`, `Scatter`, `Pie`,
 `Donut`, `Waterfall`, `Kpi`, `Gauge`, `Table`, `Matrix`, `Text`, `Image`, `Variable`, read whatever their case) or one an application
 declares. A measure's `seriesType` draws its series with another cartesian type than the visual's.
@@ -33,6 +41,9 @@ declares. A measure's `seriesType` draws its series with another cartesian type 
 A scatter chart can have a measure on `x` and one for the `size` of its points, written like those of `values`:
 `"x": { "measure": "Amount" }`. `"axisScale"` is `Categories` or `Continuous`, omitted when the chart
 [decides](../visuals/axis-scale.md).
+
+`extensions` holds settings the format does not know, by owner: the [options of a connector](../customization/connectors.md#renderer-options)
+under its name, those of a visual type under its id, those of your application. Each one is an object, or a text.
 
 `null` in `values` means a missing value. Besides `In` and `NotIn`, a date filter's `operator` can be `Between`
 (values: from and to as `yyyy-MM-dd`, inclusive, `null` for an open end), `Current`, `Last` or `Previous` (value: the
@@ -80,16 +91,16 @@ Text and image visuals carry their content and no model:
 { "type": "Image", "image": { "data": "iVBORw0KGgo...", "mediaType": "image/png", "fit": "Contain" } }
 ```
 
-## Dashboard file (`easybi-dashboard/v1`)
+## Dashboard file (`easybi-dashboard/v2`)
 
 `DashboardSerializer` saves what a `DashboardView` shows: the unchanged report next to the WPF layout,
-which references visuals by id. Sizes that are not saved are greedy. It also opens a plain `easybi/v1` report
+which references visuals by id. Sizes that are not saved are greedy. It also opens a plain `easybi/v2` report
 (visuals then get a default layout).
 
 ```json
 {
-  "schema": "easybi-dashboard/v1",
-  "report": { "schema": "easybi/v1", "visuals": [ ... ], "filters": [ ... ] },
+  "schema": "easybi-dashboard/v2",
+  "report": { "schema": "easybi/v2", "visuals": [ ... ], "filters": [ ... ] },
   "layout": {
     "columns": 12,
     "rowHeight": 110,

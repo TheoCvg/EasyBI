@@ -36,8 +36,9 @@ Architecture rules:
   anything that can be tested without a UI belongs in `EasyBI`. Its public types are all in the `EasyBI` namespace.
 - Renderers only draw. They receive a visual already described (`VisualDescription`: data only, it travels as JSON),
   read nothing else of it, never query a model themselves, and report clicks to their host (`IVisualHost.Select`).
-- The report JSON format (`easybi/v1`) is a public contract: additions must stay backward compatible
-  (optional properties with defaults). A breaking change requires a new schema version.
+- The report JSON format (`easybi/v2`) is a public contract: additions must stay backward compatible
+  (optional properties with defaults). A breaking change requires a new schema version. Its JSON schema and the one of the
+  data exchange (`docs/schemas`) are generated from the contracts (see `docs/contributing.md`).
 - The query engine must keep everything inside the `IQueryable` (filters, grouping, aggregates, sort,
   top) so that providers such as EF Core can translate it to SQL.
 

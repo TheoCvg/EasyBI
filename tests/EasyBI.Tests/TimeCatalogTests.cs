@@ -183,34 +183,6 @@ public class TimeCatalogTests
     }
 
     [Fact]
-    public void Reports_written_before_the_catalogs_open_with_the_same_calculations()
-    {
-        const string json = """
-            {"schema":"easybi/v1","visuals":[{"model":"m","values":[
-              {"measure":"Amount","time":"PreviousYear"},{"measure":"Amount","time":"ChangeFromPreviousYear"},
-              {"measure":"Amount","time":"PercentChangeFromPreviousYear"},{"measure":"Amount","time":"YearToDate"}]}]}
-            """;
-
-        var values = ReportSerializer.Deserialize(json).Visuals[0].Values;
-
-        Assert.Equal([MeasureTime.PreviousYear, MeasureTime.ChangeFromPreviousYear, MeasureTime.PercentChangeFromPreviousYear, MeasureTime.YearToDate],
-            values.Select(v => v.Time));
-    }
-
-    [Fact]
-    public void A_sort_saved_on_a_time_column_of_an_older_report_refers_to_its_column_of_today()
-    {
-        const string json = """
-            {"schema":"easybi/v1","visuals":[{"model":"m","values":[{"measure":"Amount","time":"PercentChangeFromPreviousYear"}],
-              "sort":{"key":"Amount.PercentChangeFromPreviousYear","descending":true}}]}
-            """;
-
-        var visual = ReportSerializer.Deserialize(json).Visuals[0];
-
-        Assert.Equal(visual.Values[0].Key, visual.Sort!.Key);
-    }
-
-    [Fact]
     public void A_report_writes_only_the_parts_a_calculation_uses()
     {
         var report = new ReportDefinition

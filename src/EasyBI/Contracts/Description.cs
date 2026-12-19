@@ -74,6 +74,7 @@ public sealed record VisualDescription(VisualType Type)
     /// The settings of the visual's type and of each connector (<see cref="VisualDefinition.Extensions"/>): read them with
     /// <c>GetRendererOption</c> and <c>GetTypeOption</c>.
     /// </summary>
+    [JsonConverter(typeof(ExtensionsJsonConverter))]
     public IReadOnlyDictionary<string, string>? Options { get; init; }
 }
 

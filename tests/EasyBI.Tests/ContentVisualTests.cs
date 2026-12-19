@@ -65,18 +65,4 @@ public class ContentVisualTests
         Assert.Equal(report.Visuals[0].Text, back.Visuals[0].Text);
         Assert.Equal(report.Visuals[1].Image, back.Visuals[1].Image);
     }
-
-    [Fact]
-    public void Reports_saved_before_content_visuals_still_load()
-    {
-        const string json = """
-            { "schema": "easybi/v1", "title": "Old", "visuals": [ { "id": "v", "model": "sales", "type": "Kpi", "values": [ { "measure": "Amount" } ] } ] }
-            """;
-
-        var visual = Assert.Single(ReportSerializer.Deserialize(json).Visuals);
-
-        Assert.Equal(("sales", VisualType.Kpi), (visual.Model, visual.Type));
-        Assert.Null(visual.Text);
-        Assert.Null(visual.Image);
-    }
 }

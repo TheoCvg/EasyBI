@@ -39,11 +39,12 @@ public class FormulaEditorTests
     public async Task Typing_the_name_and_the_formula_throws_no_exception()
     {
         // A debugger slows down, or stops, at every exception thrown, even caught: once per key typed
-        var thread = Environment.CurrentManagedThreadId;
+        // What the test runs, on whatever thread its awaits go on: the one it started on may then run another test
+        var isThisTest = new AsyncLocal<bool> { Value = true };
         var thrown = new List<string>();
         void OnThrown(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
         {
-            if (Environment.CurrentManagedThreadId == thread) thrown.Add(e.Exception.GetType().Name + ": " + e.Exception.Message);
+            if (isThisTest.Value) lock (thrown) thrown.Add(e.Exception.GetType().Name + ": " + e.Exception.Message);
         }
         var editor = Editor();
         editor.Caption = "";

@@ -176,7 +176,7 @@ public partial class MainWindow : Window
     {
         var dialog = new SaveFileDialog { Filter = Text("ReportFileFilter"), FileName = Text("DefaultFileName") };
         if (dialog.ShowDialog(this) != true) return;
-        // The report (visuals, filters) stays in the easybi/v1 format; the dashboard adds its layout next to it
+        // The report (visuals, filters) stays in the easybi/v2 format; the dashboard adds its layout next to it
         var document = Dashboard.Capture();
         document = document with { Report = document.Report with { Title = Text("ReportTitle"), Filters = Filters.SavedFilters } };
         File.WriteAllText(dialog.FileName, DashboardSerializer.Serialize(document));
@@ -188,7 +188,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            // A plain report (easybi/v1) opens too: its visuals get a default layout
+            // A plain report (easybi/v2) opens too: its visuals get a default layout
             var document = DashboardSerializer.Deserialize(File.ReadAllText(dialog.FileName));
             if (Context.Validate(document.Report) is { Count: > 0 } problems)
             {

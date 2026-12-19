@@ -86,7 +86,7 @@ drag and drop, inside your application.
 - **One query per visual, in your database.** Filters, grouping, aggregates, sort and Top N stay in the `IQueryable`:
   with EF Core, one SQL statement per visual, whatever the size of the table.
 - **Plain records and JSON.** Visuals and reports are immutable records, saved in a documented, versioned format
-  (`easybi/v1`).
+  (`easybi/v2`).
 - **Open everywhere.** Lookless controls made of [slots](customization/slots.md), [rules](guide/designer/rules.md) on
   what users may change, your own [chart connector](customization/connectors.md) and [visual
   types](customization/visual-types.md).

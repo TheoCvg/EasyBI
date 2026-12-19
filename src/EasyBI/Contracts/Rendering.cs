@@ -82,8 +82,8 @@ public sealed record RendererCapabilities(IReadOnlyCollection<VisualType> Types)
 
 /// <summary>
 /// Element of a visual the user points at (a click, a right click), as a connector designates it in the
-/// <see cref="VisualDescription"/>: source of a cross-filter, of a menu. In JSON, its <c>kind</c> comes first
-/// (<c>{"kind":"category","category":2,"series":0}</c>).
+/// <see cref="VisualDescription"/>: source of a cross-filter, of a menu. In JSON, its <c>kind</c> has to come
+/// first (<c>{"kind":"category","category":2,"series":0}</c>): it is not read otherwise.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(CategorySelection), "category")]

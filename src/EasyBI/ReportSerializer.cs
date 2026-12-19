@@ -4,7 +4,10 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace EasyBI;
 
-/// <summary>Report exchange format: readable JSON, independent of the renderer.</summary>
+/// <summary>
+/// Report exchange format: readable JSON, independent of the renderer and of the platform. Its JSON schema is published with
+/// the documentation (<c>schemas/easybi-v2.json</c>).
+/// </summary>
 public static class ReportSerializer
 {
     public static JsonSerializerOptions Options { get; } = new()
@@ -13,40 +16,49 @@ public static class ReportSerializer
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },
-        // Reports without calculated measures or variables stay as they were before those existed
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitEmptyLists } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitEmpty, OmitKeys } },
     };
 
-    private static void OmitEmptyLists(JsonTypeInfo type)
+    /// <summary>A report and its visuals only mention what they use: no empty list, no empty text.</summary>
+    internal static void OmitEmpty(JsonTypeInfo type)
     {
-        if (type.Type != typeof(ReportDefinition)) return;
-        foreach (var property in type.Properties.Where(p => p.Name is "measures" or "variables"))
-            property.ShouldSerialize = (_, value) => value is System.Collections.ICollection { Count: > 0 };
+        // Not the lists a constructor takes (the values of a filter), which would read as null
+        if (type.Type != typeof(ReportDefinition) && type.Type != typeof(VisualDefinition) && type.Type != typeof(ValueFormat)
+            && type.Type != typeof(TooltipSettings) && type.Type != typeof(FieldRef)) return;
+        foreach (var property in type.Properties)
+        {
+            // An empty id or version is not the default one; the members of an empty set say that it is empty
+            if (property.Name is "id" or "schema" or "visuals" or "setMembers") continue;
+            if (property.PropertyType == typeof(string)) property.ShouldSerialize = (_, value) => value is not (null or "");
+            else if (typeof(System.Collections.IEnumerable).IsAssignableFrom(property.PropertyType))
+                property.ShouldSerialize = (_, value) => value is not (null or System.Collections.ICollection { Count: 0 });
+        }
+    }
+
+    // The keys of columns are worked out from the rest: a file would repeat them, or contradict it
+    private static void OmitKeys(JsonTypeInfo type)
+    {
+        if (type.Type != typeof(FieldRef) && type.Type != typeof(MeasureRef)) return;
+        foreach (var key in type.Properties.Where(p => p.Name == "key").ToList()) type.Properties.Remove(key);
     }
 
     public static string Serialize(ReportDefinition report) => JsonSerializer.Serialize(report, Options);
 
+    /// <exception cref="JsonException">The text is not the JSON of a report.</exception>
+    /// <exception cref="NotSupportedException">The report has another schema than <see cref="ReportDefinition.CurrentSchema"/>.</exception>
     public static ReportDefinition Deserialize(string json)
     {
-        var report = JsonSerializer.Deserialize<ReportDefinition>(json, Options)
-            ?? throw new JsonException("Empty report.");
-        if (report.Schema != ReportDefinition.CurrentSchema)
-            throw new NotSupportedException($"Unsupported schema '{report.Schema}' (expected: {ReportDefinition.CurrentSchema}).");
-        return report with { Visuals = [.. report.Visuals.Select(WithTimeSortKey)] };
+        CheckSchema(json, ReportDefinition.CurrentSchema);
+        return JsonSerializer.Deserialize<ReportDefinition>(json, Options) ?? throw new JsonException("Empty report.");
     }
 
-    // Keys of time columns written before time calculations were made of catalogs (Amount.PreviousYear): a sort on one
-    // refers to the same column under its key of today
-    private static readonly (string Old, MeasureTime Time)[] LegacyTimeKeys =
-    [
-        (".PreviousYear", MeasureTime.PreviousYear),
-        (".ChangeFromPreviousYear", MeasureTime.ChangeFromPreviousYear),
-        (".PercentChangeFromPreviousYear", MeasureTime.PercentChangeFromPreviousYear),
-        (".YearToDate", MeasureTime.YearToDate),
-    ];
-
-    private static VisualDefinition WithTimeSortKey(VisualDefinition visual) =>
-        visual.Sort is { } sort && LegacyTimeKeys.FirstOrDefault(k => sort.Key.EndsWith(k.Old, StringComparison.Ordinal)) is { Time: not null } legacy
-            ? visual with { Sort = sort with { Key = sort.Key.Substring(0, sort.Key.Length - legacy.Old.Length) + "." + legacy.Time.Key } }
-            : visual;
+    // Before reading the rest, which another version may write differently
+    private static void CheckSchema(string json, string expected)
+    {
+        using var document = JsonDocument.Parse(json);
+        var schema = document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("schema", out var value)
+            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (schema != expected)
+            throw new NotSupportedException(schema is null ? $"No schema (expected: {expected})." : $"Unsupported schema '{schema}' (expected: {expected}).");
+    }
 }

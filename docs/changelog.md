@@ -1,8 +1,9 @@
 # Changelog
 
 Every version, with its breaking changes. EasyBI follows [Semantic Versioning](https://semver.org/): while in `0.x`,
-breaking changes bump the minor version. The report format (`easybi/v1`) stays backward compatible: a newer version
-opens older reports, and a report using a newer feature cannot be opened by an older version.
+breaking changes bump the minor version. The report format (`easybi/v2`) stays backward compatible: a newer version
+opens older reports, and a report using a newer feature cannot be opened by an older version. Reports of 0.6 and earlier
+(`easybi/v1`) do not open with the next version.
 
 ## Unreleased
 
@@ -72,6 +73,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - For connectors, `AxisDescription.Kind` can be `Date` or `Number` on X, with the place and the size of each point
   (`PointDescription.X`, `Size`); `ChartFitting.ScaleTicks`, `LabelAt`, `PointSize` and `CategoryWidth`, `DatePosition` and
   `ChartFit.PlotWidth` help drawing them.
+- **Published JSON schemas** of the [report format](reference/report-format.md) and of the
+  [data exchange](reference/data-format.md#schema), made from the C# contracts: an editor completes and checks a report,
+  and another language generates its types from them.
 
 ### Fixed
 
@@ -93,11 +97,21 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Breaking changes
 
+- **The report format is `easybi/v2`, and reports in `easybi/v1` do not open any more** (`NotSupportedException`, which names
+  the version), nor do dashboards in `easybi-dashboard/v1`, now `easybi-dashboard/v2`. What changes in the JSON:
+
+    | `easybi/v1` | `easybi/v2` |
+    |---|---|
+    | `"extensions": { "LiveCharts2": "{\"scrollable\":true}" }` | `"extensions": { "LiveCharts2": { "scrollable": true } }` (the C# property still holds texts) |
+    | `"time": "PreviousYear"` | `"time": { "period": "lastYear" }` |
+    | A sort on `Amount.PreviousYear` | `Amount.lastYear.value` |
+    | `"key"` of fields and measures, `"grain": "None"`, `"descending": false`, empty lists and texts | Not written |
+
+    The data exchange (`DataSerializer`) writes visuals the same way, with the `key` of their fields and measures: a server
+    names the columns of its result after them. `ReportDefinition.Title` is empty by default.
 - `MeasureRef.Time` is a `MeasureTime` (null for none) instead of the `TimeCalculation` enum, which is removed:
-  `TimeCalculation.PreviousYear` becomes `MeasureTime.PreviousYear`, and so on. Reports keep opening:
-  `"time": "PreviousYear"` reads as the same calculation; they are saved as an object
-  (`"time": {"period": "lastYear"}`). The keys of time columns change (`Amount.lastYear.value` instead of
-  `Amount.PreviousYear`); a report's sort on a time column is read with its new key.
+  `TimeCalculation.PreviousYear` becomes `MeasureTime.PreviousYear`, and so on. The keys of time columns change
+  (`Amount.lastYear.value` instead of `Amount.PreviousYear`).
 - **Connectors draw a `VisualDescription`** instead of a `RenderRequest`:
   `IVisualRenderer.Render(VisualDescription visual, IVisualHost host)`.
 

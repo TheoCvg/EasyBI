@@ -46,10 +46,10 @@ sample's server follows the request's `Accept-Language`).
   "visual": {
     "model": "sales",
     "type": "Bar",
-    "axis": [ { "field": "Date", "grain": "Quarter" } ],
-    "legend": { "field": "Channel", "grain": "None" },
-    "values": [ { "measure": "Amount" }, { "measure": "WebRevenue" } ],
-    "filters": [ { "field": "Region", "operator": "In", "values": [ "North" ], "grain": "None" } ]
+    "axis": [ { "field": "Date", "grain": "Quarter", "key": "Date.Quarter" } ],
+    "legend": { "field": "Channel", "key": "Channel" },
+    "values": [ { "measure": "Amount", "key": "Amount" }, { "measure": "WebRevenue", "key": "WebRevenue" } ],
+    "filters": [ { "field": "Region", "operator": "In", "values": [ "North" ] } ]
   },
   "measures": [ { "name": "WebRevenue", "caption": "Web revenue", "model": "sales", "formula": "SUM([Amount]; [Channel] = \"Web\")" } ],
   "hasTooltips": true,
@@ -60,7 +60,8 @@ sample's server follows the request's `Accept-Language`).
 ```
 
 `visual` is a visual as in the [report format](report-format.md), with the filters of its page and the selections of
-other visuals already applied. `measures` are the end user's calculated measures it uses. `today` is the user's day
+other visuals already applied. The `key` of a field or a measure, which a report does not write, is the one of its column
+in the data: the server returns it as it is. `measures` are the end user's calculated measures it uses. `today` is the user's day
 (`yyyy-MM-dd`, no time zone), on which relative periods and comparisons with a year earlier are computed. The cultures
 are omitted for the server's own.
 
@@ -124,6 +125,13 @@ tells whether there were more than the limit:
 ```json
 { "values": [ "Alice Dupont", "Hugo Dupont", null ], "isTruncated": false }
 ```
+
+## Schema
+
+Every contract of this page has its definition in a [JSON schema](../schemas/easybi-data.json), made from the C# contracts:
+`#/$defs/VisualDataRequest`, `VisualData`, `ModelMetadata`, `DistinctValuesRequest`, `DistinctValues`, `VisualDescription`,
+`DataSelection`, `InteractionContext`, `VisualTypeDefinition` and `TimeCatalog`. A client in another language generates
+its types from it.
 
 ## Compatibility
 
@@ -192,7 +200,7 @@ A visual ready to draw, as a [connector](../customization/connectors.md#the-desc
   "id": "regions",
   "title": "Revenue by region",
   "model": "sales",
-  "fields": [ { "field": "Region", "grain": "None" } ],
+  "fields": [ { "field": "Region" } ],
   "x": {
     "kind": "Category",
     "caption": "Region",
@@ -233,3 +241,5 @@ The element the user points at is named by its place in the description:
 | A category, and one of its series | `{ "kind": "category", "category": 1, "series": 0 }` |
 | A row of a table | `{ "kind": "row", "row": 3 }` |
 | A cell of a matrix, a row or a column (the other one missing) | `{ "kind": "cell", "row": 0, "column": 2 }` |
+
+`kind` comes first: an element written in another order is not read.

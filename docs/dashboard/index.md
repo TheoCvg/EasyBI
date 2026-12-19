@@ -30,8 +30,8 @@ does not cross-filter.
 
 ## Save and open
 
-A `DashboardDocument` is the report (`easybi/v1`: visuals, filters, calculated measures) and its **layout**. It is saved
-as JSON, with the schema `easybi-dashboard/v1`:
+A `DashboardDocument` is the report (`easybi/v2`: visuals, filters, calculated measures) and its **layout**. It is saved
+as JSON, with the schema `easybi-dashboard/v2`:
 
 === "Bound"
 
@@ -52,7 +52,7 @@ as JSON, with the schema `easybi-dashboard/v1`:
     1. A new undo history starts. `DocumentLoaded` is raised.
 
 !!! tip "Plain reports open too"
-    `DashboardSerializer.Deserialize` also reads an `easybi/v1` report without a layout: its visuals get a default one.
+    `DashboardSerializer.Deserialize` also reads an `easybi/v2` report without a layout: its visuals get a default one.
     The layout is a WPF matter and never goes into the report itself.
 
 ## Read-only

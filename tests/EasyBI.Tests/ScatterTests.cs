@@ -145,7 +145,7 @@ public class ScatterTests
     }
 
     [Fact]
-    public void The_measures_of_X_and_the_size_are_checked_calculated_and_renamed_like_the_values()
+    public async Task The_measures_of_X_and_the_size_are_checked_calculated_and_renamed_like_the_values()
     {
         var ratio = new CalculatedMeasure { Name = "ratio", Caption = "Ratio", Model = "sales", Formula = "[Cost] / [Amount]" };
         var visual = Scatter with { X = new("ratio"), Sort = new("ratio") };
@@ -153,7 +153,7 @@ public class ScatterTests
         measures.Set(ratio);
 
         Assert.Equal([ratio], measures.UsedBy(visual));
-        Assert.Equal([0.4, 0.75, 0.2], VisualPipeline.DescribeAsync(Model(), visual with { Sort = null }, [ratio]).GetAwaiter().GetResult().Series[0].Points.Select(p => p.X));
+        Assert.Equal([0.4, 0.75, 0.2], (await VisualPipeline.DescribeAsync(Model(), visual with { Sort = null }, [ratio])).Series[0].Points.Select(p => p.X));
         Assert.Empty(ReportValidator.Validate(new ReportDefinition { Visuals = [visual], Measures = [ratio] }, [Model().Metadata]));
         Assert.Contains(ReportValidator.Validate(new ReportDefinition { Visuals = [Scatter with { Size = new("Missing") }] }, [Model().Metadata]), p => p.Contains("Missing"));
         Assert.True(new VisualChange(Scatter, visual).FieldsChanged);
