@@ -980,7 +980,9 @@ public sealed class FilterItem : ObservableObject
             {
                 var listed = Values.Select(v => InvariantValue.Format(v.Value)).ToHashSet();
                 var type = Field.DataType switch { DataType.Number => typeof(double), DataType.Boolean => typeof(bool), _ => typeof(string) };
-                foreach (var value in pending.Where(t => !listed.Contains(t)).Select(t => InvariantValue.Parse(t, type)))
+                // Not the missing value that "all except" leaves out for the related models
+                var asked = pending.Where(t => t is not null || !FiltersOthers || Operator != FilterOperator.NotIn);
+                foreach (var value in asked.Where(t => !listed.Contains(t)).Select(t => InvariantValue.Parse(t, type)))
                     Insert(new FilterValue(value, ValueFormatter.Display(value), IsCheckedByFilter(value), OnValueToggled));
             }
         }

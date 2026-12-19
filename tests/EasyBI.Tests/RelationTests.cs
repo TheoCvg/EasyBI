@@ -264,7 +264,11 @@ public class RelationTests
     public async Task A_filter_may_go_up_to_the_last_date_there_is()
     {
         var visits = SemanticModel.For([new Visit(new(2025, 1, 5)), new Visit(new(2026, 1, 5)), new Visit(new(9999, 12, 31))], "visits").Count("Visits", "Visits");
-        FilterSpec[] filters = [In("Date", "2026-01-05", "9999-12-31"), PeriodFilters.Between("Date", new(2026, 1, 1), DateOnly.MaxValue)];
+        FilterSpec[] filters =
+        [
+            In("Date", "2026-01-05", "9999-12-31"), PeriodFilters.Between("Date", new(2026, 1, 1), DateOnly.MaxValue),
+            In("Date", "2026", "9999") with { Grain = DateGrain.Year }, In("Date", "202601", "999912") with { Grain = DateGrain.Month },
+        ];
         foreach (var filter in filters)
         {
             foreach (var time in new[] { MeasureTime.PreviousYear, MeasureTime.YearToDate })

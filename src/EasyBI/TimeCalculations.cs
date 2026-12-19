@@ -141,7 +141,7 @@ public static class TimeCalculations
             if (spec.Operator != FilterOperator.In || spec.Values.Any(v => VariableReferences.NameOf(v) is not null)) return null;
             var values = spec.Values.OfType<string>().ToList();
             if (spec.Grain is DateGrain.Year or DateGrain.Quarter or DateGrain.Month)
-                return [.. values.Select(v => new DatePeriod(spec.Grain, int.Parse(v, CultureInfo.InvariantCulture))).Select(p => (StartOf(p), (DateTime?)EndOf(p)))];
+                return [.. values.Select(v => new DatePeriod(spec.Grain, int.Parse(v, CultureInfo.InvariantCulture))).Select(p => (StartOf(p), EndOf(p)))];
             var days = values.Select(DayOf).ToList();
             return days.Any(d => d != d.Date) ? null : [.. days.Select(d => (d, PeriodFilters.DayAfter(d)))];
         }
@@ -182,7 +182,7 @@ public static class TimeCalculations
         if (filter.Grain is DateGrain.Year or DateGrain.Quarter or DateGrain.Month)
         {
             var periods = filter.Values.Select(v => new DatePeriod(filter.Grain, int.Parse(v!, CultureInfo.InvariantCulture))).ToList();
-            return (periods.Min(StartOf), periods.Max(p => EndOf(p)));
+            return (periods.Min(StartOf), periods.Any(p => EndOf(p) is null) ? null : periods.Max(EndOf));
         }
         var days = filter.Values.Select(v => DayOf(v!)).ToList();
         return (days.Min(), PeriodFilters.DayAfter(days.Max()));
@@ -425,7 +425,9 @@ public static class TimeCalculations
         _ => new DateTime(period.Key, 1, 1),
     };
 
-    private static DateTime EndOf(DatePeriod period) => StartOf(period).AddMonths(Months(period.Grain));
+    // The day after its last one; null, for open, when there is none (see PeriodFilters.DayAfter)
+    private static DateTime? EndOf(DatePeriod period) => PeriodFilters.DayAfter(StartOf(period).AddMonths(Months(period.Grain) - 1) is var last
+        ? new DateTime(last.Year, last.Month, DateTime.DaysInMonth(last.Year, last.Month)) : default);
 
     internal static DatePeriod PeriodOf(DateTime date, DateGrain grain) => new(grain, grain switch
     {
