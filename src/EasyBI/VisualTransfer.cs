@@ -100,6 +100,9 @@ public static class VisualTransfer
             var existing = measures.Find(measure.Model, measure.Name) ?? measures.Measures.FirstOrDefault(m => m.Name == measure.Name);
             if (existing == measure) continue;
             var declared = metadata?.Invoke(measure.Model)?.Fields.FirstOrDefault(f => f.Name == measure.Name);
+            // Only a new name for a column that a visual aggregates its own way: a measure would lose its aggregation
+            if (declared is not null && MeasureFormula.IsOnly(measure.Formula, measure.Name) && copied.Visuals.Any(v => v.Model == measure.Model && Aggregates(v, measure.Name)))
+                continue;
             if (existing is null && declared is null)
             {
                 added.Add(measure);
@@ -120,13 +123,18 @@ public static class VisualTransfer
 
         return copied.Visuals
             .Where(v => v.Type.IsContent() || hasModel(v.Model))
-            .Select(v => new PastedVisual(v.Id, Rename(v, renamed) with { Id = Guid.NewGuid().ToString("N") }))
+            .Select(v => new PastedVisual(v.Id, Rename(v, renamed, metadata?.Invoke(v.Model)) with { Id = Guid.NewGuid().ToString("N") }))
             .ToArray();
     }
 
-    private static VisualDefinition Rename(VisualDefinition visual, IReadOnlyDictionary<(string Model, string Name), string> renamed)
+    private static bool Aggregates(VisualDefinition visual, string column) =>
+        visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(v => v.Measure == column && v.Aggregation is not null)
+        || visual.Filters.Any(f => f.Field == column && f.Aggregation is not null);
+
+    private static VisualDefinition Rename(VisualDefinition visual, IReadOnlyDictionary<(string Model, string Name), string> renamed, ModelMetadata? metadata)
     {
         if (renamed.Count == 0) return visual;
+        var calculations = renamed.Keys.Where(k => k.Model == visual.Model).Select(k => new CalculatedMeasure { Name = k.Name, Model = k.Model }).ToArray();
         string NameOf(string measure) => renamed.GetValueOrDefault((visual.Model, measure), measure);
         var sort = visual.Sort;
         // A sort key starts with the measure's name ("calc_x", "calc_x.Sum"...), unless the visual is sorted on a column it groups by
@@ -138,6 +146,11 @@ public static class VisualTransfer
             Values = visual.Values.Select(Renamed).ToArray(),
             X = visual.X is { } x ? Renamed(x) : null,
             Size = visual.Size is { } size ? Renamed(size) : null,
+            Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = tooltip.Values.Select(Renamed).ToArray() } : null,
+            // A filter on the rows reads the column, not the measure of the same name
+            Filters = visual.Filters.Select(f => NumericFilters.IsOnGroups(f, metadata ?? new(visual.Model, "", []), calculations)
+                ? f with { Field = NameOf(f.Field) }
+                : f).ToArray(),
             Sort = sort,
         };
     }

@@ -64,7 +64,7 @@ public class VisualTransferTests
     [InlineData("Amount.Sum", true)]
     public void A_sort_on_a_column_grouped_by_is_not_the_one_of_its_renamed_value(string key, bool follows)
     {
-        var ticket = new CalculatedMeasure { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]" };
+        var ticket = new CalculatedMeasure { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "MAX([Amount])" };
         var chart = Chart("a") with { Axis = [new("Amount")], Values = [new("Amount", Aggregation.Sum)], Sort = new(key) };
         var metadata = SemanticModel.For(new[] { new { Amount = 1m } }, "sales").Metadata;
         var target = Measures();
@@ -75,6 +75,56 @@ public class VisualTransferTests
         Assert.Equal(Assert.Single(target.Measures).Name, value.Measure);
         Assert.Equal(new FieldRef("Amount"), Assert.Single(pasted.Axis));
         Assert.Equal(follows ? value.Key : "Amount", pasted.Sort!.Key);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_measure_used_only_by_a_filter_or_a_tooltip_comes_with_the_visual(bool inTooltip)
+    {
+        var rate = NumericFilters.Compare("calc_rate", FilterOperator.GreaterThan, 0.1);
+        var visual = inTooltip ? Chart("a") with { Tooltip = new() { Values = [new("calc_rate")] } } : Chart("a") with { Filters = [rate] };
+        var json = VisualTransfer.Copy([visual], Measures(Rate));
+        var (empty, taken) = (Measures(), Measures(Rate with { Formula = "[Amount] * 2" }));
+
+        var kept = Assert.Single(VisualTransfer.Paste(json, empty, Sales)).Visual;
+        var renamed = Assert.Single(VisualTransfer.Paste(json, taken, Sales)).Visual;
+
+        string Used(VisualDefinition v) => inTooltip ? v.Tooltip!.Values.Single().Measure : v.Filters.Single().Field;
+        Assert.Equal([Rate], empty.Measures);
+        Assert.Equal("calc_rate", Used(kept));
+        Assert.Equal(taken.Measures[1].Name, Used(renamed));
+        Assert.Equal(Rate.Formula, taken.Measures[1].Formula);
+    }
+
+    [Fact]
+    public void A_filter_on_the_rows_still_reads_the_column_whose_measure_is_renamed()
+    {
+        var largest = new CalculatedMeasure { Name = "Amount", Caption = "Largest", Model = "sales", Formula = "MAX([Amount])" };
+        var metadata = SemanticModel.For(new[] { new { Region = "", Amount = 1m } }, "sales").Metadata;
+        var chart = Chart("a") with
+        {
+            Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1), NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 9, Aggregation.Sum)],
+        };
+        var target = Measures();
+
+        var pasted = Assert.Single(VisualTransfer.Paste(VisualTransfer.Copy([chart], Measures(largest), _ => metadata), target, Sales, _ => metadata)).Visual;
+
+        Assert.Equal(["Amount", Assert.Single(target.Measures).Name], pasted.Filters.Select(f => f.Field));
+    }
+
+    [Fact]
+    public void A_renamed_column_that_the_visual_averages_is_still_averaged()
+    {
+        var ticket = new CalculatedMeasure { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]" };
+        var metadata = SemanticModel.For(new[] { new { Region = "", Amount = 1m } }, "sales").Metadata;
+        var target = Measures();
+        MeasureRef average = new("Amount", Aggregation.Average);
+
+        var pasted = Assert.Single(VisualTransfer.Paste(VisualTransfer.Copy([Chart("a") with { Values = [average] }], Measures(ticket)), target, Sales, _ => metadata)).Visual;
+
+        Assert.Equal(average, Assert.Single(pasted.Values));
+        Assert.Empty(target.Measures);
     }
 
     [Fact]

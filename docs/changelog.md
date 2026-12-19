@@ -99,6 +99,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Fixed
 
+- A calculated measure that a visual only uses in a filter or in its tooltips is copied, and renamed if needed, with the visual; a
+  variable used by its formula refreshes the visual.
+- A renamed column that a visual aggregates its own way (an average) was summed once the visual was pasted into another report: the
+  visual now keeps its aggregation and takes the name of that report.
 - The share of the total in the tooltips of a waterfall counted the total itself: each share showed half of its value.
 - A chart turned into a matrix without another change to its fields failed with « The request has no matrix data ».
 
