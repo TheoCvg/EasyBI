@@ -319,6 +319,8 @@
       
         
       
+        
+      
     
     
     
@@ -973,6 +975,8 @@
       
         
       
+        
+      
     
     
     
@@ -1095,6 +1099,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../visuals/hierarchies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hierarchies
 
     
   </span>
@@ -2361,7 +2392,11 @@ makes a visual; the other items make room live around a placeholder.</p>
 </tr>
 <tr>
 <td>Another column, where an item can go</td>
-<td>The model's first value by that column: a line by month for a date, bars otherwise</td>
+<td>The model's first value by that column: a line for a date, opening on its <a href="../../visuals/hierarchies/">years</a>, bars otherwise</td>
+</tr>
+<tr>
+<td>A hierarchy, where an item can go</td>
+<td>The model's first value by its first level</td>
 </tr>
 <tr>
 <td>Onto an empty item</td>
@@ -2375,8 +2410,8 @@ makes a visual; the other items make room live around a placeholder.</p>
 </table>
 <details class="info">
 <summary>Change what a field makes</summary>
-<p>The rules are pure functions in <code>FieldVisuals</code> (<code>Create</code>, <code>AddField</code>). Set <code>FieldDropBehavior.CreateVisual</code> and
-<code>AddField</code> to replace them.</p>
+<p>The rules are pure functions in <code>FieldVisuals</code> (<code>Create</code>, <code>AddField</code>, <code>AddHierarchy</code>). Set <code>FieldDropBehavior.CreateVisual</code>,
+<code>AddField</code>, <code>CreateHierarchyVisual</code> and <code>AddHierarchy</code> to replace them.</p>
 </details>
 <h2 id="add-an-item">Add an item<a class="headerlink" href="#add-an-item" title="Permanent link">&para;</a></h2>
 <ul>

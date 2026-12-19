@@ -319,6 +319,8 @@
       
         
       
+        
+      
     
     
     
@@ -973,6 +975,8 @@
       
         
       
+        
+      
     
     
     
@@ -1095,6 +1099,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../visuals/hierarchies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hierarchies
 
     
   </span>
@@ -2211,8 +2242,8 @@
 
 
 <h1 id="acting-on-what-the-user-points-at">Acting on what the user points at<a class="headerlink" href="#acting-on-what-the-user-points-at" title="Permanent link">&para;</a></h1>
-<p>A right click on a visual, or on one of its elements (a bar, a slice, a row, a cell), opens its menu. EasyBI leaves
-the menu empty: your application adds entries that act on the data the user points at, such as opening another report
+<p>A right click on a visual, or on one of its elements (a bar, a slice, a row, a cell), opens its menu. EasyBI only
+puts there the moves in the <a href="../../visuals/hierarchies/">hierarchy</a> of the visual, when it has one: your application adds entries that act on the data the user points at, such as opening another report
 on the same filters, showing the rows behind a bar or exporting them. Without entries, no menu opens.</p>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
@@ -2270,6 +2301,10 @@ on the same filters, showing the rows behind a bar or exporting them. Without en
 <tr>
 <td><code>Parameters</code></td>
 <td>The value of each parameter of the report</td>
+</tr>
+<tr>
+<td><code>Drill</code></td>
+<td>Where the user is in the hierarchy of the visual, whose filters are among <code>Filters</code>; null on its first level</td>
 </tr>
 </tbody>
 </table>

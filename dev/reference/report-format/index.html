@@ -319,6 +319,8 @@
       
         
       
+        
+      
     
     
     
@@ -973,6 +975,8 @@
       
         
       
+        
+      
     
     
     
@@ -1095,6 +1099,33 @@
     
   
   Several axis fields
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../visuals/hierarchies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hierarchies
 
     
   </span>
@@ -2192,6 +2223,8 @@ report only writes what it uses: a missing property has its default value.</p>
 <p>A visual's <code>type</code> is the id of its visual type: one of EasyBI's (<code>Bar</code>, <code>StackedBar</code>, <code>Line</code>, <code>Area</code>, <code>Scatter</code>, <code>Pie</code>,
 <code>Donut</code>, <code>Waterfall</code>, <code>Kpi</code>, <code>Gauge</code>, <code>Table</code>, <code>Matrix</code>, <code>Text</code>, <code>Image</code>, <code>Variable</code>, read whatever their case) or one an application
 declares. A measure's <code>seriesType</code> draws its series with another cartesian type than the visual's.</p>
+<p><code>"hierarchy": "Date"</code> on a field of the <code>axis</code> names the <a href="../../visuals/hierarchies/">hierarchy</a> of the model that users go down from
+this field.</p>
 <p>A scatter chart can have a measure on <code>x</code> and one for the <code>size</code> of its points, written like those of <code>values</code>:
 <code>"x": { "measure": "Amount" }</code>. <code>"axisScale"</code> is <code>Categories</code> or <code>Continuous</code>, omitted when the chart
 <a href="../../visuals/axis-scale/">decides</a>.</p>
