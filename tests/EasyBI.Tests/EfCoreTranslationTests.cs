@@ -164,14 +164,18 @@ public sealed class EfCoreTranslationTests : IDisposable
         var model = Model()
             .Measure(g => g.Where(s => s.Amount > 3).Max(s => s.Amount), "Max", "Max")
             .Measure(g => g.Where(s => s.Amount > 3).Average(s => s.Amount) * 2, "Average", "Average")
-            .Measure(g => 8 / g.Where(s => s.Amount > 3).Max(s => s.Shipped!.Value.Month), "Whole", "Whole");
+            .Measure(g => 8 / g.Where(s => s.Amount > 3).Max(s => s.Shipped!.Value.Month), "Whole", "Whole")
+            .Measure(g => g.Where(s => s.Amount > 3).Max(s => (double?)s.Amount)!.Value, "Unwrapped", "Unwrapped")
+            .Measure(g => (double)g.Where(s => s.Amount > 3).Max(s => (double?)s.Amount)! * 2, "Cast", "Cast")
+            .Measure(g => (double?)g.Where(s => s.Amount > 3).Max(s => s.Amount) ?? 0, "OrZero", "OrZero")
+            .Measure(g => (int?)g.Where(s => s.Amount > 3).Max(s => s.Shipped!.Value.Month) ?? 0, "MonthOrZero", "MonthOrZero");
         MeasureRef Running(string measure) => new(measure) { Time = new() { Accumulation = TimeIds.Running } };
 
-        var result = await model.ExecuteWithTimeAsync(new([new("Shipped", DateGrain.Year)], [Running("Max"), Running("Average"), Running("Whole")],
+        var result = await model.ExecuteWithTimeAsync(new([new("Shipped", DateGrain.Year)], [.. new[] { "Max", "Average", "Whole", "Unwrapped", "Cast", "OrZero", "MonthOrZero" }.Select(Running)],
             [PeriodFilters.Between("Shipped", new(2024, 1, 1), null)]));
 
-        Assert.Equal([null, null, null], result.Rows[0].Skip(1));
-        Assert.Equal([4d, 8d, 1d], result.Rows[1].Skip(1));
+        Assert.Equal([null, null, null, null, null, 0d, 0d], result.Rows[0].Skip(1));
+        Assert.Equal([4d, 8d, 1d, 4d, 8d, 4d, 5d], result.Rows[1].Skip(1));
     }
 
     [Fact]

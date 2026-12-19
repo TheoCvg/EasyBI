@@ -31,7 +31,8 @@ internal sealed class AccumulatedValue(IReadOnlyList<PartKind> kinds, Func<objec
             var value = read(parts, missing);
             return missing[0] ? null : value;
         }
-        catch (DivideByZeroException) when (missing[0])
+        // The zero or the first day read in place of a missing part may be refused further on
+        catch (Exception) when (missing[0])
         {
             return null;
         }
@@ -79,6 +80,8 @@ internal sealed class ValueParts : ExpressionVisitor
     private readonly List<(Expression Cell, PartKind Kind)> _cells = [];
     // A combined part brought back to the type the expression expects
     private readonly HashSet<Expression> _narrowed = [];
+    // A value read as one that cannot be null, and the one it comes from
+    private readonly Dictionary<Expression, Expression> _required = [];
 
     private ValueParts(ParameterExpression group) => _group = group;
 
@@ -128,9 +131,24 @@ internal sealed class ValueParts : ExpressionVisitor
     // --- Whole numbers: what is computed from the combined parts is computed with longs, the total of years not fitting where
     //     the one of a month does. A result that does not fit either is an error, never another number.
 
+    // value.Value, like a cast to the type that cannot be null
+    protected override Expression VisitMember(MemberExpression node) =>
+        node is { Expression: { } owner, Member.Name: nameof(Nullable<int>.Value) } && Nullable.GetUnderlyingType(owner.Type) is not null
+            ? Required(Visit(owner))
+            : base.VisitMember(node);
+
     protected override Expression VisitUnary(UnaryExpression node)
     {
         var operand = Visit(node.Operand);
+        if (node.NodeType is ExpressionType.Convert or ExpressionType.ConvertChecked && node.Type.IsValueType)
+        {
+            if (Nullable.GetUnderlyingType(node.Type) is null)
+            {
+                if (Nullable.GetUnderlyingType(operand.Type) is not null) operand = Required(operand);
+            }
+            // Null again: the expression may test it
+            else if (_required.TryGetValue(operand, out var optional)) operand = optional;
+        }
         if (node.NodeType is ExpressionType.Negate or ExpressionType.NegateChecked && IsWhole(node.Type))
             return Narrow(Expression.NegateChecked(Widen(operand)), node.Type);
         if (node.NodeType is ExpressionType.Convert or ExpressionType.ConvertChecked && (node.Method is null || node.Method.DeclaringType == typeof(decimal)))
@@ -145,7 +163,7 @@ internal sealed class ValueParts : ExpressionVisitor
             if (_narrowed.Contains(operand) && Underlying(node.Type) is var target && (target == typeof(double) || target == typeof(decimal)))
                 return Expression.Convert(((UnaryExpression)operand).Operand, node.Type);
         }
-        return node.Update(operand);
+        return operand.Type == node.Operand.Type ? node.Update(operand) : operand.Type == node.Type ? operand : Expression.Convert(operand, node.Type);
     }
 
     protected override Expression VisitBinary(BinaryExpression node)
@@ -214,12 +232,17 @@ internal sealed class ValueParts : ExpressionVisitor
         var lambda = Expression.Lambda(Expression.Convert(selector.Body, type), row);
         var isSpecialized = Underlying(type) is var number
             && (number == typeof(int) || number == typeof(long) || number == typeof(float) || number == typeof(double) || number == typeof(decimal));
-        var part = Part(Expression.Call(typeof(Enumerable), node.Method.Name, isSpecialized ? [row.Type] : [row.Type, type], rows, lambda), kind);
-        return IsWhole(type) ? Narrow(Required(Widen(part)), node.Type) : Expression.Convert(Required(part), node.Type);
+        return Required(Part(Expression.Call(typeof(Enumerable), node.Method.Name, isSpecialized ? [row.Type] : [row.Type, type], rows, lambda), kind));
     }
 
-    private Expression Required(Expression value) =>
-        Expression.Call(typeof(AccumulatedValue), nameof(AccumulatedValue.Required), [Underlying(value.Type)], value, _missing);
+    private Expression Required(Expression value)
+    {
+        Expression Read(Expression optional) =>
+            Expression.Call(typeof(AccumulatedValue), nameof(AccumulatedValue.Required), [Underlying(optional.Type)], optional, _missing);
+        var required = IsWhole(value.Type) ? Narrow(Read(Widen(value)), Underlying(value.Type)) : Read(value);
+        _required[required] = value;
+        return required;
+    }
 
     private Expression Average(MethodCallExpression node, Expression rows, LambdaExpression selector)
     {
@@ -236,7 +259,9 @@ internal sealed class ValueParts : ExpressionVisitor
             Expression.Equal(count, Expression.Constant(0L)),
             Expression.Constant(null, type),
             Expression.Divide(sum, Expression.Convert(count, type)));
-        return Expression.Convert(Nullable.GetUnderlyingType(node.Type) is null ? Required(average) : average, node.Type);
+        return Nullable.GetUnderlyingType(node.Type) is null
+            ? Required(Expression.Convert(average, typeof(Nullable<>).MakeGenericType(node.Type)))
+            : Expression.Convert(average, node.Type);
     }
 
     // The rows of the group, filtered or read one by one: those of two groups together are those of one, then of the other
