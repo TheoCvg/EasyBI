@@ -108,6 +108,9 @@ public sealed record SetSource(Func<string, ISemanticModel?> Model)
     /// <summary>The end user's calculated measures, which a variable may use.</summary>
     public IEnumerable<CalculatedMeasure> Measures { get; init; } = [];
 
+    /// <summary>The relations between the models, through which the filters of one reach another; null for none.</summary>
+    public RelationContext? Relations { get; init; }
+
     /// <summary>The variables being computed, each needed by the one before it: one of them again would never end.</summary>
     internal IReadOnlyList<string> Computing { get; init; } = [];
 }
@@ -402,10 +405,11 @@ public sealed class VariableContext
         // The measures that a filter on the groups compares: one on the rows reads the column, whatever the report makes of its name
         IReadOnlyList<CalculatedMeasure> MeasuresOf(FilterSpec filter) =>
             NumericFilters.IsOnGroups(filter, metadata, reportMeasures) ? MeasureContext.Needed([filter.Field], reportMeasures, metadata) : [];
-        // A filter that needs the variable, even through others, applies once it has its value
-        foreach (var filter in source.Filters(variable.Model).Where(f => !Names(f).Any(n => Definition(n)?.Kind == VariableKind.Set)
-                     && !Names(f).Concat(MeasuresOf(f).SelectMany(m => MeasureFormula.Variables(m.Formula))).Any(n => Needs(n, source))))
+        foreach (var filter in source.Filters(variable.Model).Where(f => CanFilter(f, source)
+                     && !MeasuresOf(f).SelectMany(m => MeasureFormula.Variables(m.Formula)).Any(n => Needs(n, source))))
             filters.Add(await ResolveValuesAsync(filter, source, cancellationToken).ConfigureAwait(false));
+        if (source.Relations is { } relations)
+            filters.AddRange(await relations.FiltersAsync(variable.Model, source.Filters, source, this, cancellationToken).ConfigureAwait(false));
 
         // Only the measures it uses: another one may read this variable, or one that fails
         var usedMeasures = MeasureContext.Needed(
@@ -461,6 +465,13 @@ public sealed class VariableContext
         var measures = await ResolveAsync([.. usedMeasures, .. extra], source, cancellationToken).ConfigureAwait(false);
         return await CachedAsync(model, visual, measures, visual.Axis.Count > 0 ? visual.Axis[0].Key : ValueMeasure, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Whether a filter of the page applies now: always for a visual, but not to the data of a variable when it is on a set or
+    /// needs that variable, even through others. It applies once the variable has its value.
+    /// </summary>
+    internal bool CanFilter(FilterSpec filter, SetSource source) =>
+        source.Computing.Count == 0 || !Names(filter).Any(n => Definition(n)?.Kind == VariableKind.Set || Needs(n, source));
 
     // Whether a variable, or one that its formula or its measures use, is being computed
     private bool Needs(string name, SetSource source)
@@ -557,7 +568,7 @@ public sealed class VariableContext
         }
     }
 
-    private static async Task<T> WithCancellation<T>(Task<T> task, CancellationToken cancellationToken)
+    internal static async Task<T> WithCancellation<T>(Task<T> task, CancellationToken cancellationToken)
     {
         if (!cancellationToken.CanBeCanceled || task.IsCompleted) return await task.ConfigureAwait(false);
         var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -613,7 +624,7 @@ public sealed class VariableContext
     }
 
     // The values of the variables a filter uses: a value, or the values of a set ("one of" or "none of")
-    private async Task<FilterSpec> ResolveValuesAsync(FilterSpec filter, SetSource source, CancellationToken cancellationToken)
+    internal async Task<FilterSpec> ResolveValuesAsync(FilterSpec filter, SetSource source, CancellationToken cancellationToken)
     {
         if (filter.Alternatives is { } alternatives)
         {

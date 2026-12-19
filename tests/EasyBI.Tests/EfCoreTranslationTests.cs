@@ -76,6 +76,21 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_filter_on_thousands_of_values_runs_in_the_database()
+    {
+        string?[] ages = [null, .. Enumerable.Range(10, 40_000).Select(i => i.ToString())];
+        async Task<string> Amounts(FilterOperator @operator)
+        {
+            var result = await Model().Column(s => s.Carrier!.Age).ExecuteAsync(new([], [new("Amount")], [new("Carrier.Age", @operator, ages)]));
+            return string.Join(", ", result.Rows.Select(r => Convert.ToDouble(r[0])));
+        }
+
+        // The shipments without a carrier have no age
+        Assert.Equal("7", await Amounts(FilterOperator.In));
+        Assert.Equal("", await Amounts(FilterOperator.NotIn));
+    }
+
+    [Fact]
     public async Task A_year_to_date_over_a_long_list_of_days_runs_in_the_database()
     {
         // A condition for each day would be too deep for the provider

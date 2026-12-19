@@ -1,0 +1,249 @@
+namespace EasyBI.Tests;
+
+/// <summary>The filters of a model reach the models related to it, through the values they have in common.</summary>
+public class RelationTests
+{
+    private sealed record Country(string Code, string Continent);
+
+    private sealed record Customer(int Id, string Name, string Country);
+
+    private sealed record Sale(int? Customer, int Month, decimal Amount);
+
+    private static readonly Country[] Countries = [new("FR", "Europe"), new("DE", "Europe"), new("JP", "Asia")];
+    private static readonly Customer[] Customers = [new(1, "Ada", "FR"), new(2, "Bob", "DE"), new(3, "Cid", "JP"), new(4, "Dan", "FR")];
+    private static readonly Sale[] Sales = [new(1, 1, 10m), new(1, 2, 20m), new(2, 1, 40m), new(3, 2, 80m), new(9, 1, 160m), new(null, 1, 320m)];
+
+    // Counts what a model is asked for
+    private sealed class Counted(ISemanticModel inner) : ISemanticModel
+    {
+        public int Queries { get; private set; }
+
+        public ModelMetadata Metadata => inner.Metadata;
+
+        public Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default)
+        {
+            Queries++;
+            return inner.GetDataAsync(request, cancellationToken);
+        }
+
+        public Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) =>
+            inner.GetDistinctValuesAsync(request, cancellationToken);
+    }
+
+    private readonly Counted _countries = new(SemanticModel.For(Countries, "countries").Column(c => c.Code));
+    private readonly Counted _customers = new(SemanticModel.For(Customers, "customers").Column(c => c.Id).Count("Customers", "Customers"));
+    private readonly Counted _sales = new(SemanticModel.For(Sales, "sales").Column(s => s.Customer, aggregation: Aggregation.None).Column(s => s.Month, aggregation: Aggregation.None));
+    private readonly RelationContext _relations = new();
+    private readonly FilterContext _filters = new();
+    private readonly VariableContext _variables = new();
+
+    public RelationTests()
+    {
+        _relations.Add(new("sales", "Customer", "customers", "Id"));
+        _relations.Add(new("customers", "Country", "countries", "Code"));
+    }
+
+    private SetSource Source() => new(name => new[] { _countries, _customers, _sales }.FirstOrDefault(m => m.Metadata.Name == name))
+    {
+        Filters = model => _filters.Filters.Where(f => f.Model == model).Select(f => f.Filter),
+        Relations = _relations,
+    };
+
+    private static VisualDefinition Of(string model, string value) => new() { Id = model, Model = model, Type = VisualType.Kpi, Values = [new(value)] };
+
+    private async Task<double> Value(VisualDefinition visual)
+    {
+        var added = await _relations.FiltersAsync(visual.Model, m => _filters.FiltersFor(visual, m), Source(), _variables);
+        var model = Source().Model(visual.Model)!;
+        var applied = _filters.Apply(visual);
+        var data = await model.GetDataAsync((applied with { Filters = [.. applied.Filters, .. added] }).ToDataRequest(model.Metadata));
+        return Convert.ToDouble(data.Result.Rows.SingleOrDefault()?[0]);
+    }
+
+    private Task<double> Amount() => Value(Of("sales", "Amount"));
+
+    private Task<double> CustomerCount() => Value(Of("customers", "Customers"));
+
+    private static FilterSpec In(string field, params string?[] values) => new(field, FilterOperator.In, values);
+
+    [Fact]
+    public async Task A_filter_goes_from_the_one_side_to_the_many_side_only()
+    {
+        Assert.Equal(630, await Amount());
+        Assert.Equal(0, _customers.Queries);
+
+        _filters.SetFilter("customers", In("Country", "FR"));
+        Assert.Equal(30, await Amount());
+
+        _filters.Load([new("sales", In("Month", "2"))]);
+        Assert.Equal((100d, 4d), (await Amount(), await CustomerCount()));
+    }
+
+    [Fact]
+    public async Task A_relation_both_ways_keeps_the_rows_that_have_some_in_the_other_model()
+    {
+        var both = new RelationContext();
+        both.Add(new("sales", "Customer", "customers", "Id") { BothWays = true });
+        _filters.SetFilter("sales", In("Month", "2"));
+
+        var added = await both.FiltersAsync("customers", m => _filters.FiltersFor(Of("customers", "Customers"), m), Source());
+
+        // Those who bought in February; a sale without a customer designates none
+        Assert.Equal(["1", "3"], Assert.Single(added).Values);
+        _filters.SetFilter("sales", In("Month", "1"));
+        added = await both.FiltersAsync("customers", m => _filters.FiltersFor(Of("customers", "Customers"), m), Source());
+        Assert.Equal(["1", "2", "9"], Assert.Single(added).Values);
+        Assert.True(both.Reaches("sales", "customers"));
+    }
+
+    [Fact]
+    public async Task Filters_go_through_several_relations_and_add_up()
+    {
+        _filters.SetFilter("countries", In("Continent", "Europe"));
+        Assert.Equal((70d, 3d), (await Amount(), await CustomerCount()));
+
+        _filters.SetFilter("customers", In("Name", "Bob", "Cid"));
+        Assert.Equal((40d, 1d), (await Amount(), await CustomerCount()));
+        _filters.SetFilter("sales", In("Month", "2"));
+        Assert.Equal(0, await Amount());
+
+        Assert.True(_relations.Reaches("countries", "sales"));
+        Assert.False(_relations.Reaches("sales", "countries"));
+    }
+
+    [Fact]
+    public async Task Relations_in_a_circle_come_to_an_end()
+    {
+        var circle = new RelationContext();
+        circle.Add(new("sales", "Customer", "customers", "Id") { BothWays = true });
+        circle.Add(new("customers", "Country", "countries", "Code") { BothWays = true });
+        circle.Add(new("countries", "Code", "sales", "Customer") { BothWays = true });
+
+        Assert.Empty(await circle.FiltersAsync("sales", _ => [], Source()));
+        Assert.True(circle.Reaches("countries", "sales"));
+    }
+
+    [Fact]
+    public async Task Values_of_the_column_in_common_need_no_query()
+    {
+        _filters.SetFilter("customers", In("Id", "1", "2"));
+        Assert.Equal(70, await Amount());
+
+        Assert.Equal(0, _customers.Queries);
+    }
+
+    [Fact]
+    public async Task Rows_that_the_filtered_model_does_not_know_are_left_out_whatever_the_filter()
+    {
+        // 480: the sales without a customer, or of one that is not there
+        _filters.SetFilter("customers", new("Id", FilterOperator.NotIn, ["1"]));
+        Assert.Equal(120, await Amount());
+        _filters.SetFilter("customers", new("Country", FilterOperator.NotIn, ["FR"]));
+        Assert.Equal(120, await Amount());
+        _filters.Load([new("customers", In("Id", "1", null))]);
+        Assert.Equal(30, await Amount());
+        _filters.Load([new("countries", In("Code", "FR", "DE", "JP"))]);
+        Assert.Equal(150, await Amount());
+    }
+
+    private sealed record Keys(decimal Number, double Real, long Long, DateTime Time, DateOnly Day, string Text);
+
+    private sealed record Rows(int Number, Guid Text, DateOnly Time, DateTime Day, decimal Real, int Long);
+
+    [Theory]
+    [InlineData("Number", 2)]
+    [InlineData("Real", 2)]
+    [InlineData("Long", 1)]
+    [InlineData("Time", 1)]
+    [InlineData("Day", 2)]
+    [InlineData("Text", 1)]
+    public async Task Columns_of_different_types_have_values_in_common(string field, int expected)
+    {
+        var id = Guid.NewGuid();
+        // Wider than the column on the other side: 5 billion, a time, a text
+        Keys[] keys = [new(1.0m, 1e16, 1, new(2024, 1, 5), new(2024, 1, 5), id.ToString()), new(2.00m, 0.5, 5_000_000_000, new(2024, 1, 6, 8, 0, 0), new(2024, 1, 6), "none")];
+        Rows[] rows = [new(1, id, new(2024, 1, 5), new(2024, 1, 5), 1e16m, 1), new(2, Guid.NewGuid(), new(2024, 1, 6), new(2024, 1, 6), 0.5m, 2), new(3, Guid.NewGuid(), new(2024, 1, 7), new(2024, 1, 7), 3m, 3)];
+        var one = SemanticModel.For(keys, "keys").Column(k => k.Number, aggregation: Aggregation.None).Column(k => k.Real, aggregation: Aggregation.None).Column(k => k.Long, aggregation: Aggregation.None);
+        var many = SemanticModel.For(rows, "rows").Count("Rows", "Rows");
+        var relations = new RelationContext();
+        relations.Add(new("rows", field, "keys", field));
+        // Keeps every key
+        var filter = new FilterSpec("Number", FilterOperator.NotIn, ["9"]);
+
+        var added = await relations.FiltersAsync("rows", model => model == "keys" ? [filter] : [], new(name => name == "keys" ? one : many));
+        var result = await many.ExecuteAsync(new([], [new("Rows")], added));
+
+        Assert.Equal(expected, Convert.ToInt32(result.Rows.Single()[0]));
+    }
+
+    [Fact]
+    public async Task The_keys_are_asked_for_once_until_the_data_change()
+    {
+        _filters.SetFilter("customers", In("Country", "FR"));
+        await Amount();
+        await Amount();
+        Assert.Equal(1, _customers.Queries);
+
+        _relations.Refresh();
+        await Amount();
+        Assert.Equal(2, _customers.Queries);
+    }
+
+    [Fact]
+    public async Task An_element_picked_in_a_visual_filters_those_of_the_related_models()
+    {
+        var byCountry = new VisualDefinition { Id = "by country", Model = "customers", Axis = [new("Country")], Values = [new("Customers")] };
+        var drawn = await VisualPipeline.DescribeAsync(_customers, byCountry);
+
+        _filters.Select(drawn, new CategorySelection(0));
+
+        // Germany
+        Assert.Equal(40, await Amount());
+        Assert.Equal(1, await CustomerCount());
+        Assert.Empty(_filters.FiltersFor(byCountry, "customers"));
+    }
+
+    [Fact]
+    public async Task A_filter_on_the_groups_of_the_visuals_stays_in_its_model()
+    {
+        _filters.SetFilter("customers", NumericFilters.Compare("Customers", FilterOperator.GreaterThan, 1));
+
+        Assert.Equal(630, await Amount());
+    }
+
+    [Fact]
+    public async Task Variables_filter_the_related_models_and_are_filtered_by_them()
+    {
+        _variables.Load([
+            new() { Name = "Country", Formula = "\"FR\"", Value = "DE" },
+            new() { Name = "Best", Model = "sales", Formula = "SELECT TOP 1 [Customer] ORDER BY [Amount] DESC" },
+            new() { Name = "Total", Model = "sales", Formula = "SUM([Amount])" },
+        ]);
+        _filters.SetFilter("customers", In("Country", VariableReferences.Reference("Country")));
+        Assert.Equal(40, await Amount());
+        // Computed over the sales of the customers kept
+        Assert.Equal(["2"], await _variables.MembersAsync("Best", Source()));
+        Assert.Equal("40", await _variables.ValueAsync("Total", Source()));
+
+        // A filter that needs the variable does not apply to its own data
+        _filters.Load([new("customers", In("Id", VariableReferences.Reference("Best")))]);
+        Assert.NotEmpty(await _variables.MembersAsync("Best", Source()));
+        Assert.Equal("630", await _variables.ValueAsync("Total", Source()));
+    }
+
+    [Fact]
+    public void Two_models_are_related_once()
+    {
+        Assert.Throws<ArgumentException>(() => _relations.Add(new("sales", "Customer", "customers", "Name")));
+        Assert.Throws<ArgumentException>(() => _relations.Add(new("customers", "Id", "sales", "Customer")));
+        Assert.Throws<ArgumentException>(() => _relations.Add(new("sales", "Customer", "sales", "Month")));
+    }
+
+    [Fact]
+    public async Task A_model_that_the_application_did_not_register_filters_nothing()
+    {
+        _filters.SetFilter("customers", In("Country", "FR"));
+
+        Assert.Empty(await _relations.FiltersAsync("sales", m => _filters.FiltersFor(Of("sales", "Amount"), m), new SetSource(_ => null)));
+    }
+}

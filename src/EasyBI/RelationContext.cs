@@ -1,0 +1,117 @@
+using System.Text.Json;
+
+namespace EasyBI;
+
+/// <summary>
+/// The relations between the models of an application. The filters of a page and the selections made in its visuals go through
+/// them: a filter on the customers becomes, for the visuals of the sales, one on the customers it keeps. The keys are asked to
+/// the model the filter is on, once for the same filters until <see cref="Refresh"/>, so that each model may come from a source
+/// of its own.
+/// </summary>
+public sealed class RelationContext
+{
+    // Enough for the states a user goes back to; the keys of older ones are asked again
+    private const int CacheSize = 64;
+
+    private readonly List<ModelRelation> _relations = [];
+    private readonly Dictionary<string, Task<IReadOnlyList<string?>>> _keys = [];
+    private readonly object _gate = new();
+
+    public IReadOnlyList<ModelRelation> Relations => _relations;
+
+    /// <summary>Adds a relation.</summary>
+    /// <exception cref="ArgumentException">It relates a model to itself, or two models already related.</exception>
+    public void Add(ModelRelation relation)
+    {
+        if (relation.Model == relation.To) throw new ArgumentException($"'{relation.Model}' cannot be related to itself.", nameof(relation));
+        if (_relations.Any(r => r.Model == relation.Model && r.To == relation.To || r.Model == relation.To && r.To == relation.Model))
+            throw new ArgumentException($"'{relation.Model}' and '{relation.To}' are already related.", nameof(relation));
+        _relations.Add(relation);
+    }
+
+    /// <summary>Forgets the keys already asked for: the data of a model changed.</summary>
+    public void Refresh()
+    {
+        lock (_gate) _keys.Clear();
+    }
+
+    /// <summary>Whether the filters of <paramref name="from"/> reach <paramref name="model"/>, directly or through others.</summary>
+    public bool Reaches(string from, string model) => Reaches(from, model, [model]);
+
+    private bool Reaches(string from, string model, IReadOnlyList<string> path) =>
+        Into(model, path).Any(link => link.Other == from || Reaches(from, link.Other, [.. path, link.Other]));
+
+    /// <summary>
+    /// The filters that the related models add to <paramref name="model"/>, with the values of the variables they use. None when
+    /// nothing filters the models it depends on.
+    /// </summary>
+    /// <param name="model">The model about to be queried.</param>
+    /// <param name="filters">The filters of each model by its name: those of the page, the selections of the other visuals.</param>
+    /// <param name="source">Where the models are.</param>
+    /// <param name="variables">The variables of the report, which the filters may use.</param>
+    /// <param name="cancellationToken">Stops waiting for the keys.</param>
+    public Task<IReadOnlyList<FilterSpec>> FiltersAsync(string model, Func<string, IEnumerable<FilterSpec>> filters, SetSource source,
+        VariableContext? variables = null, CancellationToken cancellationToken = default) =>
+        FiltersAsync(model, filters, source, variables, [model], cancellationToken);
+
+    private async Task<IReadOnlyList<FilterSpec>> FiltersAsync(string model, Func<string, IEnumerable<FilterSpec>> filters, SetSource source,
+        VariableContext? variables, IReadOnlyList<string> path, CancellationToken cancellationToken)
+    {
+        var added = new List<FilterSpec>();
+        foreach (var (other, otherField, field) in Into(model, path))
+        {
+            // The application may register some of its models only
+            if (source.Model(other) is not { } related) continue;
+            var metadata = related.Metadata;
+            var measures = source.Measures.Where(m => m.Model == other).ToArray();
+            var own = new List<FilterSpec>();
+            // A filter on a value is one on the groups of each visual: it keeps no row
+            foreach (var filter in filters(other).Where(f => !NumericFilters.IsOnGroups(f, metadata, measures)))
+            {
+                if (variables is null) own.Add(filter);
+                else if (variables.CanFilter(filter, source)) own.Add(await variables.ResolveValuesAsync(filter, source, cancellationToken).ConfigureAwait(false));
+            }
+            var passed = await FiltersAsync(other, filters, source, variables, [.. path, other], cancellationToken).ConfigureAwait(false);
+            if (own.Count == 0 && passed.Count == 0) continue;
+            // The customers are given: no need to ask for them. Those left out, or kept by another model, do not tell which ones there are
+            if (passed.Count == 0 && own.All(f => f.Field == otherField && f.Grain == DateGrain.None && f.Operator == FilterOperator.In && !f.Values.Contains(null)))
+                added.AddRange(own.Select(f => f with { Field = field }));
+            else
+                added.Add(new FilterSpec(field, FilterOperator.In, await KeysAsync(related, otherField, [.. own, .. passed], cancellationToken).ConfigureAwait(false)));
+        }
+        return added;
+    }
+
+    // The models whose filters apply to a model, with the column in common in each
+    private IEnumerable<(string Other, string OtherField, string Field)> Into(string model, IReadOnlyList<string> path) =>
+        _relations.Where(r => r.Model == model).Select(r => (r.To, r.ToField, r.Field))
+            .Concat(_relations.Where(r => r.BothWays && r.To == model).Select(r => (r.Model, r.Field, r.ToField)))
+            .Where(link => !path.Contains(link.Item1));
+
+    private async Task<IReadOnlyList<string?>> KeysAsync(ISemanticModel model, string field, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken)
+    {
+        var axis = new FieldRef(field);
+        var visual = new VisualDefinition { Id = "keys", Model = model.Metadata.Name, Type = VisualType.Table, Axis = [axis], Filters = filters, Sort = new SortSpec(axis.Key) };
+        // The periods relative to today are not the same tomorrow
+        var key = JsonSerializer.Serialize(new { visual, DateTime.Today }, ReportSerializer.Options);
+        Task<IReadOnlyList<string?>> task;
+        lock (_gate)
+        {
+            if (!_keys.TryGetValue(key, out task!) || task.IsFaulted || task.IsCanceled)
+            {
+                if (_keys.Count >= CacheSize) _keys.Clear();
+                // Shared by every visual of the page: none of them cancels it for the others
+                _keys[key] = task = AskAsync();
+            }
+        }
+        return await VariableContext.WithCancellation(task, cancellationToken).ConfigureAwait(false);
+
+        async Task<IReadOnlyList<string?>> AskAsync()
+        {
+            var data = await model.GetDataAsync(visual.ToDataRequest(model.Metadata)).ConfigureAwait(false);
+            var column = data.Result.IndexOf(axis.Key);
+            // A missing value is not a value in common
+            return [.. data.Result.Rows.Where(r => r[column] is not null).Select(r => InvariantValue.Format(r[column]))];
+        }
+    }
+}

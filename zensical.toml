@@ -25,6 +25,7 @@ nav = [
     { "Filters" = "guide/filtering.md" },
     { "Variables" = "guide/variables.md" },
     { "Cross-filtering" = "guide/cross-filtering.md" },
+    { "Relations between models" = "guide/relations.md" },
   ] },
   { "Visuals" = [
     { "Visual types" = "visuals/index.md" },

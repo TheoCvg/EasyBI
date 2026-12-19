@@ -24,6 +24,8 @@ An element filters on the dimensions it shows: its category (every axis field), 
 legend. A clicked period (a quarter, a month) filters on that period. Once the user went into an element of a
 [hierarchy](../visuals/hierarchies.md), it filters too.
 
+The visuals of another model follow too when your code [relates the models](relations.md).
+
 !!! info "A visual is not filtered by its own selection"
     It keeps showing everything, dims what is left out, and shows a summary of its selection.
 

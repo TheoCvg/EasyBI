@@ -9,6 +9,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Added
 
+- **Relations between models**: `context.Relate("sales", "CustomerId", "customers", "Id")` says that each sale belongs to a customer. What
+  filters the customers (the filter bar, a click in one of their visuals, through a variable or another relation) then filters
+  the sales, and the other way round with `bothWays`. The models may come from different sources: `RelationContext`, also without WPF, asks one for
+  the keys it keeps and filters the other on them. See [Relations between models](guide/relations.md).
+- **Filters on thousands of values** are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column
+  cannot hold (a text for a column of numbers) matches no row instead of failing.
 - **Hierarchies**: users go down a visual level by level, from the years to the quarters of 2024 and their months, with the buttons of the
   visual or its menu: into an element, to the next level, one level more, back up. Every date has a hierarchy; a model declares others
   (`Hierarchy("Geography", "Geography", s => s.Region, s => s.City)`), which the field list shows. A field of an axis names its hierarchy

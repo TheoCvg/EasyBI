@@ -54,9 +54,27 @@ public static class InvariantValue
         DateTimeOffset d => d.ToString("o", CultureInfo.InvariantCulture),
         DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         DatePeriod p => p.Key.ToString(CultureInfo.InvariantCulture),
+        // Every digit, on .NET Framework too: the value read back is the same
+        double d => d.ToString("R", CultureInfo.InvariantCulture),
+        float f => f.ToString("R", CultureInfo.InvariantCulture),
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString() ?? "",
     };
+
+    /// <summary>Reads a value that the column can hold; false for another one (a text in a column of numbers), which no row has.</summary>
+    internal static bool TryParse(string? text, Type type, out object? value)
+    {
+        try
+        {
+            value = Parse(text, type);
+            return true;
+        }
+        catch (Exception e) when (e is FormatException or OverflowException or ArgumentException)
+        {
+            value = null;
+            return false;
+        }
+    }
 
     public static object? Parse(string? text, Type type)
     {
@@ -69,10 +87,22 @@ public static class InvariantValue
         if (target == typeof(string)) return text;
         if (target == typeof(DateTime)) return DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         if (target == typeof(DateTimeOffset)) return DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-        if (target == typeof(DateOnly)) return DateOnly.Parse(text, CultureInfo.InvariantCulture);
+        if (target == typeof(DateOnly))
+        {
+            // Written by a column of dates with a time, at midnight
+            var date = DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            return date.TimeOfDay == TimeSpan.Zero ? DateOnly.FromDateTime(date) : throw new FormatException($"'{text}' is not a date without a time.");
+        }
         if (target == typeof(Guid)) return Guid.Parse(text);
         if (target == typeof(TimeSpan)) return TimeSpan.Parse(text, CultureInfo.InvariantCulture);
         if (target.IsEnum) return Enum.Parse(target, text);
+        if (Type.GetTypeCode(target) is >= TypeCode.SByte and <= TypeCode.UInt64 or TypeCode.Decimal)
+        {
+            // Written by a column of another type of numbers: 1.0, 1E+16
+            var number = decimal.Parse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture);
+            if (target != typeof(decimal) && number != decimal.Truncate(number)) throw new FormatException($"'{text}' is not a whole number.");
+            return Convert.ChangeType(number, target, CultureInfo.InvariantCulture);
+        }
         return Convert.ChangeType(text, target, CultureInfo.InvariantCulture);
     }
 }

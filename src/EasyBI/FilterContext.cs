@@ -267,10 +267,16 @@ public sealed class FilterContext
     /// Filters to add to a visual: global filters of its model, then the selections made in the other visuals of the
     /// same model (a visual is not filtered by its own selection).
     /// </summary>
-    public IReadOnlyList<FilterSpec> FiltersFor(VisualDefinition visual)
+    public IReadOnlyList<FilterSpec> FiltersFor(VisualDefinition visual) => FiltersFor(visual, visual.Model);
+
+    /// <summary>
+    /// The filters of a model around a visual, which may be of another one: the model's global filters, then the selections made
+    /// in its visuals, except in <paramref name="visual"/> itself (see <see cref="RelationContext"/>).
+    /// </summary>
+    public IReadOnlyList<FilterSpec> FiltersFor(VisualDefinition visual, string model)
     {
-        var filters = _filters.Where(f => f.Model == visual.Model).Select(f => f.Filter).ToList();
-        foreach (var selection in _selections.Where(s => s.Model == visual.Model && s.SourceVisualId != visual.Id))
+        var filters = _filters.Where(f => f.Model == model).Select(f => f.Filter).ToList();
+        foreach (var selection in _selections.Where(s => s.Model == model && s.SourceVisualId != visual.Id))
             filters.AddRange(selection.Filters);
         return filters;
     }

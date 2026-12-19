@@ -94,6 +94,7 @@ public sealed class EasyBIContext
     {
         Filters = model => filters?.Filters.Where(f => f.Model == model).Select(f => f.Filter) ?? [],
         Measures = Measures.Measures,
+        Relations = Relations,
     };
 
     /// <summary>
@@ -128,6 +129,9 @@ public sealed class EasyBIContext
     /// models, and visuals explore them. A <see cref="Dashboard.DashboardView"/> loads and saves them with its document.
     /// </summary>
     public HierarchyContext Hierarchies { get; } = new();
+
+    /// <summary>The relations between the models (<see cref="Relate"/>), through which the filters of one reach the visuals of another.</summary>
+    public RelationContext Relations { get; } = new();
 
     /// <summary>The metadata of a model with the hierarchies of the report (<see cref="Hierarchies"/>) after its own.</summary>
     public ModelMetadata MetadataOf(ISemanticModel model) => Hierarchies.Apply(model.Metadata);
@@ -172,6 +176,28 @@ public sealed class EasyBIContext
     }
 
     /// <summary>
+    /// Relates two models of the context on a column they have in common: <c>Relate("sales", "CustomerId", "customers", "Id")</c>.
+    /// What filters the customers (a filter of the page, a click in one of their visuals) then filters the sales.
+    /// </summary>
+    /// <param name="model">The model that is filtered, with several rows for one of the other's: the sales.</param>
+    /// <param name="field">Its column in common.</param>
+    /// <param name="to">The model whose filters apply: the customers.</param>
+    /// <param name="toField">Its column in common.</param>
+    /// <param name="bothWays">Whether what filters the sales filters the customers as well.</param>
+    /// <exception cref="KeyNotFoundException">A model is not in the context yet, or has no such field.</exception>
+    /// <exception cref="ArgumentException">A field is a measure, the columns do not hold the same type of values, or the models are already related.</exception>
+    public EasyBIContext Relate(string model, string field, string to, string toField, bool bothWays = false)
+    {
+        var (column, other) = (GetModel(model).Metadata.GetField(field), GetModel(to).Metadata.GetField(toField));
+        foreach (var side in new[] { column, other })
+            if (side.Kind != FieldKind.Column) throw new ArgumentException($"'{side.Name}' is a measure: models are related on columns.");
+        if (column.DataType != other.DataType)
+            throw new ArgumentException($"'{model}.{field}' ({column.DataType}) and '{to}.{toField}' ({other.DataType}) do not hold the same type of values.");
+        Relations.Add(new ModelRelation(model, field, to, toField) { BothWays = bothWays });
+        return this;
+    }
+
+    /// <summary>
     /// Declares a visual type of the application (see <see cref="VisualTypeCatalog.Add"/>); a renderer listing it in
     /// its <see cref="RendererCapabilities.Types"/> draws it.
     /// </summary>
@@ -201,6 +227,7 @@ public sealed class EasyBIContext
     public void RefreshData(string? model = null)
     {
         Variables.Refresh();
+        Relations.Refresh();
         DataChanged?.Invoke(this, new DataChangedEventArgs(model));
     }
 
