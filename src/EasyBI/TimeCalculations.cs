@@ -218,51 +218,39 @@ public static class TimeCalculations
         return filter with { Values = ShiftDays(filter.Values, shift, filter.Operator == FilterOperator.In ? Tomorrow(today) : null) };
     }
 
+    // A list of days in a row longer than that is a period, not days picked one by one
+    private const int PickedDays = 7;
+
     /// <summary>
-    /// The days of a list moved by <paramref name="shift"/>. Whole months in a row move as a period does: the month before February
-    /// has 31 days, and 2024 one more than 2025. Those under way stop at today (before <paramref name="tomorrow"/>), as in
-    /// <see cref="ShiftedRange"/>. A filter on a calendar reaches the models related to it as such a list.
+    /// The days of a list moved by <paramref name="shift"/>. Days in a row move as a period does: the 29th of February is between the
+    /// 28th and the 1st of March, whatever the year they come from, and the month before February ends on the 31st. A list under way
+    /// stops at today (before <paramref name="tomorrow"/>), as in <see cref="ShiftedRange"/>. A filter on a calendar reaches the models
+    /// related to it as such a list.
     /// </summary>
     private static string?[] ShiftDays(IReadOnlyList<string?> values, TimeShift shift, DateTime? tomorrow)
     {
-        var days = values.OfType<string>().Select(v => (Text: v, Date: DayOf(v))).ToList();
-        // Neither a time nor a day alone makes a month
-        var midnights = new SortedSet<DateTime>(days.Select(d => d.Date).Where(d => d == d.Date));
-        var moved = new List<string?>();
-        var inMonths = new HashSet<DateTime>();
-        var isShort = days.Count > 0 && days[0].Text.Length == 10;
-        DateTime? start = null, last = null;
-        foreach (var day in midnights)
+        var days = values.OfType<string>().Select(v => (Text: v, Date: DayOf(v))).OrderBy(d => d.Date).ToList();
+        if (days.Any(d => d.Date < tomorrow)) days.RemoveAll(d => d.Date >= tomorrow);
+        var moved = days.Select(d => ShiftDay(d.Text, shift)).ToList();
+        // A time is not a day of a period
+        var midnights = days.Where(d => d.Date == d.Date.Date).GroupBy(d => d.Date).Select(g => g.First()).ToList();
+        var inRow = 0;
+        for (var i = 0; i < midnights.Count; i++)
         {
-            if (last is not { } previous || previous.AddDays(1) != day)
+            var (text, day) = midnights[i];
+            var isFollowed = i + 1 < midnights.Count && (midnights[i + 1].Date - day).Days == 1;
+            inRow++;
+            // Up to the day after, moved as well
+            var endsMonth = day < DateTime.MaxValue.Date && day.AddDays(1).Day == 1;
+            if (isFollowed || (endsMonth && inRow > PickedDays))
             {
-                MoveMonths();
-                start = day;
+                for (var (filled, end) = (shift.Apply(day).AddDays(1), shift.Apply(day.AddDays(1))); filled < end; filled = filled.AddDays(1))
+                    moved.Add(text.Length == 10 ? filled.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : InvariantValue.Format(filled));
             }
-            last = day;
+            if (!isFollowed) inRow = 0;
         }
-        MoveMonths();
-        moved.AddRange(days.Where(d => !inMonths.Contains(d.Date)).Select(d => ShiftDay(d.Text, shift)));
         if (values.Contains(null)) moved.Add(null);
         return [.. moved.Distinct()];
-
-        // The whole months among the days from start to last; the others move one by one
-        void MoveMonths()
-        {
-            if (start is not { } from || last is not { } until) return;
-            var end = until.AddDays(1);
-            if (tomorrow is { } limit && from < limit && end > limit)
-            {
-                for (var day = limit; day < end; day = day.AddDays(1)) inMonths.Add(day);
-                end = limit;
-            }
-            var first = from.Day == 1 ? from : from.AddDays(1 - from.Day).AddMonths(1);
-            var after = end.AddDays(1 - end.Day);
-            if (first >= after) return;
-            for (var day = first; day < after; day = day.AddDays(1)) inMonths.Add(day);
-            for (var (day, stop) = (shift.Apply(first), shift.Apply(after)); day < stop; day = day.AddDays(1))
-                moved.Add(isShort ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : InvariantValue.Format(day));
-        }
     }
 
     /// <summary>

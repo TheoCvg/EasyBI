@@ -39,7 +39,7 @@ Two models with many rows for each value can be related as well, such as sales a
 - Not the filters of one visual, nor those on a measure (*Revenue > 1000*), which compare the groups of each visual.
 
 A sale without a customer, or of one that the customers do not have, has a blank country, as in Power BI: *Country = France* leaves it
-out, *Country is not France* keeps it.
+out, *Country is not France* keeps it. The filter bar only keeps the countries checked: it leaves those sales out.
 
 ## How it works
 

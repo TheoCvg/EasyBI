@@ -470,7 +470,7 @@ public sealed class SortOption(ListSortDirection? direction, string symbol, Func
 /// <summary>
 /// A filter on a column, or on a value of the visual's groups. Most columns list their values to check, as in Excel: every value checked does not
 /// filter, unchecking one leaves it out, and "(Select all)" checks or unchecks every value shown. The filter is the
-/// shorter list: "one of" the checked values (In) or "all except" the others (NotIn). A column of dates filters on a
+/// shorter list: "one of" the checked values (In) or "all except" the others (NotIn), which a model filtering others does not use. A column of dates filters on a
 /// period instead: between two dates, or relative to today (the current, last or previous months...). A measure, or a column
 /// with an <see cref="AggregationOption"/>, keeps the groups of the visual whose value compares with numbers.
 /// </summary>
@@ -871,6 +871,12 @@ public sealed class FilterItem : ObservableObject
         ?? (IsOnGroups && _model.Metadata.Fields.FirstOrDefault(f => f.Name == Field.Name) is { Kind: FieldKind.Column } column
             ? _loadedAggregation ?? column.DefaultAggregation : null);
 
+    /// <summary>
+    /// Whether the filter says the values kept, even when they are the longer list: "all except" would also keep, in a related
+    /// model, the rows without one of these values, which the list does not show.
+    /// </summary>
+    internal bool KeepsListed { get; init; }
+
     public FilterSpec? ToFilterSpec()
     {
         if (Set is { } set) return new FilterSpec(Field.Name, ExcludeSet ? FilterOperator.NotIn : FilterOperator.In, [VariableReferences.Reference(set)]);
@@ -900,7 +906,7 @@ public sealed class FilterItem : ObservableObject
         // As in Excel, every value checked does not filter; otherwise the shorter list: the values kept, or those left out
         var (kept, left) = (Values.Where(v => v.IsChecked).ToArray(), Values.Where(v => !v.IsChecked).ToArray());
         // Beyond a truncated list, the values not listed keep their state: "all except" when they are kept
-        var allExcept = IsTruncated ? _othersChecked : left.Length < kept.Length;
+        var allExcept = IsTruncated ? _othersChecked : left.Length < kept.Length && !KeepsListed;
         if (left.Length == 0 && (allExcept || !IsTruncated)) return null;
         return allExcept
             ? new FilterSpec(Field.Name, FilterOperator.NotIn, left.Select(v => InvariantValue.Format(v.Value)).ToArray())

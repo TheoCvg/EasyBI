@@ -208,6 +208,55 @@ public class RelationTests
         Assert.Equal(await Compared([direct]), await Compared(through));
     }
 
+    [Theory]
+    // Parts of months, up to the 15th and up to the end of a month
+    [InlineData("2025-02-10", "2025-03-15", false, 12, 35)]
+    [InlineData("2025-02-10", "2025-03-15", false, 1, 37)]
+    [InlineData("2025-02-10", "2025-02-28", false, 12, 20)]
+    [InlineData("2025-02-10", "2025-02-28", false, 1, 22)]
+    // A few days stay the same number of days
+    [InlineData("2025-02-28", "2025-02-28", false, 12, 1)]
+    [InlineData("2025-02-27", "2025-02-28", false, 1, 2)]
+    // A year under way, with a calendar that only has its Mondays
+    [InlineData("2026-01-01", "2026-12-31", true, 12, 37)]
+    public async Task Days_in_a_row_move_as_a_period(string from, string to, bool mondays, int months, int expected)
+    {
+        var (start, end) = (DateTime.Parse(from), DateTime.Parse(to));
+        var days = Enumerable.Range(0, (end - start).Days + 1).Select(i => start.AddDays(i)).Where(d => !mondays || d.DayOfWeek == DayOfWeek.Monday);
+        var visits = SemanticModel.For(Enumerable.Range(0, 1200).Select(i => new Visit(new DateTime(2023, 6, 1).AddDays(i))), "visits").Count("Visits", "Visits");
+        var visual = new VisualDefinition
+        {
+            Model = "visits",
+            Type = VisualType.Table,
+            Values = [new("Visits") { Time = new MeasureTime { Period = TimeIds.Offset, Count = months, Unit = TimeUnit.Month } }],
+            Filters = [In("Date", [.. days.Select(d => d.ToString("yyyy-MM-dd"))])],
+        };
+
+        var data = await visits.GetDataAsync(visual.ToDataRequest(visits.Metadata) with { Today = new(2026, 9, 16) });
+
+        Assert.Equal(expected, Convert.ToInt32(data.Result.Rows.Single()[0]));
+    }
+
+    [Theory]
+    [InlineData("9999-12-31")]
+    [InlineData("9999-12-10")]
+    public async Task The_last_date_there_is_can_be_left_out(string last)
+    {
+        var visits = SemanticModel.For([new Visit(new(2025, 1, 5)), new Visit(new(2026, 1, 5))], "visits").Count("Visits", "Visits");
+        var visual = new VisualDefinition
+        {
+            Model = "visits",
+            Type = VisualType.Table,
+            Axis = [new("Date", DateGrain.Year)],
+            Values = [new("Visits") { Time = MeasureTime.PreviousYear }],
+            Filters = [new("Date", FilterOperator.NotIn, [last])],
+        };
+
+        var data = await visits.GetDataAsync(visual.ToDataRequest(visits.Metadata));
+
+        Assert.Equal([null, 1d], data.Result.Rows.Select(r => r[1]));
+    }
+
     [Fact]
     public async Task Two_models_of_the_same_name_do_not_share_their_keys()
     {

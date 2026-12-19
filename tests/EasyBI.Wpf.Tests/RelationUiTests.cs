@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using EasyBI.Wpf.Designer;
 
 namespace EasyBI.Wpf.Tests;
 
@@ -65,6 +66,23 @@ public class RelationUiTests
         {
             window.Close();
         }
+    });
+
+    [Theory]
+    [InlineData(false, FilterOperator.NotIn, "France")]
+    [InlineData(true, FilterOperator.In, "Germany,Japan")]
+    public void A_filter_on_a_model_that_filters_others_says_the_values_it_keeps(bool keepsListed, FilterOperator @operator, string values) => Sta.Run(() =>
+    {
+        var model = Context(customers: [new(1, "France"), new(2, "Germany"), new(3, "Japan")]).Models[1];
+        var filter = new FilterItem(model.Metadata.GetField("Country"), model, () => { }) { KeepsListed = keepsListed };
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        _ = filter.Values;
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (filter.Values.Count < 3 && DateTime.UtcNow < deadline) Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), DispatcherPriority.ContextIdle);
+
+        filter.Values[0].IsChecked = false;
+
+        Assert.Equal((@operator, values), (filter.ToFilterSpec()!.Operator, string.Join(",", filter.ToFilterSpec()!.Values)));
     });
 
     [Fact]
