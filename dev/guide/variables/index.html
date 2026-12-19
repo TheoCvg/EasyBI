@@ -2381,7 +2381,8 @@ formula: <code>MAX([Revenue] BY [Customer]) / SUM([Revenue])</code> is the share
 variable: a measure's value depends on each group of a visual.</p>
 <p>The value of each of the column's values is queried in the <code>IQueryable</code>; their aggregation is done on the values
 returned, one for each of the column's values.</p>
-<p>A set and a computed value are computed on the data the report's filters of their model keep, then cached until a
+<p>A set and a computed value are computed on the data the report's filters of their model keep (a filter that needs
+the variable itself is left aside), then cached until a
 variable, a filter or the data changes. Everything stays in the <code>IQueryable</code>: EF Core translates it to SQL.</p>
 <h2 id="where-they-are-used">Where they are used<a class="headerlink" href="#where-they-are-used" title="Permanent link">&para;</a></h2>
 <table>
