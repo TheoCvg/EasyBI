@@ -99,6 +99,29 @@ public class VariableUiTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData("Bar", 2)]
+    // A table has no tooltips: their measures are not even read
+    [InlineData("Table", 1)]
+    public void A_visual_queries_again_when_a_variable_of_a_measure_of_its_tooltips_changes(string type, int queries) => Sta.Run(() =>
+    {
+        var (context, model) = Context(N(2));
+        context.Measures.Set(new CalculatedMeasure { Name = "calc_n", Caption = "Scaled", Model = model.Metadata.Name, Formula = "[Amount] * [@N]" });
+        var window = Show(new VisualView
+        {
+            Context = context,
+            Definition = ByRegion() with { Type = new VisualType(type), Tooltip = new() { Values = [new("calc_n")] } },
+        });
+        PumpUntil(() => model.Requests.Count == 1);
+
+        context.Variables.SetValue("N", "3");
+        if (queries > 1) PumpUntil(() => model.Requests.Count == queries);
+        else Pump();
+
+        Assert.Equal(queries, model.Requests.Count);
+        window.Close();
+    });
+
     [Fact]
     public void A_visual_without_variables_is_left_alone_when_a_variable_changes() => Sta.Run(() =>
     {

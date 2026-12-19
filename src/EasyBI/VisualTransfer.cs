@@ -56,7 +56,10 @@ public static class VisualTransfer
     /// a new name, which its visuals follow. A copied redefinition of a model's measure (<paramref name="metadata"/> tells
     /// which fields a model declares) is added as a calculated measure of its own unless the target redefines the measure
     /// the same way, so that pasting never changes the target's measures. The formulas of the pasted measures follow the
-/// renamed ones. The copied variables the target does not have are added to <paramref name="variables"/>; where it has
+    /// renamed ones. A redefinition that only renames a column (<c>[Amount]</c>) is followed where the visuals leave the
+    /// aggregation to the model; where they choose one, they read the target's column, as a measure has none to choose. Without
+    /// <paramref name="metadata"/>, a comparison on the name of a field is taken for a filter on the rows.
+    /// The copied variables the target does not have are added to <paramref name="variables"/>; where it has
     /// one of the same name, the visuals use it. The copied periods of comparison and presentations the target does not
     /// have are added to <paramref name="comparisons"/> (their ids are unique: one the target has is the same entry).
     /// Content that is not copied visuals gives nothing.
@@ -94,6 +97,7 @@ public static class VisualTransfer
 
         // First the names, then the formulas: a pasted measure may use another one that is renamed
         var renamed = new Dictionary<(string Model, string Name), string>();
+        var captions = new HashSet<(string Model, string Name)>();
         var added = new List<CalculatedMeasure>();
         foreach (var measure in copied.Measures.Where(m => hasModel(m.Model)))
         {
@@ -105,6 +109,12 @@ public static class VisualTransfer
                 added.Add(measure);
                 continue;
             }
+            if (MeasureFormula.IsOnly(measure.Formula, measure.Name))
+            {
+                // Nothing to add when every visual chooses the aggregation of the column
+                if (!copied.Visuals.Any(v => v.Model == measure.Model && LeavesAggregation(v, measure.Name, metadata?.Invoke(v.Model)))) continue;
+                captions.Add((measure.Model, measure.Name));
+            }
             var name = MeasureContext.NewName();
             renamed[(measure.Model, measure.Name)] = name;
             added.Add(measure with { Name = name, Caption = measure.Caption.Length > 0 ? measure.Caption : declared?.Caption ?? measure.Name });
@@ -113,31 +123,47 @@ public static class VisualTransfer
         {
             // Under its own name, a redefinition read the model's measure: it still does once renamed
             var own = renamed.FirstOrDefault(r => r.Key.Model == measure.Model && r.Value == measure.Name).Key.Name ?? measure.Name;
-            var formula = MeasureFormula.Rename(measure.Formula,
-                used => used != own && renamed.TryGetValue((measure.Model, used), out var name) ? name : used);
+            // A new name for a column changes nothing to what the formula reads
+            var formula = MeasureFormula.RenameMeasures(measure.Formula,
+                used => used != own && !captions.Contains((measure.Model, used)) && renamed.TryGetValue((measure.Model, used), out var name) ? name : used);
             measures.Set(measure with { Formula = formula });
         }
 
         return copied.Visuals
             .Where(v => v.Type.IsContent() || hasModel(v.Model))
-            .Select(v => new PastedVisual(v.Id, Rename(v, renamed) with { Id = Guid.NewGuid().ToString("N") }))
+            .Select(v => new PastedVisual(v.Id, Rename(v, renamed, captions, metadata?.Invoke(v.Model)) with { Id = Guid.NewGuid().ToString("N") }))
             .ToArray();
     }
 
-    private static VisualDefinition Rename(VisualDefinition visual, IReadOnlyDictionary<(string Model, string Name), string> renamed)
+    private static bool LeavesAggregation(VisualDefinition visual, string column, ModelMetadata? metadata) =>
+        visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(v => v.Measure == column && v.Aggregation is null)
+        || metadata is not null && visual.Filters.Any(f => f.Field == column && f.Aggregation is null && NumericFilters.IsOnGroups(f, metadata));
+
+    // captions: the measures that only rename a column, which a value with its own aggregation does not follow
+    private static VisualDefinition Rename(VisualDefinition visual, IReadOnlyDictionary<(string Model, string Name), string> renamed,
+        IReadOnlyCollection<(string Model, string Name)> captions, ModelMetadata? metadata)
     {
         if (renamed.Count == 0) return visual;
-        string NameOf(string measure) => renamed.GetValueOrDefault((visual.Model, measure), measure);
+        // Without metadata, only a generated name is surely not a field's
+        var calculations = renamed.Keys.Where(k => k.Model == visual.Model && (metadata is not null || MeasureContext.IsNewName(k.Name))).Select(k => new CalculatedMeasure { Name = k.Name, Model = k.Model }).ToArray();
+        string NameOf(string measure, Aggregation? aggregation) =>
+            aggregation is not null && captions.Contains((visual.Model, measure)) ? measure : renamed.GetValueOrDefault((visual.Model, measure), measure);
         var sort = visual.Sort;
         // A sort key starts with the measure's name ("calc_x", "calc_x.Sum"...), unless the visual is sorted on a column it groups by
-        if (sort is not null && visual.Axis.Append(visual.Legend).All(g => g?.Key != sort.Key) && renamed.FirstOrDefault(r => r.Key.Model == visual.Model && (sort.Key == r.Key.Name || sort.Key.StartsWith(r.Key.Name + "."))) is { Value: { } name } match)
+        if (sort is not null && visual.Axis.Append(visual.Legend).All(g => g?.Key != sort.Key) && renamed.FirstOrDefault(r => r.Key.Model == visual.Model && (sort.Key == r.Key.Name || sort.Key.StartsWith(r.Key.Name + "."))
+                && !visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(m => m.Key == sort.Key && NameOf(m.Measure, m.Aggregation) == r.Key.Name)) is { Value: { } name } match)
             sort = sort with { Key = name + sort.Key[match.Key.Name.Length..] };
-        MeasureRef Renamed(MeasureRef measure) => measure with { Measure = NameOf(measure.Measure) };
+        MeasureRef Renamed(MeasureRef measure) => measure with { Measure = NameOf(measure.Measure, measure.Aggregation) };
         return visual with
         {
             Values = visual.Values.Select(Renamed).ToArray(),
             X = visual.X is { } x ? Renamed(x) : null,
             Size = visual.Size is { } size ? Renamed(size) : null,
+            Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = tooltip.Values.Select(Renamed).ToArray() } : null,
+            // A filter on the rows reads the column, not the measure of the same name
+            Filters = visual.Filters.Select(f => NumericFilters.IsOnGroups(f, metadata ?? new(visual.Model, "", []), calculations)
+                ? f with { Field = NameOf(f.Field, f.Aggregation) }
+                : f).ToArray(),
             Sort = sort,
         };
     }

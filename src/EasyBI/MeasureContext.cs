@@ -18,6 +18,8 @@ public sealed class MeasureContext
     /// <summary>A new name, unique and distinct from any field name of a model.</summary>
     public static string NewName() => "calc_" + Guid.NewGuid().ToString("N")[..12];
 
+    internal static bool IsNewName(string name) => name.StartsWith("calc_");
+
     /// <summary>The measure as a field of its model: a calculated measure, with no aggregation to choose.</summary>
     public static FieldDescriptor ToField(CalculatedMeasure measure) =>
         new(measure.Name, measure.Caption, FieldKind.Measure, DataType.Number, Format: measure.Format, IsCalculated: true);
@@ -76,11 +78,16 @@ public sealed class MeasureContext
     public CalculatedMeasure? Find(string model, string name) => _measures.FirstOrDefault(m => m.Model == model && m.Name == name);
 
     /// <summary>
-    /// The definitions a visual needs: the calculated measures among its values, and those they use. With the model's
-    /// <paramref name="metadata"/>, those its formula measures use too.
+    /// The definitions a visual needs: the calculated measures among its values, those of its tooltips and those its filters
+    /// compare, and those they use. With the model's <paramref name="metadata"/>, those its formula measures use too.
     /// </summary>
-    public IReadOnlyList<CalculatedMeasure> UsedBy(VisualDefinition visual, ModelMetadata? metadata = null) =>
-        Needed(visual.Measures.Select(v => v.Measure), For(visual.Model), metadata);
+    public IReadOnlyList<CalculatedMeasure> UsedBy(VisualDefinition visual, ModelMetadata? metadata = null)
+    {
+        var measures = For(visual.Model).ToArray();
+        var names = visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(v => v.Measure)
+            .Concat(visual.Filters.Where(f => NumericFilters.IsOnGroups(f, metadata ?? new(visual.Model, "", []), measures)).Select(f => f.Field));
+        return Needed(names, measures, metadata);
+    }
 
     /// <summary>The report's measures of a model whose formula uses the measure <paramref name="name"/>.</summary>
     public IReadOnlyList<CalculatedMeasure> Using(string model, string name) =>
