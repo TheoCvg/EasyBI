@@ -399,12 +399,13 @@ public sealed class VariableContext
         var metadata = model.Metadata;
         var reportMeasures = source.Measures.Where(m => m.Model == variable.Model).ToArray();
         var filters = new List<FilterSpec>();
-        // A filter comparing with the variable itself applies once it has its value
-        foreach (var filter in source.Filters(variable.Model).Where(f => !Names(f).Any(n => n == variable.Name || Definition(n)?.Kind == VariableKind.Set)))
+        // A filter that needs the variable, even through others, applies once it has its value
+        foreach (var filter in source.Filters(variable.Model).Where(f => !Names(f).Any(n => Definition(n)?.Kind == VariableKind.Set || Needs(n, source))))
             filters.Add(await ResolveValuesAsync(filter, source, cancellationToken).ConfigureAwait(false));
 
         // Only the measures it uses: another one may read this variable, or one that fails
-        var usedMeasures = MeasureContext.Needed(MeasureFormula.MeasuresOfVariable(variable.Formula), reportMeasures, metadata);
+        var usedMeasures = MeasureContext.Needed(
+            MeasureFormula.MeasuresOfVariable(variable.Formula).Concat(filters.Where(f => f.Operator.IsComparison()).Select(f => f.Field)), reportMeasures, metadata);
         VisualDefinition visual;
         List<CalculatedMeasure> extra = [];
         CalculatedMeasure Measure(string measureName, string formula) =>
@@ -455,6 +456,23 @@ public sealed class VariableContext
         }
         var measures = await ResolveAsync([.. usedMeasures, .. extra], source, cancellationToken).ConfigureAwait(false);
         return await CachedAsync(model, visual, measures, visual.Axis.Count > 0 ? visual.Axis[0].Key : ValueMeasure, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Whether a variable, or one that its formula or its measures use, is being computed
+    private bool Needs(string name, SetSource source)
+    {
+        var (visited, pending) = (new HashSet<string>(), new Queue<string>([name]));
+        while (pending.Count > 0)
+        {
+            var next = pending.Dequeue();
+            if (source.Computing.Contains(next)) return true;
+            if (!visited.Add(next) || Find(next) is not { } variable) continue;
+            var measures = MeasureContext.Needed(MeasureFormula.MeasuresOfVariable(variable.Formula), source.Measures.Where(m => m.Model == variable.Model),
+                source.Model(variable.Model)?.Metadata);
+            foreach (var used in VariableFormula.Variables(variable.Formula).Concat(measures.SelectMany(m => MeasureFormula.Variables(m.Formula))))
+                pending.Enqueue(used);
+        }
+        return false;
     }
 
     // A computed value's formula with each aggregation BY a dimension replaced by its value: the value is queried for

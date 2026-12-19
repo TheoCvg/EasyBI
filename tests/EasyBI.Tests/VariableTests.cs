@@ -327,6 +327,36 @@ public class VariableTests
     }
 
     [Fact]
+    public async Task Report_filters_may_compare_with_values_that_need_each_other_s_data()
+    {
+        // Two values of their own, and one built on another, directly or through a measure
+        var half = new CalculatedMeasure { Name = "calc_half", Model = "m", Formula = "[Amount] / [@Average]" };
+        var variables = Variables(Variable("Average", "AVERAGE([Amount])"), Variable("Least", "MIN([Amount])"),
+            Variable("Threshold", "[@Average] / 2"), Variable("Ratio", "[calc_half] * 10"), TopRegions("5"));
+        FilterSpec Above(string variable) => new("Amount", FilterOperator.GreaterThan, ["[@" + variable + "]"]);
+        var source = Source(Model(), Above("Average"), Above("Least")) with { Measures = [half] };
+        var built = Source(Model(), Above("Threshold"), Above("Ratio")) with { Measures = [half] };
+
+        // Each on the rows that the other's filter keeps: above 50 the average is 180, above 154 the least is 200
+        Assert.Equal("180", await variables.ValueAsync("Average", source));
+        Assert.Equal("200", await variables.ValueAsync("Least", source));
+        Assert.Equal(["Nord"], await variables.MembersAsync("TopRegions", source));
+        Assert.Equal("154", await variables.ValueAsync("Average", built));
+        Assert.Equal("77", await variables.ValueAsync("Threshold", built));
+        // Above 77 and above 50: every region but the East
+        Assert.Equal(["Nord", "Sud", "Ouest"], await variables.MembersAsync("TopRegions", built));
+    }
+
+    [Fact]
+    public async Task A_report_filter_on_a_measure_of_the_report_filters_the_groups_of_a_set()
+    {
+        var twice = new CalculatedMeasure { Name = "calc_double", Model = "m", Formula = "[Amount] * 2" };
+        var source = Source(Model(), NumericFilters.Compare("calc_double", FilterOperator.GreaterThan, 300)) with { Measures = [twice] };
+
+        Assert.Equal(["Nord", "Sud"], await Variables(TopRegions("5")).MembersAsync("TopRegions", source));
+    }
+
+    [Fact]
     public async Task A_formula_reads_the_value_of_a_parameter()
     {
         var rate = new CalculatedMeasure { Name = "calc_ttc", Model = "m", Formula = "[Amount] * [@Rate]" };

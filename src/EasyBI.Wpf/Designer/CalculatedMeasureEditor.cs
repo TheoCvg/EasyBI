@@ -588,7 +588,8 @@ public sealed class CalculatedMeasureEditor : ObservableObject
                     {
                         // Its total, as a KPI would show it, with the measures it uses
                         var kpi = new VisualDefinition { Model = Model.Metadata.Name, Type = VisualType.Kpi, Values = [new(measure.Name)] };
-                        var measures = await _context.Variables.ResolveAsync([.. _others, measure], _context.SetSource(null));
+                        var used = MeasureContext.Needed([measure.Name], [.. _others, measure], Model.Metadata);
+                        var measures = await _context.Variables.ResolveAsync(used, _context.SetSource(null));
                         var data = await Model.GetDataAsync(kpi.ToDataRequest(Model.Metadata, measures));
                         total = data.Result.Rows.FirstOrDefault()?[0];
                     }
