@@ -2304,6 +2304,11 @@ without one, as above.</p>
 <p><strong>The previous period</strong> follows the visual: each month of the axis is compared with the month before, each year with
 the year before. Without a date on the axis, the period is as long as the filtered one: a month before a month, the
 30 days before the last 30.</p>
+<p><strong>Added up</strong>, a value is the one of all the sales since the start of the period, whatever the measure: the average basket
+since January 1st, not the sum or the average of the monthly ones. The periods that a Top N or a filter on the groups hides
+still count. A distinct count cannot be added up, since the same customer may buy in January and in February: the visual says so
+instead of showing a wrong number. In a matrix with the dates in rows, the totals of the columns have no date to follow: they are the
+plain value of the rows shown.</p>
 <p><strong>Added up and compared</strong>, the totals of both periods are: the revenue since January 1st compared with the revenue
 since January 1st of last year, month by month.</p>
 <p><strong>The favorable direction</strong> gives the color of the changes: a KPI shows ▲ / ▼ in the measure's color when the change
@@ -2421,7 +2426,10 @@ designer offers them next to EasyBI's, and models compute them.</p>
   <code>Unit</code> when <code>HasOffset</code> is true). Null leaves the comparison empty.</li>
 <li>A <strong>presentation</strong> computes a value from the value and the compared one; <code>IsChange</code> makes a KPI show its trend and
   color, <code>Symbol</code> stands for it on the designer's chips ("Δ%").</li>
-<li>An <strong>accumulation</strong> gives the start of the period a date belongs to: values add up from there.</li>
+<li>An <strong>accumulation</strong> gives the start of the period a date belongs to: values add up from there. Sums, counts, minimums,
+  maximums, averages and what is computed from them can be (<code>Ratio</code>, formulas, <code>Measure</code> in C#, your own aggregations); for anything else, the visual
+  shows the message of a <code>VisualQueryException</code>. A <code>QuerySemanticModel</code> running its own queries accumulates its columns, and the measures it declares
+  with the aggregation that combines them (<code>DefaultAggregation</code>: a margin whose monthly values add up has <code>Aggregation.Sum</code>).</li>
 <li>Texts are <code>LocalizedText</code>s: a string, or a text and its translations, which follow the EasyBI language (see
   <a href="../../customization/localization/#texts-described-as-data">Localization</a>). <code>ShortCaptionFor</code> takes code for a short
   caption that depends on the visual.</li>

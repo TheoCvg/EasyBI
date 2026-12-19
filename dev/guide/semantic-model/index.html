@@ -2671,7 +2671,7 @@ another data source), tell them, from any thread:</p>
 <h2 id="when-a-query-fails">When a query fails<a class="headerlink" href="#when-a-query-fails" title="Permanent link">&para;</a></h2>
 <p>A visual whose query throws (a database out of reach, an expression EF Core cannot translate) or whose renderer throws
 does not show the exception: it says it could not be displayed, with <strong>Retry</strong>, which runs the query again, and <strong>See
-what happened</strong>.</p>
+what happened</strong>. A <code>VisualQueryException</code> is the exception: its message, written for the end user, shows in the visual.</p>
 <p><img alt="A dashboard visual that could not be displayed: an error icon, the message, Retry and See what happened" src="../../images/semantic-model/visual-failure.png#only-light" />
 <img alt="A dashboard visual that could not be displayed: an error icon, the message, Retry and See what happened" src="../../images/semantic-model/visual-failure-dark.png#only-dark" /></p>
 <p>The details tell what failed (the query or the renderer) and give the visual, the version of EasyBI and the exception
@@ -2742,7 +2742,7 @@ that serializes; the drawing (chart data, theme, renderer) always stays in the a
 </code></pre></div>
 <p><code>QuerySemanticModel</code> turns the request into <code>AnalyticQuery</code>s and composes their results: comparisons with a year
 earlier, year-to-date totals, the levels and totals of a matrix. Periods relative to today reach <code>ExecuteAsync</code> as
-date ranges, on the request's date.</p>
+date ranges, on the request's date. Throw a <code>VisualQueryException</code> to tell the end user why a visual has no right answer.</p>
 </div>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nf">RemoteSalesModel</span><span class="p">(</span><span class="n">HttpClient</span><span class="w"> </span><span class="n">http</span><span class="p">,</span><span class="w"> </span><span class="n">ModelMetadata</span><span class="w"> </span><span class="n">metadata</span><span class="p">)</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">ISemanticModel</span>
