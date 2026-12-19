@@ -60,6 +60,8 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     private readonly List<FieldDescriptor> _discovered = [];
     private readonly Dictionary<string, LambdaExpression> _selectors = [];
     private readonly List<HierarchyDescriptor> _hierarchies = [];
+    // The names given to properties, by their path
+    private readonly Dictionary<string, string> _names = [];
     private ResourceManager? _resources;
     private LocalizedMetadata? _metadata;
 
@@ -139,6 +141,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         var path = PathOf(selector);
         name ??= path ?? throw new ArgumentException("Cannot infer the field name: specify the 'name' parameter.", nameof(selector));
         var property = path?.Substring(path.LastIndexOf('.') + 1) ?? name;
+        if (path is not null && path != name && !_names.ContainsKey(path)) _names[path] = name;
         // Declared under another name, the property is not a second column under its own
         return Add(Describe(name, caption ?? property, property, typeof(TValue), aggregation, format, favorable), path is null ? selector : ColumnDiscovery.Optional(selector, _inMemory), replaces: path);
     }
@@ -152,7 +155,11 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     /// <param name="levels">At least two columns of the model, declared or discovered.</param>
     /// <exception cref="ArgumentException">A level is not a column of the model, or is there twice.</exception>
     public QueryableSemanticModel<T> Hierarchy(string caption, string name, params Expression<Func<T, object?>>[] levels) =>
-        Hierarchy(caption, name, [.. levels.Select(level => new FieldRef(ColumnOf(level) ?? throw new ArgumentException($"'{level}' is not a property.", nameof(levels))))]);
+        Hierarchy(caption, name, [.. levels.Select(level =>
+        {
+            var path = ColumnOf(level) ?? throw new ArgumentException($"'{level}' is not a property.", nameof(levels));
+            return new FieldRef(Fields.All(f => f.Name != path) && _names.TryGetValue(path, out var column) ? column : path);
+        })]);
 
     /// <summary>
     /// Declares a hierarchy whose levels are given by the names of the columns, with a granularity for dates (year, then month).

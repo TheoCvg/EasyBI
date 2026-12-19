@@ -118,6 +118,24 @@ public class AccumulationTests
     }
 
     [Fact]
+    public async Task The_months_before_those_that_a_filter_keeps_still_count()
+    {
+        async Task<string> Values(params FilterSpec[] filters)
+        {
+            var result = await Model().ExecuteWithTimeAsync(new([Month], [Ytd("Amount"), Ytd("Amount", period: TimeIds.LastYear)], filters));
+            return string.Join(", ", result.Rows.Select(r => $"{((DatePeriod)r[0]!).Key}: {Num(r[1])} / {Num(r[2])}"));
+        }
+        FilterSpec Months(params string[] months) => new("Date", FilterOperator.In, months) { Grain = DateGrain.Month };
+        FilterSpec North() => new("Region", FilterOperator.In, ["Nord"]);
+
+        Assert.Equal("202402: 640 / 60", await Values(Months("202402")));
+        Assert.Equal("202402: 340 / 60", await Values(Months("202402"), North()));
+        // Elements clicked in another visual
+        Assert.Equal("202402: 340 / 60", await Values(FilterSpec.AnyOf([[Months("202402"), North()]])));
+        Assert.Equal("202402: 640 / 60", await Values(PeriodFilters.Between("Date", new DateOnly(2024, 2, 1), new DateOnly(2024, 2, 29))));
+    }
+
+    [Fact]
     public async Task Years_and_months_on_the_same_axis_accumulate_month_after_month()
     {
         var result = await Model().ExecuteWithTimeAsync(new([new("Date", DateGrain.Year), Month], [Ytd("Amount")]));

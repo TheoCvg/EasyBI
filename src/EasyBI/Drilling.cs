@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace EasyBI;
 
 /// <summary>What a visual shows of the hierarchy of its axis, and where the end user can go from there.</summary>
@@ -9,6 +11,8 @@ public sealed record DrillState(HierarchyDescriptor Hierarchy, int First, int Co
 {
     /// <summary>The place of the hierarchy among the fields of the axis.</summary>
     internal int AxisIndex { get; init; }
+
+    internal ModelMetadata? Metadata { get; init; }
 
     /// <summary>The columns shown.</summary>
     public IReadOnlyList<FieldRef> Levels => [.. Hierarchy.Levels.Skip(First).Take(Count)];
@@ -52,12 +56,21 @@ public static class Drilling
     /// <summary>A hierarchy of a model by its name; null when there is none.</summary>
     public static HierarchyDescriptor? Find(ModelMetadata metadata, string name) => HierarchiesOf(metadata).FirstOrDefault(h => h.Name == name);
 
+    /// <summary>
+    /// The hierarchy that a column of dates brings where the user puts it: the one under its name, when it starts with that date.
+    /// Null for another column.
+    /// </summary>
+    public static HierarchyDescriptor? OfDate(ModelMetadata metadata, string field) =>
+        metadata.Fields.Any(f => f.Name == field && f.DataType == DataType.Date) && Find(metadata, field) is { } hierarchy && hierarchy.Levels[0].Field == field
+            ? hierarchy
+            : null;
+
     /// <summary>A reference to a hierarchy, opening on its first level.</summary>
     public static FieldRef Reference(HierarchyDescriptor hierarchy) => hierarchy.Levels[0] with { Hierarchy = hierarchy.Name };
 
     /// <summary>
-    /// Where a visual is in the hierarchy of its axis, or null when it has none. The moves of <paramref name="path"/> that no
-    /// longer fit (the visual or the model changed since) are left out, with those that follow.
+    /// Where a visual is in the hierarchy of its axis, or null when it has none (or no longer: the field is not one of its levels). The
+    /// moves of <paramref name="path"/> that no longer fit (made in another visual, or the model changed since) are left out, with those that follow.
     /// </summary>
     /// <param name="visual">The visual as the report defines it.</param>
     /// <param name="metadata">Its model.</param>
@@ -70,8 +83,12 @@ public static class Drilling
         if (index < 0 || Find(metadata, visual.Axis[index].Hierarchy!) is not { } hierarchy) return null;
         var well = (types ?? VisualTypeCatalog.Default).Get(visual.Type).Axis;
         if (!well.IsUsed) return null;
-        // The level the report opens on, the first one unless it says otherwise
-        var first = Math.Max(0, hierarchy.Levels.ToList().FindIndex(l => l.Key == visual.Axis[index].Key));
+        // The level the report opens on
+        var opened = visual.Axis[index];
+        var first = hierarchy.Levels.ToList().FindIndex(l => l.Key == opened.Key);
+        if (first < 0) return null;
+        if (path is not null && (path.VisualId is { } id && id != visual.Id || path.From is { } start && (start.Key, start.Hierarchy) != (opened.Key, opened.Hierarchy)))
+            path = null;
         var count = 1;
         var room = (well.MaxFields ?? int.MaxValue) - (visual.Axis.Count - 1);
         var steps = new List<DrillStep>();
@@ -91,13 +108,32 @@ public static class Drilling
                 first += count;
                 count = 1;
             }
-            steps.Add(step);
+            steps.Add(step.Element is { } into && Read(into, metadata) is var dated && !ReferenceEquals(dated, into) ? step with { Element = dated } : step);
         }
-        return new DrillState(hierarchy, first, count, steps.Count == (path?.Steps.Count ?? 0) ? path ?? DrillPath.Start : new() { Steps = steps })
+        // The same path when there is nothing to say of it
+        var read = path is { VisualId: not null, From: not null } && path.Steps.Count == steps.Count && path.Steps.Zip(steps, ReferenceEquals).All(same => same)
+            ? path
+            : new() { VisualId = visual.Id, From = opened with { Labels = null }, Steps = steps };
+        return new DrillState(hierarchy, first, count, read)
         {
             AxisIndex = index,
+            Metadata = metadata,
             CanExpand = first + count < hierarchy.Levels.Count && count < room,
         };
+    }
+
+    // A date that came as JSON is a text again: it reads and filters as a date
+    private static SelectedElement Read(SelectedElement element, ModelMetadata metadata)
+    {
+        bool IsText(int i) => element.Values[i] is string && metadata.Fields.Any(f => f.Name == element.Fields[i].Field && f.DataType == DataType.Date);
+        return Enumerable.Range(0, element.Fields.Count).Any(IsText)
+            ? new(element.Fields, [.. element.Values.Select((v, i) => IsText(i) ? DateOf((string)v!) : v)])
+            : element;
+
+        static object DateOf(string text) =>
+            text.Length == 10 && DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day
+            : DateTime.TryParseExact(text, ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date
+            : text;
     }
 
     /// <summary>
@@ -111,13 +147,14 @@ public static class Drilling
         // The texts given to the values of a level stay its own
         var levels = state.Levels.Select(l => l.Key == reference.Key ? reference with { Hierarchy = null } : l).ToArray();
         var sort = visual.Sort;
-        if (sort is not null && state.Hierarchy.Levels.Any(l => l.Key == sort.Key)
-            && visual.Axis.Where((_, i) => i != state.AxisIndex).Append(visual.Legend).All(f => f?.Key != sort.Key))
+        if (sort is not null && sort.Key == reference.Key)
         {
             // The finest date also orders the wider ones; the cities in order would split the regions
             var isOneColumn = levels.All(l => l.Field == levels[0].Field);
             sort = sort with { Key = (isOneColumn ? levels[^1] : levels[0]).Key };
         }
+        // A value under the name of a level (the cities counted for each region) was told apart from the first one only
+        if (state.Metadata is { } metadata) (visual, sort) = NameAggregations(visual, levels, sort, metadata);
         return visual with
         {
             // A column of the axis that is also a level shown is there once
@@ -127,6 +164,28 @@ public static class Drilling
         };
 
         IEnumerable<FieldRef> Others(IEnumerable<FieldRef> fields) => fields.Where(f => levels.All(l => l.Key != f.Key));
+    }
+
+    private static (VisualDefinition Visual, SortSpec? Sort) NameAggregations(VisualDefinition visual, IReadOnlyList<FieldRef> levels, SortSpec? sort, ModelMetadata metadata)
+    {
+        bool IsGroup(string key) => levels.Any(l => l.Key == key);
+        var isSortedOnLevel = sort is not null && sort != visual.Sort || visual.Sort is null || visual.Axis.Append(visual.Legend).Any(f => f?.Key == visual.Sort.Key);
+        MeasureRef Named(MeasureRef value)
+        {
+            if (value.Aggregation is not null || !IsGroup(value.Measure)) return value;
+            var named = value with { Aggregation = metadata.Fields.FirstOrDefault(f => f.Name == value.Measure)?.DefaultAggregation ?? Aggregation.Count };
+            if (!isSortedOnLevel && sort!.Key == value.Key) sort = sort with { Key = named.Key };
+            return named;
+        }
+        if (!visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(v => v.Aggregation is null && IsGroup(v.Measure))) return (visual, sort);
+        visual = visual with
+        {
+            Values = [.. visual.Values.Select(Named)],
+            X = visual.X is { } x ? Named(x) : null,
+            Size = visual.Size is { } size ? Named(size) : null,
+            Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = [.. tooltip.Values.Select(Named)] } : null,
+        };
+        return (visual, sort);
     }
 
     /// <summary>
@@ -152,7 +211,7 @@ public static class Drilling
 
     /// <summary>The path without its last move.</summary>
     public static DrillPath Up(DrillState state) =>
-        state.CanGoUp ? new DrillPath { Steps = [.. state.Path.Steps.Take(state.Path.Steps.Count - 1)] } : state.Path;
+        state.CanGoUp ? state.Path with { Steps = [.. state.Path.Steps.Take(state.Path.Steps.Count - 1)] } : state.Path;
 
-    private static DrillPath With(DrillState state, DrillStep step) => new() { Steps = [.. state.Path.Steps, step] };
+    private static DrillPath With(DrillState state, DrillStep step) => state.Path with { Steps = [.. state.Path.Steps, step] };
 }

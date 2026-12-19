@@ -15,13 +15,14 @@ public sealed record SelectedElement(IReadOnlyList<FieldRef> Fields, IReadOnlyLi
     public bool SameAs(SelectedElement other) => Fields.SequenceEqual(other.Fields) && Keys.SequenceEqual(other.Keys);
 
     /// <summary>
-    /// What restricts the data around an element: the elements gone into to reach it, from the widest, without what
-    /// <paramref name="then"/> or a later one already says (a quarter says its year). Null for nothing.
+    /// What restricts the data around elements: the ones gone into to reach them, from the widest, without what a later one or each
+    /// of <paramref name="then"/> already says (a quarter says its year). Null for nothing.
     /// </summary>
-    internal static SelectedElement? Scope(IReadOnlyList<SelectedElement> path, IReadOnlyList<FieldRef> then)
+    internal static SelectedElement? Scope(IReadOnlyList<SelectedElement> path, IReadOnlyList<SelectedElement> then)
     {
         var all = path.SelectMany(e => e.Fields.Select((f, i) => (Field: f, Value: e.Values[i]))).ToList();
-        var kept = all.Where((p, i) => !all.Skip(i + 1).Select(l => l.Field).Concat(then).Any(l => Says(l, p.Field))).ToList();
+        var kept = all.Where((p, i) => !all.Skip(i + 1).Any(l => Says(l.Field, p.Field))
+            && !(then.Count > 0 && then.All(e => e.Fields.Any(f => Says(f, p.Field))))).ToList();
         return kept.Count == 0 ? null : new([.. kept.Select(p => p.Field)], [.. kept.Select(p => p.Value)]);
 
         static bool Says(FieldRef finer, FieldRef wider) =>
@@ -206,7 +207,7 @@ public sealed class FilterContext
     public void Select(VisualDescription visual, DataSelection selection, bool extend = false, DrillState? drill = null)
     {
         if (SelectionFilters.Element(visual, selection) is not { } element) return;
-        var within = drill is null ? null : SelectedElement.Scope(drill.Elements, element.Fields);
+        SelectedElement? Within(IReadOnlyList<SelectedElement> elements) => drill is null ? null : SelectedElement.Scope(drill.Elements, elements);
         var index = _selections.FindIndex(s => s.SourceVisualId == visual.Id);
         if (extend && index >= 0)
         {
@@ -214,17 +215,17 @@ public sealed class FilterContext
             List<SelectedElement> elements = [.. current.Elements.Where(e => !e.SameAs(element))];
             if (elements.Count == current.Elements.Count) elements.Add(element);
             if (elements.Count == 0) _selections.RemoveAt(index);
-            else _selections[index] = current with { Elements = elements };
+            else _selections[index] = current with { Elements = elements, Within = Within(elements) };
         }
         else if (extend)
         {
-            _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = within });
+            _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = Within([element]) });
         }
         else
         {
             var same = _selections is [{ Elements: [var only] } previous] && previous.SourceVisualId == visual.Id && only.SameAs(element);
             _selections.Clear();
-            if (!same) _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = within });
+            if (!same) _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = Within([element]) });
         }
         OnChanged();
     }

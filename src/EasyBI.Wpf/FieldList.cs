@@ -247,10 +247,10 @@ public class FieldList : Control
                 .Where(f => TextMatch.Matches(f.Caption, search)),
         ];
         SetValue(ColumnsPropertyKey, fields.Where(f => !f.IsMeasure).ToArray());
-        // One under the name of a date is what the column brings
+        // Not what a column of dates already brings
         ModelHierarchy[] hierarchies = model is null ? [] :
         [
-            .. model.Metadata.Hierarchies.Where(h => model.Metadata.Fields.All(f => f.Name != h.Name))
+            .. model.Metadata.Hierarchies.Where(h => Drilling.OfDate(model.Metadata, h.Name) is null)
                 .Select(h => new ModelHierarchy(model, h))
                 .Where(h => TextMatch.Matches(h.Caption, search)),
         ];

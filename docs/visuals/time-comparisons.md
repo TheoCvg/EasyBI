@@ -27,8 +27,9 @@ the year before. Without a date on the axis, the period is as long as the filter
 30 days before the last 30.
 
 **Added up**, a value is the one of all the sales since the start of the period, whatever the measure: the average basket
-since January 1st, not the sum or the average of the monthly ones. The periods that a Top N or a filter on the groups hides
-still count. A distinct count cannot be added up, since the same customer may buy in January and in February: the visual says so
+since January 1st, not the sum or the average of the monthly ones. The periods that a Top N or a filter hides
+still count: with only the second quarter shown, June since January 1st has the sales of January to March too. A running total,
+which never starts again, starts with the first date that the filters keep. A distinct count cannot be added up, since the same customer may buy in January and in February: the visual says so
 instead of showing a wrong number. In a matrix with the dates in rows, the totals of the columns have no date to follow: they are the
 plain value of the rows shown.
 

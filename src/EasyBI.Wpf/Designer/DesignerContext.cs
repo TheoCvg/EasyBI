@@ -613,8 +613,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     // A date on the axis brings its hierarchy, unless the axis already has one to explore
     private ShelfItem DroppedChip(FieldDescriptor field, Shelf shelf, Action changed) =>
-        shelf == Shelf.Axis && field.DataType == DataType.Date && Axis.All(a => a.Hierarchy is null)
-        && Drilling.Find(_selectedModel!.Metadata, field.Name) is { } hierarchy && hierarchy.Levels[0].Field == field.Name
+        shelf == Shelf.Axis && Axis.All(a => a.Hierarchy is null) && Drilling.OfDate(_selectedModel!.Metadata, field.Name) is { } hierarchy
             ? NewChip(hierarchy, changed)
             : NewChip(field, shelf, changed);
 
@@ -1122,7 +1121,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                     DesignerProperty.Choice("Aggregation", () => Strings.PropertyAggregation, chip.AggregationOptions,
                         () => chip.Aggregation, v => chip.Aggregation = v, () => chip.HasAggregation),
                     DesignerProperty.Choice("Hierarchy", () => Strings.PropertyHierarchy, chip.HierarchyOptions,
-                        () => chip.Hierarchy, v => chip.Hierarchy = v, () => chip.HasHierarchies, () => Strings.HierarchyHint),
+                        () => chip.Hierarchy, v => chip.Hierarchy = v,
+                        // Only one is explored
+                        () => chip.HasHierarchies && Axis.All(a => a == chip || a.Hierarchy is null), () => Strings.HierarchyHint),
                     DesignerProperty.Choice("Grain", () => Strings.PropertyGrain, ShelfItem.GrainOptions,
                         () => chip.Grain, v => chip.Grain = v, () => chip.HasGrain),
                     DesignerProperty.Choice("SeriesType", () => Strings.PropertySeriesMark, ShelfItem.SeriesTypeOptions,

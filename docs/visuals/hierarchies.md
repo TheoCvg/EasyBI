@@ -52,7 +52,8 @@ date, **Granularity** is the level the visual opens on. An axis explores one hie
 
 ??? info "In code"
     `VisualView.DrillPath` is where the user is (null on the first level): bind it to keep it between two sessions, or set it to open a
-    visual on a detail. It is data only, and travels as JSON in the [context of a menu](../customization/visual-menu.md)
+    visual on a detail. It names its visual (`VisualId`) and the level it starts from (`From`): showing another visual in the view leaves
+    it as it is, without effect. It is data only, and travels as JSON in the [context of a menu](../customization/visual-menu.md)
     (`InteractionContext.Drill`).
 
     Without WPF, `Drilling` does the same from the visual and the metadata of its model:

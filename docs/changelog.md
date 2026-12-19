@@ -135,6 +135,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **A date put on an axis by the user opens on its years**, with its hierarchy, instead of showing its months (in the designer, and for a date dropped
   on a dashboard). Existing reports do not change. The menu of a visual with a hierarchy has entries before
   `EasyBIContext.VisualMenuOpening` is raised, which the application can remove.
+- **Values since the start of a period count the dates that a filter hides**: with a filter on the second quarter, the year to date of June
+  has the sales since January 1st, no longer since April 1st. A running total still starts with the first date kept.
 - **Values added up over time are those of all their rows**: the year to date of an average or of a ratio was the sum of the
   monthly ones. It also counts the periods that a Top N or a filter on the groups hides. A distinct count and a measure whose months do not
   combine are refused with a message (`VisualQueryException`, whose text a visual shows) instead of a wrong number; with several

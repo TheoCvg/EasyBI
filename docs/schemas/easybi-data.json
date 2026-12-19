@@ -508,6 +508,14 @@
       "description": "Where the end user is in the hierarchy of a visual: the moves made from its first level. It belongs to what the user does, not to the report, which opens on the first level. Going up undoes the last move. See Drilling.",
       "type": "object",
       "properties": {
+        "visualId": {
+          "type": "string",
+          "description": "The visual the moves were made in: they mean nothing to another one. Null for any."
+        },
+        "from": {
+          "$ref": "#/$defs/FieldRef",
+          "description": "The field of the axis the moves start from: they mean nothing from another level or in another hierarchy. Null for any."
+        },
         "steps": {
           "type": "array",
           "items": {

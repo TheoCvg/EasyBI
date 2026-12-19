@@ -187,7 +187,7 @@ public static class FieldVisuals
 
     // A date comes with its hierarchy: years, then quarters, months and days
     private static FieldRef LevelsOf(ISemanticModel model, FieldDescriptor field) =>
-        field.DataType == DataType.Date && Drilling.Find(model.Metadata, field.Name) is { } hierarchy ? Drilling.Reference(hierarchy) : AxisOf(field);
+        Drilling.OfDate(model.Metadata, field.Name) is { } hierarchy ? Drilling.Reference(hierarchy) : AxisOf(field);
 
     // Dates are read by month unless the user picks another granularity
     private static FieldRef AxisOf(FieldDescriptor field) => new(field.Name, field.DataType == DataType.Date ? DateGrain.Month : DateGrain.None);

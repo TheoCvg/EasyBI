@@ -31,9 +31,12 @@ public class VisualView : ContentControl
 
     public static readonly DependencyProperty DefinitionProperty = DependencyProperty.Register(
         nameof(Definition), typeof(VisualDefinition), typeof(VisualView),
-        new PropertyMetadata(null, (d, e) => ((VisualView)d).OnDefinitionChanged((VisualDefinition?)e.OldValue)));
+        new PropertyMetadata(null, (d, _) => ((VisualView)d).Refresh()));
 
-    /// <summary>Where the user is in the hierarchy of the visual (two-way; see <see cref="Drilling"/>); null on its first level.</summary>
+    /// <summary>
+    /// Where the user is in the hierarchy of the visual (two-way; see <see cref="Drilling"/>); null on its first level. The path of
+    /// another visual, or from another level, is left as it is and has no effect.
+    /// </summary>
     public static readonly DependencyProperty DrillPathProperty = DependencyProperty.Register(
         nameof(DrillPath), typeof(DrillPath), typeof(VisualView),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((VisualView)d).OnDrilled()));
@@ -81,6 +84,7 @@ public class VisualView : ContentControl
     // What the renderer drew last: the elements of a menu are found in it
     private VisualDescription? _drawn;
     private VisualDefinition? _drawnVisual;
+    private DrillState? _drawnDrill;
     private int _refreshes;
     private VariableView? _variableView;
 
@@ -185,22 +189,10 @@ public class VisualView : ContentControl
         }
     }
 
-    private void OnDefinitionChanged(VisualDefinition? old)
-    {
-        // Another visual, or another hierarchy: its first level. A change of the rest keeps the user where they are
-        if (old is not null && DrillPath is not null && (old.Id != Definition?.Id || HierarchyOf(old) != HierarchyOf(Definition)))
-            SetCurrentValue(DrillPathProperty, null);
-        else
-            Refresh();
-
-        static (string?, string?) HierarchyOf(VisualDefinition? visual) =>
-            visual?.Axis.FirstOrDefault(a => a.Hierarchy is not null) is { } field ? (field.Hierarchy, field.Key) : default;
-    }
-
     private void OnDrilled()
     {
         // What was picked is no longer shown
-        if (Definition is { } visual) FilterContext?.ClearSelection(visual.Id);
+        if (Definition is { } visual && (DrillPath?.VisualId ?? visual.Id) == visual.Id) FilterContext?.ClearSelection(visual.Id);
         Refresh();
     }
 
@@ -464,6 +456,7 @@ public class VisualView : ContentControl
             };
             _drawn = description;
             _drawnVisual = shown;
+            _drawnDrill = drill;
             var body = renderer.Render(description, host);
             Show(shown, pager is null ? body : new Grid { Children = { body, new ChartLegendPager { Pager = pager } } });
         }
@@ -478,11 +471,15 @@ public class VisualView : ContentControl
     /// it; null for the visual as a whole): what restricts its data, the page's filters and the report's parameters
     /// included. Null without a visual.
     /// </summary>
-    public InteractionContext? InteractionFor(DataSelection? selection) =>
-        Definition is { } visual
-            ? InteractionContext.Create(visual, _drawn is { } drawn && drawn.Id == visual.Id ? drawn : null, selection, FilterContext, Context?.Variables,
-                _drawn?.Id == visual.Id ? _drawnVisual : null, Drill)
-            : null;
+    public InteractionContext? InteractionFor(DataSelection? selection)
+    {
+        if (Definition is not { } visual) return null;
+        // What is on the screen, even while another level loads; before anything is drawn, what will be
+        if (_drawn is { } drawn && drawn.Id == visual.Id)
+            return InteractionContext.Create(visual, drawn, selection, FilterContext, Context?.Variables, _drawnVisual, _drawnDrill);
+        var shown = Drilling.Apply(visual, Drill);
+        return InteractionContext.Create(visual, null, selection, FilterContext, Context?.Variables, FilterContext?.Apply(shown) ?? shown, Drill);
+    }
 
     private void GoTo(DrillPath path) => SetCurrentValue(DrillPathProperty, path.Steps.Count == 0 ? null : path);
 

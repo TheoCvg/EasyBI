@@ -63,7 +63,7 @@ public sealed record InteractionContext(VisualDefinition Visual)
         {
             Selection = selection,
             Element = drawn is not null && selection is not null ? SelectionFilters.Element(drawn, selection) : null,
-            Measure = MeasureOf(visual, drawn, selection),
+            Measure = MeasureOf(visual, queried ?? visual, drawn, selection),
             Filters = (queried ?? filters?.Apply(visual) ?? visual).Filters,
             Parameters = ParametersOf(variables),
             Drill = drill is { CanGoUp: true } ? drill.Path : null,
@@ -75,11 +75,12 @@ public sealed record InteractionContext(VisualDefinition Visual)
             .Where(v => VariableFormula.Definition(v).Kind == VariableKind.Parameter)
             .ToDictionary(v => v.Name, VariableContext.ValueOf);
 
-    private static MeasureRef? MeasureOf(VisualDefinition visual, VisualDescription? drawn, DataSelection? selection)
+    private static MeasureRef? MeasureOf(VisualDefinition visual, VisualDefinition queried, VisualDescription? drawn, DataSelection? selection)
     {
         if (selection is CategorySelection { Series: { } series } && drawn is not null && series >= 0 && series < drawn.Series.Count
             && drawn.Series[series].MeasureKey is { } key)
-            return visual.Values.FirstOrDefault(v => v.Key == key);
+            // The value of a visual is queried under another key when its column is also a level shown
+            return visual.Values.FirstOrDefault(v => v.Key == key) ?? visual.Values.ElementAtOrDefault(queried.Values.ToList().FindIndex(v => v.Key == key));
         return visual.Values.Count == 1 ? visual.Values[0] : null;
     }
 }

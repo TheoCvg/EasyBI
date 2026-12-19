@@ -19,7 +19,7 @@ public class HierarchyTests
 
     private static VisualDefinition ByDate(VisualType? type = null) => new()
     {
-        Model = "sales", Type = type ?? VisualType.Bar, Axis = [new("Date", DateGrain.Year) { Hierarchy = "Date" }], Values = [new("Amount")],
+        Id = "visual", Model = "sales", Type = type ?? VisualType.Bar, Axis = [new("Date", DateGrain.Year) { Hierarchy = "Date" }], Values = [new("Amount")],
     };
 
     private static VisualDefinition ByPlace() => ByDate() with { Axis = [new("Region") { Hierarchy = "Geo" }] };
@@ -158,8 +158,11 @@ public class HierarchyTests
 
         Assert.Equal(new FieldRef("Date", DateGrain.Quarter).Display(new DatePeriod(DateGrain.Quarter, 20242)), state.Description);
         // A month says them both; a region says nothing of them
-        Assert.Null(SelectedElement.Scope(state.Elements, [new("Date", DateGrain.Month)]));
-        Assert.Equal("Date.Quarter", Assert.Single(SelectedElement.Scope(state.Elements, [new("Region")])!.Fields).Key);
+        var month = Element(new("Date", DateGrain.Month), new DatePeriod(DateGrain.Month, 202405));
+        Assert.Null(SelectedElement.Scope(state.Elements, [month]));
+        Assert.Equal("Date.Quarter", Assert.Single(SelectedElement.Scope(state.Elements, [Element(new("Region"), "North")])!.Fields).Key);
+        // Both picked together: the region still needs the quarter
+        Assert.Equal("Date.Quarter", Assert.Single(SelectedElement.Scope(state.Elements, [month, Element(new("Region"), "North")])!.Fields).Key);
         Assert.Equal("", State(ByDate()).Description);
     }
 
@@ -234,6 +237,107 @@ public class HierarchyTests
         Assert.Equal(["2024"], Drilling.Apply(ByDate(), State(ByDate(), read.Drill)).Filters.Single().Values);
     }
 
+    [Theory]
+    [InlineData("City", "North: 2, South: 2")]
+    [InlineData("Amount", "North: 50, South: 90")]
+    public async Task A_value_of_a_column_that_becomes_a_level_shown_stays_a_value(string sort, string first)
+    {
+        // The number of cities of each region, then next to the cities
+        var model = SemanticModel.For(Sales.Where(s => s.Date.Year == 2024), "sales").Hierarchy("Geography", "Geo", s => s.Region, s => s.City);
+        var visual = ByPlace() with { Values = [new(sort)], Sort = new(sort), Tooltip = new() { Values = [new("City")] } };
+        DrillState At(DrillPath? path) => Drilling.StateOf(visual, model.Metadata, path)!;
+        async Task<string> Values(DrillPath? path)
+        {
+            var shown = Drilling.Apply(visual, At(path));
+            var result = await model.ExecuteAsync(shown.ToQuery());
+            return string.Join(", ", result.Rows.Select(r => $"{r[shown.Axis.Count - 1]}: {Convert.ToDouble(r[shown.Axis.Count])}"));
+        }
+
+        Assert.Equal(first, await Values(null));
+        Assert.Equal(4, (await Values(Drilling.Next(At(null)))).Split(',').Length);
+        Assert.Equal(4, (await Values(Drilling.Expand(At(null)))).Split(',').Length);
+        Assert.Equal(2, (await Values(Drilling.Into(At(null), Element(new("Region"), "North")))).Split(',').Length);
+        var next = Drilling.Apply(visual, At(Drilling.Next(At(null))));
+        Assert.Equal(next.Values[0].Key, next.Sort!.Key);
+        Assert.Equal("City", next.Axis.Single().Key);
+    }
+
+    [Fact]
+    public async Task Values_since_the_start_of_the_year_count_the_months_before_the_quarter_gone_into()
+    {
+        var visual = ByDate() with { Values = [new("Amount") { Time = MeasureTime.YearToDate }, new("Amount") { Time = new() { Accumulation = TimeIds.Running } }] };
+        var path = Drilling.Into(State(visual), Year(2024));
+        path = Drilling.Into(State(visual, path), Element(new("Date", DateGrain.Quarter), new DatePeriod(DateGrain.Quarter, 20242)));
+
+        var result = await Model().ExecuteWithTimeAsync(Drilling.Apply(visual, State(visual, path)).ToQuery());
+
+        // A running total starts with the first date shown
+        var may = Assert.Single(result.Rows);
+        Assert.Equal((140d, 90d), (Convert.ToDouble(may[1]), Convert.ToDouble(may[2])));
+    }
+
+    [Fact]
+    public async Task Elements_picked_together_stay_within_what_was_gone_into()
+    {
+        var visual = ByDate(VisualType.Matrix) with { Legend = new("Region") };
+        var state = State(visual, Drilling.Into(State(visual), Year(2024)));
+        var shown = await VisualPipeline.DescribeAsync(Model(), Drilling.Apply(visual, state));
+
+        foreach (var selections in new DataSelection[][] { [new MatrixSelection(1, null), new MatrixSelection(null, 0)], [new MatrixSelection(null, 0), new MatrixSelection(1, null)] })
+        {
+            var filters = new FilterContext();
+            foreach (var selection in selections) filters.Select(shown, selection, extend: true, state);
+
+            // The second quarter of 2024, or the North: in 2024 either way
+            Assert.Equal("Date.Year", Assert.Single(Assert.Single(filters.Selections).Within!.Fields).Key);
+            // Without the region, the quarter says its year
+            filters.Select(shown, new MatrixSelection(null, 0), extend: true, state);
+            Assert.Null(Assert.Single(filters.Selections).Within);
+        }
+    }
+
+    [Fact]
+    public void A_path_belongs_to_its_visual_and_to_the_level_it_starts_from()
+    {
+        var path = Drilling.Next(State(ByPlace()));
+
+        Assert.Equal(("visual", "Region"), (path.VisualId, path.From!.Key));
+        Assert.Equal(1, State(ByPlace() with { Title = "Renamed" }, path).First);
+        Assert.Equal(0, State(ByPlace() with { Id = "other" }, path).First);
+        // One written by the application goes with any visual
+        Assert.Equal(1, State(ByPlace(), new() { Steps = [new(DrillAction.Next)] }).First);
+    }
+
+    [Fact]
+    public async Task A_day_gone_into_reads_as_a_date_once_back_from_JSON_and_compares_with_the_year_before()
+    {
+        var model = Model().Hierarchy("Days", "Days", new FieldRef("Date", DateGrain.Month), new FieldRef("Date", DateGrain.Day), new FieldRef("City"));
+        var visual = ByDate() with { Axis = [new("Date", DateGrain.Day) { Hierarchy = "Days" }], Values = [new("Amount"), new("Amount") { Time = MeasureTime.PreviousYear }] };
+        var description = await VisualPipeline.DescribeAsync(model, visual);
+        var day = SelectionFilters.Element(description, new CategorySelection(0))!;
+        var path = Drilling.Into(Drilling.StateOf(visual, model.Metadata)!, day);
+
+        var read = System.Text.Json.JsonSerializer.Deserialize<DrillPath>(System.Text.Json.JsonSerializer.Serialize(path, DataSerializer.Options), DataSerializer.Options);
+
+        var (before, after) = (Drilling.StateOf(visual, model.Metadata, path)!, Drilling.StateOf(visual, model.Metadata, read)!);
+        Assert.Equal(before.First, after.First);
+        Assert.Equal(before.Description, after.Description);
+        Assert.DoesNotContain("T00", after.Description);
+
+        // The same day of another year: it moves back like a month does
+        var sales = SemanticModel.For([new Sale(new(2023, 5, 5), "South", "Nice", 7m), new Sale(new(2024, 5, 5), "South", "Nice", 40m)], "sales");
+        var result = await sales.ExecuteWithTimeAsync(new([new("City")], visual.Values, [new("Date", FilterOperator.In, ["2024-05-05"]) { Grain = DateGrain.Day }]));
+        Assert.Equal(7d, Convert.ToDouble(Assert.Single(result.Rows)[2]));
+    }
+
+    [Fact]
+    public void A_level_is_found_under_the_name_the_column_was_given()
+    {
+        var model = SemanticModel.For(Sales, "sales").Column(s => s.City, "Town", name: "Town").Hierarchy("G", "G", s => s.Region, s => s.City);
+
+        Assert.Equal(["Region", "Town"], model.Metadata.Hierarchies[0].Levels.Select(l => l.Field));
+    }
+
     [Fact]
     public void A_report_naming_an_unknown_hierarchy_is_reported()
     {
@@ -242,6 +346,11 @@ public class HierarchyTests
         var problem = Assert.Single(ReportValidator.Validate(new() { Visuals = [visual] }, [Model().Metadata]));
 
         Assert.Contains("unknown hierarchy “Fiscal”", problem);
+        // The application changed the levels since: the visual shows the field as it is
+        var months = Model().Hierarchy("Calendar", "Date", new FieldRef("Date", DateGrain.Year), new FieldRef("Date", DateGrain.Month)).Metadata;
+        var quarters = ByDate() with { Axis = [new("Date", DateGrain.Quarter) { Hierarchy = "Date" }] };
+        Assert.Contains("is not a level of the hierarchy “Calendar”", Assert.Single(ReportValidator.Validate(new() { Visuals = [quarters] }, [months])));
+        Assert.Null(Drilling.StateOf(quarters, months));
         Assert.Empty(ReportValidator.Validate(new() { Visuals = [ByDate(), ByPlace()] }, [Model().Metadata]));
     }
 }

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Threading;
 using EasyBI.Wpf.Designer;
 
@@ -151,7 +152,68 @@ public class HierarchyUiTests
 
         view.Definition = ByPlace with { Axis = [new("Date", DateGrain.Year) { Hierarchy = "Date" }] };
         WaitFor(renderer, "2023", "2024");
-        Assert.Null(view.DrillPath);
+        Assert.False(view.Drill!.CanGoUp);
+        Assert.Equal("places", view.DrillPath!.VisualId);
+    });
+
+    private sealed class Page
+    {
+        public VisualDefinition? Visual { get; set; }
+
+        public DrillPath? Path { get; set; }
+    }
+
+    [Fact]
+    public void Showing_another_visual_leaves_the_paths_that_the_application_keeps() => Shown((view, renderer, _) =>
+    {
+        var next = Drilling.Next(view.Drill!);
+        var first = new Page { Visual = ByPlace, Path = next };
+        var second = new Page { Visual = ByPlace with { Id = "other" }, Path = next with { VisualId = "other" } };
+        foreach (var isPathFirst in new[] { false, true })
+        {
+            BindingOperations.ClearAllBindings(view);
+            void Bind(DependencyProperty property, string path) => BindingOperations.SetBinding(view, property, new Binding(path));
+            view.DataContext = first;
+            if (isPathFirst) Bind(VisualView.DrillPathProperty, nameof(Page.Path));
+            Bind(VisualView.DefinitionProperty, nameof(Page.Visual));
+            if (!isPathFirst) Bind(VisualView.DrillPathProperty, nameof(Page.Path));
+            WaitFor(renderer, "Amiens", "Lille", "Nice");
+
+            view.DataContext = second;
+            Pump();
+            Assert.True(view.Drill!.CanGoUp);
+            view.DataContext = null;
+            Pump();
+            view.DataContext = first;
+            Pump();
+            Assert.True(view.Drill!.CanGoUp);
+
+            Assert.Equal((next, "other"), (first.Path, second.Path?.VisualId));
+        }
+    });
+
+    [Fact]
+    public void A_menu_opened_while_a_level_loads_is_about_what_the_screen_shows() => Shown((view, renderer, _) =>
+    {
+        view.DrillPath = Drilling.Into(view.Drill!, new([new("Region")], ["North"]));
+
+        // Not drawn yet
+        var interaction = view.InteractionFor(new CategorySelection(renderer.Category("South")))!;
+        Assert.Equal("South", interaction.Element!.Values[0]);
+        Assert.Null(interaction.Drill);
+
+        WaitFor(renderer, "Amiens", "Lille");
+        Assert.Equal(view.DrillPath, view.InteractionFor(null)!.Drill);
+    });
+
+    [Fact]
+    public void A_value_of_a_column_that_becomes_the_level_shown_is_still_drawn_and_found() => Shown((view, renderer, _) =>
+    {
+        view.Definition = ByPlace with { Values = [new("City")] };
+        view.DrillPath = Drilling.Next(view.Drill!);
+        WaitFor(renderer, "Amiens", "Lille", "Nice");
+
+        Assert.Equal("City", view.InteractionFor(new CategorySelection(0, 0))!.Measure!.Measure);
     });
 
     [Fact]
@@ -253,6 +315,37 @@ public class HierarchyUiTests
         list.Search = "reg";
         Assert.False(list.HasHierarchies);
     });
+
+    [Fact]
+    public void A_hierarchy_named_like_a_column_is_listed_unless_the_column_brings_it() => Sta.Run(() =>
+    {
+        IEnumerable<string> Listed(QueryableSemanticModel<Sale> model) => new FieldList { Context = EasyBIContext.Create().AddModel(model) }.Hierarchies.Select(h => h.Caption);
+        var months = new FieldRef("Date", DateGrain.Month);
+
+        Assert.Equal(["Places"], Listed(SemanticModel.For(Sales, "sales").Hierarchy("Places", "Region", s => s.Region, s => s.City)));
+        Assert.Equal(["Regions"], Listed(SemanticModel.For(Sales, "sales").Hierarchy("Regions", "Date", new FieldRef("Region"), months)));
+        Assert.Empty(Listed(SemanticModel.For(Sales, "sales").Hierarchy("Calendar", "Date", new FieldRef("Date", DateGrain.Year), months)));
+
+        // The date does not bring the hierarchy that starts with another column
+        var model = SemanticModel.For(Sales, "sales").Hierarchy("Regions", "Date", new FieldRef("Region"), months);
+        Assert.Equal([months], FieldVisuals.Create(model, model.Metadata.GetField("Date")).Axis);
+    });
+
+    [Fact]
+    public void Only_one_field_of_the_axis_is_given_a_hierarchy()
+    {
+        var designer = Designer();
+        designer.Drop(Geo(designer), Shelf.Axis);
+        designer.Drop(Field(designer, "Date"), Shelf.Axis);
+
+        bool Offers(ShelfItem chip)
+        {
+            designer.SelectedItem = chip;
+            return designer.Properties[0].Properties.Any(p => p.Key == "Hierarchy" && p.IsAvailable);
+        }
+        Assert.True(Offers(designer.Axis[0]));
+        Assert.False(Offers(designer.Axis[1]));
+    }
 
     [Fact]
     public void A_hierarchy_makes_a_visual_or_joins_one()

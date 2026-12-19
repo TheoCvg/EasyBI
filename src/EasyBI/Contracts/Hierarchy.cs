@@ -41,5 +41,13 @@ public sealed record DrillPath
 {
     public static DrillPath Start { get; } = new();
 
+    /// <summary>The visual the moves were made in: they mean nothing to another one. Null for any.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? VisualId { get; init; }
+
+    /// <summary>The field of the axis the moves start from: they mean nothing from another level or in another hierarchy. Null for any.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FieldRef? From { get; init; }
+
     public IReadOnlyList<DrillStep> Steps { get; init; } = [];
 }
