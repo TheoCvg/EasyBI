@@ -399,13 +399,17 @@ public sealed class VariableContext
         var metadata = model.Metadata;
         var reportMeasures = source.Measures.Where(m => m.Model == variable.Model).ToArray();
         var filters = new List<FilterSpec>();
+        // The measures that a filter on the groups compares: one on the rows reads the column, whatever the report makes of its name
+        IReadOnlyList<CalculatedMeasure> MeasuresOf(FilterSpec filter) =>
+            NumericFilters.IsOnGroups(filter, metadata, reportMeasures) ? MeasureContext.Needed([filter.Field], reportMeasures, metadata) : [];
         // A filter that needs the variable, even through others, applies once it has its value
-        foreach (var filter in source.Filters(variable.Model).Where(f => !Names(f).Any(n => Definition(n)?.Kind == VariableKind.Set || Needs(n, source))))
+        foreach (var filter in source.Filters(variable.Model).Where(f => !Names(f).Any(n => Definition(n)?.Kind == VariableKind.Set)
+                     && !Names(f).Concat(MeasuresOf(f).SelectMany(m => MeasureFormula.Variables(m.Formula))).Any(n => Needs(n, source))))
             filters.Add(await ResolveValuesAsync(filter, source, cancellationToken).ConfigureAwait(false));
 
         // Only the measures it uses: another one may read this variable, or one that fails
         var usedMeasures = MeasureContext.Needed(
-            MeasureFormula.MeasuresOfVariable(variable.Formula).Concat(filters.Where(f => f.Operator.IsComparison()).Select(f => f.Field)), reportMeasures, metadata);
+            MeasureFormula.MeasuresOfVariable(variable.Formula).Concat(filters.SelectMany(MeasuresOf).Select(m => m.Name)), reportMeasures, metadata);
         VisualDefinition visual;
         List<CalculatedMeasure> extra = [];
         CalculatedMeasure Measure(string measureName, string formula) =>

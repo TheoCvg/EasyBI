@@ -354,6 +354,23 @@ public class VariableTests
         var source = Source(Model(), NumericFilters.Compare("calc_double", FilterOperator.GreaterThan, 300)) with { Measures = [twice] };
 
         Assert.Equal(["Nord", "Sud"], await Variables(TopRegions("5")).MembersAsync("TopRegions", source));
+
+        // Reading the value being computed, it is left aside
+        var gap = new CalculatedMeasure { Name = "calc_gap", Model = "m", Formula = "[Amount] - [@Average]" };
+        source = Source(Model(), NumericFilters.Compare("calc_gap", FilterOperator.GreaterThan, 0)) with { Measures = [gap] };
+        Assert.Equal("154", await Variables(Variable("Average", "AVERAGE([Amount])")).ValueAsync("Average", source));
+    }
+
+    [Fact]
+    public async Task A_report_filter_on_the_rows_reads_the_column_that_the_report_redefines()
+    {
+        var gap = new CalculatedMeasure { Name = "Amount", Caption = "Gap", Model = "m", Formula = "[Amount] - [@Average]" };
+        var variables = Variables(Variable("Average", "AVERAGE([Amount])"), Variable("Regions", "SELECT [Region] WHERE [Channel] = \"Web\""));
+        var source = Source(Model(), NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 100)) with { Measures = [gap] };
+
+        // 300, 200 and 120
+        Assert.Equal(620d / 3, double.Parse((await variables.ValueAsync("Average", source))!, CultureInfo.InvariantCulture), 6);
+        Assert.Equal(["Ouest", "Sud"], await variables.MembersAsync("Regions", source));
     }
 
     [Fact]
