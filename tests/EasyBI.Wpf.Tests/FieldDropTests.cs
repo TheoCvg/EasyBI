@@ -44,7 +44,7 @@ public class FieldDropTests
         Assert.Equal(new FieldRef("Region"), Assert.Single(bars.Axis));
         Assert.Equal("Amount", Assert.Single(bars.Values).Measure);
         Assert.Equal(VisualType.Line, line.Type);
-        Assert.Equal(new FieldRef("Date", DateGrain.Month), Assert.Single(line.Axis));
+        Assert.Equal(new FieldRef("Date", DateGrain.Year) { Hierarchy = "Date" }, Assert.Single(line.Axis));
     }
 
     [Fact]

@@ -20,7 +20,8 @@ namespace EasyBI.Wpf;
 /// set once on the dashboard container), the visual applies the global filters and becomes
 /// interactive: clicking an element filters the other visuals. References to the report's variables
 /// (<see cref="EasyBIContext.Variables"/>) are replaced by their values before querying, and the visual follows their
-/// changes; a <see cref="VisualType.Variable"/> visual shows a <see cref="VariableView"/>.
+/// changes; a <see cref="VisualType.Variable"/> visual shows a <see cref="VariableView"/>. A visual whose axis has a hierarchy
+/// shows buttons to explore it, and its menu too: <see cref="DrillPath"/> is where the user is.
 /// </remarks>
 public class VisualView : ContentControl
 {
@@ -31,6 +32,14 @@ public class VisualView : ContentControl
     public static readonly DependencyProperty DefinitionProperty = DependencyProperty.Register(
         nameof(Definition), typeof(VisualDefinition), typeof(VisualView),
         new PropertyMetadata(null, (d, _) => ((VisualView)d).Refresh()));
+
+    /// <summary>
+    /// Where the user is in the hierarchy of the visual (two-way; see <see cref="Drilling"/>); null on its first level. The path of
+    /// another visual, or from another level, is left as it is and has no effect.
+    /// </summary>
+    public static readonly DependencyProperty DrillPathProperty = DependencyProperty.Register(
+        nameof(DrillPath), typeof(DrillPath), typeof(VisualView),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((VisualView)d).Refresh()));
 
     /// <summary>
     /// False holds the view's queries back (an off-screen visual of a dashboard): changes are only taken into account,
@@ -68,9 +77,14 @@ public class VisualView : ContentControl
     private string? _lastQueryKey;
     // The visual as last queried: filters of the dashboard applied, variables replaced by their values
     private VisualDefinition? _resolved;
+    // Where the user was in its hierarchy then
+    private (DrillPath? Path, DrillState? State) _resolvedDrill;
+    // A click on an element goes into it
+    private bool _clickDrills;
     // What the renderer drew last: the elements of a menu are found in it
     private VisualDescription? _drawn;
     private VisualDefinition? _drawnVisual;
+    private DrillState? _drawnDrill;
     private int _refreshes;
     private VariableView? _variableView;
 
@@ -109,6 +123,13 @@ public class VisualView : ContentControl
     {
         get => (VisualDefinition?)GetValue(DefinitionProperty);
         set => SetValue(DefinitionProperty, value);
+    }
+
+    /// <inheritdoc cref="DrillPathProperty"/>
+    public DrillPath? DrillPath
+    {
+        get => (DrillPath?)GetValue(DrillPathProperty);
+        set => SetValue(DrillPathProperty, value);
     }
 
     public bool ShowTitle
@@ -167,6 +188,12 @@ public class VisualView : ContentControl
             view.Refresh();
         }
     }
+
+    /// <summary>Where the user is in the hierarchy of the visual, and where they can go; null without a hierarchy.</summary>
+    internal DrillState? Drill =>
+        Context is { } context && Definition is { } visual && context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model) is { } model
+            ? Drilling.StateOf(visual, model.Metadata, DrillPath, context.VisualTypes)
+            : null;
 
     private void OnContextChanged(EasyBIContext? old)
     {
@@ -263,6 +290,10 @@ public class VisualView : ContentControl
             return;
         }
 
+        // The levels shown of its hierarchy
+        var drill = (DrillPath, Drill);
+        visual = Drilling.Apply(visual, drill.Drill);
+
         // The values of the variables: right away, unless a set or a computed value has to be queried first
         VisualDefinition effective;
         IReadOnlyList<CalculatedMeasure> measures = context.Measures.Measures;
@@ -290,6 +321,7 @@ public class VisualView : ContentControl
         // A later refresh took over
         if (refresh != _refreshes) return;
         _resolved = effective;
+        _resolvedDrill = drill;
 
         if (visual.Type.IsContent())
         {
@@ -394,14 +426,23 @@ public class VisualView : ContentControl
             var theme = ChartTheme(context);
             // A long legend shows its entries by pages, turned by a pager over the chart
             var pager = visual.Type.IsCartesian() || visual.Type.IsCircular() ? new LegendPager() : null;
+            var (path, drill) = _resolvedDrill;
+            // What was picked at another level is no longer shown. Known here rather than when the path changes: a view going from a
+            // visual to another may get its path first
+            if (_drawn?.Id == visual.Id && _drawnDrill is { } before && drill is not null && !IsSamePlace(before, drill)) filters?.ClearSelection(visual.Id);
             var host = new VisualHost(description, theme)
             {
                 Highlight = filters?.HighlightFor(description),
                 // Ctrl+click adds to (or removes from) the selection of this visual
-                Selected = filters is null ? null : selection =>
+                Selected = filters is null && drill is null ? null : selection =>
                 {
+                    // A level on its way out: the click was not for the next one
+                    if (!ReferenceEquals(path, DrillPath)) return;
                     RaiseEvent(new RoutedEventArgs(DataSelectedEvent, this));
-                    filters.Select(description, selection, ModifierKeysState.Ctrl);
+                    if (_clickDrills && drill is not null && Drilling.ElementOf(drill, SelectionFilters.Element(description, selection)) is { } into)
+                        GoTo(Drilling.Into(drill, into));
+                    else
+                        filters?.Select(description, selection, ModifierKeysState.Ctrl, drill);
                 },
                 // A right click on an element opens the menu of the visual for it
                 MenuAsked = selection => OpenMenu(selection),
@@ -411,6 +452,7 @@ public class VisualView : ContentControl
             };
             _drawn = description;
             _drawnVisual = shown;
+            _drawnDrill = drill;
             var body = renderer.Render(description, host);
             Show(shown, pager is null ? body : new Grid { Children = { body, new ChartLegendPager { Pager = pager } } });
         }
@@ -425,15 +467,100 @@ public class VisualView : ContentControl
     /// it; null for the visual as a whole): what restricts its data, the page's filters and the report's parameters
     /// included. Null without a visual.
     /// </summary>
-    public InteractionContext? InteractionFor(DataSelection? selection) =>
-        Definition is { } visual
-            ? InteractionContext.Create(visual, _drawn is { } drawn && drawn.Id == visual.Id ? drawn : null, selection, FilterContext, Context?.Variables,
-                _drawn?.Id == visual.Id ? _drawnVisual : null)
-            : null;
+    public InteractionContext? InteractionFor(DataSelection? selection)
+    {
+        if (Definition is not { } visual) return null;
+        // What is on the screen, even while another level loads; before anything is drawn, what will be
+        if (_drawn is { } drawn && drawn.Id == visual.Id)
+            return InteractionContext.Create(visual, drawn, selection, FilterContext, Context?.Variables, _drawnVisual, _drawnDrill);
+        var shown = Drilling.Apply(visual, Drill);
+        return InteractionContext.Create(visual, null, selection, FilterContext, Context?.Variables, FilterContext?.Apply(shown) ?? shown, Drill);
+    }
+
+    private static bool IsSamePlace(DrillState one, DrillState other) =>
+        one.Levels.SequenceEqual(other.Levels) && one.Elements.Count == other.Elements.Count && one.Elements.Zip(other.Elements, (a, b) => a.SameAs(b)).All(same => same);
+
+    private void GoTo(DrillPath path) => SetCurrentValue(DrillPathProperty, path.Steps.Count == 0 ? null : path);
+
+    /// <summary>The moves in the hierarchy of the visual, for its menu: into the element pointed at, then for all of them.</summary>
+    internal IEnumerable<MenuItem> DrillMenu(InteractionContext interaction)
+    {
+        if (Drill is not { } drill) yield break;
+        if (Drilling.ElementOf(drill, interaction.Element) is { } element)
+            yield return Move(Strings.Format(Strings.DrillInto, string.Join(" / ", element.Fields.Select((f, i) => f.Display(element.Values[i])))), Drilling.Into(drill, element));
+        if (drill.CanGoDown) yield return Move(Strings.DrillNext, Drilling.Next(drill));
+        if (drill.CanExpand) yield return Move(Strings.DrillExpand, Drilling.Expand(drill));
+        if (drill.CanGoUp) yield return Move(Strings.DrillUp, Drilling.Up(drill));
+
+        MenuItem Move(string header, DrillPath path)
+        {
+            // A text block: the underscore of a value is not an access key
+            var item = new MenuItem { Header = new TextBlock { Text = header } };
+            item.Click += (_, _) => GoTo(path);
+            return item;
+        }
+    }
+
+    /// <summary>The buttons exploring the hierarchy of the visual, after what the user went into.</summary>
+    private FrameworkElement DrillBar(DrillState drill)
+    {
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 4) };
+        if (drill.Description is { Length: > 0 } description)
+            bar.Children.Add(new TextBlock
+            {
+                Text = description,
+                FontSize = 12,
+                MaxWidth = 220,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0),
+                ToolTip = description,
+            }.Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey));
+        bar.Children.Add(Move("M8,13 L8,3 M4,7 L8,3 L12,7", Strings.DrillUp, drill.CanGoUp, Drilling.Up(drill)));
+        var click = Prepared(new System.Windows.Controls.Primitives.ToggleButton { IsChecked = _clickDrills }, "M8,3 L8,13 M4,9 L8,13 L12,9", Strings.DrillMode, drill.CanGoDown);
+        click.Click += (_, _) =>
+        {
+            _clickDrills = click.IsChecked == true;
+            ShowMode();
+        };
+        ShowMode();
+        bar.Children.Add(click);
+        bar.Children.Add(Move("M5,3 L5,13 M2,10 L5,13 L8,10 M11,3 L11,13 M8,10 L11,13 L14,10", Strings.DrillNext, drill.CanGoDown, Drilling.Next(drill)));
+        bar.Children.Add(Move("M8,3 L8,7 M4,13 L4,7 L12,7 L12,13 M2,11 L4,13 L6,11 M10,11 L12,13 L14,11", Strings.DrillExpand, drill.CanExpand, Drilling.Expand(drill)));
+        return bar;
+
+        // Only marked while it is on
+        void ShowMode()
+        {
+            if (_clickDrills) click.SetResourceReference(BackgroundProperty, EasyBITheme.AccentSoftBrushKey);
+            else click.Background = Brushes.Transparent;
+        }
+
+        Button Move(string icon, string name, bool isEnabled, DrillPath path)
+        {
+            var button = Prepared(new Button { Background = Brushes.Transparent }, icon, name, isEnabled);
+            button.Click += (_, _) => GoTo(path);
+            return button;
+        }
+
+        static T Prepared<T>(T button, string icon, string name, bool isEnabled) where T : System.Windows.Controls.Primitives.ButtonBase
+        {
+            button.Content = new System.Windows.Shapes.Path { Data = Geometry.Parse(icon), Width = 16, Height = 16, StrokeThickness = 1.3 }
+                .Themed(System.Windows.Shapes.Shape.StrokeProperty, EasyBITheme.MutedForegroundBrushKey);
+            button.Padding = new Thickness(2);
+            button.BorderThickness = new Thickness(0);
+            button.Cursor = System.Windows.Input.Cursors.Hand;
+            button.IsEnabled = isEnabled;
+            button.Opacity = isEnabled ? 1 : 0.4;
+            button.ToolTip = name;
+            System.Windows.Automation.AutomationProperties.SetName(button, name);
+            return button;
+        }
+    }
 
     /// <summary>
     /// Opens the menu of the visual for an element (null: the visual as a whole), with the application's entries
-    /// (<see cref="EasyBIContext.VisualMenuOpening"/>); returns it, or null when it has none.
+    /// (<see cref="EasyBIContext.VisualMenuOpening"/>) and the moves in its hierarchy; returns it, or null when it has none.
     /// </summary>
     internal ContextMenu? OpenMenu(DataSelection? selection, bool fromKeyboard = false)
     {
@@ -502,6 +629,13 @@ public class VisualView : ContentControl
         Failure = null;
         _shownTitle = visual.Title;
         var root = new DockPanel { LastChildFill = true };
+        var header = new DockPanel();
+        if (Drill is { } drill)
+        {
+            var bar = DrillBar(drill);
+            DockPanel.SetDock(bar, Dock.Right);
+            header.Children.Add(bar);
+        }
         if (ShowTitle && !string.IsNullOrWhiteSpace(visual.Title))
         {
             var title = new TextBlock
@@ -512,8 +646,14 @@ public class VisualView : ContentControl
                 Margin = new Thickness(4, 0, 4, 6),
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
-            DockPanel.SetDock(title, Dock.Top);
-            root.Children.Add(title);
+            header.Children.Add(title);
+        }
+        if (header.Children.Count > 0)
+        {
+            // Without a title, the buttons stay on their side
+            header.LastChildFill = header.Children[header.Children.Count - 1] is TextBlock;
+            DockPanel.SetDock(header, Dock.Top);
+            root.Children.Add(header);
         }
         if (FilterContext is { } filters && filters.SelectionOf(visual.Id) is { } selection
             && Context?.Models.FirstOrDefault(m => m.Metadata.Name == selection.Model) is { } model)

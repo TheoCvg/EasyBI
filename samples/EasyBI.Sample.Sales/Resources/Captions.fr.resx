@@ -24,6 +24,9 @@
   <data name="Channel" xml:space="preserve">
     <value>Canal</value>
   </data>
+  <data name="Products" xml:space="preserve">
+    <value>Produits</value>
+  </data>
   <data name="Category" xml:space="preserve">
     <value>Catégorie</value>
   </data>

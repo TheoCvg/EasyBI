@@ -91,6 +91,15 @@ you write in C# still can.
     A property added to the class becomes visible to users. When the class holds data they must not see, end the model with
     `HideOtherColumns()`: only what you declared is offered, whatever the class becomes.
 
+### Hierarchies
+
+```csharp
+.Hierarchy("Geography", "Geography", s => s.Region, s => s.City, s => s.Shop)
+```
+
+Users go down a hierarchy level by level on the axis of a visual. Dates have one without declaring it: year, quarter, month, day. See
+[Hierarchies](../visuals/hierarchies.md).
+
 ## Measures
 
 A measure is a number computed for each group from its rows, for what an aggregated column does not say: a number of rows, a

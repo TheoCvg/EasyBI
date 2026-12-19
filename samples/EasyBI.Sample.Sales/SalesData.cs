@@ -78,6 +78,7 @@ public static class SalesData
             .Column(s => s.Channel, "Channel")
             .Column(s => s.Product.Category, "Category")
             .Column(s => s.Product.Name, "Product")
+            .Hierarchy("Products", "Products", s => s.Product.Category, s => s.Product.Name)
             .Column(s => s.Customer, "Customer", name: "Customer")
             .Column(s => s.Amount, "Revenue", format: "#,##0 €")
             .Column(s => s.Margin, "Margin", format: "#,##0 €")

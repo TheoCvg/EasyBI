@@ -339,6 +339,42 @@
   <data name="PropertyAggregation" xml:space="preserve">
     <value>Agrégation</value>
   </data>
+  <data name="HierarchiesHeader" xml:space="preserve">
+    <value>HIÉRARCHIES</value>
+  </data>
+  <data name="HierarchyBadge" xml:space="preserve">
+    <value>niveaux</value>
+  </data>
+  <data name="HierarchyNone" xml:space="preserve">
+    <value>Ce niveau seulement</value>
+  </data>
+  <data name="PropertyHierarchy" xml:space="preserve">
+    <value>Hiérarchie</value>
+  </data>
+  <data name="HierarchyHint" xml:space="preserve">
+    <value>Les niveaux que l’on peut explorer dans le visuel, à partir de ce champ</value>
+  </data>
+  <data name="DropHierarchyOnAxis" xml:space="preserve">
+    <value>{0} est une hiérarchie : elle va dans {1}</value>
+  </data>
+  <data name="DropSingleHierarchy" xml:space="preserve">
+    <value>{0} a déjà une hiérarchie</value>
+  </data>
+  <data name="DrillInto" xml:space="preserve">
+    <value>Voir le détail de {0}</value>
+  </data>
+  <data name="DrillMode" xml:space="preserve">
+    <value>Cliquer sur un élément pour voir son détail</value>
+  </data>
+  <data name="DrillNext" xml:space="preserve">
+    <value>Passer au niveau suivant</value>
+  </data>
+  <data name="DrillExpand" xml:space="preserve">
+    <value>Ajouter le niveau suivant</value>
+  </data>
+  <data name="DrillUp" xml:space="preserve">
+    <value>Remonter d’un niveau</value>
+  </data>
   <data name="PropertyGrain" xml:space="preserve">
     <value>Granularité</value>
   </data>

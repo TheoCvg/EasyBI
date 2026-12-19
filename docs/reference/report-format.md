@@ -38,6 +38,9 @@ A visual's `type` is the id of its visual type: one of EasyBI's (`Bar`, `Stacked
 `Donut`, `Waterfall`, `Kpi`, `Gauge`, `Table`, `Matrix`, `Text`, `Image`, `Variable`, read whatever their case) or one an application
 declares. A measure's `seriesType` draws its series with another cartesian type than the visual's.
 
+`"hierarchy": "Date"` on a field of the `axis` names the [hierarchy](../visuals/hierarchies.md) of the model that users go down from
+this field.
+
 A scatter chart can have a measure on `x` and one for the `size` of its points, written like those of `values`:
 `"x": { "measure": "Amount" }`. `"axisScale"` is `Categories` or `Continuous`, omitted when the chart
 [decides](../visuals/axis-scale.md).

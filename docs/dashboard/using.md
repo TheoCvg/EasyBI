@@ -13,13 +13,14 @@ makes a visual; the other items make room live around a placeholder.
 | Dropped | Gives |
 |---|---|
 | A value (Σ: a measure, or a column the model adds up), where an item can go | Its KPI |
-| Another column, where an item can go | The model's first value by that column: a line by month for a date, bars otherwise |
+| Another column, where an item can go | The model's first value by that column: a line for a date, opening on its [years](../visuals/hierarchies.md), bars otherwise |
+| A hierarchy, where an item can go | The model's first value by its first level |
 | Onto an empty item | Fills it |
 | Onto a visual | Adds the field to it: a value to its values, another column to its axis, then its legend; that column breaks a KPI down into bars |
 
 ??? info "Change what a field makes"
-    The rules are pure functions in `FieldVisuals` (`Create`, `AddField`). Set `FieldDropBehavior.CreateVisual` and
-    `AddField` to replace them.
+    The rules are pure functions in `FieldVisuals` (`Create`, `AddField`, `AddHierarchy`). Set `FieldDropBehavior.CreateVisual`,
+    `AddField`, `CreateHierarchyVisual` and `AddHierarchy` to replace them.
 
 ## Add an item
 

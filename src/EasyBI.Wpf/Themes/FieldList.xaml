@@ -102,6 +102,26 @@
                             </DockPanel>
                         </bi:SlotHost>
 
+                        <bi:SlotHost x:Name="HierarchySection" Slot="{x:Static bi:FieldListSlots.Hierarchies}" Orientation="Vertical" Visibility="Collapsed">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="{bi:Localize HierarchiesHeader}" Style="{StaticResource SectionHeader}" />
+                                <ListBox x:Name="HierarchyList" ItemsSource="{TemplateBinding Hierarchies}" BorderThickness="0" Background="Transparent"
+                                         Foreground="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         dnd:DragSource.IsEnabled="True" dnd:DragSource.AllowedEffects="Copy">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel ToolTip="{Binding Summary}">
+                                                <TextBlock Text="◆" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,7,0"
+                                                           Foreground="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                                                <TextBlock Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </bi:SlotHost>
+
                         <bi:SlotHost Slot="{x:Static bi:FieldListSlots.Measures}" Orientation="Vertical">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="{bi:Localize MeasuresHeader}" Style="{StaticResource SectionHeader}" />
@@ -166,6 +186,9 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="Search" Value="">
                             <Setter TargetName="SearchPlaceholder" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="HasHierarchies" Value="True">
+                            <Setter TargetName="HierarchySection" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="CanAddMeasure" Value="False">
                             <Setter TargetName="AddMeasure" Property="Visibility" Value="Collapsed" />

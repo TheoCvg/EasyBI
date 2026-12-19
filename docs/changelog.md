@@ -9,6 +9,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Added
 
+- **Hierarchies**: users go down a visual level by level, from the years to the quarters of 2024 and their months, with the buttons of the
+  visual or its menu: into an element, to the next level, one level more, back up. Every date has a hierarchy; a model declares others
+  (`Hierarchy("Geography", "Geography", s => s.Region, s => s.City)`), which the field list shows. A field of an axis names its hierarchy
+  (`FieldRef.Hierarchy`, optional in reports); `Drilling` applies the moves (`DrillPath`), also without WPF, `VisualView.DrillPath`
+  holds them and `InteractionContext.Drill` gives them to the application. See [Hierarchies](visuals/hierarchies.md).
 - **Any column anywhere**: a visual groups by a column of amounts, counts a column of texts or takes the last of a column of years;
   in the designer, every column goes on the axis, in the legend, in the values and in the filters, and a chip moves from one to
   the other. Until now, a property had to be declared twice to be both added up and grouped by. The list of fields shows the columns, then
@@ -127,6 +132,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Breaking changes
 
+- **A date put on an axis by the user opens on its years**, with its hierarchy, instead of showing its months (in the designer, and for a date dropped
+  on a dashboard). Existing reports do not change. The menu of a visual with a hierarchy has entries before
+  `EasyBIContext.VisualMenuOpening` is raised, which the application can remove.
+- **Values since the start of a period count the dates that a filter hides**: with a filter on the second quarter, the year to date of June
+  has the sales since January 1st, no longer since April 1st. A running total still starts with the first date kept.
 - **Values added up over time are those of all their rows**: the year to date of an average or of a ratio was the sum of the
   monthly ones. It also counts the periods that a Top N or a filter on the groups hides. A distinct count and a measure whose months do not
   combine are refused with a message (`VisualQueryException`, whose text a visual shows) instead of a wrong number; with several

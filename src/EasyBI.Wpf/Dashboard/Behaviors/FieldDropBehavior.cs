@@ -6,8 +6,8 @@ using EasyBI.Wpf.DragAndDrop;
 namespace EasyBI.Wpf.Dashboard.Behaviors;
 
 /// <summary>
-/// Makes visuals from fields and variables dragged onto the dashboard (a <see cref="ModelField"/> or a
-/// <see cref="VariableItem"/>, as a <see cref="FieldList"/> drags them). Dropped where an item could go (an item's edge, between two lines, a free space, a scrolling or
+/// Makes visuals from fields, hierarchies and variables dragged onto the dashboard (a <see cref="ModelField"/>, a
+/// <see cref="ModelHierarchy"/> or a <see cref="VariableItem"/>, as a <see cref="FieldList"/> drags them). Dropped where an item could go (an item's edge, between two lines, a free space, a scrolling or
 /// wrapping band), the field makes a new visual (<see cref="CreateVisual"/>), the other items making room live around a
 /// placeholder; dropped on an empty item, it fills it; dropped on a visual, it is added to it (<see cref="AddField"/>).
 /// Everything a drop changes is one undo step; leaving the dashboard or Escape cancels it.
@@ -32,9 +32,13 @@ public sealed class FieldDropBehavior : DashboardBehavior
     /// <summary>The visual a variable dropped on a free place makes; null refuses the drop. <see cref="FieldVisuals.Create(ReportVariable)"/> by default.</summary>
     public Func<ReportVariable, VisualDefinition?> CreateVariableVisual { get; set; } = FieldVisuals.Create;
 
+    /// <summary>The visual a hierarchy dropped on a free place makes; null refuses the drop. <see cref="FieldVisuals.Create(ISemanticModel, HierarchyDescriptor)"/> by default.</summary>
+    public Func<ModelHierarchy, VisualDefinition?> CreateHierarchyVisual { get; set; } = item => FieldVisuals.Create(item.Model, item.Hierarchy);
+
     public FieldDropBehavior()
     {
         AddField = (visual, field) => FieldVisuals.AddField(visual, field.Model, field.Field, AssociatedObject?.Context?.VisualTypes);
+        AddHierarchy = (visual, item) => FieldVisuals.AddHierarchy(visual, item.Model, item.Hierarchy, AssociatedObject?.Context?.VisualTypes);
         AddVariable = (visual, variable) => FieldVisuals.AddVariable(visual, variable, AssociatedObject?.Context?.VisualTypes);
     }
 
@@ -43,6 +47,9 @@ public sealed class FieldDropBehavior : DashboardBehavior
     /// the visual types of the dashboard's context.
     /// </summary>
     public Func<VisualDefinition, ModelField, VisualDefinition?> AddField { get; set; }
+
+    /// <summary>A visual with a hierarchy dropped on it; null refuses the drop. <see cref="FieldVisuals.AddHierarchy"/> by default.</summary>
+    public Func<VisualDefinition, ModelHierarchy, VisualDefinition?> AddHierarchy { get; set; }
 
     /// <summary>
     /// A visual with a variable dropped on it; null refuses the drop. <see cref="FieldVisuals.AddVariable"/> by default:
@@ -53,6 +60,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
     private VisualDefinition? Create(object dragged) => dragged switch
     {
         ModelField field => CreateVisual(field),
+        ModelHierarchy hierarchy => CreateHierarchyVisual(hierarchy),
         VariableItem variable => CreateVariableVisual(variable.Variable),
         _ => null,
     };
@@ -60,11 +68,12 @@ public sealed class FieldDropBehavior : DashboardBehavior
     private VisualDefinition? Add(VisualDefinition visual, object dragged) => dragged switch
     {
         ModelField field => AddField(visual, field),
+        ModelHierarchy hierarchy => AddHierarchy(visual, hierarchy),
         VariableItem variable => AddVariable(visual, variable.Variable),
         _ => null,
     };
 
-    private static object? Dragged(DragEventArgs e) => DragSource.ItemOf(e.Data) is { } item and (ModelField or VariableItem) ? item : null;
+    private static object? Dragged(DragEventArgs e) => DragSource.ItemOf(e.Data) is { } item and (ModelField or ModelHierarchy or VariableItem) ? item : null;
 
     protected override void OnAttach()
     {

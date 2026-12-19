@@ -31,6 +31,9 @@ public sealed record InteractionContext(VisualDefinition Visual)
     /// <summary>The value of each parameter of the report, in invariant form (see <see cref="ReportVariable.Value"/>).</summary>
     public IReadOnlyDictionary<string, string?> Parameters { get; init; } = new Dictionary<string, string?>();
 
+    /// <summary>Where the user is in the hierarchy of the visual, its filters being among <see cref="Filters"/>; null on its first level.</summary>
+    public DrillPath? Drill { get; init; }
+
     /// <summary>The filters selecting the element: equality on each of its dimensions; none for the visual as a whole.</summary>
     public IReadOnlyList<FilterSpec> ElementFilters => Element?.Filters ?? [];
 
@@ -47,20 +50,23 @@ public sealed record InteractionContext(VisualDefinition Visual)
     /// <param name="variables">The variables of the report.</param>
     /// <param name="queried">The visual as queried, page filters and variables applied, whose filters are the context's; null
     /// for those of <paramref name="visual"/> and <paramref name="filters"/>.</param>
+    /// <param name="drill">Where the user is in the hierarchy of the visual, already applied to <paramref name="queried"/>; null for none.</param>
     public static InteractionContext Create(
         VisualDefinition visual,
         VisualDescription? drawn,
         DataSelection? selection,
         FilterContext? filters = null,
         VariableContext? variables = null,
-        VisualDefinition? queried = null) =>
+        VisualDefinition? queried = null,
+        DrillState? drill = null) =>
         new(visual)
         {
             Selection = selection,
             Element = drawn is not null && selection is not null ? SelectionFilters.Element(drawn, selection) : null,
-            Measure = MeasureOf(visual, drawn, selection),
+            Measure = MeasureOf(visual, queried ?? visual, drawn, selection),
             Filters = (queried ?? filters?.Apply(visual) ?? visual).Filters,
             Parameters = ParametersOf(variables),
+            Drill = drill is { CanGoUp: true } ? drill.Path : null,
         };
 
     /// <summary>The value of each parameter of <paramref name="variables"/>, in invariant form.</summary>
@@ -69,11 +75,12 @@ public sealed record InteractionContext(VisualDefinition Visual)
             .Where(v => VariableFormula.Definition(v).Kind == VariableKind.Parameter)
             .ToDictionary(v => v.Name, VariableContext.ValueOf);
 
-    private static MeasureRef? MeasureOf(VisualDefinition visual, VisualDescription? drawn, DataSelection? selection)
+    private static MeasureRef? MeasureOf(VisualDefinition visual, VisualDefinition queried, VisualDescription? drawn, DataSelection? selection)
     {
         if (selection is CategorySelection { Series: { } series } && drawn is not null && series >= 0 && series < drawn.Series.Count
             && drawn.Series[series].MeasureKey is { } key)
-            return visual.Values.FirstOrDefault(v => v.Key == key);
+            // The value of a visual is queried under another key when its column is also a level shown
+            return visual.Values.FirstOrDefault(v => v.Key == key) ?? visual.Values.ElementAtOrDefault(queried.Values.ToList().FindIndex(v => v.Key == key));
         return visual.Values.Count == 1 ? visual.Values[0] : null;
     }
 }

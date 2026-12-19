@@ -45,10 +45,12 @@ public sealed class EasyBIContext
     /// </summary>
     public event EventHandler<VisualMenuOpeningEventArgs>? VisualMenuOpening;
 
-    /// <summary>The menu of a visual with the application's entries (<see cref="VisualMenuOpening"/>); null when it has none.</summary>
+    /// <summary>The menu of a visual with the moves in its hierarchy and the application's entries (<see cref="VisualMenuOpening"/>); null when it has none.</summary>
     internal System.Windows.Controls.ContextMenu? MenuFor(VisualView view, InteractionContext interaction)
     {
         var args = new VisualMenuOpeningEventArgs(view, interaction, new System.Windows.Controls.ContextMenu());
+        // The moves in the hierarchy of the visual first: the application sees them, and may remove them
+        foreach (var move in view.DrillMenu(interaction)) args.Menu.Items.Add(move);
         VisualMenuOpening?.Invoke(this, args);
         return args.Cancel || args.Menu.Items.Count == 0 ? null : args.Menu;
     }

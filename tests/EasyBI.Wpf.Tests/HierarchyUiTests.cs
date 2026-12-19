@@ -1,0 +1,407 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Threading;
+using EasyBI.Wpf.Designer;
+
+namespace EasyBI.Wpf.Tests;
+
+/// <summary>Exploring a hierarchy in a visual, and putting one on the axis in the designer and on a dashboard.</summary>
+public class HierarchyUiTests
+{
+    private sealed record Sale(DateTime Date, string Region, string City, decimal Amount);
+
+    private static readonly Sale[] Sales =
+    [
+        new(new(2023, 2, 1), "North", "Lille", 10m),
+        new(new(2024, 1, 5), "North", "Lille", 20m),
+        new(new(2024, 2, 5), "North", "Amiens", 35m),
+        new(new(2024, 5, 5), "South", "Nice", 40m),
+    ];
+
+    private static QueryableSemanticModel<Sale> Model() => SemanticModel.For(Sales, "sales").Hierarchy("Geography", "Geo", s => s.Region, s => s.City);
+
+    private static readonly VisualDefinition ByPlace = new()
+    {
+        Id = "places", Title = "Sales", Model = "sales", Type = VisualType.Bar, Axis = [new("Region") { Hierarchy = "Geo" }], Values = [new("Amount")],
+    };
+
+    private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+
+    // Shows the view, away from the screen, once its first level is drawn
+    private static void Shown(Action<VisualView, RecordingRenderer, FilterContext> test) => Sta.Run(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var renderer = new RecordingRenderer();
+        var context = EasyBIContext.Create().AddModel(Model()).UseRenderer(renderer);
+        var filters = new FilterContext();
+        var view = new VisualView { Context = context, Definition = ByPlace, FilterContext = filters };
+        var window = new Window { Content = view, Width = 300, Height = 200, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            WaitFor(renderer, "North", "South");
+            test(view, renderer, filters);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    // Waits for the chart of these categories
+    private static void WaitFor(RecordingRenderer renderer, params string[] categories)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!Categories().SequenceEqual(categories) && DateTime.UtcNow < deadline)
+        {
+            Pump();
+            Thread.Sleep(5);
+        }
+        Assert.Equal(categories, Categories());
+
+        IEnumerable<string> Categories() => renderer.Visual?.X?.Categories ?? [];
+    }
+
+    private static IEnumerable<ButtonBase> Buttons(DependencyObject parent) =>
+        LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().SelectMany(c => c is ButtonBase button ? [button] : Buttons(c));
+
+    private static ButtonBase Button(VisualView view, string name) => Buttons(view).Single(b => AutomationProperties.GetName(b) == name);
+
+    private static void Click(ButtonBase button)
+    {
+        if (button is ToggleButton toggle) toggle.IsChecked = toggle.IsChecked != true;
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+    }
+
+    [Fact]
+    public void Clicking_an_element_goes_into_it_once_the_user_asked_for_it() => Shown((view, renderer, filters) =>
+    {
+        renderer.Host!.Select(new CategorySelection(renderer.Category("North")));
+        Assert.Equal("North", Assert.Single(filters.Selections).Elements[0].Values[0]);
+
+        Click(Button(view, "Click an element to see its detail"));
+        renderer.Host!.Select(new CategorySelection(renderer.Category("North")));
+
+        WaitFor(renderer, "Amiens", "Lille");
+        Assert.Equal("North", view.Drill!.Description);
+        // What was picked is no longer shown
+        Assert.Empty(filters.Selections);
+        Assert.Equal((true, false, false), (Button(view, "Go back up").IsEnabled, Button(view, "Show the next level").IsEnabled, Button(view, "Add the next level").IsEnabled));
+
+        Click(Button(view, "Go back up"));
+        WaitFor(renderer, "North", "South");
+        Assert.Null(view.DrillPath);
+    });
+
+    [Fact]
+    public void An_element_picked_in_a_detail_filters_the_others_on_what_was_gone_into() => Shown((view, renderer, filters) =>
+    {
+        view.DrillPath = Drilling.Into(view.Drill!, new([new("Region")], ["North"]));
+        WaitFor(renderer, "Amiens", "Lille");
+
+        renderer.Host!.Select(new CategorySelection(renderer.Category("Lille")));
+
+        Assert.Equal(["Region: North", "City: Lille"], filters.FiltersFor(new() { Model = "sales" }).Select(f => $"{f.Field}: {f.Values.Single()}"));
+        var interaction = view.InteractionFor(new CategorySelection(renderer.Category("Lille")))!;
+        Assert.Equal(["Region", "City"], interaction.DataFilters.Select(f => f.Field));
+        Assert.Equal(view.DrillPath, interaction.Drill);
+        Assert.Equal(ByPlace, interaction.Visual);
+    });
+
+    [Fact]
+    public void The_buttons_show_the_next_level_for_every_element() => Shown((view, renderer, _) =>
+    {
+        Click(Button(view, "Show the next level"));
+        WaitFor(renderer, "Amiens", "Lille", "Nice");
+        Click(Button(view, "Go back up"));
+        WaitFor(renderer, "North", "South");
+        Click(Button(view, "Add the next level"));
+        WaitFor(renderer, "North / Amiens", "North / Lille", "South / Nice");
+    });
+
+    [Fact]
+    public void The_menu_of_a_visual_explores_its_hierarchy_before_the_entries_of_the_application() => Shown((view, renderer, _) =>
+    {
+        List<string> Entries(DataSelection? selection)
+        {
+            var menu = view.Context!.MenuFor(view, view.InteractionFor(selection)!);
+            return [.. menu!.Items.OfType<MenuItem>().Select(i => i.Header as string ?? ((TextBlock)i.Header).Text)];
+        }
+        view.Context!.VisualMenuOpening += (_, e) => e.Menu.Items.Add(new MenuItem { Header = "Entry" });
+
+        Assert.Equal(["Go into North", "Show the next level", "Add the next level", "Entry"], Entries(new CategorySelection(renderer.Category("North"))));
+        Assert.Equal(["Show the next level", "Add the next level", "Entry"], Entries(null));
+
+        var into = view.Context.MenuFor(view, view.InteractionFor(new CategorySelection(renderer.Category("North")))!)!;
+        ((MenuItem)into.Items[0]!).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        WaitFor(renderer, "Amiens", "Lille");
+        Assert.Equal(["Go back up", "Entry"], Entries(new CategorySelection(0)));
+    });
+
+    [Fact]
+    public void A_change_of_the_visual_keeps_the_level_but_another_hierarchy_opens_on_its_first() => Shown((view, renderer, _) =>
+    {
+        view.DrillPath = Drilling.Next(view.Drill!);
+        WaitFor(renderer, "Amiens", "Lille", "Nice");
+
+        view.Definition = ByPlace with { Title = "Other", Sort = new("Amount", Descending: true) };
+        WaitFor(renderer, "Nice", "Amiens", "Lille");
+
+        view.Definition = ByPlace with { Axis = [new("Date", DateGrain.Year) { Hierarchy = "Date" }] };
+        WaitFor(renderer, "2023", "2024");
+        Assert.False(view.Drill!.CanGoUp);
+        Assert.Equal("places", view.DrillPath!.VisualId);
+    });
+
+    private sealed class Page
+    {
+        public VisualDefinition? Visual { get; set; }
+
+        public DrillPath? Path { get; set; }
+    }
+
+    [Fact]
+    public void Showing_another_visual_leaves_the_paths_that_the_application_keeps() => Shown((view, renderer, _) =>
+    {
+        var next = Drilling.Next(view.Drill!);
+        var first = new Page { Visual = ByPlace, Path = next };
+        var second = new Page { Visual = ByPlace with { Id = "other" }, Path = next with { VisualId = "other" } };
+        foreach (var isPathFirst in new[] { false, true })
+        {
+            BindingOperations.ClearAllBindings(view);
+            void Bind(DependencyProperty property, string path) => BindingOperations.SetBinding(view, property, new Binding(path));
+            view.DataContext = first;
+            if (isPathFirst) Bind(VisualView.DrillPathProperty, nameof(Page.Path));
+            Bind(VisualView.DefinitionProperty, nameof(Page.Visual));
+            if (!isPathFirst) Bind(VisualView.DrillPathProperty, nameof(Page.Path));
+            WaitFor(renderer, "Amiens", "Lille", "Nice");
+
+            view.DataContext = second;
+            Pump();
+            Assert.True(view.Drill!.CanGoUp);
+            view.DataContext = null;
+            Pump();
+            view.DataContext = first;
+            Pump();
+            Assert.True(view.Drill!.CanGoUp);
+
+            Assert.Equal((next, "other"), (first.Path, second.Path?.VisualId));
+        }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Showing_another_visual_leaves_what_was_picked_in_a_detail(bool isPathFirst) => Shown((view, renderer, filters) =>
+    {
+        view.DrillPath = Drilling.Into(view.Drill!, new([new("Region")], ["North"]));
+        WaitFor(renderer, "Amiens", "Lille");
+        renderer.Host!.Select(new CategorySelection(renderer.Category("Lille")));
+        var path = view.DrillPath;
+
+        void Show(VisualDefinition visual, DrillPath? drill)
+        {
+            if (isPathFirst) view.DrillPath = drill;
+            view.Definition = visual;
+            view.DrillPath = drill;
+        }
+        Show(ByPlace with { Id = "other" }, null);
+        // Filtered by what was picked
+        WaitFor(renderer, "North");
+        Show(ByPlace, path);
+        WaitFor(renderer, "Amiens", "Lille");
+        Assert.Equal("places", Assert.Single(filters.Selections).SourceVisualId);
+
+        // Back up in the same visual: no longer shown
+        view.DrillPath = null;
+        WaitFor(renderer, "North", "South");
+        Assert.Empty(filters.Selections);
+    });
+
+    [Fact]
+    public void A_menu_opened_while_a_level_loads_is_about_what_the_screen_shows() => Shown((view, renderer, _) =>
+    {
+        view.DrillPath = Drilling.Into(view.Drill!, new([new("Region")], ["North"]));
+
+        // Not drawn yet
+        var interaction = view.InteractionFor(new CategorySelection(renderer.Category("South")))!;
+        Assert.Equal("South", interaction.Element!.Values[0]);
+        Assert.Null(interaction.Drill);
+
+        WaitFor(renderer, "Amiens", "Lille");
+        Assert.Equal(view.DrillPath, view.InteractionFor(null)!.Drill);
+    });
+
+    [Fact]
+    public void A_value_of_a_column_that_becomes_the_level_shown_is_still_drawn_and_found() => Shown((view, renderer, _) =>
+    {
+        view.Definition = ByPlace with { Values = [new("City")] };
+        view.DrillPath = Drilling.Next(view.Drill!);
+        WaitFor(renderer, "Amiens", "Lille", "Nice");
+
+        Assert.Equal("City", view.InteractionFor(new CategorySelection(0, 0))!.Measure!.Measure);
+    });
+
+    [Fact]
+    public void A_visual_without_a_hierarchy_has_no_button() => Shown((view, renderer, _) =>
+    {
+        view.Definition = ByPlace with { Axis = [new("City")] };
+        WaitFor(renderer, "Amiens", "Lille", "Nice");
+
+        Assert.Empty(Buttons(view));
+    });
+
+    // --- Designer ---
+
+    private static DesignerContext Designer() => new(EasyBIContext.Create().AddModel(Model()));
+
+    private static FieldDescriptor Field(DesignerContext designer, string name) => designer.Fields.First(f => f.Name == name);
+
+    private static ModelHierarchy Geo(DesignerContext designer) => new(designer.SelectedModel!, designer.SelectedModel!.Metadata.Hierarchies[0]);
+
+    [Fact]
+    public void A_date_dropped_on_the_axis_brings_its_levels_and_can_go_back_to_one()
+    {
+        var designer = Designer();
+        designer.Drop(Field(designer, "Date"), Shelf.Axis);
+
+        Assert.Equal([new FieldRef("Date", DateGrain.Year) { Hierarchy = "Date" }], designer.Visual!.Axis);
+        Assert.Equal(["levels", "Year"], designer.Axis[0].Badges);
+        Assert.Equal([null, "Date"], designer.Axis[0].HierarchyOptions.Select(o => o.Value));
+
+        // Another level to open on, then this level only
+        designer.Axis[0].Grain = DateGrain.Month;
+        Assert.Equal([new FieldRef("Date", DateGrain.Month) { Hierarchy = "Date" }], designer.Visual.Axis);
+        designer.Axis[0].Hierarchy = null;
+        Assert.Equal([new FieldRef("Date", DateGrain.Month)], designer.Visual.Axis);
+        // The instants are no level
+        designer.Axis[0].Hierarchy = "Date";
+        designer.Axis[0].Grain = DateGrain.None;
+        Assert.Equal([new FieldRef("Date")], designer.Visual.Axis);
+        designer.Axis[0].Hierarchy = "Date";
+        Assert.Equal([new FieldRef("Date", DateGrain.Year) { Hierarchy = "Date" }], designer.Visual.Axis);
+    }
+
+    [Fact]
+    public void A_date_is_a_single_level_in_the_legend_and_next_to_another_hierarchy()
+    {
+        var designer = Designer();
+        designer.Drop(Field(designer, "Date"), Shelf.Legend);
+        Assert.Equal(new FieldRef("Date", DateGrain.Month), designer.Visual!.Legend);
+        Assert.False(designer.Legend[0].HasHierarchies);
+
+        designer.Drop(Geo(designer), Shelf.Axis);
+        designer.Drop(Field(designer, "Date"), Shelf.Axis);
+        Assert.Equal([new FieldRef("Region") { Hierarchy = "Geo" }, new FieldRef("Date", DateGrain.Month)], designer.Visual.Axis);
+
+        designer.Drop(designer.Axis[0], Shelf.Legend);
+        Assert.Equal(new FieldRef("Region"), designer.Visual.Legend);
+    }
+
+    [Fact]
+    public void A_hierarchy_goes_on_the_axis_once()
+    {
+        var designer = Designer();
+        Assert.False(designer.CanDrop(Geo(designer), Shelf.Values));
+        Assert.Equal("Geography is a hierarchy: it goes in Axis", designer.RefusalReason(Geo(designer), Shelf.Legend));
+        Assert.StartsWith("Geography belongs to the model", designer.RefusalReason(Geo(designer) with { Model = Model() }, Shelf.Axis));
+
+        designer.AddFieldCommand.Execute(Geo(designer));
+
+        Assert.Equal("Geography", Assert.Single(designer.Axis).Caption);
+        Assert.Equal("Axis already has a hierarchy", designer.RefusalReason(Geo(designer), Shelf.Axis));
+        designer.Axis[0].Hierarchy = null;
+        Assert.Equal("Region is already in Axis", designer.RefusalReason(Geo(designer), Shelf.Axis));
+    }
+
+    [Theory]
+    [InlineData("Geo")]
+    [InlineData("Unknown")]
+    public void The_designer_keeps_the_hierarchy_of_a_visual_it_opens(string hierarchy)
+    {
+        var visual = ByPlace with { Axis = [new("Region") { Hierarchy = hierarchy }] };
+        var designer = Designer();
+
+        designer.Load(visual);
+
+        Assert.Equal(visual.Axis, designer.Visual!.Axis);
+        Assert.Contains(designer.Axis[0].HierarchyOptions, o => o.Value == hierarchy);
+    }
+
+    // --- Field list and dashboard ---
+
+    [Fact]
+    public void The_field_list_shows_the_hierarchies_that_the_model_declares() => Sta.Run(() =>
+    {
+        var list = new FieldList { Context = EasyBIContext.Create().AddModel(Model()) };
+
+        var hierarchy = Assert.Single(list.Hierarchies);
+        Assert.Equal(("Geography", "Region › City", true), (hierarchy.Caption, hierarchy.Summary, list.HasHierarchies));
+
+        list.Search = "reg";
+        Assert.False(list.HasHierarchies);
+    });
+
+    [Fact]
+    public void A_hierarchy_named_like_a_column_is_listed_unless_the_column_brings_it() => Sta.Run(() =>
+    {
+        IEnumerable<string> Listed(QueryableSemanticModel<Sale> model) => new FieldList { Context = EasyBIContext.Create().AddModel(model) }.Hierarchies.Select(h => h.Caption);
+        var months = new FieldRef("Date", DateGrain.Month);
+
+        Assert.Equal(["Places"], Listed(SemanticModel.For(Sales, "sales").Hierarchy("Places", "Region", s => s.Region, s => s.City)));
+        Assert.Equal(["Regions"], Listed(SemanticModel.For(Sales, "sales").Hierarchy("Regions", "Date", new FieldRef("Region"), months)));
+        Assert.Empty(Listed(SemanticModel.For(Sales, "sales").Hierarchy("Calendar", "Date", new FieldRef("Date", DateGrain.Year), months)));
+
+        // The date does not bring the hierarchy that starts with another column
+        var model = SemanticModel.For(Sales, "sales").Hierarchy("Regions", "Date", new FieldRef("Region"), months);
+        Assert.Equal([months], FieldVisuals.Create(model, model.Metadata.GetField("Date")).Axis);
+    });
+
+    [Fact]
+    public void Only_one_field_of_the_axis_is_given_a_hierarchy()
+    {
+        var designer = Designer();
+        designer.Drop(Geo(designer), Shelf.Axis);
+        designer.Drop(Field(designer, "Date"), Shelf.Axis);
+
+        bool Offers(ShelfItem chip)
+        {
+            designer.SelectedItem = chip;
+            return designer.Properties[0].Properties.Any(p => p.Key == "Hierarchy" && p.IsAvailable);
+        }
+        Assert.True(Offers(designer.Axis[0]));
+        Assert.False(Offers(designer.Axis[1]));
+
+        // A report with two: either can be taken off
+        designer.Load(ByPlace with { Axis = [ByPlace.Axis[0], new("Date", DateGrain.Year) { Hierarchy = "Date" }] });
+        Assert.True(Offers(designer.Axis[0]) && Offers(designer.Axis[1]));
+    }
+
+    [Fact]
+    public void A_hierarchy_makes_a_visual_or_joins_one()
+    {
+        var model = Model();
+        var geo = model.Metadata.Hierarchies[0];
+        var reference = new FieldRef("Region") { Hierarchy = "Geo" };
+
+        var created = FieldVisuals.Create(model, geo);
+        Assert.Equal((VisualType.Bar, "Amount by Geography"), (created.Type, created.Title));
+        Assert.Equal([reference], created.Axis);
+
+        var kpi = FieldVisuals.Create(model, model.Metadata.GetField("Amount"));
+        Assert.Equal([reference], FieldVisuals.AddHierarchy(kpi, model, geo)!.Axis);
+        // On the axis even when the legend is free, and once
+        var both = FieldVisuals.AddHierarchy(ByPlace with { Axis = [new("Date", DateGrain.Year)] }, model, geo)!;
+        Assert.Equal([new FieldRef("Date", DateGrain.Year), reference], both.Axis);
+        Assert.Null(both.Legend);
+        Assert.Null(FieldVisuals.AddHierarchy(both, model, geo));
+        Assert.Null(FieldVisuals.AddHierarchy(ByPlace with { Axis = [new("Region")] }, model, geo));
+        Assert.Null(FieldVisuals.AddHierarchy(ByPlace with { Type = VisualType.Pie, Axis = [new("City")] }, model, geo));
+
+        // A date is a single level in the legend
+        Assert.Equal(new FieldRef("Date", DateGrain.Month), FieldVisuals.AddField(ByPlace, model, model.Metadata.GetField("Date"))!.Legend);
+    }
+}

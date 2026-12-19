@@ -339,6 +339,42 @@
   <data name="PropertyAggregation" xml:space="preserve">
     <value>Aggregation</value>
   </data>
+  <data name="HierarchiesHeader" xml:space="preserve">
+    <value>HIERARCHIES</value>
+  </data>
+  <data name="HierarchyBadge" xml:space="preserve">
+    <value>levels</value>
+  </data>
+  <data name="HierarchyNone" xml:space="preserve">
+    <value>This level only</value>
+  </data>
+  <data name="PropertyHierarchy" xml:space="preserve">
+    <value>Hierarchy</value>
+  </data>
+  <data name="HierarchyHint" xml:space="preserve">
+    <value>The levels the visual can be explored by, starting from this field</value>
+  </data>
+  <data name="DropHierarchyOnAxis" xml:space="preserve">
+    <value>{0} is a hierarchy: it goes in {1}</value>
+  </data>
+  <data name="DropSingleHierarchy" xml:space="preserve">
+    <value>{0} already has a hierarchy</value>
+  </data>
+  <data name="DrillInto" xml:space="preserve">
+    <value>Go into {0}</value>
+  </data>
+  <data name="DrillMode" xml:space="preserve">
+    <value>Click an element to see its detail</value>
+  </data>
+  <data name="DrillNext" xml:space="preserve">
+    <value>Show the next level</value>
+  </data>
+  <data name="DrillExpand" xml:space="preserve">
+    <value>Add the next level</value>
+  </data>
+  <data name="DrillUp" xml:space="preserve">
+    <value>Go back up</value>
+  </data>
   <data name="PropertyGrain" xml:space="preserve">
     <value>Granularity</value>
   </data>

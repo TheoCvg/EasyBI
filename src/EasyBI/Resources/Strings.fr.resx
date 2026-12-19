@@ -114,6 +114,12 @@
   <data name="ReportMissingField" xml:space="preserve">
     <value>{0} : champ '{1}' absent du modèle '{2}'.</value>
   </data>
+  <data name="ReportNotALevel" xml:space="preserve">
+    <value>{0} : '{1}', tel que l’axe le montre, n’est pas un niveau de la hiérarchie « {2} ».</value>
+  </data>
+  <data name="ReportUnknownHierarchy" xml:space="preserve">
+    <value>{0} : hiérarchie « {1} » inconnue.</value>
+  </data>
   <data name="ReportNotAColumn" xml:space="preserve">
     <value>{0} : '{1}' est une mesure, seule une colonne a une valeur pour chaque ligne.</value>
   </data>

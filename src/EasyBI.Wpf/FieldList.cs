@@ -9,13 +9,13 @@ using EasyBI.Wpf.Resources;
 namespace EasyBI.Wpf;
 
 /// <summary>
-/// The fields of a semantic model, ready to be dragged (as <see cref="ModelField"/>): onto the shelves of a
+/// The fields of a semantic model, ready to be dragged (as <see cref="ModelField"/>, its hierarchies as <see cref="ModelHierarchy"/>): onto the shelves of a
 /// <see cref="Designer.ReportDesigner"/>, or onto a dashboard to make or complete a visual. A model picker lists the
 /// models of the <see cref="Context"/>; double-clicking a field runs <see cref="ActivateCommand"/>.
 /// </summary>
 /// <remarks>
 /// Lookless: the default template (in <c>Themes/FieldList.xaml</c>) shows <see cref="ModelOptions"/>,
-/// <see cref="Columns"/>, <see cref="Measures"/> and the report's <see cref="Variables"/>, declares the
+/// <see cref="Columns"/>, <see cref="Hierarchies"/>, <see cref="Measures"/> and the report's <see cref="Variables"/>, declares the
 /// <see cref="FieldListSlots"/> and acts through <see cref="AddMeasureCommand"/>, <see cref="EditMeasureCommand"/>,
 /// <see cref="DeleteMeasureCommand"/>, <see cref="ResetMeasureCommand"/>, <see cref="AddVariableCommand"/>,
 /// <see cref="EditVariableCommand"/> and <see cref="DeleteVariableCommand"/>.
@@ -38,7 +38,7 @@ public class FieldList : Control
         nameof(Search), typeof(string), typeof(FieldList),
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((FieldList)d).Refresh()));
 
-    /// <summary>Run with the <see cref="ModelField"/> double-clicked.</summary>
+    /// <summary>Run with the <see cref="ModelField"/> or the <see cref="ModelHierarchy"/> double-clicked.</summary>
     public static readonly DependencyProperty ActivateCommandProperty = DependencyProperty.Register(
         nameof(ActivateCommand), typeof(ICommand), typeof(FieldList), new PropertyMetadata(null));
 
@@ -52,6 +52,16 @@ public class FieldList : Control
         nameof(Columns), typeof(IReadOnlyList<ModelField>), typeof(FieldList), new PropertyMetadata(Array.Empty<ModelField>()));
 
     public static readonly DependencyProperty ColumnsProperty = ColumnsPropertyKey.DependencyProperty;
+
+    private static readonly DependencyPropertyKey HierarchiesPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(Hierarchies), typeof(IReadOnlyList<ModelHierarchy>), typeof(FieldList), new PropertyMetadata(Array.Empty<ModelHierarchy>()));
+
+    public static readonly DependencyProperty HierarchiesProperty = HierarchiesPropertyKey.DependencyProperty;
+
+    private static readonly DependencyPropertyKey HasHierarchiesPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(HasHierarchies), typeof(bool), typeof(FieldList), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty HasHierarchiesProperty = HasHierarchiesPropertyKey.DependencyProperty;
 
     private static readonly DependencyPropertyKey MeasuresPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(Measures), typeof(IReadOnlyList<ModelField>), typeof(FieldList), new PropertyMetadata(Array.Empty<ModelField>()));
@@ -159,6 +169,15 @@ public class FieldList : Control
     /// <summary>The columns of the <see cref="SelectedModel"/> matching the <see cref="Search"/>.</summary>
     public IReadOnlyList<ModelField> Columns => (IReadOnlyList<ModelField>)GetValue(ColumnsProperty);
 
+    /// <summary>
+    /// The hierarchies the <see cref="SelectedModel"/> declares, matching the <see cref="Search"/>. Those of its dates are not
+    /// listed: the column itself brings its own.
+    /// </summary>
+    public IReadOnlyList<ModelHierarchy> Hierarchies => (IReadOnlyList<ModelHierarchy>)GetValue(HierarchiesProperty);
+
+    /// <summary>Whether there are <see cref="Hierarchies"/> to list.</summary>
+    public bool HasHierarchies => (bool)GetValue(HasHierarchiesProperty);
+
     /// <summary>The measures of the <see cref="SelectedModel"/>, followed by the report's calculated measures, matching the <see cref="Search"/>.</summary>
     public IReadOnlyList<ModelField> Measures => (IReadOnlyList<ModelField>)GetValue(MeasuresProperty);
 
@@ -187,8 +206,8 @@ public class FieldList : Control
         // The event's source is the control itself: find the field under the pointer
         for (var element = InputHitTest(e.GetPosition(this)) as DependencyObject; element is not null && element != this; element = VisualTreeHelper.GetParent(element))
         {
-            if (element is not ListBoxItem { DataContext: ModelField field }) continue;
-            if (ActivateCommand is { } command && command.CanExecute(field)) command.Execute(field);
+            if (element is not ListBoxItem { DataContext: ModelField or ModelHierarchy } item) continue;
+            if (ActivateCommand is { } command && command.CanExecute(item.DataContext)) command.Execute(item.DataContext);
             return;
         }
     }
@@ -228,6 +247,15 @@ public class FieldList : Control
                 .Where(f => TextMatch.Matches(f.Caption, search)),
         ];
         SetValue(ColumnsPropertyKey, fields.Where(f => !f.IsMeasure).ToArray());
+        // Not what a column of dates already brings
+        ModelHierarchy[] hierarchies = model is null ? [] :
+        [
+            .. model.Metadata.Hierarchies.Where(h => Drilling.OfDate(model.Metadata, h.Name) is null)
+                .Select(h => new ModelHierarchy(model, h))
+                .Where(h => TextMatch.Matches(h.Caption, search)),
+        ];
+        SetValue(HierarchiesPropertyKey, hierarchies);
+        SetValue(HasHierarchiesPropertyKey, hierarchies.Length > 0);
         SetValue(MeasuresPropertyKey, fields.Where(f => f.IsMeasure).ToArray());
         SetValue(CanAddMeasurePropertyKey, model is not null && Context is not null);
         SetValue(VariablesPropertyKey, Context is not { } context ? Array.Empty<VariableItem>() : context.Variables.Variables

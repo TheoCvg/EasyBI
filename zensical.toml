@@ -31,6 +31,7 @@ nav = [
     { "Combined charts" = "visuals/combined-charts.md" },
     { "Scatter charts" = "visuals/scatter.md" },
     { "Several axis fields" = "visuals/axis-fields.md" },
+    { "Hierarchies" = "visuals/hierarchies.md" },
     { "Dates and numbers on the axis" = "visuals/axis-scale.md" },
     { "Matrix" = "visuals/matrix.md" },
     { "Comparisons over time" = "visuals/time-comparisons.md" },

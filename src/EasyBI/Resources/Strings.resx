@@ -114,6 +114,12 @@
   <data name="ReportMissingField" xml:space="preserve">
     <value>{0}: field '{1}' is not in model '{2}'.</value>
   </data>
+  <data name="ReportNotALevel" xml:space="preserve">
+    <value>{0}: '{1}', as the axis shows it, is not a level of the hierarchy “{2}”.</value>
+  </data>
+  <data name="ReportUnknownHierarchy" xml:space="preserve">
+    <value>{0}: unknown hierarchy “{1}”.</value>
+  </data>
   <data name="ReportNotAColumn" xml:space="preserve">
     <value>{0}: '{1}' is a measure, only a column has a value for each row.</value>
   </data>
