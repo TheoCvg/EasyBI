@@ -10,10 +10,10 @@ public class DesignerContextTests
     private static DesignerContext Designer() =>
         new(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Web", new(2024, 1, 1), 1m) }, "sales")
-                .Dimension(s => s.Region, "Région")
-                .Dimension(s => s.Channel, "Canal")
-                .Dimension(s => s.Date, "Date")
-                .Measure(s => s.Amount, "CA")));
+                .Column(s => s.Region, "Région")
+                .Column(s => s.Channel, "Canal")
+                .Column(s => s.Date, "Date")
+                .Column(s => s.Amount, "CA")));
 
     private static readonly VisualDefinition Saved = new()
     {
@@ -116,8 +116,8 @@ public class DesignerContextTests
     {
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Web", new(2024, 1, 1), 1m) }, "sales")
-                .Dimension(s => s.Region, "Région")
-                .Measure(s => s.Amount, "CA")
+                .Column(s => s.Region, "Région")
+                .Column(s => s.Amount, "CA")
                 .Ratio(s => s.Amount, s => s.Amount, "Part", "Share")));
 
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Share")] });

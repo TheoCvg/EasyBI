@@ -39,13 +39,11 @@ and dashboards by drag-and-drop, and rendering is delegated to interchangeable *
 dotnet add package EasyBI.Wpf
 ```
 
-Declare what can be analyzed, then show the designer:
+Point EasyBI at your rows (their properties are what users analyze), name what needs to be, then show the designer:
 
 ```csharp
 var model = SemanticModel.For(dbContext.Sales, "sales", "Sales")
-    .Dimension(s => s.Date, "Date")
-    .Dimension(s => s.Region, "Region")
-    .Measure(s => s.Amount, "Revenue", format: "#,##0 €")
+    .Column(s => s.Amount, "Revenue", format: "#,##0 €")
     .Count("Number of sales");
 
 Context = EasyBIContext.Create().AddModel(model);

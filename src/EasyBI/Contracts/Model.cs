@@ -5,7 +5,11 @@ public enum FieldKind { Dimension, Measure }
 
 public enum DataType { Text, Number, Date, Boolean }
 
-public enum Aggregation { Sum, Count, Average, Min, Max }
+/// <summary>
+/// How the values of a column are combined. <see cref="None"/>: they are not, the column is grouped by even when it holds
+/// numbers (a year, an age).
+/// </summary>
+public enum Aggregation { Sum, Count, Average, Min, Max, None }
 
 /// <summary>Granularity applied to a date dimension.</summary>
 public enum DateGrain { None, Year, Quarter, Month, Day }

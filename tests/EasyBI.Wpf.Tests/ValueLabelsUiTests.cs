@@ -15,9 +15,9 @@ public class ValueLabelsUiTests
     {
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Île-de-France", new(2024, 1, 1), 1m), new Sale("Nord", new(2024, 2, 1), 2m) }, "sales")
-                .Dimension(s => s.Region, "Region")
-                .Dimension(s => s.Date, "Date")
-                .Measure(s => s.Amount, "Amount")));
+                .Column(s => s.Region, "Region")
+                .Column(s => s.Date, "Date")
+                .Column(s => s.Amount, "Amount")));
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount")] });
         return designer;
     }

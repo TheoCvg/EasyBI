@@ -38,17 +38,14 @@ public sealed record Sale(DateTime Date, string Region, string Channel,
                           decimal Amount, int Quantity);
 
 var model = SemanticModel.For(sales, "sales", "Sales") // (1)!
-    .Dimension(s => s.Date, "Date")
-    .Dimension(s => s.Region, "Region")
-    .Dimension(s => s.Channel, "Channel")
-    .Measure(s => s.Amount, "Revenue", format: "#,##0 €") // (2)!
-    .Measure(s => s.Quantity, "Quantity")
+    .Column(s => s.Amount, "Revenue", format: "#,##0 €") // (2)!
     .Count("Number of sales");
 ```
 
 1. `sales` is any `IEnumerable<Sale>` or `IQueryable<Sale>`: a list in memory, or a table of EF Core. `"sales"` is the
    name reports use, `"Sales"` the caption users see.
-2. A measure is summed by default; users can switch it to an average, a minimum...
+2. The date, the region, the channel and the quantity are columns already: EasyBI finds them in the class. This line only
+   gives the amount a caption and a format. Numbers are summed by default; users can switch to an average, a minimum...
 
 The [semantic model](guide/semantic-model.md) page covers everything a model can declare, and how to plug a database.
 

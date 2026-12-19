@@ -13,9 +13,9 @@ public class MatrixUiTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(new[] { new Sale("Nord", "Web", 10m), new Sale("Nord", "Shop", 20m), new Sale("Sud", "Web", 5m) }, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA", format: "N0");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA", format: "N0");
 
     private static readonly VisualDefinition Matrix = new()
     {

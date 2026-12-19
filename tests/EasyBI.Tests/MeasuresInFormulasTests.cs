@@ -10,10 +10,10 @@ public class MeasuresInFormulasTests
 
     private static QueryableSemanticModel<Row> Model() =>
         SemanticModel.For(Rows, "m")
-            .Dimension(r => r.Region, "Région")
-            .Measure(r => r.Amount, "CA")
-            .Measure(r => r.Margin, "Marge")
-            .Formula("[Amount] * 2", "Double CA", "DoubleAmount");
+            .Column(r => r.Region, "Région")
+            .Column(r => r.Amount, "CA")
+            .Column(r => r.Margin, "Marge")
+            .Measure("[Amount] * 2", "Double CA", "DoubleAmount");
 
     private static CalculatedMeasure Measure(string name, string caption, string formula) =>
         new() { Name = name, Caption = caption, Model = "m", Formula = formula };

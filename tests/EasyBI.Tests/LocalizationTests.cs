@@ -21,9 +21,9 @@ public class LocalizationTests
 
     private static QueryableSemanticModel<Sale> LocalizedModel() =>
         SemanticModel.For(Sales, "sales", "Sales")
-            .Dimension(s => s.Region, "Region")
-            .Dimension(s => s.Date, "Date")
-            .Measure(s => s.Amount, "Revenue")
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Amount, "Revenue")
             .Localize(new FakeResources(new()
             {
                 ["en"] = new() { ["Sales"] = "Sales", ["Region"] = "Region", ["Revenue"] = "Revenue" },

@@ -17,10 +17,10 @@ public class TooltipTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA")
-            .Measure(s => s.Quantity, "Quantité");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA")
+            .Column(s => s.Quantity, "Quantité");
 
     private static readonly VisualDefinition ByRegionAndChannel = new()
     {

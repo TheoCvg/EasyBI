@@ -105,7 +105,7 @@ public class NewVisualTypesTests
     public void The_designer_edits_the_scale_of_a_gauge_and_keeps_it_for_gauges_only()
     {
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(
-            SemanticModel.For(new[] { new { Region = "Nord", Amount = 1m } }, "sales").Dimension(s => s.Region, "Région").Measure(s => s.Amount, "CA")));
+            SemanticModel.For(new[] { new { Region = "Nord", Amount = 1m } }, "sales").Column(s => s.Region, "Région").Column(s => s.Amount, "CA")));
         designer.Load(new VisualDefinition { Model = "sales", Type = VisualType.Gauge, Values = [new("Amount")] });
         Assert.Equal((false, false), (designer.AxisWell.IsUsed, designer.LegendWell.IsUsed));
         var visual = designer.Properties.Single(s => s.Key == DesignerPropertySections.Visual);

@@ -34,11 +34,11 @@ public class CustomVisualTypeTests
 
     private static EasyBIContext Context() => EasyBIContext.Create().AddModel(
         SemanticModel.For(new[] { new Sale("North", "Tea", "Web", 1m, 1) }, "sales")
-            .Dimension(s => s.Region, "Region")
-            .Dimension(s => s.Product, "Product")
-            .Dimension(s => s.Channel, "Channel")
-            .Measure(s => s.Amount, "Amount")
-            .Measure(s => s.Quantity, "Quantity"));
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Product, "Product")
+            .Column(s => s.Channel, "Channel")
+            .Column(s => s.Amount, "Amount")
+            .Column(s => s.Quantity, "Quantity"));
 
     private static DesignerContext Designer(EasyBIContext context)
     {

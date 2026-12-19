@@ -12,9 +12,9 @@ public class DesignerPropertiesTests
     {
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales")
-                .Dimension(s => s.Region, "Region")
-                .Dimension(s => s.Date, "Date")
-                .Measure(s => s.Amount, "Amount"))
+                .Column(s => s.Region, "Region")
+                .Column(s => s.Date, "Date")
+                .Column(s => s.Amount, "Amount"))
             .UseRenderer(new FakeRenderer("bars", VisualType.Bar))); // without options of its own
         designer.Load(new VisualDefinition { Model = "sales", Title = "Sales", Axis = [new("Region")], Values = [new("Amount")] });
         return designer;
@@ -377,7 +377,7 @@ public class DesignerPropertiesTests
         // The preview queries: its continuations come back to the dispatcher, as in an application
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         var control = new ReportDesigner { Context = EasyBIContext.Create().AddModel(
-            SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Dimension(s => s.Region, "Region").Measure(s => s.Amount, "Amount")) };
+            SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount")) };
         var window = new System.Windows.Window { Content = control, Width = 1200, Height = 800, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
         window.Show();
         try
@@ -427,7 +427,7 @@ public class DesignerPropertiesTests
     public void Selecting_a_chip_opens_the_folded_properties_panel() => Sta.Run(() =>
     {
         var control = new ReportDesigner { Context = EasyBIContext.Create().AddModel(
-            SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Dimension(s => s.Region, "Region").Measure(s => s.Amount, "Amount")) };
+            SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount")) };
         var designer = control.State!;
         designer.Drop(designer.Measures.Single(), Shelf.Values);
         control.IsPropertiesPanelOpen = false;

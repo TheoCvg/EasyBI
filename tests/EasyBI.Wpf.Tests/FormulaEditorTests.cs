@@ -17,11 +17,11 @@ public class FormulaEditorTests
     private static CalculatedMeasureEditor Editor(string formula = "")
     {
         var model = SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Online, "En ligne")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Price, "Prix")
-            .Measure(s => s.Amount, "Chiffre d'affaires")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Online, "En ligne")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Price, "Prix", Aggregation.None)
+            .Column(s => s.Amount, "Chiffre d'affaires")
             .Ratio(s => s.Amount, s => 1, "Panier moyen", "Basket");
         var context = EasyBIContext.Create().AddModel(model);
         return new CalculatedMeasureEditor(context, context.Models[0]) { Caption = "Mesure", Formula = formula };

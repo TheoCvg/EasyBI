@@ -18,11 +18,11 @@ public class QueryEngineTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales", "Ventes")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Product.Category, "Catégorie")
-            .Dimension(s => s.Date, "Date")
-            .Measure(s => s.Amount, "CA", format: "C0")
-            .Measure(s => s.Quantity, "Quantité")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Product.Category, "Catégorie")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Amount, "CA", format: "C0")
+            .Column(s => s.Quantity, "Quantité")
             .Count("Nb ventes");
 
     [Fact]

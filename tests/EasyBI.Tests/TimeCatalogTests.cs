@@ -19,10 +19,10 @@ public class TimeCatalogTests
 
     private static QueryableSemanticModel<Sale> Model(IQueryable<Sale>? source = null) =>
         SemanticModel.For(source ?? Sales.AsQueryable(), "m")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Region, "Région")
-            .Measure(s => s.Amount, "CA", format: "N0")
-            .Measure(s => s.Cost, "Coûts", format: "N0", favorable: Favorable.Lower);
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Amount, "CA", format: "N0")
+            .Column(s => s.Cost, "Coûts", format: "N0", favorable: Favorable.Lower);
 
     private static MeasureRef Amount(MeasureTime? time = null) => new("Amount") { Time = time };
 

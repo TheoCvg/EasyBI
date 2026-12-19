@@ -1,24 +1,21 @@
 # Semantic model
 
-The semantic model is what you, the developer, declare: which fields of your data users can analyze, under which
-names. Users never see your classes or your tables, only the model.
+The semantic model says which columns of your data users can analyze, and under which names. EasyBI finds the columns in
+the class of your rows; your code names them, formats them, hides some and adds measures.
 
 <div class="grid" markdown>
 
 ```csharp
 SemanticModel.For(sales, "sales", "Sales")
-  .Dimension(s => s.Date, "Date")
-  .Dimension(s => s.Region, "Region")
-  .Dimension(s => s.Channel, "Channel")
-  .Dimension(s => s.Product.Category,
-             "Category")
-  .Dimension(s => s.Product.Name,
-             "Product")
-  .Measure(s => s.Amount, "Revenue",
-           format: "#,##0 €")
-  .Measure(s => s.Margin, "Margin",
-           format: "#,##0 €")
-  .Measure(s => s.Quantity, "Quantity")
+  // Date, Region, Channel, Quantity:
+  // found in the class
+  .Column(s => s.Product.Category)
+  .Column(s => s.Product.Name,
+          "Product")
+  .Column(s => s.Amount, "Revenue",
+          format: "#,##0 €")
+  .Column(s => s.Margin,
+          format: "#,##0 €")
   .Count("Number of sales")
   .Ratio(s => s.Margin, s => s.Amount,
          "Margin rate", "MarginRate",
@@ -30,40 +27,64 @@ SemanticModel.For(sales, "sales", "Sales")
 
 </div>
 
-## Dimensions
+## Columns
 
-A dimension is what users **group or filter by**: a region, a channel, a date, a product category.
+Every public property holding a value is a column: text, number, date, boolean, `enum`, `Guid`. Lists and objects
+(`s.Product`) are not, and neither are, over a database, the properties it does not store (computed ones, `[NotMapped]`).
+
+Call `Column` for what the class does not say:
 
 ```csharp
-.Dimension(s => s.Region, "Region")
-.Dimension(s => s.Product.Category, "Category")          // (1)!
-.Dimension(s => s.Customer.Country, "Country", name: "Country") // (2)!
+.Column(s => s.Amount, "Revenue", format: "#,##0 €")                 // a caption, a format
+.Column(s => s.UnitPrice, "Unit price", Aggregation.Average, "C2")   // (1)!
+.Column(s => s.Year, aggregation: Aggregation.None)                  // (2)!
+.Column(s => s.Product.Category)                                     // (3)!
+.Column(s => s.Customer.Country, "Country", name: "Country")         // (4)!
+.Column(s => s.Price * s.Quantity, "Total", name: "Total")           // (5)!
 ```
 
-1. Navigation properties work: with EF Core, they become joins in SQL.
-2. The name is the member path by default (`Customer.Country`); give your own to keep reports stable when the class changes.
+1. How its values are combined by default; users can switch to `Sum`, `Average`, `Min`, `Max` or `Count` in the designer.
+2. A number users group by instead of adding it up.
+3. Navigation properties work: with EF Core, they become joins in SQL.
+4. The name is the member path by default (`Customer.Country`); give your own to keep reports stable when the class changes.
+5. An expression is a column too; it needs a name.
 
-What users can do with a dimension depends on its type:
+The columns you declare come first in the list of fields, in the order of the code; the others follow.
+
+What users can do with a column depends on its type:
 
 | Type | Examples | Users can |
 |---|---|---|
-| Text | `string`, `enum` | Group, filter on values, search |
-| Number | `int`, `decimal`, `double` | Group, filter on values or ranges (≥, <, between) |
+| Number | `int`, `decimal`, `double` | Add it up, average it...: it is a **measure** |
+| Number not added up | `Aggregation.None`; identifiers (`Id`, `CustomerId`), by default | Group, filter on values or ranges (≥, <, between) |
+| Text | `string`, `enum`, `Guid` | Group, filter on values, search |
 | Date | `DateTime`, `DateOnly`, `DateTimeOffset` | Group by year, quarter, month or day; filter on periods (this year, last 12 months, between) |
 | Boolean | `bool` | Group, filter on yes / no |
 
-## Measures
+To both add a property up and group by it, declare it a second time under another name:
+`.Column(s => s.Price, "Price bracket", Aggregation.None, name: "PriceValue")`.
 
-A measure is what users **add up**: a revenue, a quantity, a number of sales.
+### Hiding columns
 
 ```csharp
-.Measure(s => s.Amount, "Revenue", format: "#,##0 €")              // summed by default
-.Measure(s => s.UnitPrice, "Unit price", Aggregation.Average, "C2") // (1)!
-.Count("Number of sales")                                          // (2)!
+.Hide(s => s.Id, s => s.InternalNote)   // these ones
+.HideOtherColumns()                     // everything the code has not declared
 ```
 
-1. The default aggregation; users can switch to `Sum`, `Average`, `Min`, `Max` or `Count` in the designer.
-2. Counts rows. Its name is `Count` unless you give another.
+A hidden column is out of the model: users do not see it, and no report nor request to a server can read it. The measures
+you write in C# still can.
+
+!!! warning "Columns are visible unless you hide them"
+    A property added to the class becomes visible to users. When the class holds data they must not see, end the model with
+    `HideOtherColumns()`: only what you declared is offered, whatever the class becomes.
+
+## Measures
+
+A measure is a number computed for each group: the sum of a column of numbers, as above, or one you declare.
+
+```csharp
+.Count("Number of sales")   // counts rows; its name is Count unless you give another
+```
 
 **Formats** are .NET format strings, applied in the user's culture: `N0` (`12,345`), `#,##0 €` (`12,345 €`), `C2`
 (currency of the culture), `P1` (`12.3%`). Users can override them per visual, with [conditional
@@ -77,8 +98,8 @@ average of its sales' rates. Calculated measures are computed per group, inside 
 | Method | For | Example |
 |---|---|---|
 | `Ratio` | A sum divided by a sum | Margin rate, average basket |
-| `Calculated` | Any aggregate expression | `g => g.Sum(s => s.Amount) - g.Sum(s => s.Cost)` |
-| `Formula` | A formula users can read and rewrite | `SUM([Amount]; [Channel] = "Web") / [Amount]` |
+| `Measure`, with a lambda | Any aggregate expression | `g => g.Sum(s => s.Amount) - g.Sum(s => s.Cost)` |
+| `Measure`, with a text | A formula users can read and rewrite | `SUM([Amount]; [Channel] = "Web") / [Amount]` |
 
 Users create their own too. See [Calculated measures](calculated-measures.md).
 
@@ -140,7 +161,7 @@ EF Core, that is one SQL statement: only the aggregated rows reach the applicati
     ORDER BY SUM([s].[Amount]) DESC
     ```
 
-    Keep dimension and measure expressions translatable by your provider: a method call EF Core cannot translate fails
+    Keep the expressions of columns and measures translatable by your provider: a method call EF Core cannot translate fails
     when the visual queries.
 
 ## Several models

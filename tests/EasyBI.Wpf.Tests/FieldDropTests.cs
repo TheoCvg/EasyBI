@@ -13,11 +13,11 @@ public class FieldDropTests
 
     private static ISemanticModel Sales(string name = "sales") =>
         SemanticModel.For(new[] { new Sale("North", "Web", new(2024, 1, 1), 1m, 1) }, name)
-            .Dimension(s => s.Region, "Region")
-            .Dimension(s => s.Channel, "Channel")
-            .Dimension(s => s.Date, "Date")
-            .Measure(s => s.Amount, "Revenue")
-            .Measure(s => s.Quantity, "Units");
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Channel, "Channel")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Amount, "Revenue")
+            .Column(s => s.Quantity, "Units");
 
     private static readonly ISemanticModel Model = Sales();
 
@@ -50,7 +50,7 @@ public class FieldDropTests
     [Fact]
     public void A_dimension_of_a_model_without_measures_makes_a_table()
     {
-        var model = SemanticModel.For(new[] { new Sale("North", "Web", default, 0, 0) }, "lists").Dimension(s => s.Region, "Region");
+        var model = SemanticModel.For(new[] { new Sale("North", "Web", default, 0, 0) }, "lists").Column(s => s.Region, "Region").HideOtherColumns();
 
         var visual = FieldVisuals.Create(model, model.Metadata.GetField("Region"));
 

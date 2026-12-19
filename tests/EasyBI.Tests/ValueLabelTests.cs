@@ -17,10 +17,10 @@ public class ValueLabelTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Month, "Mois")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Month, "Mois")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA");
 
     private static readonly FieldRef Region = new FieldRef("Region").WithLabel("Île-de-France", "IDF");
 

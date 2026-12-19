@@ -17,9 +17,9 @@ public class TimeCalculationTests
 
     private static QueryableSemanticModel<Sale> Model(IQueryable<Sale>? source = null) =>
         SemanticModel.For(source ?? Sales.AsQueryable(), "m")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Region, "Région")
-            .Measure(s => s.Amount, "CA", format: "N0");
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Amount, "CA", format: "N0");
 
     private static MeasureRef Amount(MeasureTime? time = null) => new("Amount") { Time = time };
 
@@ -192,8 +192,8 @@ public class TimeCalculationTests
     public async Task Missing_dates_have_no_previous_year(DateGrain grain)
     {
         var model = SemanticModel.For(new Shipment[] { new(new(2024, 2, 10), 1m), new(null, 2m) }, "m")
-            .Dimension(s => s.Shipped, "Expédition")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Shipped, "Expédition")
+            .Column(s => s.Amount, "CA");
 
         var result = await model.ExecuteWithTimeAsync(new([new("Shipped", grain)],
             [Amount(), Amount(MeasureTime.PreviousYear), Amount(MeasureTime.PercentChangeFromPreviousYear)]));

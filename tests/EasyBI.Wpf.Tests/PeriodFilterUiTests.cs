@@ -11,9 +11,9 @@ public class PeriodFilterUiTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(new[] { new Sale("Nord", DateTime.Today, 1m) }, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Date, "Date")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Amount, "CA");
 
     private static FilterItem DateFilter(Action? changed = null, FilterSpec? loaded = null)
     {

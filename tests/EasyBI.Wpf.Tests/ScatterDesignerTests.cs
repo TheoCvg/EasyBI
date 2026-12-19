@@ -10,12 +10,12 @@ public class ScatterDesignerTests
 
     private static EasyBIContext Context() => EasyBIContext.Create().AddModel(
         SemanticModel.For(new[] { new Sale("North", new(2024, 1, 1), 30, 1m, 1m, 1) }, "sales")
-            .Dimension(s => s.Region, "Region")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Age, "Age")
-            .Measure(s => s.Amount, "Revenue")
-            .Measure(s => s.Cost, "Cost")
-            .Measure(s => s.Quantity, "Units"));
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Age, "Age", Aggregation.None)
+            .Column(s => s.Amount, "Revenue")
+            .Column(s => s.Cost, "Cost")
+            .Column(s => s.Quantity, "Units"));
 
     private static DesignerContext Designer(VisualType? type = null) => new(Context()) { SelectedType = type ?? VisualType.Scatter };
 

@@ -12,7 +12,7 @@ public class DashboardCopyPasteTests
     private static readonly CalculatedMeasure Rate = new() { Name = "calc_rate", Caption = "Rate", Model = "sales", Formula = "[Margin] / [Amount]" };
 
     private static EasyBIContext Context() => EasyBIContext.Create().AddModel(
-        SemanticModel.For(new[] { new Sale("Nord", 2m, 1m) }, "sales").Dimension(s => s.Region, "Region").Measure(s => s.Amount, "Amount").Measure(s => s.Margin, "Margin"));
+        SemanticModel.For(new[] { new Sale("Nord", 2m, 1m) }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount").Column(s => s.Margin, "Margin"));
 
     private static VisualDefinition Text(string id) => new() { Id = id, Title = id, Type = VisualType.Text, Text = new TextContent { Text = id } };
 

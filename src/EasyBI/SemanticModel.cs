@@ -4,6 +4,10 @@ using System.Resources;
 
 namespace EasyBI;
 
+/// <summary>
+/// Creates semantic models over the rows of a class: every property holding a value (text, number, date, boolean, enum) is a
+/// column users can analyze, until the model hides it.
+/// </summary>
 public static class SemanticModel
 {
     /// <summary>
@@ -11,7 +15,7 @@ public static class SemanticModel
     /// one after another: an EF Core DbContext does not support concurrent operations.
     /// </summary>
     public static QueryableSemanticModel<T> For<T>(IQueryable<T> source, string name, string? caption = null) =>
-        new(() => new SourceLease<T>(source, null), serialize: source is not EnumerableQuery, name, caption ?? name);
+        new(() => new SourceLease<T>(source, null), serialize: source is not EnumerableQuery, inMemory: source is EnumerableQuery, name, caption ?? name);
 
     public static QueryableSemanticModel<T> For<T>(IEnumerable<T> source, string name, string? caption = null) =>
         For(source.AsQueryable(), name, caption);
@@ -30,7 +34,7 @@ public static class SemanticModel
         {
             var context = createContext();
             return new SourceLease<T>(query(context), context);
-        }, serialize: false, name, caption ?? name);
+        }, serialize: false, inMemory: false, name, caption ?? name);
 }
 
 /// <summary>Source lent for the duration of a query, with the context to dispose afterwards.</summary>
@@ -40,8 +44,9 @@ internal readonly record struct SourceLease<T>(IQueryable<T> Source, IDisposable
 }
 
 /// <summary>
-/// Semantic model declared in code by the developer: it exposes dimensions and measures
-/// as expressions, which the engine then composes into GroupBy/Select.
+/// Semantic model over the rows of <typeparamref name="T"/>. Its columns are discovered from the class;
+/// <see cref="Column{TValue}"/> names and formats them, <see cref="Hide"/> removes them, and the measures are declared. All are
+/// expressions, which the engine then composes into GroupBy/Select.
 /// </summary>
 public sealed class QueryableSemanticModel<T> : QuerySemanticModel
 {
@@ -49,18 +54,27 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     private readonly SemaphoreSlim? _gate;
     private readonly string _name;
     private readonly string _caption;
-    private readonly List<FieldDescriptor> _fields = [];
+    // What the code declares, in its order, then the columns found in the class that it does not mention
+    private readonly List<FieldDescriptor> _declared = [];
+    private readonly List<FieldDescriptor> _discovered = [];
     private readonly Dictionary<string, LambdaExpression> _selectors = [];
     private ResourceManager? _resources;
     private LocalizedMetadata? _metadata;
 
-    internal QueryableSemanticModel(Func<SourceLease<T>> acquire, bool serialize, string name, string caption)
+    internal QueryableSemanticModel(Func<SourceLease<T>> acquire, bool serialize, bool inMemory, string name, string caption)
     {
         _acquire = acquire;
         _gate = serialize ? new SemaphoreSlim(1, 1) : null;
         _name = name;
         _caption = caption;
+        foreach (var (column, selector) in ColumnDiscovery.Find(typeof(T), inMemory))
+        {
+            _discovered.Add(Describe(column, column, selector.ReturnType, null, null, Favorable.Higher));
+            _selectors[column] = selector;
+        }
     }
+
+    private IEnumerable<FieldDescriptor> Fields => _declared.Concat(_discovered);
 
     /// <summary>Metadata in the current EasyBI language (captions are translated when <see cref="Localize"/> was called).</summary>
     public override ModelMetadata Metadata
@@ -73,15 +87,14 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
             var metadata = new ModelMetadata(
                 _name,
                 Translate(_caption, culture),
-                _fields.Select(f => f with { Caption = Translate(f.Caption, culture) }).ToArray());
+                Fields.Select(f => f with { Caption = Translate(f.Caption, culture) }).ToArray());
             _metadata = new LocalizedMetadata(culture, metadata);
             return metadata;
         }
     }
 
     /// <summary>
-    /// Translates the model's captions: every caption given to <see cref="SemanticModel.For{T}(IQueryable{T}, string, string?)"/>,
-    /// <see cref="Dimension{TValue}"/>, <see cref="Measure{TValue}"/> and <see cref="Count"/> becomes a key looked up
+    /// Translates the model's captions: every caption, given in code or the name of a discovered column, becomes a key looked up
     /// in <paramref name="resources"/> for the current EasyBI language; a missing key falls back to the caption itself.
     /// </summary>
     public QueryableSemanticModel<T> Localize(ResourceManager resources)
@@ -91,21 +104,66 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         return this;
     }
 
-    public QueryableSemanticModel<T> Dimension<TValue>(Expression<Func<T, TValue>> selector, string caption, string? name = null)
-    {
-        var dataType = TypeMapping.ToDataType(typeof(TValue));
-        return Add(new FieldDescriptor(name ?? NameOf(selector), caption, FieldKind.Dimension, dataType), selector);
-    }
-
-    public QueryableSemanticModel<T> Measure<TValue>(
+    /// <summary>
+    /// Says how a column reads: its caption, its format, how it is added up. A property of the class is a column without it; a
+    /// path through other objects (<c>s => s.Product.Category</c>) or an expression (<c>s => s.Price * s.Quantity</c>) becomes
+    /// one. The columns declared come first, in the order of the code.
+    /// </summary>
+    /// <param name="selector">The property, or the expression computing the value from a row.</param>
+    /// <param name="caption">What users read; the name of the property by default.</param>
+    /// <param name="aggregation">
+    /// How its values are combined: numbers are summed by default, <see cref="Aggregation.None"/> for those users group by (a
+    /// year, an age) and for identifiers.
+    /// </param>
+    /// <param name="format">.NET format of its numbers ("N0").</param>
+    /// <param name="name">
+    /// Its name in reports, the path of the property by default (<c>Product.Category</c>). An expression needs one, and so does
+    /// the same property declared a second time, to be both added up and grouped by.
+    /// </param>
+    /// <param name="favorable">Which way a change is good: up, or down for a cost.</param>
+    /// <exception cref="InvalidOperationException">The name is already declared, or a formula declared before does not read the column any more.</exception>
+    public QueryableSemanticModel<T> Column<TValue>(
         Expression<Func<T, TValue>> selector,
-        string caption,
-        Aggregation aggregation = Aggregation.Sum,
+        string? caption = null,
+        Aggregation? aggregation = null,
         string? format = null,
         string? name = null,
         Favorable favorable = Favorable.Higher)
     {
-        return Add(new FieldDescriptor(name ?? NameOf(selector), caption, FieldKind.Measure, DataType.Number, aggregation, format) { Favorable = favorable }, selector);
+        var path = PathOf(selector);
+        name ??= path ?? throw new ArgumentException("Cannot infer the field name: specify the 'name' parameter.", nameof(selector));
+        caption ??= path?[(path.LastIndexOf('.') + 1)..] ?? name;
+        // Declared under another name, the property is not a second column under its own
+        return Add(Describe(name, caption, typeof(TValue), aggregation, format, favorable), selector, replaces: path);
+    }
+
+    /// <summary>
+    /// Removes discovered columns from the model: users do not see them, and no report nor request can read them. The
+    /// expressions of the model itself still can.
+    /// </summary>
+    /// <exception cref="ArgumentException">The model has discovered no such column, or declares it.</exception>
+    /// <exception cref="InvalidOperationException">A formula declared before reads the column.</exception>
+    public QueryableSemanticModel<T> Hide(params Expression<Func<T, object?>>[] columns)
+    {
+        foreach (var column in columns)
+        {
+            var path = PathOf(column);
+            if (path is null || _discovered.All(f => f.Name != path))
+                throw new ArgumentException($"'{path ?? column.ToString()}' is not a discovered column of '{_name}'.", nameof(columns));
+            RemoveDiscovered(path);
+        }
+        return Changed();
+    }
+
+    /// <summary>
+    /// Removes the discovered columns that the code has not mentioned so far: users only see what the model declares, and a
+    /// property added to the class later stays out until it is declared.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A formula declared before reads one of the columns.</exception>
+    public QueryableSemanticModel<T> HideOtherColumns()
+    {
+        foreach (var column in _discovered.ToList()) RemoveDiscovered(column.Name);
+        return Changed();
     }
 
     /// <summary>
@@ -114,7 +172,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     /// its aggregation. Guard divisions (or use <see cref="Ratio{TNumerator, TDenominator}"/>): some databases fail on a
     /// division by zero.
     /// </summary>
-    public QueryableSemanticModel<T> Calculated<TValue>(
+    public QueryableSemanticModel<T> Measure<TValue>(
         Expression<Func<IEnumerable<T>, TValue>> aggregate,
         string caption,
         string name,
@@ -143,19 +201,19 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
             Expression.Equal(bottom, Expression.Constant(0d, typeof(double?))),
             Expression.Constant(null, typeof(double?)),
             Expression.Divide(top, bottom));
-        return Calculated(Expression.Lambda<Func<IEnumerable<T>, double?>>(ratio, rows), caption, name, format, favorable);
+        return Measure(Expression.Lambda<Func<IEnumerable<T>, double?>>(ratio, rows), caption, name, format, favorable);
     }
 
     /// <summary>
     /// Measure computed by a formula, written as the end user writes them (<see cref="MeasureFormula"/>) with the names
-    /// of the fields declared before it: <c>"[Margin] / [Amount]"</c>, <c>"SUM([Amount]; [Channel] = \"Web\")"</c>. It
-    /// runs inside the query like <see cref="Calculated{TValue}"/>, and the end user can read and rewrite it in the
-    /// application (the rewritten formula is saved with the report).
+    /// of the columns, and of the measures declared before it: <c>"[Margin] / [Amount]"</c>,
+    /// <c>"SUM([Amount]; [Channel] = \"Web\")"</c>. It runs inside the query like a measure in C#, and the end user can read
+    /// and rewrite it in the application (the rewritten formula is saved with the report).
     /// </summary>
     /// <exception cref="ArgumentException">The formula is not valid for the fields declared so far.</exception>
-    public QueryableSemanticModel<T> Formula(string formula, string caption, string name, string? format = null, Favorable favorable = Favorable.Higher)
+    public QueryableSemanticModel<T> Measure(string formula, string caption, string name, string? format = null, Favorable favorable = Favorable.Higher)
     {
-        if (MeasureFormula.Validate(formula, new ModelMetadata(_name, _caption, _fields)) is { } problem)
+        if (MeasureFormula.Validate(formula, new ModelMetadata(_name, _caption, Fields.Where(f => f.Name != name).ToArray())) is { } problem)
             throw new ArgumentException($"Invalid formula for '{name}': {problem}", nameof(formula));
         return Add(new FieldDescriptor(name, caption, FieldKind.Measure, DataType.Number, Format: format, IsCalculated: true, Formula: formula) { Favorable = favorable }, null);
     }
@@ -186,14 +244,39 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
             }
         }, cancellationToken);
 
-    // A formula measure has no selector: the engine builds it from its formula
-    private QueryableSemanticModel<T> Add(FieldDescriptor field, LambdaExpression? selector)
+    private static FieldDescriptor Describe(string name, string caption, Type type, Aggregation? aggregation, string? format, Favorable favorable)
     {
-        if (_fields.Any(f => f.Name == field.Name))
+        var dataType = TypeMapping.ToDataType(type);
+        if (aggregation is null && dataType == DataType.Number && !ColumnDiscovery.IsIdentifier(name)) aggregation = Aggregation.Sum;
+        return aggregation is null or Aggregation.None
+            ? new FieldDescriptor(name, caption, FieldKind.Dimension, dataType, Format: format)
+            : new FieldDescriptor(name, caption, FieldKind.Measure, DataType.Number, aggregation, format) { Favorable = favorable };
+    }
+
+    // A formula measure has no selector: the engine builds it from its formula
+    private QueryableSemanticModel<T> Add(FieldDescriptor field, LambdaExpression? selector, string? replaces = null)
+    {
+        if (_declared.Any(f => f.Name == field.Name))
             throw new InvalidOperationException($"Field '{field.Name}' is already declared.");
-        _fields.Add(field);
+        if (replaces is not null) RemoveDiscovered(replaces);
+        RemoveDiscovered(field.Name); // what the code declares wins
+        _declared.Add(field);
         if (selector is not null) _selectors[field.Name] = selector;
+        return Changed();
+    }
+
+    private void RemoveDiscovered(string name)
+    {
+        if (_discovered.RemoveAll(f => f.Name == name) > 0) _selectors.Remove(name);
+    }
+
+    // A formula reads columns that the next calls may rename, hide, or stop adding up
+    private QueryableSemanticModel<T> Changed()
+    {
         _metadata = null;
+        foreach (var field in _declared.Where(f => f.Formula is not null))
+            if (MeasureFormula.Validate(field.Formula!, new ModelMetadata(_name, _caption, Fields.Where(f => f != field).ToArray())) is { } problem)
+                throw new InvalidOperationException($"The formula of '{field.Name}' is not valid any more: {problem} Declare the columns before the formulas that read them.");
         return this;
     }
 
@@ -202,17 +285,16 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
 
     private sealed record LocalizedMetadata(CultureInfo Culture, ModelMetadata Metadata);
 
-    private static string NameOf(LambdaExpression selector)
+    // "Product.Category" for s => s.Product.Category; null for what is not a path of properties
+    private static string? PathOf(LambdaExpression selector)
     {
         var parts = new Stack<string>();
-        var current = selector.Body;
+        var current = selector.Body is UnaryExpression { NodeType: ExpressionType.Convert } boxed ? boxed.Operand : selector.Body;
         while (current is MemberExpression member)
         {
             parts.Push(member.Member.Name);
             current = member.Expression;
         }
-        if (current is not ParameterExpression || parts.Count == 0)
-            throw new ArgumentException("Cannot infer the field name: specify the 'name' parameter.", nameof(selector));
-        return string.Join(".", parts);
+        return current is ParameterExpression && parts.Count > 0 ? string.Join(".", parts) : null;
     }
 }

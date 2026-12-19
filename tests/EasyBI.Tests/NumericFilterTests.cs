@@ -19,11 +19,11 @@ public class NumericFilterTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Quantity, "Quantité")
-            .Dimension(s => s.Date, "Date")
-            .Measure(s => s.Amount, "CA")
-            .Measure(s => s.Quantity, "Unités", name: "Units");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Quantity, "Quantité", Aggregation.None)
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Amount, "CA")
+            .Column(s => s.Quantity, "Unités", name: "Units");
 
     private static readonly VisualDefinition ByRegion = new()
     {

@@ -15,10 +15,10 @@ public class InteractionContextTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA")
-            .Measure(s => s.Margin, "Marge");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA")
+            .Column(s => s.Margin, "Marge");
 
     private static readonly VisualDefinition ByRegion = new()
     {

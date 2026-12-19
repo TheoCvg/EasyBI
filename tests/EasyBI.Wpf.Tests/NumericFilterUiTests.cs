@@ -28,9 +28,9 @@ public class NumericFilterUiTests
 
     private static CountingModel Model() => new(
         SemanticModel.For(new[] { new Sale("Nord", 1, 10m), new Sale("Sud", 3, 20m) }, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Quantity, "Quantité")
-            .Measure(s => s.Amount, "CA", format: "N0"));
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Quantity, "Quantité", Aggregation.None)
+            .Column(s => s.Amount, "CA", format: "N0"));
 
     private static FilterItem Filter(ISemanticModel model, string field, FilterSpec? loaded = null, Action? changed = null) =>
         // Created on the thread pool: its values load asynchronously, which xUnit's context could starve

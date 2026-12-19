@@ -15,9 +15,9 @@ public class CalculatedMeasureUiTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Measure(s => s.Amount, "Chiffre d'affaires")
-            .Measure(s => s.Margin, "Marge");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Amount, "Chiffre d'affaires")
+            .Column(s => s.Margin, "Marge");
 
     private static CalculatedMeasure Rate(string formula = "[Margin] / [Amount]") =>
         new() { Name = "calc_rate", Caption = "Taux de marge", Model = "sales", Formula = formula, Format = "P1" };
@@ -217,7 +217,7 @@ public class CalculatedMeasureUiTests
     [Fact]
     public void The_editor_keeps_a_format_set_by_the_developer()
     {
-        var context = EasyBIContext.Create().AddModel(SemanticModel.For(Sales, "sales").Measure(s => s.Amount, "CA", format: "#,##0 €"));
+        var context = EasyBIContext.Create().AddModel(SemanticModel.For(Sales, "sales").Column(s => s.Amount, "CA", format: "#,##0 €"));
         var model = context.Models[0];
 
         var editor = new CalculatedMeasureEditor(context, model, MeasureContext.Definition(model.Metadata.GetField("Amount"), "sales"));

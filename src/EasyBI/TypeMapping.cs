@@ -9,9 +9,12 @@ internal static class TypeMapping
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (IsDate(type)) return DataType.Date;
         if (type == typeof(bool)) return DataType.Boolean;
-        if (type.IsPrimitive || type == typeof(decimal)) return DataType.Number;
-        return DataType.Text;
+        return IsNumber(type) ? DataType.Number : DataType.Text;
     }
+
+    public static bool IsNumber(Type type) =>
+        type == typeof(decimal)
+        || (type.IsPrimitive && type != typeof(bool) && type != typeof(char) && type != typeof(IntPtr) && type != typeof(UIntPtr));
 
     public static bool IsDate(Type type) =>
         type == typeof(DateTime) || type == typeof(DateOnly) || type == typeof(DateTimeOffset);
@@ -44,6 +47,8 @@ public static class InvariantValue
         if (target == typeof(DateTime)) return DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         if (target == typeof(DateTimeOffset)) return DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         if (target == typeof(DateOnly)) return DateOnly.Parse(text, CultureInfo.InvariantCulture);
+        if (target == typeof(Guid)) return Guid.Parse(text);
+        if (target == typeof(TimeSpan)) return TimeSpan.Parse(text, CultureInfo.InvariantCulture);
         if (target.IsEnum) return Enum.Parse(target, text);
         return Convert.ChangeType(text, target, CultureInfo.InvariantCulture);
     }

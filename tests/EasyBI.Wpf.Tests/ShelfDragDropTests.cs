@@ -11,13 +11,13 @@ public class ShelfDragDropTests
     private static DesignerContext Designer() =>
         new(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("North", "Web", "A", "S1", new(2024, 1, 1), 1m, 1) }, "sales")
-                .Dimension(s => s.Region, "Region")
-                .Dimension(s => s.Channel, "Channel")
-                .Dimension(s => s.Product, "Product")
-                .Dimension(s => s.Store, "Store")
-                .Dimension(s => s.Date, "Date")
-                .Measure(s => s.Amount, "Revenue")
-                .Measure(s => s.Quantity, "Units")));
+                .Column(s => s.Region, "Region")
+                .Column(s => s.Channel, "Channel")
+                .Column(s => s.Product, "Product")
+                .Column(s => s.Store, "Store")
+                .Column(s => s.Date, "Date")
+                .Column(s => s.Amount, "Revenue")
+                .Column(s => s.Quantity, "Units")));
 
     private static FieldDescriptor Field(DesignerContext designer, string name) =>
         designer.Dimensions.Concat(designer.Measures).Single(f => f.Name == name);

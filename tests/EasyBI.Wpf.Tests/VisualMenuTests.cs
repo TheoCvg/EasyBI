@@ -29,8 +29,8 @@ public class VisualMenuTests
         var renderer = new RecordingRenderer();
         var context = EasyBIContext.Create()
             .AddModel(SemanticModel.For(new Sale[] { new("Nord", 1m), new("Sud", 2m) }, "sales")
-                .Dimension(s => s.Region, "Région")
-                .Measure(s => s.Amount, "CA"))
+                .Column(s => s.Region, "Région")
+                .Column(s => s.Amount, "CA"))
             .UseRenderer(renderer);
         context.Variables.Load([new ReportVariable { Name = "N", Model = "sales", Formula = "3" }]);
         var filters = new FilterContext();

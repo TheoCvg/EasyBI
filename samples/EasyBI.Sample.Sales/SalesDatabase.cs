@@ -107,23 +107,24 @@ public static class SalesDatabase
     {
         var options = Options(rows);
         return SemanticModel.For(() => new SalesDbContext(options), db => db.Sales.AsNoTracking(), "sales", "Sales")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Region, "Region")
-            .Dimension(s => s.Channel, "Channel")
-            .Dimension(s => s.Product.Category, "Category")
-            .Dimension(s => s.Product.Name, "Product")
-            .Dimension(s => s.Customer.Name, "Customer", "Customer")
-            .Measure(s => s.Amount, "Revenue", format: "#,##0 €")
-            .Measure(s => s.Margin, "Margin", format: "#,##0 €")
-            .Measure(s => s.Quantity, "Quantity", format: "N0")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Channel, "Channel")
+            .Column(s => s.Product.Category, "Category")
+            .Column(s => s.Product.Name, "Product")
+            .Column(s => s.Customer.Name, "Customer", name: "Customer")
+            .Column(s => s.Amount, "Revenue", format: "#,##0 €")
+            .Column(s => s.Margin, "Margin", format: "#,##0 €")
+            .Column(s => s.Quantity, "Quantity", format: "N0")
             .Count("SalesCount")
             // Ratios of sums per group: the margin rate of a region is not the average of its sales' rates
             .Ratio(s => s.Margin, s => s.Amount, "MarginRate", "MarginRate", format: "P1")
             .Ratio(s => s.Amount, s => 1, "AverageBasket", "AverageBasket", format: "#,##0 €")
             // A formula, as end users write them: they can rewrite it in the application
-            .Formula("SUM([Amount]; [Channel] = \"Web\") / [Amount]", "WebShare", "WebShare", format: "P1")
+            .Measure("SUM([Amount]; [Channel] = \"Web\") / [Amount]", "WebShare", "WebShare", format: "P1")
             // Costs: a rise is bad news, which the trends of a KPI show in the error color
-            .Formula("[Amount] - [Margin]", "Cost", "Cost", format: "#,##0 €", favorable: Favorable.Lower)
+            .Measure("[Amount] - [Margin]", "Cost", "Cost", format: "#,##0 €", favorable: Favorable.Lower)
+            .Hide(s => s.Id, s => s.ProductId, s => s.CustomerId)
             .Localize(SalesData.Captions);
     }
 }

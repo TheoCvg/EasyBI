@@ -15,7 +15,7 @@ public class LooklessControlTests
     private sealed record Row(string Region, decimal Amount);
 
     private static EasyBIContext Context() => EasyBIContext.Create().AddModel(
-        SemanticModel.For(new[] { new Row("Nord", 1m) }, "sales").Dimension(r => r.Region, "Region").Measure(r => r.Amount, "Amount"));
+        SemanticModel.For(new[] { new Row("Nord", 1m) }, "sales").Column(r => r.Region, "Region").Column(r => r.Amount, "Amount"));
 
     private static ControlTemplate Template<T>(string content) => (ControlTemplate)XamlReader.Parse(
         $$"""

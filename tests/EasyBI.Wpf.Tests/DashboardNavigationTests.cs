@@ -10,10 +10,10 @@ public class DashboardNavigationTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(new[] { new Sale("Nord", "Web", 1m, 1m) }, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA")
-            .Measure(s => s.Cost, "Coûts");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA")
+            .Column(s => s.Cost, "Coûts");
 
     private static readonly VisualDefinition ByRegion = new()
     {

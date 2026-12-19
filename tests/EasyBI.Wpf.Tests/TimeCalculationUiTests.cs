@@ -15,9 +15,9 @@ public class TimeCalculationUiTests
     {
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", DateTime.Today, 1m) }, "sales")
-                .Dimension(s => s.Region, "Région")
-                .Dimension(s => s.Date, "Date")
-                .Measure(s => s.Amount, "CA")));
+                .Column(s => s.Region, "Région")
+                .Column(s => s.Date, "Date")
+                .Column(s => s.Amount, "CA")));
         designer.Load(new VisualDefinition
         {
             Model = "sales",
@@ -40,9 +40,9 @@ public class TimeCalculationUiTests
     {
         var context = EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Spending(DateTime.Today, 1m, 1m) }, "sales")
-                .Dimension(s => s.Date, "Date")
-                .Measure(s => s.Amount, "CA")
-                .Measure(s => s.Cost, "Coûts", favorable: Favorable.Lower));
+                .Column(s => s.Date, "Date")
+                .Column(s => s.Amount, "CA")
+                .Column(s => s.Cost, "Coûts", favorable: Favorable.Lower));
         if (catalog is not null) context.Time = catalog;
         var designer = new DesignerContext(context);
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Date", DateGrain.Month)], Values = [new("Amount"), new("Cost")] });

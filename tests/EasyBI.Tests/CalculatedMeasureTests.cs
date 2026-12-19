@@ -15,10 +15,10 @@ public class CalculatedMeasureTests
 
     private static QueryableSemanticModel<Row> Model(IQueryable<Row>? source = null) =>
         SemanticModel.For(source ?? Rows.AsQueryable(), "m")
-            .Dimension(r => r.Region, "Région")
-            .Measure(r => r.Amount, "CA")
+            .Column(r => r.Region, "Région")
+            .Column(r => r.Amount, "CA")
             .Ratio(r => r.Margin, r => r.Amount, "Taux de marge", "MarginRate", format: "P1")
-            .Calculated(g => g.Max(r => r.Amount) - g.Min(r => r.Amount), "Écart de CA", "AmountSpread");
+            .Measure(g => g.Max(r => r.Amount) - g.Min(r => r.Amount), "Écart de CA", "AmountSpread");
 
     private static Dictionary<string, object?> ByRegion(ResultSet result, int column) =>
         result.Rows.ToDictionary(r => (string)r[0]!, r => r[column]);

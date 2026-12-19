@@ -18,12 +18,12 @@ public class MatrixTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Dimension(s => s.Category, "Catégorie")
-            .Dimension(s => s.Date, "Date")
-            .Measure(s => s.Amount, "CA")
-            .Measure(s => s.Amount, "CA moyen", Aggregation.Average, name: "AverageAmount");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Category, "Catégorie")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Amount, "CA")
+            .Column(s => s.Amount, "CA moyen", Aggregation.Average, name: "AverageAmount");
 
     private static readonly VisualDefinition ByRegionAndChannel = new()
     {

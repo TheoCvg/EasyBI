@@ -12,7 +12,7 @@ public class DistinctValuesTests
     ];
 
     private static QueryableSemanticModel<Purchase> Model() =>
-        SemanticModel.For(Purchases, "purchases").Dimension(p => p.Supplier, "Fournisseur").Dimension(p => p.Year, "Année");
+        SemanticModel.For(Purchases, "purchases").Column(p => p.Supplier, "Fournisseur").Column(p => p.Year, "Année", Aggregation.None);
 
     [Fact]
     public async Task Values_beyond_the_limit_are_left_out_and_said_to_be()

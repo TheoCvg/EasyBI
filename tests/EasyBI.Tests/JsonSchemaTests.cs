@@ -178,10 +178,10 @@ public class JsonSchemaTests
         {
             new Sale("North", new(2024, 1, 5), 10, 4), new Sale("South", new(2024, 2, 5), 20, 5), new Sale(null, new(2024, 5, 5), 30, 6),
         }.AsQueryable(), "sales", "Sales")
-        .Dimension(s => s.Region, "Region")
-        .Dimension(s => s.Date, "Date")
-        .Measure(s => s.Amount, "Amount", format: "N0", favorable: Favorable.Higher)
-        .Measure(s => s.Cost, "Cost");
+        .Column(s => s.Region, "Region")
+        .Column(s => s.Date, "Date")
+        .Column(s => s.Amount, "Amount", format: "N0", favorable: Favorable.Higher)
+        .Column(s => s.Cost, "Cost");
 
     public static TheoryData<VisualDefinition> Drawn => new()
     {

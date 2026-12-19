@@ -108,8 +108,8 @@ public class LegendUiTests
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var context = EasyBIContext.Create()
             .AddModel(SemanticModel.For(new Sale[] { new("Nord", "Vélo", 1m) }, "sales")
-                .Dimension(s => s.Region, "Région")
-                .Measure(s => s.Amount, "CA"))
+                .Column(s => s.Region, "Région")
+                .Column(s => s.Amount, "CA"))
             .UseRenderer(new OxyPlotRenderer());
         var view = new VisualView
         {
@@ -146,9 +146,9 @@ public class LegendUiTests
     {
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Vélo", 1m) }, "sales")
-                .Dimension(s => s.Region, "Region")
-                .Dimension(s => s.Product, "Product")
-                .Measure(s => s.Amount, "Amount")));
+                .Column(s => s.Region, "Region")
+                .Column(s => s.Product, "Product")
+                .Column(s => s.Amount, "Amount")));
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Legend = new("Product"), Values = [new("Amount")] });
         var property = designer.Properties.Single(s => s.Key == DesignerPropertySections.Visual)["LegendPosition"]!;
         Assert.True(property.IsAvailable);

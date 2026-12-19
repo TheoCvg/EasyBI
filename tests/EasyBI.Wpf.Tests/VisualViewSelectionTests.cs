@@ -29,8 +29,8 @@ public class VisualViewSelectionTests
         var renderer = new RecordingRenderer();
         var context = EasyBIContext.Create()
             .AddModel(SemanticModel.For(new Sale[] { new("Nord", 1m), new("Sud", 2m), new("Est", 3m) }, "sales")
-                .Dimension(s => s.Region, "Région")
-                .Measure(s => s.Amount, "CA"))
+                .Column(s => s.Region, "Région")
+                .Column(s => s.Amount, "CA"))
             .UseRenderer(renderer);
         var filters = new FilterContext();
         var view = new VisualView { Context = context, Definition = ByRegion, FilterContext = filters };

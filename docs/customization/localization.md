@@ -16,8 +16,8 @@ back to the caption itself).
 
 ```csharp
 var model = SemanticModel.For(db.Sales, "sales", "Sales")
-    .Dimension(s => s.Region, "Region")
-    .Measure(s => s.Amount, "Revenue")
+    .Column(s => s.Region, "Region")
+    .Column(s => s.Amount, "Revenue")
     .Localize(MyStrings.ResourceManager);
 ```
 

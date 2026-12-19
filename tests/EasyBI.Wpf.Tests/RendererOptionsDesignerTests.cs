@@ -34,8 +34,8 @@ public class RendererOptionsDesignerTests
     {
         var designer = new DesignerContext(EasyBIContext.Create()
             .AddModel(SemanticModel.For(new[] { new Sale("Nord", 1m) }, "sales")
-                .Dimension(s => s.Region, "Region")
-                .Measure(s => s.Amount, "Amount"))
+                .Column(s => s.Region, "Region")
+                .Column(s => s.Amount, "Amount"))
             .UseRenderer(new OptionsRenderer()));
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount")] });
         return designer;
@@ -195,7 +195,7 @@ public class RendererOptionsDesignerTests
         var designer = new ReportDesigner
         {
             Context = EasyBIContext.Create()
-                .AddModel(SemanticModel.For(new[] { new Sale("Nord", 1m) }, "sales").Dimension(s => s.Region, "Region").Measure(s => s.Amount, "Amount"))
+                .AddModel(SemanticModel.For(new[] { new Sale("Nord", 1m) }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount"))
                 .UseRenderer(new OptionsRenderer()),
         };
         designer.Hosted().Measure(new Size(1200, 800));

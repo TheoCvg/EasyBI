@@ -10,10 +10,10 @@ public class DesignerSearchTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Regions.Select(r => new Sale(r, "Web", 1m, 1m)).ToArray(), "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "Chiffre d'affaires")
-            .Measure(s => s.Margin, "Marge");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "Chiffre d'affaires")
+            .Column(s => s.Margin, "Marge");
 
     private static FilterItem Filter(string field, IEnumerable<string?>? checkedValues = null)
     {

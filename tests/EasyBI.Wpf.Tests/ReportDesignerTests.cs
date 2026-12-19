@@ -10,9 +10,9 @@ public class ReportDesignerTests
 
     private static EasyBIContext Context() => EasyBIContext.Create().AddModel(
         SemanticModel.For(new[] { new Sale("Nord", "Web", 1m) }, "sales")
-            .Dimension(s => s.Region, "Region")
-            .Dimension(s => s.Channel, "Channel")
-            .Measure(s => s.Amount, "Amount"));
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Channel, "Channel")
+            .Column(s => s.Amount, "Amount"));
 
     private static readonly VisualDefinition Sales = new() { Model = "sales", Title = "Sales", Axis = [new("Region")], Values = [new("Amount")] };
 
