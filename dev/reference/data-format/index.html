@@ -2407,6 +2407,11 @@ them as plain JSON, so that the server can be written in .NET or in any other la
 <td><code>DeserializeTimeCatalog(json)</code></td>
 </tr>
 <tr>
+<td>Aggregations</td>
+<td><code>Serialize(AggregationCatalog)</code></td>
+<td><code>DeserializeAggregations(json)</code></td>
+</tr>
+<tr>
 <td>A visual ready to draw</td>
 <td><code>Serialize(VisualDescription)</code></td>
 <td><code>DeserializeDescription(json)</code></td>
@@ -2532,7 +2537,7 @@ tells whether there were more than the limit:</p>
 <h2 id="schema">Schema<a class="headerlink" href="#schema" title="Permanent link">&para;</a></h2>
 <p>Every contract of this page has its definition in a <a href="../../schemas/easybi-data.json">JSON schema</a>, made from the C# contracts:
 <code>#/$defs/VisualDataRequest</code>, <code>VisualData</code>, <code>ModelMetadata</code>, <code>DistinctValuesRequest</code>, <code>DistinctValues</code>, <code>VisualDescription</code>,
-<code>DataSelection</code>, <code>InteractionContext</code>, <code>VisualTypeDefinition</code> and <code>TimeCatalog</code>. A client in another language generates
+<code>DataSelection</code>, <code>InteractionContext</code>, <code>VisualTypeDefinition</code>, <code>TimeCatalog</code> and <code>AggregationDefinition</code>. A client in another language generates
 its types from it.</p>
 <h2 id="compatibility">Compatibility<a class="headerlink" href="#compatibility" title="Permanent link">&para;</a></h2>
 <p>Like the report format, this format only grows with optional properties: a reader ignores properties it does not know

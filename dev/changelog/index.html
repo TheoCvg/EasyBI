@@ -2752,6 +2752,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong>Distinct count, and aggregations of the application</strong>: a column can be aggregated by its number of distinct values, and
+  an application adds its own aggregations to an <code>AggregationCatalog</code>, computed inside the query
+  (<code>AggregationDefinition.Compute</code>). A count shows as a number (<code>N0</code>), not in the format of the column. See
+  <a href="../guide/semantic-model/#aggregations">Aggregations</a>.</li>
+<li><strong>Paths through a missing object</strong>: for a row in memory whose <code>Product</code> is null, <code>s =&gt; s.Product.Category</code> is a missing value
+  instead of an exception; over a database, a number read that way is no longer counted.</li>
 <li><strong>Columns discovered from the class</strong>: every property holding a value is a column of the model without declaring it.
   <code>Column</code> gives it a caption, a format and an aggregation, or adds one that the class does not have (<code>s =&gt; s.Product.Category</code>,
   an expression); <code>Hide</code> removes columns and <code>HideOtherColumns</code> those the code has not declared. Identifiers (<code>Id</code>,
@@ -2845,6 +2851,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 </ul>
 <h3 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
 <ul>
+<li><code>Aggregation</code> is an id instead of an enum, so that applications add theirs: <code>Aggregation.Sum</code> reads the same, a <code>switch</code>
+  on it does not compile any more. <code>Aggregations.Caption</code> becomes <code>AggregationCatalog.Caption</code>, and
+  <code>ShelfItem.AggregationOptions</code> belongs to the chip. <code>Aggregation.Count</code> of a column ignores its missing values.</li>
 <li>
 <p><strong>A model offers every column of its class</strong>, not only those declared: hide the others with <code>Hide</code>, or end the model with
   <code>HideOtherColumns()</code> to keep exactly the fields of before. How a model is declared changes:</p>
