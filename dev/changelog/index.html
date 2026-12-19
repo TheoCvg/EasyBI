@@ -2842,6 +2842,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>A calculated measure that a visual only uses in a filter or in its tooltips is copied, and renamed if needed, with the visual; a
+  variable used by its formula refreshes the visual.</li>
+<li>A renamed column that a visual aggregates its own way (an average) was summed once the visual was pasted into another report: the
+  visual now reads the column of that report with its aggregation, and takes the name it has there.</li>
+<li>A pasted calculated measure whose formula reads a column row by row (<code>MAX([Amount])</code>) no longer fails when the copied report
+  redefines that column.</li>
 <li>The share of the total in the tooltips of a waterfall counted the total itself: each share showed half of its value.</li>
 <li>A chart turned into a matrix without another change to its fields failed with « The request has no matrix data ».</li>
 </ul>
