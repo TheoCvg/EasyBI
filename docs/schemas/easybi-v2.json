@@ -345,7 +345,10 @@
         "fit": {
           "$ref": "#/$defs/ImageFit"
         }
-      }
+      },
+      "required": [
+        "data"
+      ]
     },
     "ImageFit": {
       "type": "string",

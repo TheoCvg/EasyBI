@@ -1,5 +1,13 @@
 namespace EasyBI;
 
+/// <summary>A column of a <see cref="ResultSet"/>.</summary>
+/// <param name="Key">
+/// The <c>key</c> of the field or the measure it holds, as the request gives it: what reads the result finds the column by it.
+/// </param>
+/// <param name="Caption">Its name in a table, a legend or a tooltip.</param>
+/// <param name="Role">Whether it holds a dimension or a measure.</param>
+/// <param name="DataType">The type of its values.</param>
+/// <param name="Format">.NET format of its numbers ("N0"); null for the default one.</param>
 public sealed record ResultColumn(string Key, string Caption, FieldKind Role, DataType DataType, string? Format = null)
 {
     /// <summary>For the changes of a measure (compared with another period), which way is good; null for other values.</summary>

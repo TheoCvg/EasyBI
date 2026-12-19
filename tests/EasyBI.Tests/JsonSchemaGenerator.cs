@@ -162,14 +162,18 @@ internal sealed class JsonSchemaGenerator
                 return derived;
             })]);
 
-        // What a constructor takes without a default value has to be there, unless it can be null: it is then not written
+        // What a constructor takes without a default value has to be there, unless it can be null (it is then not written) or
+        // is the caption of something that has an id, which a missing one reads as
         var constructors = type.GetConstructors();
         var constructor = constructors.FirstOrDefault(c => c.IsDefined(typeof(JsonConstructorAttribute)))
             ?? constructors.FirstOrDefault(c => c.GetParameters().Length == 0)
             ?? constructors.MaxBy(c => c.GetParameters().Length)!;
         var required = constructor.GetParameters()
             .Where(p => !p.HasDefaultValue && Nullable.GetUnderlyingType(p.ParameterType) is null && _nullability.Create(p).WriteState != NullabilityState.Nullable)
-            .Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name!)).ToArray();
+            .Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name!))
+            .Concat(info.Properties.Where(p => p.IsRequired).Select(p => p.Name))
+            .Where(name => name is not ("caption" or "label") || info.Properties.First(p => p.Name == name).PropertyType != typeof(LocalizedText))
+            .Distinct().ToArray();
 
         var members = new JsonObject();
         foreach (var property in info.Properties.Where(p => p.Get is not null))

@@ -169,6 +169,7 @@ public class JsonSchemaTests
     [InlineData("""{"schema":"easybi/v2","visuals":[{"values":[{"aggregation":"Sum"}]}]}""", "no measure")]
     [InlineData("""{"schema":"easybi/v2","visuals":[{"filters":[{"field":"a","operator":"Is","values":[]}]}]}""", "unknown value Is")]
     [InlineData("""{"schema":"easybi/v2","visuals":[{"top":"5"}]}""", "String is no integer")]
+    [InlineData("""{"schema":"easybi/v2","visuals":[{"type":"Image","image":{}}]}""", "no data")]
     public void The_schema_tells_what_is_wrong_in_a_report(string json, string error) => Assert.Contains(error, string.Join("\n", ReportErrors(json)));
 
     private sealed record Sale(string? Region, DateOnly Date, double Amount, double Cost);
@@ -232,6 +233,9 @@ public class JsonSchemaTests
         Assert.Empty(DataErrors(nameof(TimeCatalog), DataSerializer.Serialize(new TimeCatalog())));
         foreach (var type in (JsonArray)JsonNode.Parse(DataSerializer.Serialize(new VisualTypeCatalog().Definitions.ToArray()))!)
             Assert.Empty(DataErrors(nameof(VisualTypeDefinition), type!.ToJsonString()));
+        // A missing caption reads as the id
+        Assert.Empty(DataErrors(nameof(VisualTypeDefinition), """{"type":"acme.treemap","options":[{"key":"labels","kind":"Toggle"}]}"""));
+        Assert.NotEmpty(DataErrors(nameof(VisualTypeDefinition), """{"caption":"Treemap"}"""));
         foreach (var selection in new DataSelection[] { new CategorySelection(1), new RowSelection(2), new MatrixSelection(null, 1) })
             Assert.Empty(DataErrors(nameof(InteractionContext), DataSerializer.Serialize(new InteractionContext(Visual) { Selection = selection })));
         Assert.NotEmpty(DataErrors(nameof(DataSelection), """{"kind":"other"}"""));

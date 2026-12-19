@@ -5,7 +5,8 @@ namespace EasyBI;
 
 /// <summary>
 /// Writes the settings of a visual (<see cref="VisualDefinition.Extensions"/>) as JSON objects rather than as texts holding
-/// JSON: <c>{"LiveCharts2":{"scrollable":true}}</c>. A setting that is no JSON object stays a text.
+/// JSON: <c>{"LiveCharts2":{"scrollable":true}}</c>. A setting that is no JSON object stays a text. The text of an object is
+/// read back without its spaces, its characters escaped as <see cref="JsonSerializer"/> does.
 /// </summary>
 public sealed class ExtensionsJsonConverter : JsonConverter<IReadOnlyDictionary<string, string>>
 {
@@ -19,7 +20,7 @@ public sealed class ExtensionsJsonConverter : JsonConverter<IReadOnlyDictionary<
             extensions[entry.Name] = entry.Value.ValueKind switch
             {
                 JsonValueKind.String => entry.Value.GetString()!,
-                // Without the spaces of the file: the same settings are the same text
+                // Without the spaces of the file
                 JsonValueKind.Object => JsonSerializer.Serialize(entry.Value),
                 _ => throw new JsonException($"The extension '{entry.Name}' is an object or a text."),
             };
@@ -32,6 +33,7 @@ public sealed class ExtensionsJsonConverter : JsonConverter<IReadOnlyDictionary<
         writer.WriteStartObject();
         foreach (var entry in value)
         {
+            if (entry.Value is null) continue;
             writer.WritePropertyName(entry.Key);
             if (ParseObject(entry.Value) is { } settings)
                 using (settings) settings.WriteTo(writer);
@@ -41,15 +43,20 @@ public sealed class ExtensionsJsonConverter : JsonConverter<IReadOnlyDictionary<
         writer.WriteEndObject();
     }
 
-    private static JsonDocument? ParseObject(string? text)
+    // Null for what could not be read back as an object inside a report: it stays a text
+    private static JsonDocument? ParseObject(string text)
     {
-        if (text is null || !text.TrimStart().StartsWith("{", StringComparison.Ordinal)) return null;
+        if (!text.TrimStart().StartsWith("{", StringComparison.Ordinal)) return null;
+        JsonDocument? document = null;
         try
         {
-            return JsonDocument.Parse(text);
+            document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 32 });
+            JsonSerializer.Serialize(document.RootElement);
+            return document;
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
         {
+            document?.Dispose();
             return null;
         }
     }

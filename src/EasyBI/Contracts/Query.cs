@@ -5,8 +5,10 @@ namespace EasyBI;
 /// <summary>Reference to a dimension, with an optional granularity for dates.</summary>
 public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DateGrain Grain = DateGrain.None)
 {
-    /// <summary>Name of the column produced in the <see cref="ResultSet"/>.</summary>
-    [JsonIgnore]
+    /// <summary>
+    /// The key of its column in the result (a <see cref="ResultColumn"/>). A data request carries it, for the server to
+    /// name its columns; a report does not.
+    /// </summary>
     public string Key => (Grain == DateGrain.None ? Field : $"{Field}.{Grain}") + (Set is null ? "" : $"@{Set}");
 
     /// <summary>
@@ -42,8 +44,7 @@ public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = Js
 /// <summary>Reference to a measure; the model's default aggregation can be overridden.</summary>
 public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
 {
-    /// <summary>Name of the column produced in the <see cref="ResultSet"/>.</summary>
-    [JsonIgnore]
+    /// <summary>The key of its column in the result, as the one of a <see cref="FieldRef"/>.</summary>
     public string Key => (Aggregation is null ? Measure : $"{Measure}.{Aggregation}") + (Time is { } time ? $".{time.Key}" : "");
 
     /// <summary>

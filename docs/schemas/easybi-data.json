@@ -22,8 +22,7 @@
         }
       },
       "required": [
-        "id",
-        "caption"
+        "id"
       ]
     },
     "Aggregation": {
@@ -294,8 +293,7 @@
         }
       },
       "required": [
-        "id",
-        "caption"
+        "id"
       ]
     },
     "ComparisonPeriod": {
@@ -320,8 +318,7 @@
         }
       },
       "required": [
-        "id",
-        "caption"
+        "id"
       ]
     },
     "DataBar": {
@@ -337,7 +334,7 @@
       }
     },
     "DataSelection": {
-      "description": "Element of a visual the user points at (a click, a right click), as a connector designates it in the VisualDescription: source of a cross-filter, of a menu. In JSON, its kind comes first ({\"kind\":\"category\",\"category\":2,\"series\":0}).",
+      "description": "Element of a visual the user points at (a click, a right click), as a connector designates it in the VisualDescription: source of a cross-filter, of a menu. In JSON, its kind has to come first ({\"kind\":\"category\",\"category\":2,\"series\":0}): it is not read otherwise.",
       "anyOf": [
         {
           "description": "A category of a chart (categories), optionally narrowed to one series (legend).",
@@ -534,6 +531,11 @@
         },
         "grain": {
           "$ref": "#/$defs/DateGrain"
+        },
+        "key": {
+          "type": "string",
+          "description": "The key of its column in the result (a ResultColumn). A data request carries it, for the server to name its columns; a report does not.",
+          "readOnly": true
         },
         "set": {
           "type": "string",
@@ -741,7 +743,10 @@
         "fit": {
           "$ref": "#/$defs/ImageFit"
         }
-      }
+      },
+      "required": [
+        "data"
+      ]
     },
     "ImageFit": {
       "type": "string",
@@ -1037,6 +1042,11 @@
         "aggregation": {
           "$ref": "#/$defs/Aggregation"
         },
+        "key": {
+          "type": "string",
+          "description": "The key of its column in the result, as the one of a FieldRef.",
+          "readOnly": true
+        },
         "time": {
           "$ref": "#/$defs/MeasureTime",
           "description": "How the measure is seen through time (see MeasureTime): added up along the dates, compared with another period, or both; null for its plain value. A comparison runs the query again on the other period's dates: it needs a date on the axis or a date filter, and is empty otherwise."
@@ -1183,8 +1193,7 @@
         }
       },
       "required": [
-        "value",
-        "label"
+        "value"
       ]
     },
     "RendererOption": {
@@ -1230,8 +1239,7 @@
       },
       "required": [
         "key",
-        "kind",
-        "label"
+        "kind"
       ]
     },
     "RendererOptionKind": {
@@ -1291,22 +1299,28 @@
       }
     },
     "ResultColumn": {
+      "description": "A column of a ResultSet.",
       "type": "object",
       "properties": {
         "key": {
-          "type": "string"
+          "type": "string",
+          "description": "The key of the field or the measure it holds, as the request gives it: what reads the result finds the column by it."
         },
         "caption": {
-          "type": "string"
+          "type": "string",
+          "description": "Its name in a table, a legend or a tooltip."
         },
         "role": {
-          "$ref": "#/$defs/FieldKind"
+          "$ref": "#/$defs/FieldKind",
+          "description": "Whether it holds a dimension or a measure."
         },
         "dataType": {
-          "$ref": "#/$defs/DataType"
+          "$ref": "#/$defs/DataType",
+          "description": "The type of its values."
         },
         "format": {
-          "type": "string"
+          "type": "string",
+          "description": ".NET format of its numbers (\"N0\"); null for the default one."
         },
         "change": {
           "$ref": "#/$defs/Favorable",
@@ -2225,8 +2239,7 @@
         }
       },
       "required": [
-        "type",
-        "caption"
+        "type"
       ]
     },
     "VisualTypeGroup": {

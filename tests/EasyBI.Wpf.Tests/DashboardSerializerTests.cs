@@ -66,4 +66,10 @@ public class DashboardSerializerTests
     [Fact]
     public void A_plain_report_of_another_version_is_refused_with_its_name() =>
         Assert.Contains("easybi/v1", Assert.Throws<NotSupportedException>(() => DashboardSerializer.Deserialize("""{ "schema": "easybi/v1", "visuals": [] }""")).Message);
+
+    [Theory]
+    [InlineData("""{ "schema": "easybi-dashboard/v2", "report": { "schema": "easybi/v1" } }""", "easybi/v1")]
+    [InlineData("""{ "schema": "easybi-dashboard/v2", "report": { "visuals": [] } }""", "No schema")]
+    public void The_report_of_a_dashboard_is_checked_like_a_plain_one(string json, string message) =>
+        Assert.Contains(message, Assert.Throws<NotSupportedException>(() => DashboardSerializer.Deserialize(json)).Message);
 }

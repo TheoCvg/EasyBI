@@ -16,16 +16,30 @@ public static class ReportSerializer
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitEmpty } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitEmpty, OmitKeys } },
     };
 
     /// <summary>A report and its visuals only mention what they use: no empty list, no empty text.</summary>
     internal static void OmitEmpty(JsonTypeInfo type)
     {
-        if (type.Type != typeof(ReportDefinition) && type.Type != typeof(VisualDefinition)) return;
-        foreach (var property in type.Properties.Where(p => p.Name != "visuals"
-            && (p.PropertyType == typeof(string) || typeof(System.Collections.IEnumerable).IsAssignableFrom(p.PropertyType))))
-            property.ShouldSerialize = (_, value) => value is not (null or "" or System.Collections.ICollection { Count: 0 });
+        // Not the lists a constructor takes (the values of a filter), which would read as null
+        if (type.Type != typeof(ReportDefinition) && type.Type != typeof(VisualDefinition) && type.Type != typeof(ValueFormat)
+            && type.Type != typeof(TooltipSettings) && type.Type != typeof(FieldRef)) return;
+        foreach (var property in type.Properties)
+        {
+            // An empty id or version is not the default one; the members of an empty set say that it is empty
+            if (property.Name is "id" or "schema" or "visuals" or "setMembers") continue;
+            if (property.PropertyType == typeof(string)) property.ShouldSerialize = (_, value) => value is not (null or "");
+            else if (typeof(System.Collections.IEnumerable).IsAssignableFrom(property.PropertyType))
+                property.ShouldSerialize = (_, value) => value is not (null or System.Collections.ICollection { Count: 0 });
+        }
+    }
+
+    // The keys of columns are worked out from the rest: a file would repeat them, or contradict it
+    private static void OmitKeys(JsonTypeInfo type)
+    {
+        if (type.Type != typeof(FieldRef) && type.Type != typeof(MeasureRef)) return;
+        foreach (var key in type.Properties.Where(p => p.Name == "key").ToList()) type.Properties.Remove(key);
     }
 
     public static string Serialize(ReportDefinition report) => JsonSerializer.Serialize(report, Options);

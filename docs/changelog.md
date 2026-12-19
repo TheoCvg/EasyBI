@@ -107,7 +107,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
     | A sort on `Amount.PreviousYear` | `Amount.lastYear.value` |
     | `"key"` of fields and measures, `"grain": "None"`, `"descending": false`, empty lists and texts | Not written |
 
-    The data exchange (`DataSerializer`) writes visuals the same way. `ReportDefinition.Title` is empty by default.
+    The data exchange (`DataSerializer`) writes visuals the same way, with the `key` of their fields and measures: a server
+    names the columns of its result after them. `ReportDefinition.Title` is empty by default.
 - `MeasureRef.Time` is a `MeasureTime` (null for none) instead of the `TimeCalculation` enum, which is removed:
   `TimeCalculation.PreviousYear` becomes `MeasureTime.PreviousYear`, and so on. The keys of time columns change
   (`Amount.lastYear.value` instead of `Amount.PreviousYear`).

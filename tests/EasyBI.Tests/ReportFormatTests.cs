@@ -54,6 +54,47 @@ public class ReportFormatTests
     }
 
     [Fact]
+    public void Unusual_settings_are_kept_or_left_out_but_never_make_a_report_unreadable()
+    {
+        var deep = string.Concat(Enumerable.Repeat("{\"a\":", 60)) + "1" + new string('}', 60);
+        var visual = new VisualDefinition { Extensions = new Dictionary<string, string> { ["none"] = null!, ["deep"] = deep, ["half"] = """{"a":"\ud800"}""" } };
+
+        var back = ReportSerializer.Deserialize(ReportSerializer.Serialize(new ReportDefinition { Visuals = [visual] })).Visuals[0];
+
+        Assert.Equal(new Dictionary<string, string> { ["deep"] = deep, ["half"] = """{"a":"\ud800"}""" }, back.Extensions);
+    }
+
+    [Fact]
+    public void Formats_tooltips_and_labels_do_not_write_their_empty_lists_but_filters_do()
+    {
+        var visual = new VisualDefinition
+        {
+            Id = "",
+            Axis = [new("Region") { Labels = new Dictionary<string, string>() }],
+            Values = [new("Amount") { Format = new ValueFormat { IsBold = true } }],
+            Filters = [new("Region", FilterOperator.In, [])],
+            Tooltip = new TooltipSettings { ShowPercent = true },
+        };
+
+        var json = Compact(new ReportDefinition { Visuals = [visual] });
+
+        Assert.Contains(""""axis":[{"field":"Region"}],"values":[{"measure":"Amount","format":{"isBold":true}}],"filters":[{"field":"Region","operator":"In","values":[]}],"tooltip":{"showPercent":true}"""", json);
+        // An empty id is not a new one at each opening
+        Assert.Equal("", ReportSerializer.Deserialize(json).Visuals[0].Id);
+    }
+
+    [Fact]
+    public void A_server_receives_the_keys_of_the_columns_it_returns()
+    {
+        var visual = new VisualDefinition { Axis = [new("Date", DateGrain.Quarter)], Values = [new("Amount") { Time = MeasureTime.PreviousYear }] };
+
+        var json = DataSerializer.Serialize(visual.ToDataRequest());
+
+        Assert.Contains("\"key\":\"Date.Quarter\"", json);
+        Assert.Contains("\"key\":\"Amount.lastYear.value\"", json);
+    }
+
+    [Fact]
     public void The_settings_of_a_visual_travel_as_objects_too()
     {
         var visual = new VisualDefinition { Type = VisualType.Text, Text = new TextContent { Text = "Hello" } }.WithRendererOption("LiveCharts2", "scrollable", true);
