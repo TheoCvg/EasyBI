@@ -133,6 +133,25 @@ public class AccumulationTests
         // Elements clicked in another visual
         Assert.Equal("202402: 340 / 60", await Values(FilterSpec.AnyOf([[Months("202402"), North()]])));
         Assert.Equal("202402: 640 / 60", await Values(PeriodFilters.Between("Date", new DateOnly(2024, 2, 1), new DateOnly(2024, 2, 29))));
+        // With the missing dates, of which there are none
+        Assert.Equal("202402: 640 / 60", await Values(new FilterSpec("Date", FilterOperator.In, ["202402", null]) { Grain = DateGrain.Month }));
+    }
+
+    [Fact]
+    public async Task An_accumulation_is_the_same_next_to_another_one()
+    {
+        var model = Model([.. Enumerable.Range(0, 24).Select(i => new Sale(new DateTime(2023, 1, 3).AddMonths(i), "Nord", "Ada", 100, 1m, 1))]);
+        model.Time = new TimeCatalog().Add(new Accumulation("acme.fiscal", "Fiscal year", date => new(date.Month >= 4 ? date.Year : date.Year - 1, 4, 1)));
+        MeasureRef Since(string id) => new("Amount") { Time = new() { Accumulation = id } };
+        async Task<double?[]> Values(DateGrain axis, DateGrain grain, string[] kept, params string[] ids) =>
+            [.. (await model.ExecuteWithTimeAsync(new([new("Date", axis)], [.. ids.Select(Since)], [new("Date", FilterOperator.In, kept) { Grain = grain }]))).Rows.Select(r => Num(r[1]))];
+
+        string[] quarters = ["20231", "20241"];
+        Assert.Equal([3d, 3d], await Values(DateGrain.Year, DateGrain.Quarter, quarters, TimeIds.YearToDate));
+        Assert.Equal([3d, 3d], await Values(DateGrain.Year, DateGrain.Quarter, quarters, TimeIds.YearToDate, "acme.fiscal", TimeIds.Running));
+        string[] months = ["202402", "202408"];
+        Assert.Equal([2d, 2d], await Values(DateGrain.Quarter, DateGrain.Month, months, TimeIds.QuarterToDate));
+        Assert.Equal([2d, 2d], await Values(DateGrain.Quarter, DateGrain.Month, months, TimeIds.QuarterToDate, TimeIds.YearToDate));
     }
 
     [Fact]

@@ -1122,8 +1122,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                         () => chip.Aggregation, v => chip.Aggregation = v, () => chip.HasAggregation),
                     DesignerProperty.Choice("Hierarchy", () => Strings.PropertyHierarchy, chip.HierarchyOptions,
                         () => chip.Hierarchy, v => chip.Hierarchy = v,
-                        // Only one is explored
-                        () => chip.HasHierarchies && Axis.All(a => a == chip || a.Hierarchy is null), () => Strings.HierarchyHint),
+                        // Only one is explored: another can only be taken off
+                        () => chip.HasHierarchies && (chip.Hierarchy is not null || Axis.All(a => a.Hierarchy is null)), () => Strings.HierarchyHint),
                     DesignerProperty.Choice("Grain", () => Strings.PropertyGrain, ShelfItem.GrainOptions,
                         () => chip.Grain, v => chip.Grain = v, () => chip.HasGrain),
                     DesignerProperty.Choice("SeriesType", () => Strings.PropertySeriesMark, ShelfItem.SeriesTypeOptions,

@@ -76,6 +76,19 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_year_to_date_over_a_long_list_of_days_runs_in_the_database()
+    {
+        // A condition for each day would be too deep for the provider
+        string?[] days = [null, .. Enumerable.Range(0, 1000).Select(i => new DateOnly(2023, 1, 1).AddDays(i).ToString("yyyy-MM-dd"))];
+        var query = new AnalyticQuery([new("Shipped", DateGrain.Year)], [new("Amount") { Time = MeasureTime.YearToDate }],
+            [new("Shipped", FilterOperator.In, days) { Grain = DateGrain.Day }]);
+
+        var result = await Model().ExecuteWithTimeAsync(query);
+
+        Assert.Equal([2d, 1d, 4d], result.Rows.Select(r => Convert.ToDouble(r[1])));
+    }
+
+    [Fact]
     public async Task Time_calculations_on_a_nullable_date_run_in_the_database()
     {
         var result = await Model().ExecuteWithTimeAsync(new([new("Shipped", DateGrain.Month)],

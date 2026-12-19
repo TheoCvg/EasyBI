@@ -192,6 +192,35 @@ public class HierarchyUiTests
         }
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Showing_another_visual_leaves_what_was_picked_in_a_detail(bool isPathFirst) => Shown((view, renderer, filters) =>
+    {
+        view.DrillPath = Drilling.Into(view.Drill!, new([new("Region")], ["North"]));
+        WaitFor(renderer, "Amiens", "Lille");
+        renderer.Host!.Select(new CategorySelection(renderer.Category("Lille")));
+        var path = view.DrillPath;
+
+        void Show(VisualDefinition visual, DrillPath? drill)
+        {
+            if (isPathFirst) view.DrillPath = drill;
+            view.Definition = visual;
+            view.DrillPath = drill;
+        }
+        Show(ByPlace with { Id = "other" }, null);
+        // Filtered by what was picked
+        WaitFor(renderer, "North");
+        Show(ByPlace, path);
+        WaitFor(renderer, "Amiens", "Lille");
+        Assert.Equal("places", Assert.Single(filters.Selections).SourceVisualId);
+
+        // Back up in the same visual: no longer shown
+        view.DrillPath = null;
+        WaitFor(renderer, "North", "South");
+        Assert.Empty(filters.Selections);
+    });
+
     [Fact]
     public void A_menu_opened_while_a_level_loads_is_about_what_the_screen_shows() => Shown((view, renderer, _) =>
     {
@@ -345,6 +374,10 @@ public class HierarchyUiTests
         }
         Assert.True(Offers(designer.Axis[0]));
         Assert.False(Offers(designer.Axis[1]));
+
+        // A report with two: either can be taken off
+        designer.Load(ByPlace with { Axis = [ByPlace.Axis[0], new("Date", DateGrain.Year) { Hierarchy = "Date" }] });
+        Assert.True(Offers(designer.Axis[0]) && Offers(designer.Axis[1]));
     }
 
     [Fact]

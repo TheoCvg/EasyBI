@@ -53,27 +53,34 @@ public static class TimeCalculations
         var accumulated = DateColumn(model.Metadata, query.GroupBy) is null ? []
             : query.Measures.Where(m => m.Time?.Accumulation is { } id && time.Accumulation(id)?.Start is not null)
                 .Select(m => m with { Time = null }).DistinctBy(m => m.Key).ToArray();
-        // Since the start of the year, whatever the dates kept: in the second quarter, June to date still counts January. A
-        // running total, which never starts again, starts with the first date kept
-        var restarts = query.Measures.Select(m => m.Time?.Accumulation is { } id ? time.Accumulation(id)?.Start : null).OfType<Func<DateTime, DateTime>>().ToArray();
-        var hasRunning = restarts.Any(IsRunning);
-        restarts = [.. restarts.Where(s => !IsRunning(s))];
-        async Task<(MeasureParts? Kept, MeasureParts? SinceStart)> PartsAsync(IReadOnlyList<FilterSpec>? filters)
+        // Since the start of the year, whatever the dates kept: in the second quarter, June to date still counts January. Each
+        // accumulation starts on its own: a fiscal year does not add months to the calendar one next to it
+        var starts = query.Measures.Select(m => m.Time?.Accumulation).OfType<string>().Distinct()
+            .Select(id => (Id: id, time.Accumulation(id)?.Start)).Where(a => a.Start is not null).ToArray();
+        async Task<Dictionary<string, MeasureParts>> PartsAsync(IReadOnlyList<FilterSpec>? filters)
         {
-            if (accumulated.Length == 0) return default;
+            var parts = new Dictionary<string, MeasureParts>();
+            if (accumulated.Length == 0) return parts;
             var axis = query.GroupBy[DateColumn(model.Metadata, query.GroupBy)!.Value].Field;
-            var widened = restarts.Length == 0 ? filters : filters?.Select(f => SinceStart(f, axis, start => restarts.Min(s => s(start)), today)).ToArray();
-            Task<MeasureParts> Run(IReadOnlyList<FilterSpec>? kept) =>
-                model.ExecutePartsAsync(baseQuery with { Measures = accumulated, Filters = kept, Sort = null, Top = null }, cancellationToken);
-            var sinceStart = await Run(widened).ConfigureAwait(false);
-            var isSame = filters is null || widened!.SequenceEqual(filters);
-            return (isSame ? sinceStart : hasRunning ? await Run(filters).ConfigureAwait(false) : null, sinceStart);
+            var ran = new List<(IReadOnlyList<FilterSpec>? Filters, MeasureParts Parts)>();
+            foreach (var (id, start) in starts)
+            {
+                var kept = filters?.Select(f => SinceStart(f, axis, start!, today)).ToArray();
+                var run = ran.FirstOrDefault(r => kept is null || kept.SequenceEqual(r.Filters!));
+                if (run.Parts is null)
+                {
+                    run = (kept, await model.ExecutePartsAsync(baseQuery with { Measures = accumulated, Filters = kept, Sort = null, Top = null }, cancellationToken).ConfigureAwait(false));
+                    ran.Add(run);
+                }
+                parts[id] = run.Parts;
+            }
+            return parts;
         }
         var rowFilters = query.Filters?.Where(f => !NumericFilters.IsOnGroups(f, model.Metadata, query.Calculations)).ToArray();
-        var parts = new Dictionary<ResultSet, (MeasureParts? Kept, MeasureParts? SinceStart)> { [current] = await PartsAsync(rowFilters).ConfigureAwait(false) };
+        var parts = new Dictionary<ResultSet, Dictionary<string, MeasureParts>> { [current] = await PartsAsync(rowFilters).ConfigureAwait(false) };
         for (var i = 0; i < accumulated.Length; i++)
         {
-            if (parts[current].SinceStart!.Measures[i] is null)
+            if (parts[current].Values.First().Measures[i] is null)
                 throw new VisualQueryException(Strings.Format(Strings.TimeNotAccumulable, current.Columns[current.IndexOf(accumulated[i].Key)].Caption));
         }
 
@@ -100,16 +107,15 @@ public static class TimeCalculations
         }
 
         var totals = new Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, object?[]>((measure, result, start) =>
-            Accumulate(query.GroupBy, result, (IsRunning(start) ? parts[result].Kept : parts[result].SinceStart)!, accumulated, measure, DateColumn(metadata, query.GroupBy)!.Value, start));
+            Accumulate(query.GroupBy, result, parts[result][measure.Time!.Accumulation!], accumulated, measure, DateColumn(metadata, query.GroupBy)!.Value, start));
         var result = Combine(metadata, catalog, query, context, current, shifts, compared, totals);
         return sortsOnTime ? SortAndLimit(result, query.Sort!, query.Top) : result;
     }
 
-    private static bool IsRunning(Func<DateTime, DateTime> start) => start(new DateTime(2024, 6, 15)) == DateTime.MinValue;
-
     /// <summary>
     /// A filter on the dates of the axis, from the start of the period (<paramref name="startOf"/>) its first day belongs to:
-    /// the second quarter becomes the first half of the year. Another filter stays as it is.
+    /// the second quarter becomes the first half of the year. Another filter stays as it is, and all of them do for a running
+    /// total, which never starts again: it starts with the first date kept.
     /// </summary>
     private static FilterSpec SinceStart(FilterSpec filter, string axis, Func<DateTime, DateTime> startOf, DateOnly today)
     {
@@ -119,8 +125,12 @@ public static class TimeCalculations
             var isSame = groups.Zip(filter.Alternatives ?? [], (a, b) => a.Zip(b, ReferenceEquals).All(same => same)).All(same => same);
             return isSame ? filter : filter with { Alternatives = groups };
         }
-        if (Ranges(filter) is not { Count: > 0 } ranges || ranges.All(r => startOf(r.Start) == r.Start)) return filter;
-        var widened = ranges.Select(r => PeriodFilters.Between(axis, DateOnly.FromDateTime(startOf(r.Start)), r.End is { } end ? DateOnly.FromDateTime(end.AddDays(-1)) : null)).Distinct().ToList();
+        if (Ranges(filter) is not { Count: > 0 } ranges || ranges.All(r => startOf(r.Start) is var start && (start == r.Start || start == DateTime.MinValue))) return filter;
+        // One range for each start, up to its last day: a condition for each day of a long list is too much for a database
+        var widened = ranges.GroupBy(r => startOf(r.Start)).Select(g => PeriodFilters.Between(axis, DateOnly.FromDateTime(g.Key),
+            g.Any(r => r.End is null) ? null : DateOnly.FromDateTime(g.Max(r => r.End!.Value).AddDays(-1)))).ToList();
+        // The missing dates are in no period
+        if (filter.Operator == FilterOperator.In && filter.Values.Any(v => v is null)) widened.Add(filter with { Values = [null] });
         return widened.Count == 1 ? widened[0] : FilterSpec.AnyOf([.. widened.Select(w => (IReadOnlyList<FilterSpec>)[w])]);
 
         // The days the filter keeps, or null when it keeps something else than whole days of this date
@@ -128,10 +138,11 @@ public static class TimeCalculations
         {
             if (spec.Field != axis || spec.Aggregation is not null) return null;
             if (spec.Operator.IsPeriod()) return PeriodFilters.Range(spec, today) is ({ } start, var end) ? [(start, end)] : null;
-            if (spec.Operator != FilterOperator.In || spec.Values.Any(v => v is null || VariableReferences.NameOf(v) is not null)) return null;
+            if (spec.Operator != FilterOperator.In || spec.Values.Any(v => VariableReferences.NameOf(v) is not null)) return null;
+            var values = spec.Values.OfType<string>().ToList();
             if (spec.Grain is DateGrain.Year or DateGrain.Quarter or DateGrain.Month)
-                return [.. spec.Values.Select(v => new DatePeriod(spec.Grain, int.Parse(v!, CultureInfo.InvariantCulture))).Select(p => (StartOf(p), (DateTime?)EndOf(p)))];
-            var days = spec.Values.Select(v => DayOf(v!)).ToList();
+                return [.. values.Select(v => new DatePeriod(spec.Grain, int.Parse(v, CultureInfo.InvariantCulture))).Select(p => (StartOf(p), (DateTime?)EndOf(p)))];
+            var days = values.Select(DayOf).ToList();
             return days.Any(d => d != d.Date) ? null : [.. days.Select(d => (d, (DateTime?)d.AddDays(1)))];
         }
     }
@@ -188,16 +199,19 @@ public static class TimeCalculations
             var (start, end) = PeriodFilters.Range(filter, today);
             return ShiftedRange(filter.Field, start, end, shift, today);
         }
-        if (filter.Grain is DateGrain.Year or DateGrain.Quarter or DateGrain.Month && filter.Values.All(v => v is not null))
+        if (filter.Grain is DateGrain.Year or DateGrain.Quarter or DateGrain.Month)
         {
-            var periods = filter.Values.Select(v => new DatePeriod(filter.Grain, int.Parse(v!, CultureInfo.InvariantCulture))).ToList();
+            var periods = filter.Values.OfType<string>().Select(v => new DatePeriod(filter.Grain, int.Parse(v, CultureInfo.InvariantCulture))).ToList();
+            // A missing date is missing in every period
+            string?[] missing = filter.Values.Any(v => v is null) ? [null] : [];
             // Periods clicked in a chart become their days moved back: a month before each month of a year is not a year
             if (filter.Operator == FilterOperator.In && periods.Count > 0)
             {
                 var ranges = periods.Select(p => ShiftedRange(filter.Field, StartOf(p), EndOf(p), shift, today)).ToList();
+                if (missing.Length > 0) ranges.Add(filter with { Values = missing });
                 return ranges.Count == 1 ? ranges[0] : FilterSpec.AnyOf([.. ranges.Select(r => (IReadOnlyList<FilterSpec>)[r])]);
             }
-            return filter with { Values = [.. periods.Select(p => KeyOf(Shift(p, shift)))] };
+            return filter with { Values = [.. periods.Select(p => KeyOf(Shift(p, shift))), .. missing] };
         }
         if (filter.Grain is not (DateGrain.None or DateGrain.Day) || !IsDate(metadata, filter.Field) || filter.Operator is not (FilterOperator.In or FilterOperator.NotIn))
             return filter;

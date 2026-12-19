@@ -39,7 +39,7 @@ public class VisualView : ContentControl
     /// </summary>
     public static readonly DependencyProperty DrillPathProperty = DependencyProperty.Register(
         nameof(DrillPath), typeof(DrillPath), typeof(VisualView),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((VisualView)d).OnDrilled()));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((VisualView)d).Refresh()));
 
     /// <summary>
     /// False holds the view's queries back (an off-screen visual of a dashboard): changes are only taken into account,
@@ -187,13 +187,6 @@ public class VisualView : ContentControl
             }
             view.Refresh();
         }
-    }
-
-    private void OnDrilled()
-    {
-        // What was picked is no longer shown
-        if (Definition is { } visual && (DrillPath?.VisualId ?? visual.Id) == visual.Id) FilterContext?.ClearSelection(visual.Id);
-        Refresh();
     }
 
     /// <summary>Where the user is in the hierarchy of the visual, and where they can go; null without a hierarchy.</summary>
@@ -434,6 +427,9 @@ public class VisualView : ContentControl
             // A long legend shows its entries by pages, turned by a pager over the chart
             var pager = visual.Type.IsCartesian() || visual.Type.IsCircular() ? new LegendPager() : null;
             var (path, drill) = _resolvedDrill;
+            // What was picked at another level is no longer shown. Known here rather than when the path changes: a view going from a
+            // visual to another may get its path first
+            if (_drawn?.Id == visual.Id && _drawnDrill is { } before && drill is not null && !IsSamePlace(before, drill)) filters?.ClearSelection(visual.Id);
             var host = new VisualHost(description, theme)
             {
                 Highlight = filters?.HighlightFor(description),
@@ -480,6 +476,9 @@ public class VisualView : ContentControl
         var shown = Drilling.Apply(visual, Drill);
         return InteractionContext.Create(visual, null, selection, FilterContext, Context?.Variables, FilterContext?.Apply(shown) ?? shown, Drill);
     }
+
+    private static bool IsSamePlace(DrillState one, DrillState other) =>
+        one.Levels.SequenceEqual(other.Levels) && one.Elements.Count == other.Elements.Count && one.Elements.Zip(other.Elements, (a, b) => a.SameAs(b)).All(same => same);
 
     private void GoTo(DrillPath path) => SetCurrentValue(DrillPathProperty, path.Steps.Count == 0 ? null : path);
 
