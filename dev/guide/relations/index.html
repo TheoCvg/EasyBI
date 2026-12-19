@@ -2325,11 +2325,12 @@ sales). <code>bothWays: true</code> lets them go back too.</p>
 <li>Not the filters of one visual, nor those on a measure (<em>Revenue &gt; 1000</em>), which compare the groups of each visual.</li>
 </ul>
 <p>A sale without a customer, or of one that the customers do not have, has a blank country, as in Power BI: <em>Country = France</em> leaves it
-out, <em>Country is not France</em> keeps it. The filter bar only keeps the countries checked: it leaves those sales out.</p>
+out, <em>Country is not France</em> keeps it. The filter bar shows the countries of the customers: unchecking one leaves out those sales too
+(<code>NotIn</code> with the missing value). A filter written in code or saved before keeps its meaning until the user changes it.</p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <p>Each model keeps its own source: one may be a database, the other a list in memory or a server. EasyBI asks the filtered
 model which values it keeps, then filters the other on them. It asks once for the same filters, until
-<a href="../semantic-model/#when-the-data-changes"><code>RefreshData</code></a>, and not at all when the filter lists the values of the common
+<a href="../semantic-model/#when-the-data-changes"><code>RefreshData</code></a> (as long as the model is the same object), and not at all when the filter lists the values of the common
 column itself.</p>
 <div class="admonition warning">
 <p class="admonition-title">Many values</p>
