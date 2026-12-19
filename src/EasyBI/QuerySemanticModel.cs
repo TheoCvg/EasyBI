@@ -48,6 +48,8 @@ public abstract class QuerySemanticModel : ISemanticModel
         var field = Metadata.Fields.FirstOrDefault(f => f.Name == measure.Measure);
         var isFormula = query.Calculations?.Any(c => c.Name == measure.Measure && !MeasureFormula.IsOnly(c.Formula, c.Name)) == true;
         if (field is null || field.IsCalculated || isFormula) return ([], null);
+        // A measure that says nothing of its computation may be a rate
+        if (field.Kind == FieldKind.Measure && field.DefaultAggregation is null && measure.Aggregation is null) return ([], null);
         var aggregation = measure.Aggregation ?? field.ValueAggregation;
         // Replaced by the application, it no longer has the meaning known here
         if (Aggregations.Find(aggregation)?.Compute is not null) return ([], null);

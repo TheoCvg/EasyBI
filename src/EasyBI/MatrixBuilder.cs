@@ -10,7 +10,8 @@ public static class MatrixBuilder
 {
     /// <summary>
     /// Runs the queries of a matrix. The sort, <see cref="VisualDefinition.Top"/> and the filters on measures choose the
-    /// rows; the cells and the totals of the columns then only count those rows.
+    /// rows; the cells and the totals of the columns then only count those rows. A cell added up along the dates of the rows also
+    /// counts the dates that are not shown, as the total of its row does; the totals of the columns are not added up along dates.
     /// </summary>
     /// <returns>The cells' result (one row per row and column), and the pivoted matrix.</returns>
     public static Task<(ResultSet Cells, MatrixData Matrix)> ExecuteAsync(

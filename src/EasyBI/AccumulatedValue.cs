@@ -10,15 +10,39 @@ internal enum PartKind { Sum, Min, Max, Any }
 /// again: the parts a query gives for each group, how they combine, and the value they make. The average of two months is
 /// the sum of both over the count of both, not the sum of their averages.
 /// </summary>
-internal sealed class AccumulatedValue(IReadOnlyList<PartKind> kinds, Func<object?[], double?> read)
+internal sealed class AccumulatedValue(IReadOnlyList<PartKind> kinds, Func<object?[], bool[], double?> read)
 {
+    public AccumulatedValue(IReadOnlyList<PartKind> kinds, Func<object?[], double?> read) : this(kinds, (parts, _) => read(parts))
+    {
+    }
+
     public int PartCount => kinds.Count;
 
     /// <summary>The parts of one more group added to those of the groups before it (null before the first one).</summary>
     public object?[] Add(object?[]? before, IEnumerable<object?> parts) =>
         parts.Select((part, i) => Combine(kinds[i], before?[i], Wide(part))).ToArray();
 
-    public double? Read(object?[] parts) => read(parts);
+    /// <summary>The value the parts make; null when it needs one that no group had, as in SQL.</summary>
+    public double? Read(object?[] parts)
+    {
+        bool[] missing = [false];
+        try
+        {
+            var value = read(parts, missing);
+            return missing[0] ? null : value;
+        }
+        catch (DivideByZeroException) when (missing[0])
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A part read as a value that cannot be null: when it is, <paramref name="missing"/> says that the result is not one.</summary>
+    internal static T Required<T>(T? value, bool[] missing) where T : struct
+    {
+        if (value is null) missing[0] = true;
+        return value.GetValueOrDefault();
+    }
 
     // Whole numbers are added up as longs: the total of years does not fit where the one of a month does
     private static object? Wide(object? part) => part switch
@@ -51,6 +75,7 @@ internal sealed class ValueParts : ExpressionVisitor
 {
     private readonly ParameterExpression _group;
     private readonly ParameterExpression _parts = Expression.Parameter(typeof(object?[]), "parts");
+    private readonly ParameterExpression _missing = Expression.Parameter(typeof(bool[]), "missing");
     private readonly List<(Expression Cell, PartKind Kind)> _cells = [];
     // A combined part brought back to the type the expression expects
     private readonly HashSet<Expression> _narrowed = [];
@@ -67,13 +92,13 @@ internal sealed class ValueParts : ExpressionVisitor
         var splitter = new ValueParts(group);
         var body = splitter.Visit(Expression.Convert(value, typeof(double?)));
         if (Uses(body, group)) return null;
-        var read = Expression.Lambda<Func<object?[], double?>>(body, splitter._parts).Compile();
+        var read = Expression.Lambda<Func<object?[], bool[], double?>>(body, splitter._parts, splitter._missing).Compile();
         return (splitter._cells.Select(c => c.Cell).ToArray(), new AccumulatedValue(splitter._cells.Select(c => c.Kind).ToArray(), read));
     }
 
     protected override Expression VisitMethodCall(MethodCallExpression node)
     {
-        if (node.Method.DeclaringType != typeof(Enumerable) || node.Arguments.Skip(1).Any(a => Uses(a, _group))) return base.VisitMethodCall(node);
+        if (node.Method.DeclaringType != typeof(Enumerable) || node.Arguments.Count == 0 || node.Arguments.Skip(1).Any(a => Uses(a, _group))) return base.VisitMethodCall(node);
         var rows = node.Arguments[0];
         // Without rows, the default value of a sum is zero: it adds nothing. It would count in a minimum or an average
         if (node.Method.Name == nameof(Enumerable.Sum) && node.Arguments.Count == 1 && rows is MethodCallExpression { Method.Name: nameof(Enumerable.DefaultIfEmpty), Arguments.Count: 1 } or)
@@ -108,12 +133,16 @@ internal sealed class ValueParts : ExpressionVisitor
         var operand = Visit(node.Operand);
         if (node.NodeType is ExpressionType.Negate or ExpressionType.NegateChecked && IsWhole(node.Type))
             return Narrow(Expression.NegateChecked(Widen(operand)), node.Type);
-        if (node.NodeType is ExpressionType.Convert or ExpressionType.ConvertChecked && _narrowed.Contains(operand)
-            && (node.Method is null || node.Method.DeclaringType == typeof(decimal)))
+        if (node.NodeType is ExpressionType.Convert or ExpressionType.ConvertChecked && (node.Method is null || node.Method.DeclaringType == typeof(decimal)))
         {
+            if (IsWhole(node.Type))
+            {
+                if (IsWhole(operand.Type)) return Narrow(Widen(operand), node.Type);
+                if (Underlying(operand.Type) is var source && (source == typeof(double) || source == typeof(float) || source == typeof(decimal)))
+                    return Narrow(Expression.ConvertChecked(operand, Underlying(operand.Type) == operand.Type ? typeof(long) : typeof(long?)), node.Type);
+            }
             // Read at its full width rather than through the narrower type of one group's value
-            if (IsWhole(node.Type)) return Narrow(Widen(operand), node.Type);
-            if (Underlying(node.Type) is var target && (target == typeof(double) || target == typeof(decimal)))
+            if (_narrowed.Contains(operand) && Underlying(node.Type) is var target && (target == typeof(double) || target == typeof(decimal)))
                 return Expression.Convert(((UnaryExpression)operand).Operand, node.Type);
         }
         return node.Update(operand);
@@ -122,8 +151,9 @@ internal sealed class ValueParts : ExpressionVisitor
     protected override Expression VisitBinary(BinaryExpression node)
     {
         var (left, right) = (Visit(node.Left), Visit(node.Right));
-        if (node.Method is null && IsWhole(left.Type) && IsWhole(right.Type))
+        if (node.Method is null && node.Conversion is null && IsWhole(left.Type) && IsWhole(right.Type))
         {
+            if (node.NodeType == ExpressionType.Coalesce) return Narrow(Expression.Coalesce(Widen(left), Widen(right)), node.Type);
             ExpressionType? arithmetic = node.NodeType switch
             {
                 ExpressionType.Add or ExpressionType.AddChecked => ExpressionType.AddChecked,
@@ -185,8 +215,11 @@ internal sealed class ValueParts : ExpressionVisitor
         var isSpecialized = Underlying(type) is var number
             && (number == typeof(int) || number == typeof(long) || number == typeof(float) || number == typeof(double) || number == typeof(decimal));
         var part = Part(Expression.Call(typeof(Enumerable), node.Method.Name, isSpecialized ? [row.Type] : [row.Type, type], rows, lambda), kind);
-        return IsWhole(type) ? Narrow(Expression.Convert(Widen(part), typeof(long)), node.Type) : Expression.Convert(part, node.Type);
+        return IsWhole(type) ? Narrow(Required(Widen(part)), node.Type) : Expression.Convert(Required(part), node.Type);
     }
+
+    private Expression Required(Expression value) =>
+        Expression.Call(typeof(AccumulatedValue), nameof(AccumulatedValue.Required), [Underlying(value.Type)], value, _missing);
 
     private Expression Average(MethodCallExpression node, Expression rows, LambdaExpression selector)
     {
@@ -199,12 +232,11 @@ internal sealed class ValueParts : ExpressionVisitor
             : Expression.Call(typeof(Enumerable), nameof(Enumerable.Where), [row.Type], rows,
                 Expression.Lambda(Expression.NotEqual(value, Expression.Constant(null, value.Type)), row));
         var count = Widen(Part(Expression.Call(typeof(Enumerable), nameof(Enumerable.Count), [row.Type], counted), PartKind.Sum));
-        return Expression.Convert(
-            Expression.Condition(
-                Expression.Equal(count, Expression.Constant(0L)),
-                Expression.Constant(null, type),
-                Expression.Divide(sum, Expression.Convert(count, type))),
-            node.Type);
+        var average = Expression.Condition(
+            Expression.Equal(count, Expression.Constant(0L)),
+            Expression.Constant(null, type),
+            Expression.Divide(sum, Expression.Convert(count, type)));
+        return Expression.Convert(Nullable.GetUnderlyingType(node.Type) is null ? Required(average) : average, node.Type);
     }
 
     // The rows of the group, filtered or read one by one: those of two groups together are those of one, then of the other

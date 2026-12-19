@@ -99,6 +99,8 @@ public class AccumulationTests
         Assert.StartsWith("“Customer (Distinct count)” cannot be added up over time", error.Message);
         // Neither can a measure in C# that reads its rows as a whole
         await Assert.ThrowsAsync<VisualQueryException>(() => Model().ExecuteWithTimeAsync(new([Month], [Ytd("NorthCost")])));
+        var concatenated = Model().Measure(g => g.Select(s => s.Cost).Concat(Enumerable.Empty<double>()).Sum(), "Concat", "Concat");
+        await Assert.ThrowsAsync<VisualQueryException>(() => concatenated.ExecuteWithTimeAsync(new([Month], [Ytd("Concat")])));
 
         // Without dates, there is nothing to add up: it is the value itself
         var total = await Model().ExecuteWithTimeAsync(new([], [Ytd("Customer", Aggregation.DistinctCount)]));
@@ -133,12 +135,15 @@ public class AccumulationTests
             .Measure(g => g.Sum(s => s.Cents) - g.Count(), "Less", "Less")
             .Measure(g => g.Sum(s => s.Cents) / 2_000_000_000 * 1_500_000_000, "Times", "Times")
             .Measure(g => (int?)g.Sum(s => s.Cents), "Nullable", "Nullable")
+            .Measure(g => (int)g.Sum(s => (long)s.Cents), "Cast", "Cast")
+            .Measure(g => (int)g.Sum(s => (double)s.Cents), "Truncated", "Truncated")
+            .Measure(g => g.Sum(s => (int?)s.Cents) ?? 0, "OrZero", "OrZero")
             .Measure(g => g.Any() ? -g.Max(s => s.Cents) - g.Count() + 5 : 0, "Negative", "Negative");
 
-        var result = await model.ExecuteWithTimeAsync(new([Month], [Running("Cents"), Running("Less"), Running("Times"), Running("Nullable"), Running("Negative")]));
+        var result = await model.ExecuteWithTimeAsync(new([Month], [Running("Cents"), Running("Less"), Running("Times"), Running("Nullable"), Running("Negative"), Running("Cast"), Running("Truncated"), Running("OrZero")]));
 
-        Assert.Equal([2e9, 2e9 - 1, 1.5e9, 2e9, 4 - 2e9], result.Rows[0].Skip(1).Select(v => Num(v)));
-        Assert.Equal([4e9, 4e9 - 2, 3e9, 4e9, 3 - 2e9], result.Rows[1].Skip(1).Select(v => Num(v)));
+        Assert.Equal([2e9, 2e9 - 1, 1.5e9, 2e9, 4 - 2e9, 2e9, 2e9, 2e9], result.Rows[0].Skip(1).Select(v => Num(v)));
+        Assert.Equal([4e9, 4e9 - 2, 3e9, 4e9, 3 - 2e9, 4e9, 4e9, 4e9], result.Rows[1].Skip(1).Select(v => Num(v)));
     }
 
     [Fact]
@@ -163,7 +168,12 @@ public class AccumulationTests
     {
         public override ModelMetadata Metadata { get; } = inner.Metadata with
         {
-            Fields = [.. inner.Metadata.Fields.Select(f => f.Name == "Balance" ? f with { IsCalculated = false, DefaultAggregation = Aggregation.Sum } : f)],
+            Fields = [.. inner.Metadata.Fields.Select(f => f.Name switch
+            {
+                "Balance" => f with { IsCalculated = false, DefaultAggregation = Aggregation.Sum },
+                "Mixed" => f with { IsCalculated = false },
+                _ => f,
+            })],
         };
 
         public override async Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default)
@@ -192,6 +202,7 @@ public class AccumulationTests
         // A measure declared with the aggregation that combines it
         var balance = await model.ExecuteWithTimeAsync(new([Month], [Ytd("Balance")]));
         Assert.Equal(300d - 10 + 200 - 6 + 100 - 3, Num(balance.Rows[^1][1]));
+        await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteWithTimeAsync(new([Month], [Ytd("Mixed")])));
         // How it computes the others is not known, nor what an aggregation replaced by the application means
         await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteWithTimeAsync(new([Month], [Ytd("Customer", Aggregation.DistinctCount)])));
         model.Aggregations = new AggregationCatalog().Replace(new(Aggregation.Average.Id, "Average", values => values.Max()));

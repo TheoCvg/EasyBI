@@ -158,6 +158,23 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task An_accumulated_value_is_missing_until_a_row_gives_it_one()
+    {
+        // Nothing above 3 before 2025: the database gives null where memory has no maximum
+        var model = Model()
+            .Measure(g => g.Where(s => s.Amount > 3).Max(s => s.Amount), "Max", "Max")
+            .Measure(g => g.Where(s => s.Amount > 3).Average(s => s.Amount) * 2, "Average", "Average")
+            .Measure(g => 8 / g.Where(s => s.Amount > 3).Max(s => s.Shipped!.Value.Month), "Whole", "Whole");
+        MeasureRef Running(string measure) => new(measure) { Time = new() { Accumulation = TimeIds.Running } };
+
+        var result = await model.ExecuteWithTimeAsync(new([new("Shipped", DateGrain.Year)], [Running("Max"), Running("Average"), Running("Whole")],
+            [PeriodFilters.Between("Shipped", new(2024, 1, 1), null)]));
+
+        Assert.Equal([null, null, null], result.Rows[0].Skip(1));
+        Assert.Equal([4d, 8d, 1d], result.Rows[1].Skip(1));
+    }
+
+    [Fact]
     public async Task A_set_chosen_by_conditions_and_an_order_runs_in_the_database()
     {
         var model = Model();

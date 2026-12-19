@@ -29,7 +29,8 @@ the year before. Without a date on the axis, the period is as long as the filter
 **Added up**, a value is the one of all the sales since the start of the period, whatever the measure: the average basket
 since January 1st, not the sum or the average of the monthly ones. The periods that a Top N or a filter on the groups hides
 still count. A distinct count cannot be added up, since the same customer may buy in January and in February: the visual says so
-instead of showing a wrong number.
+instead of showing a wrong number. In a matrix with the dates in rows, the totals of the columns have no date to follow: they are the
+plain value of the rows shown.
 
 **Added up and compared**, the totals of both periods are: the revenue since January 1st compared with the revenue
 since January 1st of last year, month by month.
