@@ -2018,6 +2018,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#json-schemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        JSON schemas
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#writing-this-documentation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2092,6 +2103,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Target frameworks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#json-schemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        JSON schemas
       </span>
     </span>
   </a>
@@ -2193,6 +2215,12 @@ workflow.</p>
   positives.</li>
 </ul>
 <p><code>dotnet build</code> builds every target; <code>dotnet test</code> runs the tests on .NET 8 and on .NET Framework 4.8 (Windows).</p>
+<h2 id="json-schemas">JSON schemas<a class="headerlink" href="#json-schemas" title="Permanent link">&para;</a></h2>
+<p>The schemas of the report format and of the data exchange (<code>docs/schemas</code>) are generated from the contracts, with their XML
+docs as descriptions. A test fails when a contract changes without them: update them, and review the difference as a
+change of the format.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">$env:UPDATE_SCHEMAS</span> <span class="p">=</span> <span class="n">1</span><span class="p">;</span> <span class="n">dotnet</span> <span class="n">test</span> <span class="n">tests</span><span class="p">/</span><span class="n">EasyBI</span><span class="p">.</span><span class="n">Tests</span> <span class="o">-f</span> <span class="n">net8</span><span class="p">.</span><span class="n">0</span> <span class="p">-</span><span class="n">-filter</span> <span class="n">JsonSchemaTests</span><span class="p">;</span> <span class="nv">$env:UPDATE_SCHEMAS</span> <span class="p">=</span> <span class="nv">$null</span>
+</code></pre></div>
 <h2 id="writing-this-documentation">Writing this documentation<a class="headerlink" href="#writing-this-documentation" title="Permanent link">&para;</a></h2>
 <p>This site is built from the Markdown files of the <a href="https://github.com/TheoCvg/EasyBI/tree/develop/docs"><code>docs</code></a> folder
 with <a href="https://zensical.org">Zensical</a>, and published on GitHub Pages:</p>
@@ -2205,8 +2233,8 @@ with <a href="https://zensical.org">Zensical</a>, and published on GitHub Pages:
   <a href="../changelog/">changelog</a> under <em>Unreleased</em> (with <em>Breaking changes</em> when there are).</li>
 </ul>
 <p>To preview the site locally:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pip install zensical
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>zensical serve
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip install zensical
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>zensical serve
 </code></pre></div>
 
 

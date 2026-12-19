@@ -2511,7 +2511,7 @@ a check box, a list, a number box or a text box, and saves their values with the
 <li><code>appliesTo</code> is a <code>VisualCondition</code>: <code>VisualCondition.Cartesian</code>, <code>VisualCondition.OfType(VisualType.Pie)</code>, or a number
   of fields (<code>new() { Legend = FieldCount.AtLeast(1) }</code>).</li>
 <li>Values are stored in <code>VisualDefinition.Extensions</code>, one JSON object per renderer under its name
-  (<code>"LiveCharts2": "{\"scrollable\":true}"</code>); a value equal to the option's default is not stored. The settings of a
+  (<code>"LiveCharts2": {"scrollable":true}</code> in the report); a value equal to the option's default is not stored. The settings of a
   renderer are kept while another one draws the visual. <code>WithRendererOption</code> sets one in code.</li>
 <li>The LiveCharts2 connector offers <strong>Scroll bar</strong> (<code>LiveCharts2Renderer.ScrollableOption</code>) on cartesian charts: the chart
   shows the first 20 categories (<code>ScrollWindow</code>) above a small chart of all of them, where a band marks the visible

@@ -2746,8 +2746,9 @@
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
 <p>Every version, with its breaking changes. EasyBI follows <a href="https://semver.org/">Semantic Versioning</a>: while in <code>0.x</code>,
-breaking changes bump the minor version. The report format (<code>easybi/v1</code>) stays backward compatible: a newer version
-opens older reports, and a report using a newer feature cannot be opened by an older version.</p>
+breaking changes bump the minor version. The report format (<code>easybi/v2</code>) stays backward compatible: a newer version
+opens older reports, and a report using a newer feature cannot be opened by an older version. Reports of 0.6 and earlier
+(<code>easybi/v1</code>) do not open with the next version.</p>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2815,6 +2816,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <li>For connectors, <code>AxisDescription.Kind</code> can be <code>Date</code> or <code>Number</code> on X, with the place and the size of each point
   (<code>PointDescription.X</code>, <code>Size</code>); <code>ChartFitting.ScaleTicks</code>, <code>LabelAt</code>, <code>PointSize</code> and <code>CategoryWidth</code>, <code>DatePosition</code> and
   <code>ChartFit.PlotWidth</code> help drawing them.</li>
+<li><strong>Published JSON schemas</strong> of the <a href="../reference/report-format/">report format</a> and of the
+  <a href="../reference/data-format/#schema">data exchange</a>, made from the C# contracts: an editor completes and checks a report,
+  and another language generates its types from them.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2836,13 +2840,41 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 </ul>
 <h3 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
 <ul>
-<li><code>MeasureRef.Time</code> is a <code>MeasureTime</code> (null for none) instead of the <code>TimeCalculation</code> enum, which is removed:
-  <code>TimeCalculation.PreviousYear</code> becomes <code>MeasureTime.PreviousYear</code>, and so on. Reports keep opening:
-  <code>"time": "PreviousYear"</code> reads as the same calculation; they are saved as an object
-  (<code>"time": {"period": "lastYear"}</code>). The keys of time columns change (<code>Amount.lastYear.value</code> instead of
-  <code>Amount.PreviousYear</code>); a report's sort on a time column is read with its new key.</li>
 <li>
-<p><strong>Connectors draw a <code>VisualDescription</code></strong> instead of a <code>RenderRequest</code>:
+<p><strong>The report format is <code>easybi/v2</code>, and reports in <code>easybi/v1</code> do not open any more</strong> (<code>NotSupportedException</code>, which names
+  the version), nor do dashboards in <code>easybi-dashboard/v1</code>, now <code>easybi-dashboard/v2</code>. What changes in the JSON:</p>
+<table>
+<thead>
+<tr>
+<th><code>easybi/v1</code></th>
+<th><code>easybi/v2</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"extensions": { "LiveCharts2": "{\"scrollable\":true}" }</code></td>
+<td><code>"extensions": { "LiveCharts2": { "scrollable": true } }</code> (the C# property still holds texts)</td>
+</tr>
+<tr>
+<td><code>"time": "PreviousYear"</code></td>
+<td><code>"time": { "period": "lastYear" }</code></td>
+</tr>
+<tr>
+<td>A sort on <code>Amount.PreviousYear</code></td>
+<td><code>Amount.lastYear.value</code></td>
+</tr>
+<tr>
+<td><code>"key"</code> of fields and measures, <code>"grain": "None"</code>, <code>"descending": false</code>, empty lists and texts</td>
+<td>Not written</td>
+</tr>
+</tbody>
+</table>
+<p>The data exchange (<code>DataSerializer</code>) writes visuals the same way, with the <code>key</code> of their fields and measures: a server
+names the columns of its result after them. <code>ReportDefinition.Title</code> is empty by default.
+- <code>MeasureRef.Time</code> is a <code>MeasureTime</code> (null for none) instead of the <code>TimeCalculation</code> enum, which is removed:
+  <code>TimeCalculation.PreviousYear</code> becomes <code>MeasureTime.PreviousYear</code>, and so on. The keys of time columns change
+  (<code>Amount.lastYear.value</code> instead of <code>Amount.PreviousYear</code>).
+- <strong>Connectors draw a <code>VisualDescription</code></strong> instead of a <code>RenderRequest</code>:
   <code>IVisualRenderer.Render(VisualDescription visual, IVisualHost host)</code>.</p>
 <table>
 <thead>
