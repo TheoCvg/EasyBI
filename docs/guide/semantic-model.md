@@ -30,7 +30,9 @@ SemanticModel.For(sales, "sales", "Sales")
 ## Columns
 
 Every public property holding a value is a column: text, number, date, boolean, `enum`, `Guid`. Lists and objects
-(`s.Product`) are not, and neither are, over a database, the properties it does not store (computed ones, `[NotMapped]`).
+(`s.Product`) are not, and neither are, over a database, the properties without a setter or marked `[NotMapped]`. EasyBI
+does not read the configuration of EF Core: hide the properties you ignore there (`Ignore(...)`), and those a projection to
+your own class leaves empty.
 
 Call `Column` for what the class does not say:
 
@@ -56,13 +58,21 @@ What users can do with a column depends on its type:
 | Type | Examples | Users can |
 |---|---|---|
 | Number | `int`, `decimal`, `double` | Add it up, average it...: it is a **measure** |
-| Number not added up | `Aggregation.None`; identifiers (`Id`, `CustomerId`), by default | Group, filter on values or ranges (≥, <, between) |
-| Text | `string`, `enum`, `Guid` | Group, filter on values, search |
+| Number not added up | `Aggregation.None`; whole numbers named as identifiers (`Id`, `CustomerId`), by default | Group, filter on values or ranges (≥, <, between) |
+| Text | `string` | Group, filter on values, search among all of them |
+| Other values | `enum`, `Guid`, `TimeSpan` | Group, filter on values (the first 10,000) |
 | Date | `DateTime`, `DateOnly`, `DateTimeOffset` | Group by year, quarter, month or day; filter on periods (this year, last 12 months, between) |
 | Boolean | `bool` | Group, filter on yes / no |
 
-To both add a property up and group by it, declare it a second time under another name:
-`.Column(s => s.Price, "Price bracket", Aggregation.None, name: "PriceValue")`.
+To both add a property up and group by it, declare it twice, the second time under another name:
+
+```csharp
+.Column(s => s.Price)
+.Column(s => s.Price, "Price (value)", Aggregation.None, name: "PriceValue")
+```
+
+Declare the columns before the formulas that read them: changing or hiding a column that a formula reads throws an
+`InvalidOperationException`.
 
 ### Hiding columns
 

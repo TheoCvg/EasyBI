@@ -401,6 +401,7 @@ internal static class QueryEngine<T>
             Aggregation.Max => nameof(Enumerable.Max),
             _ => throw new NotSupportedException(aggregation.ToString()),
         };
+        if (aggregation is Aggregation.Sum or Aggregation.Average) selector = TypeMapping.Summable(selector);
         try
         {
             // Specialized numeric overloads (Sum(Func<T, decimal>), ...)

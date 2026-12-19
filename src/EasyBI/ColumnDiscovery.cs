@@ -18,7 +18,9 @@ internal static class ColumnDiscovery
         // An anonymous type (a query's Select) is made by the query itself, although its properties have no setter
         var readsAll = inMemory || rowType.IsDefined(typeof(CompilerGeneratedAttribute), false);
         var found = new HashSet<string>();
-        foreach (var property in rowType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        // An interface does not list the properties of those it extends
+        var types = rowType.IsInterface ? rowType.GetInterfaces().Prepend(rowType) : [rowType];
+        foreach (var property in types.SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)))
         {
             if (property.GetGetMethod() is null || property.GetIndexParameters().Length > 0 || !IsValue(property.PropertyType)) continue;
             if (!readsAll && (!property.CanWrite || IsNotMapped(property))) continue;
@@ -29,9 +31,11 @@ internal static class ColumnDiscovery
         }
     }
 
-    /// <summary>Whether a column of numbers identifies a row rather than measures something: adding it up means nothing.</summary>
-    public static bool IsIdentifier(string name) =>
-        name.EndsWith("Id", StringComparison.Ordinal) || name.EndsWith("ID", StringComparison.Ordinal);
+    /// <summary>Whether a property identifies a row (Id, CustomerId, customer_id) rather than measures something: adding it up means nothing.</summary>
+    public static bool IsIdentifier(string property, Type type) =>
+        TypeMapping.IsInteger(type)
+        && (property.Equals("id", StringComparison.OrdinalIgnoreCase) || property.EndsWith("_id", StringComparison.OrdinalIgnoreCase)
+            || property.EndsWith("Id", StringComparison.Ordinal) || property.EndsWith("ID", StringComparison.Ordinal));
 
     private static bool IsValue(Type type)
     {
@@ -42,5 +46,5 @@ internal static class ColumnDiscovery
 
     // By name: the attribute is in a package of its own on .NET Standard
     private static bool IsNotMapped(PropertyInfo property) =>
-        property.GetCustomAttributes(true).Any(a => a.GetType().FullName == "System.ComponentModel.DataAnnotations.Schema.NotMappedAttribute");
+        Attribute.GetCustomAttributes(property, true).Any(a => a.GetType().FullName == "System.ComponentModel.DataAnnotations.Schema.NotMappedAttribute");
 }

@@ -21,6 +21,8 @@ var model = SemanticModel.For(db.Sales, "sales", "Sales")
     .Localize(MyStrings.ResourceManager);
 ```
 
+The columns found in the class are translated too, without declaring them: the key is the name of the property.
+
 Your own XAML texts can follow it as well with `LocalizedStrings` and the `Localize` markup extension:
 
 ```csharp

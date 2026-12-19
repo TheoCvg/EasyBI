@@ -36,6 +36,8 @@ public sealed class ColumnDiscoveryTests
         [NotMapped]
 #endif
         public string Note { get; set; } = "";
+        public short Pieces { get; set; }
+        public byte? Rating { get; set; }
         public string WriteOnly { set => Note = value; }
         public string this[int index] => Tags[index];
     }
@@ -57,8 +59,8 @@ public sealed class ColumnDiscoveryTests
     {
         var model = Model();
 
-        Assert.Equal(["Id", "Customer", "Date", "Paid", "Channel", "Batch", "Amount", "Cost", "Year", "ProductId", "Margin", "Note"], Names(model));
-        Assert.Equal(["Amount", "Cost", "Year", "Margin"], model.Metadata.Measures.Select(f => f.Name));
+        Assert.Equal(["Id", "Customer", "Date", "Paid", "Channel", "Batch", "Amount", "Cost", "Year", "ProductId", "Margin", "Note", "Pieces", "Rating"], Names(model));
+        Assert.Equal(["Amount", "Cost", "Year", "Margin", "Pieces", "Rating"], model.Metadata.Measures.Select(f => f.Name));
         Assert.Equal([DataType.Number, DataType.Text, DataType.Date, DataType.Boolean, DataType.Text, DataType.Text],
             model.Metadata.Fields.Take(6).Select(f => f.DataType));
         var result = await model.ExecuteAsync(new([new("Customer")], [new("Margin")]));
@@ -153,6 +155,82 @@ public sealed class ColumnDiscoveryTests
     }
 
     [Fact]
+    public void A_declaration_never_changes_what_a_formula_declared_before_reads()
+    {
+        static QueryableSemanticModel<Order> Doubled() => Model().Measure("[Amount] * 2", "Double", "Double");
+
+        // It would read itself, through the measure taking the name of the column
+        Assert.Throws<InvalidOperationException>(() => Doubled().Measure("[Double] / 2", "Half", "Amount"));
+        Assert.Throws<InvalidOperationException>(() => Doubled().Measure(g => g.Max(o => o.Amount), "Best order", "Amount"));
+        Assert.Throws<InvalidOperationException>(() => Doubled().Column(o => o.Amount, aggregation: Aggregation.Average));
+        Assert.Equal(["Double", "Cost"], Names(Doubled().Column(o => o.Cost)).Take(2));
+    }
+
+    [Fact]
+    public async Task Every_type_of_number_is_summed_and_averaged()
+    {
+        Numbers[] rows = [new(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1), new(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, null)];
+        var model = SemanticModel.For(rows, "numbers");
+
+        Assert.Equal(12, model.Metadata.Measures.Count());
+        foreach (var column in model.Metadata.Measures.ToArray())
+        {
+            var row = (await model.ExecuteAsync(new([], [new(column.Name), new(column.Name, Aggregation.Average), new(column.Name, Aggregation.Max)]))).Rows[0];
+            Assert.Equal(column.Name == "OptionalShort" ? [1d, 1d, 1d] : [4d, 2d, 3d], row.Select(Convert.ToDouble));
+        }
+        var ratio = await model.Ratio(n => n.Short, n => n.Byte, "Ratio", "Ratio").ExecuteAsync(new([], [new("Ratio")]));
+        Assert.Equal(1d, ratio.Rows[0][0]);
+    }
+
+    public sealed record Numbers(byte Byte, sbyte SignedByte, short Short, ushort UnsignedShort, int Int, uint UnsignedInt, long Long,
+        ulong UnsignedLong, float Float, double Double, decimal Decimal, short? OptionalShort);
+
+    public sealed record Keys(int id, long customer_id, int? CustomerID, int Paid, decimal AMOUNTPAID);
+
+    [Fact]
+    public void Whole_numbers_identifying_a_row_are_grouped_by_even_renamed()
+    {
+        Assert.Equal(["id", "customer_id", "CustomerID"], SemanticModel.For(Array.Empty<Keys>(), "keys").Metadata.Dimensions.Select(f => f.Name));
+        Assert.Equal(FieldKind.Dimension, Model().Column(o => o.ProductId, "Product no", name: "Number").Metadata.GetField("Number").Kind);
+    }
+
+    [Fact]
+    public void A_cast_is_an_expression_beside_the_column()
+    {
+        Assert.Throws<ArgumentException>(() => Model().Column(o => (int)o.Channel));
+        Assert.Contains("Channel", Names(Model().Column(o => (int)o.Channel, name: "ChannelCode")));
+    }
+
+    public interface INamed { string Name { get; } }
+
+    public interface IPriced : INamed { decimal Price { get; } }
+
+    [Fact]
+    public void An_interface_offers_the_columns_of_those_it_extends() =>
+        Assert.Equal(["Price", "Name"], Names(SemanticModel.For(Array.Empty<IPriced>(), "prices")));
+
+    [Fact]
+    public void The_names_of_discovered_columns_are_translated()
+    {
+        var model = SemanticModel.For(Array.Empty<Translated>(), "m").Localize(EasyBI.Resources.Strings.ResourceManager);
+
+        Assert.Equal(EasyBI.Resources.Strings.AggregationSum, model.Metadata.GetField("AggregationSum").Caption);
+    }
+
+    public sealed record Translated(int AggregationSum);
+
+    [Fact]
+    public async Task Durations_are_filtered_on_their_values()
+    {
+        var rows = new[] { new { Length = TimeSpan.FromMinutes(90), Calls = 1 }, new { Length = TimeSpan.FromHours(2), Calls = 5 } };
+        var filter = new FilterSpec("Length", FilterOperator.In, [InvariantValue.Format(rows[1].Length)]);
+
+        var result = await SemanticModel.For(rows, "calls").ExecuteAsync(new([], [new("Calls")], [filter]));
+
+        Assert.Equal(5, result.Rows[0][0]);
+    }
+
+    [Fact]
     public async Task A_measure_takes_the_name_of_a_discovered_column()
     {
         var model = Model().Measure(g => g.Max(o => o.Amount), "Best order", "Amount");
@@ -176,10 +254,12 @@ public sealed class ColumnDiscoveryTests
         var perQuery = SemanticModel.For(() => new Shop(connection), c => c.Orders, "orders");
         using var shared = new Shop(connection);
 
-        Assert.Equal(["Id", "Customer", "Date", "Paid", "Channel", "Batch", "Amount", "Cost", "Year", "ProductId"], Names(perQuery));
+        Assert.Equal(["Id", "Customer", "Date", "Paid", "Channel", "Batch", "Amount", "Cost", "Year", "ProductId", "Pieces", "Rating"], Names(perQuery));
         Assert.Equal(Names(perQuery), Names(SemanticModel.For(shared.Orders, "orders")));
         foreach (var column in perQuery.Metadata.Dimensions.ToArray())
             Assert.Equal(2, (await perQuery.ExecuteAsync(new([new(column.Name)], [new("Amount")]))).Rows.Count);
+        foreach (var column in perQuery.Metadata.Measures.ToArray())
+            Assert.Single((await perQuery.ExecuteAsync(new([], [new(column.Name), new(column.Name, Aggregation.Average)]))).Rows);
     }
 
     [Fact]

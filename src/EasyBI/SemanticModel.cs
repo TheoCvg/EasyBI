@@ -69,7 +69,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         _caption = caption;
         foreach (var (column, selector) in ColumnDiscovery.Find(typeof(T), inMemory))
         {
-            _discovered.Add(Describe(column, column, selector.ReturnType, null, null, Favorable.Higher));
+            _discovered.Add(Describe(column, column, column, selector.ReturnType, null, null, Favorable.Higher));
             _selectors[column] = selector;
         }
     }
@@ -115,13 +115,13 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     /// How its values are combined: numbers are summed by default, <see cref="Aggregation.None"/> for those users group by (a
     /// year, an age) and for identifiers.
     /// </param>
-    /// <param name="format">.NET format of its numbers ("N0").</param>
+    /// <param name="format">.NET format of its numbers once aggregated ("N0"); a column grouped by shows its values as they are.</param>
     /// <param name="name">
     /// Its name in reports, the path of the property by default (<c>Product.Category</c>). An expression needs one, and so does
     /// the same property declared a second time, to be both added up and grouped by.
     /// </param>
     /// <param name="favorable">Which way a change is good: up, or down for a cost.</param>
-    /// <exception cref="InvalidOperationException">The name is already declared, or a formula declared before does not read the column any more.</exception>
+    /// <exception cref="InvalidOperationException">The name is already declared, or a formula declared before reads the column.</exception>
     public QueryableSemanticModel<T> Column<TValue>(
         Expression<Func<T, TValue>> selector,
         string? caption = null,
@@ -132,9 +132,9 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     {
         var path = PathOf(selector);
         name ??= path ?? throw new ArgumentException("Cannot infer the field name: specify the 'name' parameter.", nameof(selector));
-        caption ??= path?[(path.LastIndexOf('.') + 1)..] ?? name;
+        var property = path?.Substring(path.LastIndexOf('.') + 1) ?? name;
         // Declared under another name, the property is not a second column under its own
-        return Add(Describe(name, caption, typeof(TValue), aggregation, format, favorable), selector, replaces: path);
+        return Add(Describe(name, caption ?? property, property, typeof(TValue), aggregation, format, favorable), selector, replaces: path);
     }
 
     /// <summary>
@@ -147,12 +147,13 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     {
         foreach (var column in columns)
         {
-            var path = PathOf(column);
+            // A number or a date is boxed to be returned as an object
+            var path = PathOf(column.Body is UnaryExpression { NodeType: ExpressionType.Convert } boxed ? Expression.Lambda(boxed.Operand, column.Parameters) : column);
             if (path is null || _discovered.All(f => f.Name != path))
                 throw new ArgumentException($"'{path ?? column.ToString()}' is not a discovered column of '{_name}'.", nameof(columns));
             RemoveDiscovered(path);
         }
-        return Changed();
+        return this;
     }
 
     /// <summary>
@@ -163,7 +164,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     public QueryableSemanticModel<T> HideOtherColumns()
     {
         foreach (var column in _discovered.ToList()) RemoveDiscovered(column.Name);
-        return Changed();
+        return this;
     }
 
     /// <summary>
@@ -195,7 +196,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     {
         var rows = Expression.Parameter(typeof(IEnumerable<T>), "g");
         Expression Sum(LambdaExpression selector) => Expression.Convert(
-            Expression.Call(typeof(Enumerable), nameof(Enumerable.Sum), [typeof(T)], rows, selector), typeof(double?));
+            Expression.Call(typeof(Enumerable), nameof(Enumerable.Sum), [typeof(T)], rows, TypeMapping.Summable(selector)), typeof(double?));
         var (top, bottom) = (Sum(numerator), Sum(denominator));
         var ratio = Expression.Condition(
             Expression.Equal(bottom, Expression.Constant(0d, typeof(double?))),
@@ -244,10 +245,10 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
             }
         }, cancellationToken);
 
-    private static FieldDescriptor Describe(string name, string caption, Type type, Aggregation? aggregation, string? format, Favorable favorable)
+    private static FieldDescriptor Describe(string name, string caption, string property, Type type, Aggregation? aggregation, string? format, Favorable favorable)
     {
         var dataType = TypeMapping.ToDataType(type);
-        if (aggregation is null && dataType == DataType.Number && !ColumnDiscovery.IsIdentifier(name)) aggregation = Aggregation.Sum;
+        if (aggregation is null && dataType == DataType.Number && !ColumnDiscovery.IsIdentifier(property, type)) aggregation = Aggregation.Sum;
         return aggregation is null or Aggregation.None
             ? new FieldDescriptor(name, caption, FieldKind.Dimension, dataType, Format: format)
             : new FieldDescriptor(name, caption, FieldKind.Measure, DataType.Number, aggregation, format) { Favorable = favorable };
@@ -262,22 +263,19 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         RemoveDiscovered(field.Name); // what the code declares wins
         _declared.Add(field);
         if (selector is not null) _selectors[field.Name] = selector;
-        return Changed();
+        _metadata = null;
+        return this;
     }
 
     private void RemoveDiscovered(string name)
     {
-        if (_discovered.RemoveAll(f => f.Name == name) > 0) _selectors.Remove(name);
-    }
-
-    // A formula reads columns that the next calls may rename, hide, or stop adding up
-    private QueryableSemanticModel<T> Changed()
-    {
+        if (_discovered.All(f => f.Name != name)) return;
+        // The formula would compute something else, or itself when it reads a measure that reads it
+        if (_declared.FirstOrDefault(f => f.Formula is { } formula && MeasureFormula.References(formula).Contains(name)) is { } reader)
+            throw new InvalidOperationException($"The formula of '{reader.Name}' reads the column '{name}': declare or hide the column before the formula.");
+        _discovered.RemoveAll(f => f.Name == name);
+        _selectors.Remove(name);
         _metadata = null;
-        foreach (var field in _declared.Where(f => f.Formula is not null))
-            if (MeasureFormula.Validate(field.Formula!, new ModelMetadata(_name, _caption, Fields.Where(f => f != field).ToArray())) is { } problem)
-                throw new InvalidOperationException($"The formula of '{field.Name}' is not valid any more: {problem} Declare the columns before the formulas that read them.");
-        return this;
     }
 
     private string Translate(string caption, CultureInfo culture) =>
@@ -289,7 +287,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     private static string? PathOf(LambdaExpression selector)
     {
         var parts = new Stack<string>();
-        var current = selector.Body is UnaryExpression { NodeType: ExpressionType.Convert } boxed ? boxed.Operand : selector.Body;
+        var current = selector.Body;
         while (current is MemberExpression member)
         {
             parts.Push(member.Member.Name);
