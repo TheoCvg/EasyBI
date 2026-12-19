@@ -26,6 +26,12 @@ without one, as above.
 the year before. Without a date on the axis, the period is as long as the filtered one: a month before a month, the
 30 days before the last 30.
 
+**Added up**, a value is the one of all the sales since the start of the period, whatever the measure: the average basket
+since January 1st, not the sum or the average of the monthly ones. The periods that a Top N or a filter on the groups hides
+still count. A distinct count cannot be added up, since the same customer may buy in January and in February: the visual says so
+instead of showing a wrong number. In a matrix with the dates in rows, the totals of the columns have no date to follow: they are the
+plain value of the rows shown.
+
 **Added up and compared**, the totals of both periods are: the revenue since January 1st compared with the revenue
 since January 1st of last year, month by month.
 
@@ -123,7 +129,10 @@ TimeCatalog.Default.RemoveAccumulation(TimeIds.Running);     // EasyBI's entries
   `Unit` when `HasOffset` is true). Null leaves the comparison empty.
 - A **presentation** computes a value from the value and the compared one; `IsChange` makes a KPI show its trend and
   color, `Symbol` stands for it on the designer's chips ("Δ%").
-- An **accumulation** gives the start of the period a date belongs to: values add up from there.
+- An **accumulation** gives the start of the period a date belongs to: values add up from there. Sums, counts, minimums,
+  maximums, averages and what is computed from them can be (`Ratio`, formulas, `Measure` in C#, your own aggregations); for anything else, the visual
+  shows the message of a `VisualQueryException`. A `QuerySemanticModel` running its own queries accumulates its columns, and the measures it declares
+  with the aggregation that combines them (`DefaultAggregation`: a margin whose monthly values add up has `Aggregation.Sum`).
 - Texts are `LocalizedText`s: a string, or a text and its translations, which follow the EasyBI language (see
   [Localization](../customization/localization.md#texts-described-as-data)). `ShortCaptionFor` takes code for a short
   caption that depends on the visual.

@@ -121,6 +121,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Breaking changes
 
+- **Values added up over time are those of all their rows**: the year to date of an average or of a ratio was the sum of the
+  monthly ones. It also counts the periods that a Top N or a filter on the groups hides. A distinct count and a measure whose months do not
+  combine are refused with a message (`VisualQueryException`, whose text a visual shows) instead of a wrong number; with several
+  granularities of a date on the axis, the finest one is followed. See [Comparisons over time](visuals/time-comparisons.md).
 - **A field is a column or a measure** (`FieldKind.Column`, `Measure`), no longer a dimension or a measure: a number added up by default
   is a `Column`, with a `DefaultAggregation`. `FieldDescriptor.IsAggregated` tells what is a value unless a visual groups by it.
 

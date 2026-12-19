@@ -141,6 +141,44 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task Accumulated_averages_and_formulas_run_in_the_database()
+    {
+        var model = Model()
+            .Ratio(s => s.Amount, s => s.Amount + 1, "Ratio", "Ratio")
+            .Measure(g => g.Any(s => s.Amount > 3) ? g.Where(s => s.Amount > 3).Max(s => s.Amount) : 0, "Guarded", "Guarded")
+            .Measure("IF(COUNT() > 1; AVERAGE([Amount]; [Amount] > 1); MAX([Amount]))", "Formule", "Formula");
+        MeasureRef Running(string measure, Aggregation? aggregation = null) => new(measure, aggregation) { Time = new() { Accumulation = TimeIds.Running } };
+
+        var result = await model.ExecuteWithTimeAsync(new([new("Shipped", DateGrain.Year)],
+            [Running("Amount", Aggregation.Average), Running("Amount", Aggregation.Max), Running("Ratio"), Running("Formula"), Running("Day", Aggregation.Count), Running("Guarded")],
+            [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 0)]));
+
+        // 2024: 1; 2025: 4 (the row without a date is on its own)
+        Assert.Equal([2.5, 4d, 5d / 7, 4d, 2d, 4d], result.Rows[^1].Skip(1).Select(Convert.ToDouble));
+    }
+
+    [Fact]
+    public async Task An_accumulated_value_is_missing_until_a_row_gives_it_one()
+    {
+        // Nothing above 3 before 2025: the database gives null where memory has no maximum
+        var model = Model()
+            .Measure(g => g.Where(s => s.Amount > 3).Max(s => s.Amount), "Max", "Max")
+            .Measure(g => g.Where(s => s.Amount > 3).Average(s => s.Amount) * 2, "Average", "Average")
+            .Measure(g => 8 / g.Where(s => s.Amount > 3).Max(s => s.Shipped!.Value.Month), "Whole", "Whole")
+            .Measure(g => g.Where(s => s.Amount > 3).Max(s => (double?)s.Amount)!.Value, "Unwrapped", "Unwrapped")
+            .Measure(g => (double)g.Where(s => s.Amount > 3).Max(s => (double?)s.Amount)! * 2, "Cast", "Cast")
+            .Measure(g => (double?)g.Where(s => s.Amount > 3).Max(s => s.Amount) ?? 0, "OrZero", "OrZero")
+            .Measure(g => (int?)g.Where(s => s.Amount > 3).Max(s => s.Shipped!.Value.Month) ?? 0, "MonthOrZero", "MonthOrZero");
+        MeasureRef Running(string measure) => new(measure) { Time = new() { Accumulation = TimeIds.Running } };
+
+        var result = await model.ExecuteWithTimeAsync(new([new("Shipped", DateGrain.Year)], [.. new[] { "Max", "Average", "Whole", "Unwrapped", "Cast", "OrZero", "MonthOrZero" }.Select(Running)],
+            [PeriodFilters.Between("Shipped", new(2024, 1, 1), null)]));
+
+        Assert.Equal([null, null, null, null, null, 0d, 0d], result.Rows[0].Skip(1));
+        Assert.Equal([4d, 8d, 1d, 4d, 8d, 4d, 5d], result.Rows[1].Skip(1));
+    }
+
+    [Fact]
     public async Task A_set_chosen_by_conditions_and_an_order_runs_in_the_database()
     {
         var model = Model();

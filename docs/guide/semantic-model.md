@@ -221,7 +221,7 @@ context.RefreshData();          // every visual
 
 A visual whose query throws (a database out of reach, an expression EF Core cannot translate) or whose renderer throws
 does not show the exception: it says it could not be displayed, with **Retry**, which runs the query again, and **See
-what happened**.
+what happened**. A `VisualQueryException` is the exception: its message, written for the end user, shows in the visual.
 
 ![A dashboard visual that could not be displayed: an error icon, the message, Retry and See what happened](../images/semantic-model/visual-failure.png#only-light)
 ![A dashboard visual that could not be displayed: an error icon, the message, Retry and See what happened](../images/semantic-model/visual-failure-dark.png#only-dark)
@@ -282,7 +282,7 @@ that serializes; the drawing (chart data, theme, renderer) always stays in the a
 
     `QuerySemanticModel` turns the request into `AnalyticQuery`s and composes their results: comparisons with a year
     earlier, year-to-date totals, the levels and totals of a matrix. Periods relative to today reach `ExecuteAsync` as
-    date ranges, on the request's date.
+    date ranges, on the request's date. Throw a `VisualQueryException` to tell the end user why a visual has no right answer.
 
 === "A source that answers visuals"
 

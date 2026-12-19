@@ -86,6 +86,15 @@ public class VisualFailureTests
     private static IReadOnlyList<string> Buttons(VisualView view) => Find<Button>(view).Select(b => (string)b.Content).ToList();
 
     [Fact]
+    public void A_visual_without_a_right_answer_says_why()
+    {
+        var visual = new VisualDefinition { Model = "sales" };
+
+        Assert.Equal("Why", new VisualFailedEventArgs(visual, new VisualQueryException("Why"), VisualFailureStage.Query, null).Message);
+        Assert.NotEqual("Why", new VisualFailedEventArgs(visual, new InvalidOperationException("Why"), VisualFailureStage.Query, null).Message);
+    }
+
+    [Fact]
     public void A_failed_query_shows_a_short_message_instead_of_the_exception() => Sta.Run(() =>
     {
         var view = new VisualView { Context = EasyBIContext.Create().AddModel(new FailingModel(1)), Definition = Table };
