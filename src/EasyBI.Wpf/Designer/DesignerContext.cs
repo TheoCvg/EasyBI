@@ -1024,6 +1024,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         switch (selection)
         {
             case ShelfItem chip:
+                chip.Aggregations = Context.Aggregations;
                 sections.Add(new DesignerPropertySection(DesignerPropertySections.Field, () => chip.Caption,
                 [
                     DesignerProperty.Choice("Aggregation", () => Strings.PropertyAggregation, chip.AggregationOptions,

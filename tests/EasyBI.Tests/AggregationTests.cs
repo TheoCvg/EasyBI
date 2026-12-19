@@ -75,7 +75,63 @@ public class AggregationTests
         Assert.True(catalog.Remove(Aggregation.Average));
 
         Assert.DoesNotContain(catalog.For(DataType.Number), d => d.Id == "Average");
-        Assert.Equal(20d, Convert.ToDouble((await ByRegion(Model(catalog), new MeasureRef("Amount", Aggregation.Average))).Rows[0][1]));
+        Assert.True(catalog.Remove(Aggregation.Count));
+        var result = await ByRegion(Model(catalog), new("Amount", Aggregation.Average), new("Amount", Aggregation.Count));
+        Assert.Equal(20d, Convert.ToDouble(result.Rows[0][1]));
+        Assert.Equal(("Revenue (Average)", "C2"), (result.Columns[1].Caption, result.Columns[1].Format));
+        Assert.Equal(("Revenue (Count)", "N0"), (result.Columns[2].Caption, result.Columns[2].Format));
+    }
+
+    private sealed record Person(string Name, int Age);
+
+    private sealed record Visit(string Place, Person? Visitor);
+
+    [Fact]
+    public async Task A_row_without_the_object_of_a_path_has_no_value()
+    {
+        Visit[] visits = [new("Nord", new("Ada", 40)), new("Nord", null), new("Sud", null)];
+        var model = SemanticModel.For(visits, "visits")
+            .Column(v => v.Visitor!.Name, "Name", Aggregation.Count).Column(v => v.Visitor!.Age, "Age", Aggregation.DistinctCount)
+            .Column(v => v.Visitor!.Age, "Age", Aggregation.None, name: "Years");
+
+        Assert.Equal([["Nord", 1, 1], ["Sud", 0, 0]], (await model.ExecuteAsync(new([new("Place")], [new("Visitor.Name"), new("Visitor.Age")]))).Rows);
+        Assert.Equal([[null, 0], [40, 1]], (await model.ExecuteAsync(new([new("Years")], [new("Visitor.Name")]))).Rows);
+    }
+
+    [Fact]
+    public async Task An_aggregation_of_numbers_refuses_another_column()
+    {
+        var model = SemanticModel.For(Sales, "sales").Column(s => s.Customer, "Customers", Aggregation.DistinctCount);
+        model.Aggregations = new AggregationCatalog().Add(Range() with { DataTypes = [DataType.Text] });
+
+        foreach (var aggregation in new[] { Aggregation.Sum, Aggregation.Average, new("acme.range") })
+            Assert.Contains("only applies to numbers",
+                (await Assert.ThrowsAsync<NotSupportedException>(() => ByRegion(model, new MeasureRef("Customer", aggregation)))).Message);
+    }
+
+    [Fact]
+    public async Task The_format_of_the_default_aggregation_is_the_one_of_the_column_without_its_own()
+    {
+        var catalog = new AggregationCatalog().Add(new("acme.share", "Share", values => values.Min() / values.Max()) { Format = "P1" });
+        var plain = SemanticModel.For(Sales, "sales").Column(s => s.Amount, "Share", new("acme.share"));
+        var formatted = SemanticModel.For(Sales, "sales").Column(s => s.Amount, "Share", new("acme.share"), "P0");
+        (plain.Aggregations, formatted.Aggregations) = (catalog, catalog);
+
+        Assert.Equal("P1", (await ByRegion(plain, new MeasureRef("Amount"))).Columns[1].Format);
+        Assert.Equal("P0", (await ByRegion(formatted, new MeasureRef("Amount"))).Columns[1].Format);
+    }
+
+    [Fact]
+    public async Task The_totals_of_a_matrix_count_the_distinct_values_again()
+    {
+        var model = SemanticModel.For(Sales, "sales").Column(s => s.Customer, "Customers", Aggregation.DistinctCount);
+        var visual = new VisualDefinition { Model = "sales", Type = VisualType.Matrix, Axis = [new("Region")], Legend = new("Paid", DateGrain.Year), Values = [new("Customer")] };
+
+        var matrix = (await model.GetDataAsync(visual.ToDataRequest())).Matrix!;
+
+        // Ada paid once and did not once: one customer of the North, not two
+        Assert.Contains(matrix.Cells, row => row.Any(cell => cell[0] is 2d));
+        Assert.DoesNotContain(matrix.Cells, row => row.Any(cell => cell[0] > 2d));
     }
 
     [Fact]
@@ -111,6 +167,8 @@ public class AggregationTests
         Assert.Null(read.Find(new("acme.range"))!.Compute);
         using (TestCulture.Use("fr-FR")) Assert.Equal("Étendue", read.Caption(new("acme.range")));
         Assert.Equal("a.b", DataSerializer.DeserializeAggregations("""[{"id":"a.b"}]""").Caption(new("a.b")));
+        var direct = JsonSerializer.Deserialize<AggregationCatalog>("""[{"id":"a.b","dataTypes":null}]""", DataSerializer.Options)!;
+        Assert.Equal("a.b", Assert.Single(direct.For(DataType.Number)).Id);
         Assert.Throws<JsonException>(() => DataSerializer.DeserializeAggregations("""[{"caption":"Range"}]"""));
         Assert.Throws<JsonException>(() => DataSerializer.DeserializeAggregations("""[{"id":"a.b"},{"id":"a.b"}]"""));
     }

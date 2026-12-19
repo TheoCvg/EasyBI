@@ -12,6 +12,9 @@ public sealed class AggregationCatalog
 {
     private static readonly IReadOnlyList<DataType> AllTypes = Compat.GetValues<DataType>();
 
+    // Describes EasyBI's aggregations to the visuals that use one a catalog does not offer
+    private static readonly AggregationCatalog BuiltIn = new();
+
     private readonly List<AggregationDefinition> _definitions;
 
     public AggregationCatalog()
@@ -63,11 +66,14 @@ public sealed class AggregationCatalog
 
     public AggregationDefinition? Find(Aggregation aggregation) => _definitions.Find(d => d.Id == aggregation.Id);
 
+    /// <summary>The entry of an aggregation, or EasyBI's own when the catalog does not offer it any more.</summary>
+    public AggregationDefinition? Describe(Aggregation aggregation) => Find(aggregation) ?? BuiltIn.Find(aggregation);
+
     /// <summary>The aggregations that apply to a column of this type.</summary>
     public IReadOnlyList<AggregationDefinition> For(DataType dataType) => [.. _definitions.Where(d => d.DataTypes.Contains(dataType))];
 
-    /// <summary>Its name in the EasyBI language ("Sum", "Somme"...), or its id when the catalog does not have it.</summary>
-    public string Caption(Aggregation aggregation) => Find(aggregation)?.Caption.ToString() ?? aggregation.Id;
+    /// <summary>Its name in the EasyBI language ("Sum", "Somme"...), or its id when nothing describes it.</summary>
+    public string Caption(Aggregation aggregation) => Describe(aggregation)?.Caption.ToString() ?? aggregation.Id;
 
     /// <summary>Adds an aggregation of the application.</summary>
     /// <exception cref="ArgumentException">Its id has no prefix, or it has no code.</exception>
@@ -85,7 +91,10 @@ public sealed class AggregationCatalog
         return this;
     }
 
-    /// <summary>Changes an entry, such as EasyBI's with another caption (<c>catalog.Find(Aggregation.Sum) with { ... }</c>), in its place.</summary>
+    /// <summary>
+    /// Changes an entry, such as EasyBI's with another caption (<c>catalog.Find(Aggregation.Sum) with { ... }</c>), in its place.
+    /// Code given to one of EasyBI's computes everything aggregated that way: with <c>Count</c>, the numbers of rows too.
+    /// </summary>
     /// <exception cref="InvalidOperationException">No entry has its id.</exception>
     public AggregationCatalog Replace(AggregationDefinition definition)
     {
@@ -95,7 +104,7 @@ public sealed class AggregationCatalog
         return this;
     }
 
-    /// <summary>Stops offering an aggregation. A visual that uses one of EasyBI's is still computed.</summary>
+    /// <summary>Stops offering an aggregation. A visual that uses one of EasyBI's still shows it.</summary>
     /// <returns>False when the catalog does not have it.</returns>
     public bool Remove(Aggregation aggregation) => _definitions.RemoveAll(d => d.Id == aggregation.Id) > 0;
 }

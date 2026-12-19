@@ -16,6 +16,13 @@ public sealed class EfCoreTranslationTests : IDisposable
         public DateTime? Shipped { get; set; }
         public DateOnly? Day { get; set; }
         public double Amount { get; set; }
+        public Carrier? Carrier { get; set; }
+    }
+
+    public sealed class Carrier
+    {
+        public int Id { get; set; }
+        public int Age { get; set; }
     }
 
     private sealed class Shipments(SqliteConnection connection) : DbContext
@@ -34,7 +41,7 @@ public sealed class EfCoreTranslationTests : IDisposable
         using var context = new Shipments(_connection);
         context.Database.EnsureCreated();
         context.Rows.AddRange(
-            new Shipment { Shipped = new(2024, 2, 10), Day = new(2024, 2, 10), Amount = 1 },
+            new Shipment { Shipped = new(2024, 2, 10), Day = new(2024, 2, 10), Amount = 1, Carrier = new() { Age = 12 } },
             new Shipment { Shipped = new(2025, 5, 3), Day = new(2025, 5, 3), Amount = 4 },
             new Shipment { Amount = 2 });
         context.SaveChanges();
@@ -91,9 +98,28 @@ public sealed class EfCoreTranslationTests : IDisposable
 
         Assert.Equal([3, 3, 3d], result.Rows[0].Take(3));
         Assert.Equal(14d / 9, (double)result.Rows[0][3]!, 10);
+
+        var sorted = await model.ExecuteAsync(new([new("Shipped", DateGrain.Year)], [new("Amount", Aggregation.DistinctCount), new("Amount", new("acme.range"))],
+            [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1)], [new("Amount.DistinctCount", true), new("Amount.acme.range")], Top: 5));
+        Assert.Equal([1, 1], sorted.Rows.Select(r => r[1]));
         var dates = SemanticModel.For(() => new Shipments(_connection), c => c.Rows, "m")
             .Column(s => s.Shipped, aggregation: Aggregation.Count).Column(s => s.Day, aggregation: Aggregation.DistinctCount);
         Assert.Equal([2, 2], (await dates.ExecuteAsync(new([], [new("Shipped"), new("Day")]))).Rows[0]);
+    }
+
+    [Fact]
+    public async Task Rows_without_the_related_row_are_not_counted_in_the_database()
+    {
+        var model = SemanticModel.For(() => new Shipments(_connection), c => c.Rows, "m")
+            .Column(s => s.Carrier!.Age, "Carriers", Aggregation.Count)
+            .Column(s => s.Carrier!.Age, "Age", Aggregation.None, name: "Age")
+            .Measure("DISTINCTCOUNT([Age])", "Ages", "Ages");
+
+        var result = await model.ExecuteAsync(new([], [new("Carrier.Age"), new("Carrier.Age", Aggregation.DistinctCount), new("Ages")]));
+
+        Assert.Equal([1, 1, 1d], result.Rows[0]);
+        Assert.Equal([null, 12], (await model.ExecuteAsync(new([new("Age")], [new("Amount")]))).Rows.Select(r => r[0]));
+        Assert.Equal(1d, (await model.ExecuteAsync(new([], [new("Amount")], [new("Age", FilterOperator.In, ["12"])]))).Rows[0][0]);
     }
 
     [Fact]

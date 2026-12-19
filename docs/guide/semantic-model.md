@@ -47,7 +47,7 @@ Call `Column` for what the class does not say:
 
 1. How its values are combined by default; users can pick another [aggregation](#aggregations) in the designer.
 2. A number users group by instead of adding it up.
-3. Navigation properties work: with EF Core, they become joins in SQL.
+3. Navigation properties work: with EF Core, they become joins in SQL. A row without the object has no value.
 4. The name is the member path by default (`Customer.Country`); give your own to keep reports stable when the class changes.
 5. An expression is a column too; it needs a name.
 

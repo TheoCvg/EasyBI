@@ -109,7 +109,8 @@ public sealed class EasyBIContext
 
     /// <summary>
     /// The aggregations the designer offers for the columns (see <see cref="AggregationCatalog"/>):
-    /// <see cref="AggregationCatalog.Default"/>, the one models compute with, unless the application gives another one.
+    /// <see cref="AggregationCatalog.Default"/>, the one models compute with, unless the application gives another one. A chip
+    /// offers what the catalog holds when it is selected.
     /// </summary>
     public AggregationCatalog Aggregations { get; set; } = AggregationCatalog.Default;
 

@@ -32,12 +32,30 @@ public class DesignerPropertiesTests
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount"), new("Amount", new("other.unknown"))] });
 
         Assert.Equal(["Sum", "Average", "Max", "Count", "Distinct count", "Range"], designer.Values[0].AggregationOptions.Select(o => o.Label));
+        // A catalog received later is the one of the next selection
+        context.Aggregations = new AggregationCatalog();
+        designer.SelectedItem = designer.Values[0];
+        Assert.DoesNotContain("Range", designer.Values[0].AggregationOptions.Select(o => o.Label));
+        context.Aggregations = new AggregationCatalog().Add(new("acme.range", "Range", values => values.Max() - values.Min()));
+        designer.SelectedItem = designer.Values[1];
+        designer.SelectedItem = designer.Values[0];
         designer.Values[0].Aggregation = new("acme.range");
         Assert.Equal("acme.range", designer.Visual!.Values[0].Aggregation!.Id);
         Assert.Equal(["Range"], designer.Values[0].Badges);
         // An aggregation the application does not have any more stays readable, and the visual keeps it
         Assert.Equal("other.unknown", designer.Values[1].AggregationOptions.Last().Label);
         Assert.Equal("other.unknown", designer.Visual.Values[1].Aggregation!.Id);
+    }
+
+    [Fact]
+    public void A_counted_text_only_offers_to_be_counted()
+    {
+        var context = EasyBIContext.Create().AddModel(
+            SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Column(s => s.Region, "Regions", Aggregation.DistinctCount));
+        var designer = new DesignerContext(context);
+        designer.Load(new VisualDefinition { Model = "sales", Type = VisualType.Kpi, Values = [new("Region")] });
+
+        Assert.Equal(["Count", "Distinct count"], designer.Values[0].AggregationOptions.Select(o => o.Label));
     }
 
     [Fact]

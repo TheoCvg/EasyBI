@@ -95,7 +95,7 @@ public sealed class ShelfItem : ObservableObject
         get
         {
             var badges = new List<string>();
-            if (HasAggregation) badges.Add(Aggregations.Find(Aggregation)?.Badge?.ToString() ?? Aggregations.Caption(Aggregation));
+            if (HasAggregation) badges.Add(Aggregations.Describe(Aggregation)?.Badge?.ToString() ?? Aggregations.Caption(Aggregation));
             if (HasGrain) badges.Add(DateGrains.Caption(Grain));
             if (IsValue && Time is { } time) badges.Add(TimeCatalog.Badge(time));
             if (ShowSeriesType && SeriesType is not null) badges.Add(SeriesTypeOption.Label);
@@ -256,6 +256,7 @@ public sealed class ShelfItem : ObservableObject
         get => _aggregations;
         set
         {
+            if (ReferenceEquals(_aggregations, value)) return;
             _aggregations = value;
             OnPropertyChanged(nameof(Badges));
         }

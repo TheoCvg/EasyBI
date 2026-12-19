@@ -13,6 +13,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   an application adds its own aggregations to an `AggregationCatalog`, computed inside the query
   (`AggregationDefinition.Compute`). A count shows as a number (`N0`), not in the format of the column. See
   [Aggregations](guide/semantic-model.md#aggregations).
+- **Paths through a missing object**: for a row in memory whose `Product` is null, `s => s.Product.Category` is a missing value
+  instead of an exception; over a database, a number read that way is no longer counted.
 - **Columns discovered from the class**: every property holding a value is a column of the model without declaring it.
   `Column` gives it a caption, a format and an aggregation, or adds one that the class does not have (`s => s.Product.Category`,
   an expression); `Hide` removes columns and `HideOtherColumns` those the code has not declared. Identifiers (`Id`,

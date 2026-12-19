@@ -26,7 +26,7 @@
       ]
     },
     "Aggregation": {
-      "description": "How the values of a column are combined: one of EasyBI's aggregations, or one an application declares (AggregationDefinition), identified by its id. count and distinctCount ignore missing values. none: the values are not combined, the column is grouped by even when it holds numbers (a year, an age).",
+      "description": "How the values of a column are combined: one of EasyBI's aggregations, or one an application declares (AggregationDefinition), identified by its id. Count and DistinctCount ignore missing values. None: the values are not combined, the column is grouped by even when it holds numbers (a year, an age).",
       "anyOf": [
         {
           "type": "string",
@@ -63,7 +63,7 @@
           "items": {
             "$ref": "#/$defs/DataType"
           },
-          "description": "The types of the columns it applies to: numbers only, unless it counts."
+          "description": "The types of the columns it is offered for: numbers only, unless it counts. compute only receives numbers."
         },
         "format": {
           "type": "string",

@@ -27,7 +27,7 @@ public static class DataSerializer
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         // An empty ratio can be NaN: it travels as "NaN" instead of failing
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-        Converters = { new JsonStringEnumConverter(), new ResultSetConverter(), new TimeCatalogConverter(), new ValueConverter() },
+        Converters = { new JsonStringEnumConverter(), new ResultSetConverter(), new TimeCatalogConverter(), new AggregationCatalogConverter(), new ValueConverter() },
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteTodayAsDate, OmitUnused, ReportSerializer.OmitEmpty } },
     };
 
@@ -129,27 +129,15 @@ public static class DataSerializer
     /// <summary>
     /// The aggregations an application offers, for a client: what describes them travels, in every language, their code does not.
     /// </summary>
-    public static string Serialize(AggregationCatalog catalog) => JsonSerializer.Serialize(catalog.Definitions, Options);
+    public static string Serialize(AggregationCatalog catalog) => JsonSerializer.Serialize(catalog, Options);
 
     /// <summary>
     /// Reads a catalog written by <see cref="Serialize(AggregationCatalog)"/>. Its entries are offered
     /// (<c>EasyBIContext.Aggregations</c>) and computed by the server that sent them. A missing caption reads as the id.
     /// </summary>
     /// <exception cref="JsonException">An entry has no id, or the id of another one.</exception>
-    public static AggregationCatalog DeserializeAggregations(string json)
-    {
-        var definitions = JsonSerializer.Deserialize<IReadOnlyList<AggregationDefinition?>>(json, Options) ?? throw new JsonException("Empty aggregations.");
-        try
-        {
-            return AggregationCatalog.From(definitions.Select(d => string.IsNullOrWhiteSpace(d?.Id)
-                ? throw new JsonException("An aggregation has no \"id\".")
-                : d! with { Caption = d.Caption ?? d.Id }).ToArray());
-        }
-        catch (ArgumentException ex)
-        {
-            throw new JsonException(ex.Message, ex);
-        }
-    }
+    public static AggregationCatalog DeserializeAggregations(string json) =>
+        JsonSerializer.Deserialize<AggregationCatalog>(json, Options) ?? throw new JsonException("Empty aggregations.");
 
     /// <summary>What a filter asks of a dimension (<see cref="ISemanticModel.GetDistinctValuesAsync"/>).</summary>
     public static string Serialize(DistinctValuesRequest request) => JsonSerializer.Serialize(request, Options);
@@ -320,6 +308,28 @@ public static class DataSerializer
             JsonSerializer.Serialize(writer, new Entries(value.Periods, value.Outputs, value.Accumulations), options);
 
         private sealed record Entries(IReadOnlyList<ComparisonPeriod>? Periods, IReadOnlyList<ComparisonOutput>? Outputs, IReadOnlyList<Accumulation>? Accumulations);
+    }
+
+    /// <summary>The list of a catalog, which is not made of EasyBI's entries when it is read.</summary>
+    private sealed class AggregationCatalogConverter : JsonConverter<AggregationCatalog>
+    {
+        public override AggregationCatalog Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var definitions = JsonSerializer.Deserialize<IReadOnlyList<AggregationDefinition?>>(ref reader, options) ?? throw new JsonException("Empty aggregations.");
+            try
+            {
+                return AggregationCatalog.From(definitions.Select(d => string.IsNullOrWhiteSpace(d?.Id)
+                    ? throw new JsonException("An aggregation has no \"id\".")
+                    : d! with { Caption = d.Caption ?? d.Id, DataTypes = d.DataTypes ?? [DataType.Number] }).ToArray());
+            }
+            catch (ArgumentException ex)
+            {
+                throw new JsonException(ex.Message, ex);
+            }
+        }
+
+        public override void Write(Utf8JsonWriter writer, AggregationCatalog value, JsonSerializerOptions options) =>
+            JsonSerializer.Serialize(writer, value.Definitions, options);
     }
 
     private sealed class DayConverter : JsonConverter<DateTime>

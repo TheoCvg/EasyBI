@@ -93,7 +93,9 @@ internal static class QueryEngine<T>
             cells.Add(values.Declared(field.Name, aggregation));
             var caption = aggregation is { } chosen ? $"{field.Caption} ({aggregations.Caption(chosen)})" : field.Caption;
             // A number of sales is not an amount: the format of the column is not the one of its count
-            var format = (aggregation is null ? null : aggregations.Find(aggregation)?.Format) ?? field.Format;
+            var format = field.Format;
+            if ((aggregation ?? field.DefaultAggregation) is { } used && (format is null || used != field.DefaultAggregation))
+                format = aggregations.Describe(used)?.Format ?? format;
             columns.Add(new ResultColumn(measureRef.Key, caption, FieldKind.Measure, DataType.Number, format));
         }
 
@@ -394,8 +396,10 @@ internal static class QueryEngine<T>
 
     private static Expression Aggregate(Expression group, LambdaExpression selector, Aggregation aggregation, AggregationCatalog aggregations)
     {
+        var isNumber = TypeMapping.ToDataType(selector.ReturnType) == DataType.Number;
         if (aggregations.Find(aggregation)?.Compute is { } compute)
         {
+            if (!isNumber) throw NotANumber();
             var number = Expression.Lambda<Func<T, double?>>(Expression.Convert(selector.Body, typeof(double?)), selector.Parameters);
             var values = Expression.Call(typeof(Enumerable), nameof(Enumerable.Select), [typeof(T), typeof(double?)], group, number);
             return new ParameterReplacer(compute.Parameters[0], values).Visit(compute.Body);
@@ -423,7 +427,11 @@ internal static class QueryEngine<T>
             nameof(Aggregation.None) => throw new NotSupportedException("A value of a visual is aggregated: Aggregation.None is for a column to group by."),
             _ => throw new NotSupportedException($"The model does not know the aggregation '{aggregation}': add it to its AggregationCatalog, with its code."),
         };
-        if (aggregation == Aggregation.Sum || aggregation == Aggregation.Average) selector = TypeMapping.Summable(selector);
+        if (aggregation == Aggregation.Sum || aggregation == Aggregation.Average)
+        {
+            if (!isNumber) throw NotANumber();
+            selector = TypeMapping.Summable(selector);
+        }
         try
         {
             // Specialized numeric overloads (Sum(Func<T, decimal>), ...)
@@ -434,6 +442,8 @@ internal static class QueryEngine<T>
             // Generic Min/Max (dates, etc.)
             return Expression.Call(typeof(Enumerable), method, [typeof(T), selector.ReturnType], group, selector);
         }
+
+        NotSupportedException NotANumber() => new($"The aggregation '{aggregation}' only applies to numbers, not to '{selector.Body}'.");
     }
 
     /// <summary>Integer granularity keys become <see cref="DatePeriod"/> values (label + filter key).</summary>

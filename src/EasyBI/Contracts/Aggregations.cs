@@ -6,13 +6,14 @@ namespace EasyBI;
 
 /// <summary>
 /// How the values of a column are combined: one of EasyBI's aggregations, or one an application declares
-/// (<see cref="AggregationDefinition"/>), identified by its <see cref="Id"/>. <see cref="Count"/> and
-/// <see cref="DistinctCount"/> ignore missing values. <see cref="None"/>: the values are not combined, the column is grouped by
+/// (<see cref="AggregationDefinition"/>), identified by its <see cref="Id"/>. <c>Count</c> and
+/// <c>DistinctCount</c> ignore missing values. <c>None</c>: the values are not combined, the column is grouped by
 /// even when it holds numbers (a year, an age).
 /// </summary>
 [JsonConverter(typeof(AggregationJsonConverter))]
 public sealed record Aggregation
 {
+    /// <param name="id">The id of an aggregation as it is declared; <see cref="Parse"/> reads EasyBI's whatever the case.</param>
     public Aggregation(string id)
     {
         if (string.IsNullOrWhiteSpace(id))
@@ -76,7 +77,9 @@ public sealed record AggregationDefinition(string Id, LocalizedText Caption)
     [JsonIgnore]
     public Expression<Func<IEnumerable<double?>, double?>>? Compute { get; init; }
 
-    /// <summary>The types of the columns it applies to: numbers only, unless it counts.</summary>
+    /// <summary>
+    /// The types of the columns it is offered for: numbers only, unless it counts. <see cref="Compute"/> only receives numbers.
+    /// </summary>
     public IReadOnlyList<DataType> DataTypes { get; init; } = [DataType.Number];
 
     /// <summary>.NET format of its results ("N0" for a count); null keeps the column's.</summary>
