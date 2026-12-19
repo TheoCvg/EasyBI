@@ -342,6 +342,39 @@
   <data name="HierarchiesHeader" xml:space="preserve">
     <value>HIÉRARCHIES</value>
   </data>
+  <data name="NewHierarchyButton" xml:space="preserve">
+    <value>+ Hiérarchie</value>
+  </data>
+  <data name="NewHierarchy" xml:space="preserve">
+    <value>Nouvelle hiérarchie</value>
+  </data>
+  <data name="EditHierarchy" xml:space="preserve">
+    <value>Modifier la hiérarchie</value>
+  </data>
+  <data name="DeleteHierarchy" xml:space="preserve">
+    <value>Supprimer la hiérarchie</value>
+  </data>
+  <data name="DeleteHierarchyConfirm" xml:space="preserve">
+    <value>Supprimer la hiérarchie « {0} » ? Les visuels qui l’utilisent ne montreront plus que le niveau sur lequel ils s’ouvrent.</value>
+  </data>
+  <data name="HierarchyName" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="HierarchyLevels" xml:space="preserve">
+    <value>Niveaux, du plus large au plus fin</value>
+  </data>
+  <data name="HierarchyAddLevel" xml:space="preserve">
+    <value>Ajouter un niveau</value>
+  </data>
+  <data name="HierarchyRemoveLevel" xml:space="preserve">
+    <value>Retirer le niveau</value>
+  </data>
+  <data name="HierarchyMoveUp" xml:space="preserve">
+    <value>Monter</value>
+  </data>
+  <data name="HierarchyMoveDown" xml:space="preserve">
+    <value>Descendre</value>
+  </data>
   <data name="HierarchyBadge" xml:space="preserve">
     <value>niveaux</value>
   </data>

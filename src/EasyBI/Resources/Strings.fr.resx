@@ -120,6 +120,12 @@
   <data name="ReportUnknownHierarchy" xml:space="preserve">
     <value>{0} : hiérarchie « {1} » inconnue.</value>
   </data>
+  <data name="ReportHierarchy" xml:space="preserve">
+    <value>Hiérarchie « {0} »</value>
+  </data>
+  <data name="ReportHierarchyLevels" xml:space="preserve">
+    <value>{0} : une hiérarchie a au moins deux niveaux.</value>
+  </data>
   <data name="ReportNotAColumn" xml:space="preserve">
     <value>{0} : '{1}' est une mesure, seule une colonne a une valeur pour chaque ligne.</value>
   </data>

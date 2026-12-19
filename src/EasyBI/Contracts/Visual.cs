@@ -210,6 +210,9 @@ public sealed record ReportDefinition
     /// <summary>The parameters and sets of values the visuals use, with their current values (see <see cref="ReportVariable"/>).</summary>
     public IReadOnlyList<ReportVariable> Variables { get; init; } = [];
 
+    /// <summary>The hierarchies the end user built (see <see cref="ReportHierarchy"/>).</summary>
+    public IReadOnlyList<ReportHierarchy> Hierarchies { get; init; } = [];
+
     /// <summary>The periods of comparison the end user named (see <see cref="ReportComparisonPeriod"/>).</summary>
     public IReadOnlyList<ReportComparisonPeriod> ComparisonPeriods { get; init; } = [];
 

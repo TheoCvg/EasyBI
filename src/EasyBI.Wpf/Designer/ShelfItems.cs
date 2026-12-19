@@ -318,7 +318,21 @@ public sealed class ShelfItem : ObservableObject
     public bool HasHierarchies => Shelf == Shelf.Axis && Set is null && HierarchyOptions.Count > 1;
 
     /// <summary>The hierarchies of the model.</summary>
-    internal IReadOnlyList<HierarchyDescriptor> Hierarchies { get; init; } = [];
+    internal IReadOnlyList<HierarchyDescriptor> Hierarchies
+    {
+        get => _hierarchies;
+        set
+        {
+            bool IsExplored() => _hierarchies.Any(h => h.Name == _hierarchy && IsLevelOf(h));
+            var wasExplored = IsExplored();
+            _hierarchies = value;
+            // Deleted from the report, or no longer with this level: the field alone
+            if (wasExplored && !IsExplored()) Hierarchy = null;
+            OnPropertyChanged(nameof(Caption));
+        }
+    }
+
+    private IReadOnlyList<HierarchyDescriptor> _hierarchies = [];
 
     /// <summary>Starts from a hierarchy, without changing the visual.</summary>
     internal void LoadHierarchy(string? name)

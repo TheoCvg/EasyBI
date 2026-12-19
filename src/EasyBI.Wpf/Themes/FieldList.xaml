@@ -102,9 +102,11 @@
                             </DockPanel>
                         </bi:SlotHost>
 
-                        <bi:SlotHost x:Name="HierarchySection" Slot="{x:Static bi:FieldListSlots.Hierarchies}" Orientation="Vertical" Visibility="Collapsed">
+                        <bi:SlotHost Slot="{x:Static bi:FieldListSlots.Hierarchies}" Orientation="Vertical">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="{bi:Localize HierarchiesHeader}" Style="{StaticResource SectionHeader}" />
+                                <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Content="{bi:Localize NewHierarchyButton}"
+                                        Command="{x:Static bi:FieldList.AddHierarchyCommand}" Margin="0,4,0,0" Padding="8,3" FontSize="12" />
                                 <ListBox x:Name="HierarchyList" ItemsSource="{TemplateBinding Hierarchies}" BorderThickness="0" Background="Transparent"
                                          Foreground="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -112,10 +114,27 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <DockPanel ToolTip="{Binding Summary}">
+                                                <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                                                    <Button Content="✎" ToolTip="{bi:Localize EditHierarchy}" Command="{x:Static bi:FieldList.EditHierarchyCommand}"
+                                                            Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                                    <Button Content="✕" ToolTip="{bi:Localize DeleteHierarchy}" Command="{x:Static bi:FieldList.DeleteHierarchyCommand}"
+                                                            Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                                </StackPanel>
                                                 <TextBlock Text="◆" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,7,0"
                                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
                                                 <TextBlock Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
                                             </DockPanel>
+                                            <DataTemplate.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsReportHierarchy}" Value="True" />
+                                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter TargetName="Actions" Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </DataTemplate.Triggers>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
@@ -186,9 +205,6 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="Search" Value="">
                             <Setter TargetName="SearchPlaceholder" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <Trigger Property="HasHierarchies" Value="True">
-                            <Setter TargetName="HierarchySection" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="CanAddMeasure" Value="False">
                             <Setter TargetName="AddMeasure" Property="Visibility" Value="Collapsed" />

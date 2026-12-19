@@ -204,6 +204,17 @@ internal static class Strings
     public static string PropertyGrain => Get();
     public static string HierarchiesHeader => Get();
     public static string HierarchyBadge => Get();
+    public static string NewHierarchyButton => Get();
+    public static string NewHierarchy => Get();
+    public static string EditHierarchy => Get();
+    public static string DeleteHierarchy => Get();
+    public static string DeleteHierarchyConfirm => Get();
+    public static string HierarchyName => Get();
+    public static string HierarchyLevels => Get();
+    public static string HierarchyAddLevel => Get();
+    public static string HierarchyRemoveLevel => Get();
+    public static string HierarchyMoveUp => Get();
+    public static string HierarchyMoveDown => Get();
     public static string HierarchyNone => Get();
     public static string PropertyHierarchy => Get();
     public static string HierarchyHint => Get();

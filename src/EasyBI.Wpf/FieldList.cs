@@ -18,7 +18,8 @@ namespace EasyBI.Wpf;
 /// <see cref="Columns"/>, <see cref="Hierarchies"/>, <see cref="Measures"/> and the report's <see cref="Variables"/>, declares the
 /// <see cref="FieldListSlots"/> and acts through <see cref="AddMeasureCommand"/>, <see cref="EditMeasureCommand"/>,
 /// <see cref="DeleteMeasureCommand"/>, <see cref="ResetMeasureCommand"/>, <see cref="AddVariableCommand"/>,
-/// <see cref="EditVariableCommand"/> and <see cref="DeleteVariableCommand"/>.
+/// <see cref="EditVariableCommand"/>, <see cref="DeleteVariableCommand"/>, <see cref="AddHierarchyCommand"/>,
+/// <see cref="EditHierarchyCommand"/> and <see cref="DeleteHierarchyCommand"/>.
 /// </remarks>
 public class FieldList : Control
 {
@@ -58,11 +59,6 @@ public class FieldList : Control
 
     public static readonly DependencyProperty HierarchiesProperty = HierarchiesPropertyKey.DependencyProperty;
 
-    private static readonly DependencyPropertyKey HasHierarchiesPropertyKey = DependencyProperty.RegisterReadOnly(
-        nameof(HasHierarchies), typeof(bool), typeof(FieldList), new PropertyMetadata(false));
-
-    public static readonly DependencyProperty HasHierarchiesProperty = HasHierarchiesPropertyKey.DependencyProperty;
-
     private static readonly DependencyPropertyKey MeasuresPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(Measures), typeof(IReadOnlyList<ModelField>), typeof(FieldList), new PropertyMetadata(Array.Empty<ModelField>()));
 
@@ -86,6 +82,15 @@ public class FieldList : Control
 
     /// <summary>Deletes a variable after a confirmation; same parameter as <see cref="EditVariableCommand"/>.</summary>
     public static RoutedCommand DeleteVariableCommand { get; } = new(nameof(DeleteVariableCommand), typeof(FieldList));
+
+    /// <summary>Opens the editor of a new hierarchy of the report, over the <see cref="SelectedModel"/>.</summary>
+    public static RoutedCommand AddHierarchyCommand { get; } = new(nameof(AddHierarchyCommand), typeof(FieldList));
+
+    /// <summary>Edits a hierarchy of the report; the parameter (or the data context of the source) is its <see cref="ModelHierarchy"/>.</summary>
+    public static RoutedCommand EditHierarchyCommand { get; } = new(nameof(EditHierarchyCommand), typeof(FieldList));
+
+    /// <summary>Deletes a hierarchy of the report after a confirmation; same parameter as <see cref="EditHierarchyCommand"/>.</summary>
+    public static RoutedCommand DeleteHierarchyCommand { get; } = new(nameof(DeleteHierarchyCommand), typeof(FieldList));
 
     /// <summary>Opens the editor of a new calculated measure of the <see cref="SelectedModel"/>.</summary>
     public static RoutedCommand AddMeasureCommand { get; } = new(nameof(AddMeasureCommand), typeof(FieldList));
@@ -132,6 +137,15 @@ public class FieldList : Control
         CommandBindings.Add(new CommandBinding(DeleteVariableCommand,
             (_, e) => { if (VariableOf(e) is { } item) DeleteVariable(item.Variable); },
             (_, e) => e.CanExecute = Context is not null && VariableOf(e) is not null));
+        CommandBindings.Add(new CommandBinding(AddHierarchyCommand,
+            (_, _) => { if (Context is { } context && SelectedModel is { } model) HierarchyWindow.Edit(context, model, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = CanAddMeasure));
+        CommandBindings.Add(new CommandBinding(EditHierarchyCommand,
+            (_, e) => { if (Context is { } context && HierarchyOf(e) is { Definition: { } hierarchy } item) HierarchyWindow.Edit(context, item.Model, Window.GetWindow(this), hierarchy); },
+            (_, e) => e.CanExecute = Context is not null && HierarchyOf(e) is { IsReportHierarchy: true }));
+        CommandBindings.Add(new CommandBinding(DeleteHierarchyCommand,
+            (_, e) => { if (HierarchyOf(e) is { Definition: { } hierarchy }) DeleteHierarchy(hierarchy); },
+            (_, e) => e.CanExecute = Context is not null && HierarchyOf(e) is { IsReportHierarchy: true }));
         CommandBindings.Add(new CommandBinding(ResetMeasureCommand,
             (_, e) => { if (FieldOf(e) is { IsRedefined: true } field) ResetMeasure(field); },
             (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { IsRedefined: true }));
@@ -170,13 +184,10 @@ public class FieldList : Control
     public IReadOnlyList<ModelField> Columns => (IReadOnlyList<ModelField>)GetValue(ColumnsProperty);
 
     /// <summary>
-    /// The hierarchies the <see cref="SelectedModel"/> declares, matching the <see cref="Search"/>. Those of its dates are not
+    /// The hierarchies the <see cref="SelectedModel"/> declares, followed by the report's, matching the <see cref="Search"/>. Those of its dates are not
     /// listed: the column itself brings its own.
     /// </summary>
     public IReadOnlyList<ModelHierarchy> Hierarchies => (IReadOnlyList<ModelHierarchy>)GetValue(HierarchiesProperty);
-
-    /// <summary>Whether there are <see cref="Hierarchies"/> to list.</summary>
-    public bool HasHierarchies => (bool)GetValue(HasHierarchiesProperty);
 
     /// <summary>The measures of the <see cref="SelectedModel"/>, followed by the report's calculated measures, matching the <see cref="Search"/>.</summary>
     public IReadOnlyList<ModelField> Measures => (IReadOnlyList<ModelField>)GetValue(MeasuresProperty);
@@ -221,12 +232,14 @@ public class FieldList : Control
             {
                 WeakEventManager<MeasureContext, EventArgs>.RemoveHandler(_followed.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
                 WeakEventManager<VariableContext, EventArgs>.RemoveHandler(_followed.Variables, nameof(VariableContext.Changed), OnMeasuresChanged);
+                WeakEventManager<HierarchyContext, EventArgs>.RemoveHandler(_followed.Hierarchies, nameof(HierarchyContext.Changed), OnMeasuresChanged);
             }
             _followed = Context;
             if (_followed is not null)
             {
                 WeakEventManager<MeasureContext, EventArgs>.AddHandler(_followed.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
                 WeakEventManager<VariableContext, EventArgs>.AddHandler(_followed.Variables, nameof(VariableContext.Changed), OnMeasuresChanged);
+                WeakEventManager<HierarchyContext, EventArgs>.AddHandler(_followed.Hierarchies, nameof(HierarchyContext.Changed), OnMeasuresChanged);
             }
         }
         var models = Context?.Models ?? [];
@@ -250,12 +263,11 @@ public class FieldList : Control
         // Not what a column of dates already brings
         ModelHierarchy[] hierarchies = model is null ? [] :
         [
-            .. model.Metadata.Hierarchies.Where(h => Drilling.OfDate(model.Metadata, h.Name) is null)
-                .Select(h => new ModelHierarchy(model, h))
+            .. (Context?.MetadataOf(model) ?? model.Metadata).Hierarchies.Where(h => Drilling.OfDate(model.Metadata, h.Name) is null)
+                .Select(h => new ModelHierarchy(model, h, model.Metadata.Hierarchies.Contains(h) ? null : Context?.Hierarchies.Hierarchies.FirstOrDefault(r => r.Name == h.Name)))
                 .Where(h => TextMatch.Matches(h.Caption, search)),
         ];
         SetValue(HierarchiesPropertyKey, hierarchies);
-        SetValue(HasHierarchiesPropertyKey, hierarchies.Length > 0);
         SetValue(MeasuresPropertyKey, fields.Where(f => f.IsMeasure).ToArray());
         SetValue(CanAddMeasurePropertyKey, model is not null && Context is not null);
         SetValue(VariablesPropertyKey, Context is not { } context ? Array.Empty<VariableItem>() : context.Variables.Variables
@@ -280,6 +292,11 @@ public class FieldList : Control
         ?? (e as CanExecuteRoutedEventArgs)?.Parameter as VariableItem
         ?? (e.OriginalSource as FrameworkElement)?.DataContext as VariableItem;
 
+    private static ModelHierarchy? HierarchyOf(RoutedEventArgs e) =>
+        (e as ExecutedRoutedEventArgs)?.Parameter as ModelHierarchy
+        ?? (e as CanExecuteRoutedEventArgs)?.Parameter as ModelHierarchy
+        ?? (e.OriginalSource as FrameworkElement)?.DataContext as ModelHierarchy;
+
     /// <summary>What a variable holds, in short: a parameter's value, otherwise its formula as the user reads it.</summary>
     internal static string Summary(EasyBIContext context, ReportVariable variable)
     {
@@ -293,6 +310,13 @@ public class FieldList : Control
         var answer = MessageBox.Show(Window.GetWindow(this)!, Strings.Format(Strings.DeleteVariableConfirm, variable.Name),
             Strings.DeleteVariable, MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (answer == MessageBoxResult.OK) Context?.Variables.Remove(variable.Name);
+    }
+
+    private void DeleteHierarchy(ReportHierarchy hierarchy)
+    {
+        var answer = MessageBox.Show(Window.GetWindow(this)!, Strings.Format(Strings.DeleteHierarchyConfirm, hierarchy.Caption),
+            Strings.DeleteHierarchy, MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.OK) Context?.Hierarchies.Remove(hierarchy.Name);
     }
 
     private void DeleteMeasure(CalculatedMeasure measure)

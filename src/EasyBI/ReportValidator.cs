@@ -34,7 +34,7 @@ public static class ReportValidator
             {
                 CheckColumn(model, axis.Field, axis.Grain, where, problems);
                 if (axis.Hierarchy is not { } name) continue;
-                if (Drilling.Find(model, name) is not { } hierarchy) problems.Add(Strings.Format(Strings.ReportUnknownHierarchy, where, name));
+                if (Drilling.Find(HierarchyContext.Apply(model, report.Hierarchies), name) is not { } hierarchy) problems.Add(Strings.Format(Strings.ReportUnknownHierarchy, where, name));
                 else if (hierarchy.Levels.All(l => l.Key != axis.Key)) problems.Add(Strings.Format(Strings.ReportNotALevel, where, axis.Field, hierarchy.Caption));
             }
             // The report's calculated measures are checked once, below
@@ -73,6 +73,18 @@ public static class ReportValidator
                 problems.Add(Strings.Format(Strings.ReportUnknownModel, where, measure.Model));
             else if (MeasureFormula.Validate(measure.Formula, model, report.Measures, measure.Name, report.Variables) is { } problem)
                 problems.Add(Strings.Format(Strings.ReportInvalidFormula, where, problem));
+        }
+
+        foreach (var hierarchy in report.Hierarchies)
+        {
+            var where = Strings.Format(Strings.ReportHierarchy, hierarchy.Caption.Length > 0 ? hierarchy.Caption : hierarchy.Name);
+            if (!byName.TryGetValue(hierarchy.Model, out var model))
+            {
+                problems.Add(Strings.Format(Strings.ReportUnknownModel, where, hierarchy.Model));
+                continue;
+            }
+            if (hierarchy.Levels.Count < 2) problems.Add(Strings.Format(Strings.ReportHierarchyLevels, where));
+            foreach (var level in hierarchy.Levels) CheckColumn(model, level.Field, level.Grain, where, problems);
         }
 
         foreach (var variable in report.Variables)

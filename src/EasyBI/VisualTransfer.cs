@@ -7,7 +7,7 @@ public sealed record PastedVisual(string CopiedId, VisualDefinition Visual);
 /// <summary>
 /// Copies visuals from one report to another (copy and paste, possibly between dashboards). The copied content is a
 /// report in the <see cref="ReportDefinition.CurrentSchema"/> format holding the visuals and the calculated measures,
-/// variables, periods of comparison and presentations they use, so that the target gets everything the visuals need.
+/// variables, hierarchies, periods of comparison and presentations they use, so that the target gets everything the visuals need.
 /// </summary>
 public static class VisualTransfer
 {
@@ -17,10 +17,10 @@ public static class VisualTransfer
     /// <summary>
     /// The visuals and the calculated measures they use, with those these use (see <see cref="MeasureContext.UsedBy"/>),
     /// the <paramref name="variables"/> the visuals and these measures use, with the measures these use, and the <paramref name="comparisons"/> the
-    /// visuals use, as report JSON.
+    /// visuals use and the <paramref name="hierarchies"/> of their axes, as report JSON.
     /// </summary>
     public static string Copy(IEnumerable<VisualDefinition> visuals, MeasureContext measures, Func<string, ModelMetadata?>? metadata = null,
-        VariableContext? variables = null, ComparisonContext? comparisons = null)
+        VariableContext? variables = null, ComparisonContext? comparisons = null, HierarchyContext? hierarchies = null)
     {
         var copied = visuals.ToArray();
         var (used, usedVariables) = Reach(copied.SelectMany(VariableReferences.UsedBy), copied.SelectMany(v => measures.UsedBy(v, metadata?.Invoke(v.Model))),
@@ -31,6 +31,7 @@ public static class VisualTransfer
             Visuals = copied,
             Measures = [.. used],
             Variables = [.. usedVariables],
+            Hierarchies = hierarchies is null ? [] : copied.SelectMany(hierarchies.UsedBy).Distinct().ToArray(),
             ComparisonPeriods = times.SelectMany(t => t.Periods).Distinct().ToArray(),
             ComparisonOutputs = times.SelectMany(t => t.Outputs).Distinct().ToArray(),
         });
@@ -66,7 +67,7 @@ public static class VisualTransfer
     /// The copied variables the target does not have are added to <paramref name="variables"/>,
     /// their formulas following the renamed measures; where it has
     /// one of the same name, the visuals use it. The copied periods of comparison and presentations the target does not
-    /// have are added to <paramref name="comparisons"/> (their ids are unique: one the target has is the same entry).
+    /// have are added to <paramref name="comparisons"/>, and the hierarchies to <paramref name="hierarchies"/> (their ids are unique: one the target has is the same entry).
     /// Content that is not copied visuals gives nothing.
     /// </summary>
     public static IReadOnlyList<PastedVisual> Paste(
@@ -75,7 +76,8 @@ public static class VisualTransfer
         Func<string, bool> hasModel,
         Func<string, ModelMetadata?>? metadata = null,
         VariableContext? variables = null,
-        ComparisonContext? comparisons = null)
+        ComparisonContext? comparisons = null,
+        HierarchyContext? hierarchies = null)
     {
         ReportDefinition copied;
         try
@@ -97,6 +99,12 @@ public static class VisualTransfer
                 comparisons.Set(period);
             foreach (var output in copied.ComparisonOutputs.Where(o => comparisons.Outputs.All(e => e.Id != o.Id)))
                 comparisons.Set(output);
+        }
+
+        if (hierarchies is not null)
+        {
+            foreach (var hierarchy in copied.Hierarchies.Where(h => hasModel(h.Model) && hierarchies.Hierarchies.All(e => e.Name != h.Name)))
+                hierarchies.Set(hierarchy);
         }
 
         // First the names, then the formulas: a pasted measure may use another one that is renamed

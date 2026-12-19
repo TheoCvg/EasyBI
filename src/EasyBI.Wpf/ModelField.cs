@@ -34,10 +34,14 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
 
 /// <summary>
 /// A hierarchy of a semantic model in a <see cref="FieldList"/>: dropped on the axis of a visual, it opens on its first level
-/// and the user goes down from there (see <see cref="Drilling"/>).
+/// and the user goes down from there (see <see cref="Drilling"/>). <paramref name="Definition"/> is the one of the report, when
+/// the end user built it.
 /// </summary>
-public sealed record ModelHierarchy(ISemanticModel Model, HierarchyDescriptor Hierarchy)
+public sealed record ModelHierarchy(ISemanticModel Model, HierarchyDescriptor Hierarchy, ReportHierarchy? Definition = null)
 {
+    /// <summary>Built in the report: the user can change and delete it.</summary>
+    public bool IsReportHierarchy => Definition is not null;
+
     public string Caption => Hierarchy.Caption;
 
     /// <summary>Its levels, from the widest: "Region › City".</summary>

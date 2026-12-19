@@ -29,6 +29,16 @@ replaces the one the column has by itself. The levels are columns of the model: 
 Users find the hierarchies in the field list, between the columns and the measures, and drop them on the axis of a visual.
 `Drilling.Reference(hierarchy)` makes the field of an axis from one.
 
+## Built by your users
+
+**+ Hierarchy** in the field list opens a window where users pick the columns, from the widest to the finest. They can change or
+delete their hierarchies, not yours. One deleted, or without the level a visual opens on any more,
+leaves the visual on that level alone.
+
+They are saved in the report (`ReportDefinition.Hierarchies`) and copied with the visuals that use them. A `DashboardView` loads
+and saves them with its document; without one, use `EasyBIContext.Hierarchies`. `HierarchyContext.Apply` gives the metadata of a
+model with them, to explore them without WPF.
+
 ## What users do
 
 The buttons at the top right of the visual, or its menu (a right click):
@@ -59,7 +69,8 @@ date, **Granularity** is the level the visual opens on. An axis explores one hie
     Without WPF, `Drilling` does the same from the visual and the metadata of its model:
 
     ```csharp
-    var state = Drilling.StateOf(visual, model.Metadata, path);      // null: no hierarchy
+    var metadata = HierarchyContext.Apply(model.Metadata, report.Hierarchies);
+    var state = Drilling.StateOf(visual, metadata, path);            // null: no hierarchy
     var shown = Drilling.Apply(visual, state);                       // the visual to query and draw
     path = Drilling.Into(state, element);                            // or Next, Expand, Up
     ```

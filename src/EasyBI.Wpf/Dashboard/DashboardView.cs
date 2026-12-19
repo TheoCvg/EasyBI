@@ -84,7 +84,7 @@ public class DashboardView : Control
     private ReportDefinition _report = new();
     private IReadOnlyList<CalculatedMeasure>? _pendingMeasures;
     private IReadOnlyList<ReportVariable>? _pendingVariables;
-    private ReportDefinition? _pendingComparisons;
+    private ReportDefinition? _pendingReport;
     private DashboardDocument _committed = new();
     private int _editDepth;
     private bool _pushing;
@@ -228,14 +228,15 @@ public class DashboardView : Control
     /// </summary>
     public void Load(DashboardDocument document)
     {
-        // The report's calculated measures, variables and comparisons become the context's, before its visuals query them
+        // The report's calculated measures, variables, comparisons and hierarchies become the context's, before its visuals query them
         if (Context is { } context)
         {
             context.Measures.Load(document.Report.Measures);
             context.Variables.Load(document.Report.Variables);
             context.Comparisons.Load(document.Report.ComparisonPeriods, document.Report.ComparisonOutputs);
+            context.Hierarchies.Load(document.Report.Hierarchies);
         }
-        else (_pendingMeasures, _pendingVariables, _pendingComparisons) = (document.Report.Measures, document.Report.Variables, document.Report);
+        else (_pendingMeasures, _pendingVariables, _pendingReport) = (document.Report.Measures, document.Report.Variables, document.Report);
         Show(document);
         DocumentLoaded?.Invoke(this, EventArgs.Empty);
     }
@@ -293,11 +294,15 @@ public class DashboardView : Control
         var measures = Context?.Measures.Measures.ToArray() ?? _pendingMeasures ?? _report.Measures;
         // Values imposed for a while (the report the user came from) are not saved
         var variables = Context?.Variables.SavedVariables ?? _pendingVariables ?? _report.Variables;
-        var periods = Context?.Comparisons.Periods.ToArray() ?? (_pendingComparisons ?? _report).ComparisonPeriods;
-        var outputs = Context?.Comparisons.Outputs.ToArray() ?? (_pendingComparisons ?? _report).ComparisonOutputs;
+        var periods = Context?.Comparisons.Periods.ToArray() ?? (_pendingReport ?? _report).ComparisonPeriods;
+        var outputs = Context?.Comparisons.Outputs.ToArray() ?? (_pendingReport ?? _report).ComparisonOutputs;
+        var hierarchies = Context?.Hierarchies.Hierarchies.ToArray() ?? (_pendingReport ?? _report).Hierarchies;
         return new DashboardDocument
         {
-            Report = _report with { Visuals = visuals, Measures = measures, Variables = variables, ComparisonPeriods = periods, ComparisonOutputs = outputs },
+            Report = _report with
+            {
+                Visuals = visuals, Measures = measures, Variables = variables, Hierarchies = hierarchies, ComparisonPeriods = periods, ComparisonOutputs = outputs,
+            },
             Layout = layout,
         };
     }
@@ -364,10 +369,11 @@ public class DashboardView : Control
             _pendingVariables = null;
             context.Variables.Load(variables);
         }
-        if (context is not null && _pendingComparisons is { } comparisons)
+        if (context is not null && _pendingReport is { } report)
         {
-            _pendingComparisons = null;
-            context.Comparisons.Load(comparisons.ComparisonPeriods, comparisons.ComparisonOutputs);
+            _pendingReport = null;
+            context.Comparisons.Load(report.ComparisonPeriods, report.ComparisonOutputs);
+            context.Hierarchies.Load(report.Hierarchies);
         }
         foreach (var item in Items) item.Context = context;
     }
@@ -704,7 +710,7 @@ public class DashboardView : Control
         if (visuals.Length == 0) return null;
         var data = new DataObject();
         data.SetData(VisualTransfer.ClipboardFormat, VisualTransfer.Copy(visuals, Context?.Measures ?? new MeasureContext(),
-            model => Context?.Models.FirstOrDefault(m => m.Metadata.Name == model)?.Metadata, Context?.Variables, Context?.Comparisons));
+            model => Context?.Models.FirstOrDefault(m => m.Metadata.Name == model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies));
         data.SetText(string.Join(Environment.NewLine, visuals.Select(v => v.Title).Where(t => !string.IsNullOrEmpty(t))));
         // Their arrangement and sizes, so that they are pasted as they were laid out
         var layout = DashboardLayoutEngine.Extract(Capture().Layout ?? new DashboardLayoutDefinition(), visuals.Select(v => v.Id).ToHashSet());
@@ -747,7 +753,7 @@ public class DashboardView : Control
         if (IsReadOnly || Copied(data) is not { } json) return [];
         var measures = Context?.Measures ?? new MeasureContext();
         var visuals = VisualTransfer.Paste(json, measures, model => Context?.Models.Any(m => m.Metadata.Name == model) ?? false,
-            model => Context?.Models.FirstOrDefault(m => m.Metadata.Name == model)?.Metadata, Context?.Variables, Context?.Comparisons);
+            model => Context?.Models.FirstOrDefault(m => m.Metadata.Name == model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies);
         if (visuals.Count == 0) return [];
         if (CopiedLayout(data) is { } copiedLayout) return PasteWithLayout(visuals, copiedLayout);
 

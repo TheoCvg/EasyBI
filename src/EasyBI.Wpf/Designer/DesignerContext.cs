@@ -134,6 +134,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.Changed), OnContextChanged);
         WeakEventManager<MeasureContext, EventArgs>.AddHandler(context.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
         WeakEventManager<ComparisonContext, EventArgs>.AddHandler(context.Comparisons, nameof(ComparisonContext.Changed), OnComparisonsChanged);
+        WeakEventManager<HierarchyContext, EventArgs>.AddHandler(context.Hierarchies, nameof(HierarchyContext.Changed), OnHierarchiesChanged);
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
         foreach (var chips in new[] { Axis, Legend, X, Values, Size, TooltipValues }) chips.CollectionChanged += OnChipsChanged;
         AxisWell = new ShelfWell(this, Shelf.Axis, Axis);
@@ -613,7 +614,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     // A date on the axis brings its hierarchy, unless the axis already has one to explore
     private ShelfItem DroppedChip(FieldDescriptor field, Shelf shelf, Action changed) =>
-        shelf == Shelf.Axis && Axis.All(a => a.Hierarchy is null) && Drilling.OfDate(_selectedModel!.Metadata, field.Name) is { } hierarchy
+        shelf == Shelf.Axis && Axis.All(a => a.Hierarchy is null) && Drilling.OfDate(Context.MetadataOf(_selectedModel!), field.Name) is { } hierarchy
             ? NewChip(hierarchy, changed)
             : NewChip(field, shelf, changed);
 
@@ -629,7 +630,17 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         return chip;
     }
 
-    private static IReadOnlyList<HierarchyDescriptor> HierarchiesOf(ISemanticModel model) => Drilling.HierarchiesOf(model.Metadata);
+    private IReadOnlyList<HierarchyDescriptor> HierarchiesOf(ISemanticModel model) => Drilling.HierarchiesOf(Context.MetadataOf(model));
+
+    private void OnHierarchiesChanged(object? sender, EventArgs e)
+    {
+        if (_selectedModel is not { } model) return;
+        var hierarchies = HierarchiesOf(model);
+        foreach (var chip in Axis.ToArray()) chip.Hierarchies = hierarchies;
+        // The choices of the selected chip
+        _propertiesShape = null;
+        SyncProperties();
+    }
 
     // The model's, even when the report computes the column from a formula: it names the value if the visual also groups by the column
     private static Aggregation DefaultAggregationOf(ISemanticModel model, string field) =>

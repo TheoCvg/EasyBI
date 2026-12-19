@@ -123,6 +123,15 @@ public sealed class EasyBIContext
     /// </summary>
     public ComparisonContext Comparisons { get; } = new();
 
+    /// <summary>
+    /// The hierarchies the end user built in the open report: field lists and the designer offer them after those of the
+    /// models, and visuals explore them. A <see cref="Dashboard.DashboardView"/> loads and saves them with its document.
+    /// </summary>
+    public HierarchyContext Hierarchies { get; } = new();
+
+    /// <summary>The metadata of a model with the hierarchies of the report (<see cref="Hierarchies"/>) after its own.</summary>
+    public ModelMetadata MetadataOf(ISemanticModel model) => Hierarchies.Apply(model.Metadata);
+
     /// <summary>The catalog the designer offers: <see cref="Time"/> with the entries of the report (<see cref="Comparisons"/>).</summary>
     public TimeCatalog ReportTime => Comparisons.Apply(Time);
 

@@ -39,6 +39,13 @@
       },
       "description": "The parameters and sets of values the visuals use, with their current values (see ReportVariable)."
     },
+    "hierarchies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReportHierarchy"
+      },
+      "description": "The hierarchies the end user built (see ReportHierarchy)."
+    },
     "comparisonPeriods": {
       "type": "array",
       "items": {
@@ -499,6 +506,28 @@
         "model",
         "filter"
       ]
+    },
+    "ReportHierarchy": {
+      "description": "A hierarchy the end user builds from the columns of a model and saves in the report: the axes of its visuals reference it by name, like one of the model.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "description": "The columns from the widest to the finest, at least two."
+        }
+      }
     },
     "ReportVariable": {
       "description": "A variable of a report, written as a formula over a model (the end user types N = 10 BETWEEN 3 AND 25 in the formula editor). What the formula is gives what the variable holds: a value (10, \"Web\", \"2025-01-01\", TRUE), optionally with the values the end user can choose from (10 BETWEEN 3 AND 25 STEP 1, \"Web\" IN (\"Web\"; \"Store\")): a parameter, which the dashboard changes;a set of values of a dimension: SELECT TOP [@N] [Customer] WHERE [Region] = \"North\" ORDER BY [Amount] DESC, or a list: SELECT [Customer] IN (\"Smith\"; \"Jones\");any other formula, such as AVERAGE([Amount]): a number computed once over the data the report's filters keep. A variable is referenced by its name: [@N] in a formula ([Amount] * [@Rate]) or as a value of a filter (a set's values with In or NotIn), {N} in a title or a text (\"Top {N} suppliers\"), by topVariable for the number of groups a visual keeps, and by set to group a dimension in \"in the set\" and \"others\". EasyBI replaces the references by the values before asking a model for data, so a source never sees them.",
