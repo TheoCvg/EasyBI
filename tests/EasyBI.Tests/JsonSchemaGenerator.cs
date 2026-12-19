@@ -14,7 +14,9 @@ namespace EasyBI.Tests;
 /// </summary>
 internal sealed class JsonSchemaGenerator
 {
-    private const string Site = "https://theocvg.github.io/EasyBI/latest/schemas/";
+    // The dev version of the site always has the schemas, latest only from the first release after them; as the formats
+    // only grow, a schema of dev also describes what the released versions write
+    private const string Site = "https://theocvg.github.io/EasyBI/dev/schemas/";
 
     private readonly JsonSerializerOptions _options;
     private readonly bool _isData;

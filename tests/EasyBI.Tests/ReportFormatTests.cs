@@ -115,5 +115,5 @@ public class ReportFormatTests
 
     [Fact]
     public void A_report_can_name_its_schema_for_an_editor() =>
-        Assert.Equal("R", ReportSerializer.Deserialize("""{"$schema":"https://theocvg.github.io/EasyBI/latest/schemas/easybi-v2.json","schema":"easybi/v2","title":"R"}""").Title);
+        Assert.Equal("R", ReportSerializer.Deserialize("""{"$schema":"https://theocvg.github.io/EasyBI/dev/schemas/easybi-v2.json","schema":"easybi/v2","title":"R"}""").Title);
 }

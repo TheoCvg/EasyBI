@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://theocvg.github.io/EasyBI/latest/schemas/easybi-data.json",
+  "$id": "https://theocvg.github.io/EasyBI/dev/schemas/easybi-data.json",
   "title": "EasyBI data exchange",
   "description": "What an application and its server exchange: each contract is a definition, such as #/$defs/VisualDataRequest.",
   "$defs": {
