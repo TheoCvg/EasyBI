@@ -1204,6 +1204,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#built-by-your-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Built by your users
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-users-do" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2137,6 +2148,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#built-by-your-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Built by your users
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-users-do" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2272,6 +2294,15 @@ the months of its second quarter.</p>
 replaces the one the column has by itself. The levels are columns of the model: declare or hide the columns first.</p>
 <p>Users find the hierarchies in the field list, between the columns and the measures, and drop them on the axis of a visual.
 <code>Drilling.Reference(hierarchy)</code> makes the field of an axis from one.</p>
+<h2 id="built-by-your-users">Built by your users<a class="headerlink" href="#built-by-your-users" title="Permanent link">&para;</a></h2>
+<p><strong>+ Hierarchy</strong> in the field list opens a window where users pick the columns, from the widest to the finest. They can change or
+delete their hierarchies, not yours. One deleted, or without the level a visual opens on any more,
+leaves the visual on that level alone. One with a column that your model no longer has shows crossed out in the list: no visual
+can use it, but users can change or delete it.</p>
+<p>They are saved in the report (<code>ReportDefinition.Hierarchies</code>) and copied with the visuals that use them. A <code>DashboardView</code> loads
+and saves them with its document; without one, use <code>EasyBIContext.Hierarchies</code>, and pass each visual through <code>HierarchyContext.Clean</code> before saving it, so that it no
+longer names a hierarchy that the user deleted. <code>HierarchyContext.Apply</code> gives the metadata of a
+model with them, to explore them without WPF.</p>
 <h2 id="what-users-do">What users do<a class="headerlink" href="#what-users-do" title="Permanent link">&para;</a></h2>
 <p>The buttons at the top right of the visual, or its menu (a right click):</p>
 <table>
@@ -2316,9 +2347,10 @@ visual on a detail. It names its visual (<code>VisualId</code>) and the level it
 it as it is, without effect. A visual written in code needs an <code>Id</code> of its own for its path to be found again in the next session. It is data only, and travels as JSON in the <a href="../../customization/visual-menu/">context of a menu</a>
 (<code>InteractionContext.Drill</code>).</p>
 <p>Without WPF, <code>Drilling</code> does the same from the visual and the metadata of its model:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">state</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Drilling</span><span class="p">.</span><span class="n">StateOf</span><span class="p">(</span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">model</span><span class="p">.</span><span class="n">Metadata</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">);</span><span class="w">      </span><span class="c1">// null: no hierarchy</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kt">var</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Drilling</span><span class="p">.</span><span class="n">Apply</span><span class="p">(</span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">);</span><span class="w">                       </span><span class="c1">// the visual to query and draw</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Drilling</span><span class="p">.</span><span class="n">Into</span><span class="p">(</span><span class="n">state</span><span class="p">,</span><span class="w"> </span><span class="n">element</span><span class="p">);</span><span class="w">                            </span><span class="c1">// or Next, Expand, Up</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">metadata</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HierarchyContext</span><span class="p">.</span><span class="n">Apply</span><span class="p">(</span><span class="n">model</span><span class="p">.</span><span class="n">Metadata</span><span class="p">,</span><span class="w"> </span><span class="n">report</span><span class="p">.</span><span class="n">Hierarchies</span><span class="p">);</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kt">var</span><span class="w"> </span><span class="n">state</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Drilling</span><span class="p">.</span><span class="n">StateOf</span><span class="p">(</span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">metadata</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">);</span><span class="w">            </span><span class="c1">// null: no hierarchy</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kt">var</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Drilling</span><span class="p">.</span><span class="n">Apply</span><span class="p">(</span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">);</span><span class="w">                       </span><span class="c1">// the visual to query and draw</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Drilling</span><span class="p">.</span><span class="n">Into</span><span class="p">(</span><span class="n">state</span><span class="p">,</span><span class="w"> </span><span class="n">element</span><span class="p">);</span><span class="w">                            </span><span class="c1">// or Next, Expand, Up</span>
 </code></pre></div>
 </details>
 

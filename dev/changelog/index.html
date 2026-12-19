@@ -2788,6 +2788,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   (<code>Hierarchy("Geography", "Geography", s =&gt; s.Region, s =&gt; s.City)</code>), which the field list shows. A field of an axis names its hierarchy
   (<code>FieldRef.Hierarchy</code>, optional in reports); <code>Drilling</code> applies the moves (<code>DrillPath</code>), also without WPF, <code>VisualView.DrillPath</code>
   holds them and <code>InteractionContext.Drill</code> gives them to the application. See <a href="../visuals/hierarchies/">Hierarchies</a>.</li>
+<li><strong>Hierarchies of the report</strong>: users build their own from the field list (<strong>+ Hierarchy</strong>). They are saved in the report
+  (<code>ReportDefinition.Hierarchies</code>, optional; <code>EasyBIContext.Hierarchies</code>) and copied with the visuals using them.</li>
 <li><strong>Any column anywhere</strong>: a visual groups by a column of amounts, counts a column of texts or takes the last of a column of years;
   in the designer, every column goes on the axis, in the legend, in the values and in the filters, and a chip moves from one to
   the other. Until now, a property had to be declared twice to be both added up and grouped by. The list of fields shows the columns, then
