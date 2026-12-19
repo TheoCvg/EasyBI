@@ -3,11 +3,11 @@ using EasyBI.Wpf.Resources;
 namespace EasyBI.Wpf.Designer;
 
 /// <summary>What a <see cref="FormulaItem"/> inserts into a formula.</summary>
-public enum FormulaItemKind { Function, Measure, Dimension, Keyword, Operator, Value, Variable }
+public enum FormulaItemKind { Function, Measure, Column, Keyword, Operator, Value, Variable }
 
 /// <summary>
 /// Something the calculated measure editor inserts into a formula (a function, a field, an operator, a value of a
-/// dimension), with what its help tooltip shows: a title, a description and an example.
+/// column), with what its help tooltip shows: a title, a description and an example.
 /// </summary>
 /// <param name="Kind">What it is.</param>
 /// <param name="Caption">What the lists and buttons show.</param>
@@ -19,7 +19,7 @@ public enum FormulaItemKind { Function, Measure, Dimension, Keyword, Operator, V
 /// <param name="Example">A short formula using it.</param>
 public sealed record FormulaItem(FormulaItemKind Kind, string Caption, string Text, string Title, string? Description = null, string? Example = null)
 {
-    /// <summary>The dimension or measure, for a field.</summary>
+    /// <summary>The column or measure, for a field.</summary>
     public FieldDescriptor? Field { get; init; }
 
     /// <summary>The symbol shown before the caption in the lists.</summary>
@@ -27,7 +27,7 @@ public sealed record FormulaItem(FormulaItemKind Kind, string Caption, string Te
     {
         FormulaItemKind.Function => "ƒ",
         FormulaItemKind.Measure => IsReportMeasure ? "ƒx" : "Σ",
-        FormulaItemKind.Dimension => Field?.DataType switch { DataType.Date => "◷", DataType.Number => "#", DataType.Boolean => "◑", _ => "Aa" },
+        FormulaItemKind.Column => Field?.DataType switch { DataType.Date => "◷", DataType.Number => "#", DataType.Boolean => "◑", _ => "Aa" },
         FormulaItemKind.Variable => "@",
         FormulaItemKind.Keyword => "≡",
         _ => "",
@@ -76,21 +76,21 @@ public sealed record FormulaItem(FormulaItemKind Kind, string Caption, string Te
         new(FormulaItemKind.Keyword, keyword, keyword is "TRUE" or "FALSE" ? keyword : $" {keyword} ",
             keyword, Strings.Named("FormulaKeyword" + keyword.Replace(" ", "")));
 
-    /// <summary>A measure or a dimension of the model, inserted by its caption.</summary>
+    /// <summary>A measure or a column of the model, inserted by its caption.</summary>
     public static FormulaItem For(FieldDescriptor field)
     {
         var reference = "[" + field.Caption.Replace("]", "]]") + "]";
-        var description = field.Kind == FieldKind.Dimension
-            ? Strings.Format(Strings.FormulaDimensionHelp, reference)
-            : field.IsCalculated ? Strings.FormulaCalculatedMeasureHelp : Strings.FormulaMeasureHelp;
-        var example = field.Kind == FieldKind.Dimension
+        var description = !field.IsAggregated
+            ? Strings.Format(Strings.FormulaColumnHelp, reference)
+            : field.IsCalculated ? Strings.FormulaCalculatedMeasureHelp : Strings.FormulaAggregatedHelp;
+        var example = !field.IsAggregated
             ? field.DataType == DataType.Text ? $"DISTINCTCOUNT({reference})" : null
             : field.IsCalculated ? null : $"SUM({reference})";
-        return new(field.Kind == FieldKind.Dimension ? FormulaItemKind.Dimension : FormulaItemKind.Measure,
+        return new(field.Kind == FieldKind.Column ? FormulaItemKind.Column : FormulaItemKind.Measure,
             field.Caption, reference, reference, description, example) { Field = field };
     }
 
-    /// <summary>A value of a dimension, written as the formulas compare it ("North", 12, TRUE, "2024-12-31").</summary>
+    /// <summary>A value of a column, written as the formulas compare it ("North", 12, TRUE, "2024-12-31").</summary>
     public static FormulaItem ForValue(object value)
     {
         var text = value switch

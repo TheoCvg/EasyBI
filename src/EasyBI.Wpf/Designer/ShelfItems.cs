@@ -70,7 +70,7 @@ public sealed class ShelfItem : ObservableObject
         Shelf = shelf;
         _changed = changed;
         _grain = HasGrain ? DateGrain.Month : DateGrain.None;
-        _aggregation = field.DefaultAggregation ?? Aggregation.Sum;
+        _aggregation = DefaultAggregation;
         SortCommand = new RelayCommand<ListSortDirection?>(direction => SortDirection = direction);
         SelectCommand = new RelayCommand<object?>(_ => Selecting?.Invoke(this));
         // The badges sum the settings up: they follow them, and the language
@@ -113,7 +113,10 @@ public sealed class ShelfItem : ObservableObject
     /// <summary>The field's caption, or the name of the set grouping it.</summary>
     public string Caption => Set ?? Field.Caption;
 
-    public bool HasGrain => Field.Kind == FieldKind.Dimension && Field.DataType == DataType.Date;
+    /// <summary>The visual groups by the field (Axis or Legend shelf); on the other shelves, it is a value.</summary>
+    public bool IsGroup => Shelf is Shelf.Axis or Shelf.Legend;
+
+    public bool HasGrain => IsGroup && Field.DataType == DataType.Date;
 
     /// <summary>True while the chip is the designer's <see cref="DesignerContext.SelectedItem"/>.</summary>
     public bool IsSelected
@@ -148,10 +151,10 @@ public sealed class ShelfItem : ObservableObject
     }
 
     /// <summary>The column of this field in the query result: what a sort on it refers to.</summary>
-    public string Key => Field.Kind == FieldKind.Measure ? ToMeasureRef().Key : ToFieldRef().Key;
+    public string Key => IsGroup ? ToFieldRef().Key : ToMeasureRef().Key;
 
-    /// <summary>A measure the visual draws (Values, X or Size shelf): it can be seen through time.</summary>
-    public bool IsValue => Field.Kind == FieldKind.Measure && Shelf is Shelf.Values or Shelf.X or Shelf.Size;
+    /// <summary>A value the visual draws (Values, X or Size shelf): it can be seen through time.</summary>
+    public bool IsValue => Shelf is Shelf.Values or Shelf.X or Shelf.Size;
 
     /// <summary>How the measure is seen through time; null for its plain value. The Time… properties edit its parts.</summary>
     public MeasureTime? Time
@@ -236,8 +239,11 @@ public sealed class ShelfItem : ObservableObject
         set { if (SetProperty(ref _favorable, value == Field.Favorable ? null : value)) _changed(); }
     }
 
-    // A row count and a calculated measure (ratio...) have no other meaningful aggregation
-    public bool HasAggregation => Field.Kind == FieldKind.Measure && !Field.IsCalculated && Field.DefaultAggregation != Aggregation.Count;
+    /// <summary>A column used as a value: the user chooses how it is aggregated. A measure has its own computation.</summary>
+    public bool HasAggregation => !IsGroup && Field.Kind == FieldKind.Column;
+
+    // What a value is without saying it: a column with no aggregation of its own is counted
+    private Aggregation DefaultAggregation => Field.DefaultAggregation ?? Aggregation.Count;
 
     /// <summary>The aggregations of the catalog that apply to the field, and the visual's own when the catalog does not have it.</summary>
     public IReadOnlyList<Option<Aggregation>> AggregationOptions
@@ -347,8 +353,8 @@ public sealed class ShelfItem : ObservableObject
         }
     }
 
-    /// <summary>Whether the visual can show other texts for the values of this field: a dimension other than a date.</summary>
-    public bool HasValueLabels => Field.Kind == FieldKind.Dimension && Field.DataType != DataType.Date;
+    /// <summary>Whether the visual can show other texts for the values of this field: it groups by them, and they are not dates.</summary>
+    public bool HasValueLabels => IsGroup && Field.DataType != DataType.Date;
 
     /// <summary>The editor of <see cref="Labels"/> (the field's values, loaded once from the model).</summary>
     internal ValueLabelsSettings ValueLabels(ISemanticModel model) => _valueLabels ??= new ValueLabelsSettings(this, model);
@@ -366,7 +372,9 @@ public sealed class ShelfItem : ObservableObject
     /// <summary>Starts from a saved format (when a visual is loaded).</summary>
     internal void LoadFormat(ValueFormat? format) => _format = new ValueFormatSettings(format, _changed);
 
-    public MeasureRef ToMeasureRef() => new(Field.Name, HasAggregation && Aggregation != Field.DefaultAggregation ? Aggregation : null)
+    /// <param name="isAlsoGrouped">Whether the visual also groups by the column: the aggregation then tells one from the other.</param>
+    public MeasureRef ToMeasureRef(bool isAlsoGrouped = false) =>
+        new(Field.Name, HasAggregation && (isAlsoGrouped || Aggregation != DefaultAggregation) ? Aggregation : null)
     {
         SeriesType = SeriesType,
         SecondaryAxis = SecondaryAxis,
@@ -383,10 +391,11 @@ public sealed class SortOption(ListSortDirection? direction, string symbol, Func
 }
 
 /// <summary>
-/// A filter on a dimension. Most dimensions list their values to check, as in Excel: every value checked does not
+/// A filter on a column, or on a value of the visual's groups. Most columns list their values to check, as in Excel: every value checked does not
 /// filter, unchecking one leaves it out, and "(Select all)" checks or unchecks every value shown. The filter is the
-/// shorter list: "one of" the checked values (In) or "all except" the others (NotIn). A date dimension filters on a
-/// period instead: between two dates, or relative to today (the current, last or previous months...).
+/// shorter list: "one of" the checked values (In) or "all except" the others (NotIn). A column of dates filters on a
+/// period instead: between two dates, or relative to today (the current, last or previous months...). A measure, or a column
+/// with an <see cref="AggregationOption"/>, keeps the groups of the visual whose value compares with numbers.
 /// </summary>
 public sealed class FilterItem : ObservableObject
 {
@@ -395,7 +404,10 @@ public sealed class FilterItem : ObservableObject
     private bool _isSelected;
     private ICommand? _selectCommand;
     private HashSet<string?>? _pendingSelection;
-    private bool _isLoading = true;
+    private bool _isLoading;
+    private bool _valuesRequested;
+    private Option<Aggregation?>? _aggregation;
+    private readonly AggregationCatalog _aggregations;
     private Option<FilterOperator?> _periodKind;
     private DateTime? _from;
     private DateTime? _to;
@@ -420,6 +432,17 @@ public sealed class FilterItem : ObservableObject
     /// <summary>A list of values shows a search box from this number of values on.</summary>
     public const int SearchThreshold = 8;
 
+    /// <param name="field">The column or the measure.</param>
+    /// <param name="model">The model that lists the values of the column.</param>
+    /// <param name="changed">Called when the user changes the filter.</param>
+    /// <param name="selection">The values of the filter, in invariant form.</param>
+    /// <param name="operator">How it compares.</param>
+    /// <param name="grain">The unit of a relative period.</param>
+    /// <param name="set">The set of the report whose values it keeps.</param>
+    /// <param name="aggregation">How a column is aggregated for each group before it is compared; null filters the rows.</param>
+    /// <param name="aggregations">
+    /// The aggregations offered for a column of a visual; null when the filter only applies to rows (the filters of a report).
+    /// </param>
     public FilterItem(
         FieldDescriptor field,
         ISemanticModel model,
@@ -427,7 +450,9 @@ public sealed class FilterItem : ObservableObject
         IEnumerable<string?>? selection = null,
         FilterOperator @operator = FilterOperator.In,
         DateGrain grain = DateGrain.None,
-        string? set = null)
+        string? set = null,
+        Aggregation? aggregation = null,
+        AggregationCatalog? aggregations = null)
     {
         Field = field;
         Operator = @operator;
@@ -449,39 +474,51 @@ public sealed class FilterItem : ObservableObject
             .Select(g => new Option<DateGrain>(g, () => DateGrains.Caption(g))).ToArray();
         _periodKind = PeriodKinds[0];
         _unit = Units[1];
-        // A number dimension is filtered on a list of values or compared; a measure is only compared
-        Conditions = field.DataType != DataType.Number || set is not null ? [] :
-        [
-            IsMeasure ? new(null, () => Strings.ConditionAny) : new(@operator.IsComparison() ? FilterOperator.In : @operator, () => Strings.ConditionValues),
-            new(FilterOperator.Range, () => Strings.ConditionRange),
-            new(FilterOperator.GreaterThan, () => Strings.ConditionGreaterThan),
-            new(FilterOperator.GreaterThanOrEqual, () => Strings.ConditionGreaterThanOrEqual),
-            new(FilterOperator.LessThan, () => Strings.ConditionLessThan),
-            new(FilterOperator.LessThanOrEqual, () => Strings.ConditionLessThanOrEqual),
-        ];
+        _aggregations = aggregations ?? AggregationCatalog.Default;
+        AggregationOptions = field.Kind != FieldKind.Column || set is not null || aggregations is null ? [] : OptionsOf(aggregations, aggregation);
+        _aggregation = AggregationOptions.FirstOrDefault(o => o.Value == aggregation);
+        Conditions = AvailableConditions();
         _condition = Conditions.FirstOrDefault(c => c.Value == @operator) ?? Conditions.FirstOrDefault()!;
         if (IsSet)
         {
             // The set gives the values
-            _isLoading = false;
             return;
         }
         if (IsPeriod)
-        {
             LoadPeriod(new FilterSpec(field.Name, @operator, selection?.ToArray() ?? [], grain));
-            _isLoading = false;
-            return;
-        }
-        if (@operator.IsComparison())
+        else if (@operator.IsComparison())
             LoadComparison(new FilterSpec(field.Name, @operator, selection?.ToArray() ?? []));
-        if (IsMeasure)
-        {
-            // A measure has no list of values
-            _isLoading = false;
-            return;
-        }
-        _pendingSelection = selection?.ToHashSet();
-        _ = LoadAsync(model);
+        else
+            _pendingSelection = selection?.ToHashSet();
+        RequestValues();
+    }
+
+    // The first choice filters the rows; an aggregation that the catalog lost stays offered
+    private IReadOnlyList<Option<Aggregation?>> OptionsOf(AggregationCatalog catalog, Aggregation? used)
+    {
+        var offered = catalog.For(Field.DataType).Select(d => new Aggregation(d.Id)).ToList();
+        if (used is not null && !offered.Contains(used)) offered.Add(used);
+        return [new(null, () => Strings.FilterOnRows), .. offered.Select(a => new Option<Aggregation?>(a, () => catalog.Caption(a)))];
+    }
+
+    // A column of numbers is filtered on a list of values or compared; the value of a group is only compared
+    private IReadOnlyList<Option<FilterOperator?>> AvailableConditions() => IsSet || !(IsOnGroups || Field.DataType == DataType.Number) ? [] :
+    [
+        IsOnGroups ? new(null, () => Strings.ConditionAny) : new(Operator.IsComparison() ? FilterOperator.In : Operator, () => Strings.ConditionValues),
+        new(FilterOperator.Range, () => Strings.ConditionRange),
+        new(FilterOperator.GreaterThan, () => Strings.ConditionGreaterThan),
+        new(FilterOperator.GreaterThanOrEqual, () => Strings.ConditionGreaterThanOrEqual),
+        new(FilterOperator.LessThan, () => Strings.ConditionLessThan),
+        new(FilterOperator.LessThanOrEqual, () => Strings.ConditionLessThanOrEqual),
+    ];
+
+    // Once, and only when they are shown: the amounts of every sale are no use to compare them
+    private void RequestValues()
+    {
+        if (!IsValueList || _valuesRequested) return;
+        _valuesRequested = true;
+        IsLoading = true;
+        _ = LoadAsync(_model);
     }
 
     public FieldDescriptor Field { get; }
@@ -522,25 +559,52 @@ public sealed class FilterItem : ObservableObject
     /// <summary>The operator the filter was created with; <see cref="Condition"/> tells how it filters now.</summary>
     public FilterOperator Operator { get; }
 
-    /// <summary>The field's caption, or the name of its <see cref="Set"/>.</summary>
-    public string Caption => Set ?? Field.Caption;
+    /// <summary>The field's caption, with its aggregation when it filters groups, or the name of its <see cref="Set"/>.</summary>
+    public string Caption => Set ?? (Aggregation is { } used ? $"{Field.Caption} ({_aggregations.Caption(used)})" : Field.Caption);
 
-    /// <summary>A date dimension: filtered on a period rather than on a list of values.</summary>
-    public bool IsPeriod => !IsSet && Field.DataType == DataType.Date;
+    /// <summary>A column of dates: filtered on a period rather than on a list of values.</summary>
+    public bool IsPeriod => !IsSet && !IsOnGroups && Field.DataType == DataType.Date;
 
-    /// <summary>A measure of the visual: its groups are kept by comparing the measure with numbers.</summary>
-    public bool IsMeasure => Field.Kind == FieldKind.Measure;
+    /// <summary>A measure or an aggregated column: the groups of the visual are kept by comparing their value with numbers.</summary>
+    public bool IsOnGroups => Field.Kind == FieldKind.Measure || Aggregation is not null;
 
-    public bool IsValueList => !IsSet && !IsPeriod && !IsMeasure && !IsComparison;
+    public bool IsValueList => !IsSet && !IsPeriod && !IsOnGroups && !IsComparison;
+
+    /// <summary>How the column is aggregated for each group before it is compared; null when the filter keeps rows.</summary>
+    public Aggregation? Aggregation => _aggregation?.Value;
+
+    /// <summary>For a column of a visual: filtering its rows, or its groups with an aggregation. Empty without a choice.</summary>
+    public IReadOnlyList<Option<Aggregation?>> AggregationOptions { get; }
+
+    public bool HasAggregationOptions => AggregationOptions.Count > 0;
+
+    public Option<Aggregation?>? AggregationOption
+    {
+        get => _aggregation;
+        set
+        {
+            if (value is null || ReferenceEquals(value, _aggregation)) return;
+            var @operator = Condition?.Value;
+            _aggregation = value;
+            Conditions = AvailableConditions();
+            // The same comparison goes on, with the same numbers
+            _condition = Conditions.FirstOrDefault(c => c.Value is { } o && o.IsComparison() && o == @operator) ?? Conditions.FirstOrDefault()!;
+            RequestValues();
+            OnPropertyChanged(string.Empty);
+            // A list of choices that changes loses its selection: it is read again
+            OnPropertyChanged(nameof(Condition));
+            _changed();
+        }
+    }
 
     /// <summary>Compared with numbers (see <see cref="Condition"/>).</summary>
     public bool IsComparison => Condition?.Value?.IsComparison() == true;
 
-    /// <summary>A number dimension or a measure: <see cref="Conditions"/> are offered.</summary>
+    /// <summary>A column of numbers or the value of a group: <see cref="Conditions"/> are offered.</summary>
     public bool HasConditions => Conditions.Count > 0;
 
-    /// <summary>How a number is filtered: on a list of values (a dimension), on any value (a measure), or compared.</summary>
-    public IReadOnlyList<Option<FilterOperator?>> Conditions { get; }
+    /// <summary>How a number is filtered: on a list of values (a column), on any value (a group's), or compared.</summary>
+    public IReadOnlyList<Option<FilterOperator?>> Conditions { get; private set; }
 
     public Option<FilterOperator?> Condition
     {
@@ -551,6 +615,7 @@ public sealed class FilterItem : ObservableObject
             OnPropertyChanged(nameof(IsComparison));
             OnPropertyChanged(nameof(IsValueList));
             OnPropertyChanged(nameof(ShowSecondNumber));
+            RequestValues();
             OnConditionChanged();
         }
     }
@@ -708,7 +773,7 @@ public sealed class FilterItem : ObservableObject
         {
             if (IsSet) return Strings.Format(ExcludeSet ? Strings.FilterSetExcluded : Strings.FilterSetKept, Field.Caption);
             if (IsPeriod) return ToFilterSpec() is { } period ? PeriodFilters.Describe(period) : Strings.FilterAll;
-            if (IsComparison || IsMeasure) return ToFilterSpec() is { } comparison ? NumericFilters.Describe(comparison, Field.Format) : Strings.FilterAll;
+            if (IsComparison || IsOnGroups) return ToFilterSpec() is { } comparison ? NumericFilters.Describe(comparison, ComparedFormat) : Strings.FilterAll;
             if (ToFilterSpec() is not { } filter) return Strings.FilterAll;
             if (filter.Values.Count == 0) return Strings.FilterNone;
             // Captions of the loaded values, the stored texts while loading
@@ -718,6 +783,13 @@ public sealed class FilterItem : ObservableObject
             return filter.Operator == FilterOperator.NotIn ? Strings.Format(Strings.FilterExcept, summary) : summary;
         }
     }
+
+    // A number of sales is not in the format of their amounts
+    private string? ComparedFormat => Aggregation is { } used && used != Field.DefaultAggregation ? _aggregations.Describe(used)?.Format ?? Field.Format : Field.Format;
+
+    // A column that the report computes from a formula is a measure for the user: the filter still says it is on groups
+    private Aggregation? SavedAggregation => Aggregation
+        ?? (IsOnGroups && _model.Metadata.Fields.FirstOrDefault(f => f.Name == Field.Name) is { Kind: FieldKind.Column } column ? column.DefaultAggregation : null);
 
     public FilterSpec? ToFilterSpec()
     {
@@ -738,11 +810,11 @@ public sealed class FilterItem : ObservableObject
             return Condition.Value switch
             {
                 FilterOperator.Range when first is null && second is null => null,
-                FilterOperator.Range => NumericFilters.Range(Field.Name, first, second),
-                var comparison => first is { } value ? NumericFilters.Compare(Field.Name, comparison!.Value, value) : null,
+                FilterOperator.Range => NumericFilters.Range(Field.Name, first, second, SavedAggregation),
+                var comparison => first is { } value ? NumericFilters.Compare(Field.Name, comparison!.Value, value, SavedAggregation) : null,
             };
         }
-        if (IsMeasure) return null;
+        if (IsOnGroups) return null;
         // While values are loading, keep the original filter
         if (IsLoading) return _pendingSelection is { } pending ? new FilterSpec(Field.Name, Operator, [.. pending]) : null;
         // As in Excel, every value checked does not filter; otherwise the shorter list: the values kept, or those left out

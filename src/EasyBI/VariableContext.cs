@@ -400,7 +400,7 @@ public sealed class VariableContext
         if (VariableFormula.Definition(variable) is SetDefinition set)
         {
             bool IsMeasure(string field) =>
-                metadata.Fields.Any(f => f.Name == field && f.Kind == FieldKind.Measure) || reportMeasures.Any(m => m.Name == field);
+                metadata.Fields.Any(f => f.Name == field && f.IsAggregated) || reportMeasures.Any(m => m.Name == field);
             var (rows, groups, order) = MeasureFormula.SetParts(variable.Formula, IsMeasure);
             var values = new Dictionary<string, string?>();
             foreach (var used in rows.SelectMany(MeasureFormula.Variables).Distinct())

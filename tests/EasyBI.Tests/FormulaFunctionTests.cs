@@ -126,8 +126,8 @@ public class FormulaFunctionTests
     // --- Checking
 
     [Theory]
-    [InlineData("[Region]", "[Region] is a dimension: use it inside a function")]
-    [InlineData("SUM([Amount]) + [Customer]", "[Customer] is a dimension")]
+    [InlineData("[Region]", "[Region] has no value of its own")]
+    [InlineData("SUM([Amount]) + [Customer]", "[Customer] has no value of its own")]
     [InlineData("SUM(SUM([Amount]))", "SUM(...) cannot be used inside SUM(...)")]
     [InlineData("SUM([AveragePrice])", "[AveragePrice] is computed for each group: it cannot be used inside SUM(...)")]
     [InlineData("TOTAL([Amount])", "Unknown function: “TOTAL”")]
@@ -178,7 +178,7 @@ public class FormulaFunctionTests
     public void Problems_of_a_typed_formula_name_the_fields_as_typed()
     {
         Assert.Null(MeasureFormula.FromDisplay("[Région] / [CA]", Model().Metadata, out var error));
-        Assert.StartsWith("[Région] is a dimension", error);
+        Assert.StartsWith("[Région] has no value of its own", error);
     }
 
     [Fact]

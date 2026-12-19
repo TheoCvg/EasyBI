@@ -155,7 +155,7 @@ internal static class VisualDescriber
         var fields = result.Columns
             .Select((column, index) => (Column: column, Index: index,
                 IsShown: !drawn.Contains(column.Key) && shown.Contains(column.Key)))
-            .Where(f => f.Column.Role == FieldKind.Measure && (f.IsShown || template is not null))
+            .Where(f => f.Column.Role == ResultRole.Measure && (f.IsShown || template is not null))
             .ToList();
         return (new TooltipDescription
         {
@@ -219,13 +219,13 @@ internal static class VisualDescriber
     private static TableDescription Table(VisualDefinition visual, ResultSet result)
     {
         var fields = result.Columns.Select(c => visual.Axis.Append(visual.Legend).FirstOrDefault(f => f?.Key == c.Key)).ToArray();
-        var stylers = result.Columns.Select((c, i) => c.Role == FieldKind.Measure
+        var stylers = result.Columns.Select((c, i) => c.Role == ResultRole.Measure
             ? ValueStyler.For(visual.Values.FirstOrDefault(v => v.Key == c.Key), result.Rows.Select(r => Number(r[i])))
             : null).ToArray();
         return new TableDescription(result)
         {
             Texts = [.. result.Rows.Select(row => (IReadOnlyList<string?>)[.. row.Select((value, i) =>
-                result.Columns[i].Role == FieldKind.Measure ? null : fields[i]?.Display(value) ?? ValueFormatter.Display(value))])],
+                result.Columns[i].Role == ResultRole.Measure ? null : fields[i]?.Display(value) ?? ValueFormatter.Display(value))])],
             Styles = stylers.All(s => s is null)
                 ? null
                 : [.. result.Rows.Select(row => (IReadOnlyList<ValueStyle?>)[.. row.Select((value, i) => stylers[i]?.Style(Number(value)))])],

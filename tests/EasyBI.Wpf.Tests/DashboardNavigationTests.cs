@@ -42,19 +42,20 @@ public class DashboardNavigationTests
     private static InteractionContext NorthWeb(IReadOnlyDictionary<string, string?>? parameters = null) => new(ByRegion)
     {
         Element = new SelectedElement([new("Region"), new("Channel")], ["Nord", "Web"]),
-        Filters = [new("Amount", FilterOperator.GreaterThan, ["0"]), new("Region", FilterOperator.In, ["Nord", "Sud"])],
+        Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 0, Aggregation.Sum), new("Quantity", FilterOperator.GreaterThan, ["0"]), new("Region", FilterOperator.In, ["Nord", "Sud"])],
         Parameters = parameters ?? new Dictionary<string, string?> { ["N"] = "7" },
     };
 
     [Fact]
-    public void A_link_brings_the_dimensions_of_the_element_and_of_the_page_and_the_parameters()
+    public void A_link_brings_the_columns_of_the_element_and_of_the_page_and_the_parameters()
     {
         var link = new ReportLink("target", "Target") { Fields = new Dictionary<string, string> { ["Channel"] = "Canal" } };
 
         var arguments = link.ArgumentsFor(NorthWeb());
 
-        // The measure's filter stays behind only when the target's model is known; the element's region wins
-        Assert.Equal(["Amount", "Region", "Canal"], arguments.Filters.Select(f => f.Filter.Field));
+        // The filter on the visual's totals stays behind, the one on a column the target does not have only when its model is
+        // known; the element's region wins
+        Assert.Equal(["Quantity", "Region", "Canal"], arguments.Filters.Select(f => f.Filter.Field));
         Assert.Equal(["Nord"], arguments.Filters[1].Filter.Values);
         Assert.Equal("7", arguments.Parameters["N"]);
 

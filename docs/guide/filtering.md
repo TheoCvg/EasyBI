@@ -37,7 +37,7 @@ Filters.Load(report.Filters);                                                   
 
 ### Values
 
-Any dimension can be filtered on a list of values, checked as in Excel: every value is checked at first (no filter),
+Any column can be filtered on a list of values, checked as in Excel: every value is checked at first (no filter),
 unchecking one leaves it out, and **(Select all)** is checked, unchecked or partly checked. The list shows thousands of
 values without slowing down and offers a search from 8 values on; while searching, **(Select all search results)**
 and checking a value found filter on the values found, unless **Add current selection to filter** keeps the others.
@@ -45,7 +45,7 @@ A selection is saved as the shorter list: the values kept (`In`) or those left o
 keeps no row (`In` without values).
 
 A filter lists the first 10,000 values (`DistinctValuesRequest.DefaultLimit`). Beyond, it says so, and its search asks
-the model for the values containing the longest word typed (`DistinctValuesRequest.Search`): a dimension of a million
+the model for the values containing the longest word typed (`DistinctValuesRequest.Search`): a column of a million
 customers stays searchable. The values not listed keep the state of the filter: kept when it filters "all except",
 left out when it filters "one of". `QueryableSemanticModel` searches in the `IQueryable` (`value.ToLower().Contains(...)`,
 translated to SQL by EF Core), so the model's search follows the database's rules for accents.
@@ -72,7 +72,7 @@ compared with the period's bounds (`date >= start AND date < end`), so the datab
 
 ### Numbers
 
-A number dimension is filtered on values, or compared with numbers:
+A column of numbers is filtered on its values, or compared with numbers, row by row:
 
 ```csharp
 NumericFilters.Range("Quantity", 10, null);                                   // Quantity >= 10
@@ -82,17 +82,24 @@ NumericFilters.Compare("Quantity", FilterOperator.LessThan, 5);               //
 Operators: `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual`, `Range` (inclusive, an end may stay
 open).
 
-### Measures
+### Groups
 
-A **measure** dropped on the designer's *Filters* well filters the visual's groups by their total: *regions whose
-revenue ≥ 10,000*. The comparison runs after the grouping (a SQL `HAVING`), before the sort and Top N.
+A visual also filters its groups by a value: *regions whose revenue ≥ 10,000*, *customers with more than 3 products*. A
+filter on a column does it when it has an **aggregation**, a filter on a measure always does. The comparison runs after the
+grouping (a SQL `HAVING`), before the sort and Top N.
 
 ```csharp
-Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThanOrEqual, 10_000)],
+NumericFilters.Compare("Amount", FilterOperator.GreaterThanOrEqual, 10_000)                   // the sales of 10,000 or more
+NumericFilters.Compare("Amount", FilterOperator.GreaterThanOrEqual, 10_000, Aggregation.Sum)  // the groups of 10,000 or more
+NumericFilters.Compare("Product", FilterOperator.GreaterThan, 3, Aggregation.DistinctCount)
+NumericFilters.Compare("MarginRate", FilterOperator.LessThan, 0.1)                            // a measure
 ```
 
+In the designer, a column dropped on *Filters* takes its default aggregation; the first list of its editor picks another
+one, or **Each row**.
+
 !!! note "Only in a visual"
-    The meaning of a measure filter depends on the visual's grouping, so the filter bar does not offer measures.
+    The groups are those of a visual, so the filter bar offers the columns, filtered row by row, and no measure.
 
 ## Describe a filter
 

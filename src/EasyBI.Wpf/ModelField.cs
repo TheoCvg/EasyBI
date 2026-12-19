@@ -13,25 +13,28 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
 
     public bool IsMeasure => Field.Kind == FieldKind.Measure;
 
-    /// <summary>Whether the user can edit the measure: any measure, the model's ones being redefined in the report.</summary>
-    public bool IsEditable => IsMeasure;
+    /// <summary>Whether the field is a value unless a visual groups by it (Σ): a measure, or a column with an aggregation.</summary>
+    public bool IsAggregated => Field.IsAggregated;
+
+    /// <summary>Whether the user can edit what it computes: any value, the model's ones being redefined in the report.</summary>
+    public bool IsEditable => IsAggregated;
 
     /// <summary>A calculated measure created in the report (ƒx), which the user can delete.</summary>
     public bool IsReportMeasure => Measure is not null && !IsDeclared;
 
-    /// <summary>A measure of the model that the report redefines, which the user can restore.</summary>
+    /// <summary>A value of the model that the report redefines, which the user can restore.</summary>
     public bool IsRedefined => Measure is not null && IsDeclared;
 
-    /// <summary>What the editor starts from: the report's definition, or the model's measure as declared.</summary>
+    /// <summary>What the editor starts from: the report's definition, or the model's field as declared.</summary>
     public CalculatedMeasure? Definition =>
-        Measure ?? (IsMeasure ? MeasureContext.Definition(Model.Metadata.GetField(Field.Name), Model.Metadata.Name) : null);
+        Measure ?? (IsAggregated ? MeasureContext.Definition(Model.Metadata.GetField(Field.Name), Model.Metadata.Name) : null);
 
     private bool IsDeclared => Model.Metadata.Fields.Any(f => f.Name == Field.Name);
 }
 
 /// <summary>
 /// A variable of the report in a <see cref="FieldList"/>, with a <paramref name="Summary"/> of what it holds: what a
-/// field list drags for a set of values, which the designer takes like a dimension.
+/// field list drags for a set of values, which the designer takes like a column to group by.
 /// </summary>
 public sealed record VariableItem(ReportVariable Variable, string Summary)
 {
@@ -52,17 +55,17 @@ public sealed record VariableItem(ReportVariable Variable, string Summary)
 public static class FieldVisuals
 {
     /// <summary>
-    /// A visual showing a field: a KPI for a measure; for a dimension, the model's first measure by that dimension
-    /// (a line by month for a date, bars otherwise), or a table of its values when the model has no measure.
+    /// A visual showing a field: a KPI for a measure or an aggregated column; for another column, the model's first value by
+    /// that column (a line by month for a date, bars otherwise), or a table of its values when the model has none.
     /// </summary>
     public static VisualDefinition Create(ISemanticModel model, FieldDescriptor field)
     {
         var visual = new VisualDefinition { Model = model.Metadata.Name };
-        if (field.Kind == FieldKind.Measure)
+        if (field.IsAggregated)
             return visual with { Title = field.Caption, Type = VisualType.Kpi, Values = [new MeasureRef(field.Name)] };
 
         var axis = AxisOf(field);
-        if (model.Metadata.Measures.FirstOrDefault() is not { } measure)
+        if (model.Metadata.Fields.FirstOrDefault(f => f.IsAggregated) is not { } measure)
             return visual with { Title = field.Caption, Type = VisualType.Table, Axis = [axis] };
         return visual with
         {
@@ -76,17 +79,19 @@ public static class FieldVisuals
     /// <summary>
     /// The visual with a field added, or null when it does not take it (a text or an image, another model, a field it
     /// already shows, no room left in the wells of its type in <paramref name="types"/>, EasyBI's types when null). A
-    /// measure joins the values; a dimension goes on the axis, then in the legend, then on the axis again. A dimension
-    /// dropped on a KPI breaks it down: it becomes bars.
+    /// measure or an aggregated column joins the values; another column goes on the axis, then in the legend, then on the axis
+    /// again. One dropped on a KPI breaks it down: it becomes bars.
     /// </summary>
     public static VisualDefinition? AddField(VisualDefinition visual, ISemanticModel model, FieldDescriptor field, VisualTypeCatalog? types = null)
     {
         if (visual.Type.IsContent() || visual.Model != model.Metadata.Name) return null;
         var definition = (types ?? VisualTypeCatalog.Default).Get(visual.Type);
-        if (field.Kind == FieldKind.Measure)
+        if (field.IsAggregated)
         {
             if (!HasRoom(definition.Values, visual.Values.Count) || visual.Values.Any(v => v.Measure == field.Name)) return null;
-            return visual with { Values = [.. visual.Values, new MeasureRef(field.Name)] };
+            // Also grouped by, its aggregation tells one from the other
+            var isGrouped = visual.Axis.Append(visual.Legend).Any(a => a?.Key == field.Name);
+            return visual with { Values = [.. visual.Values, new MeasureRef(field.Name, isGrouped ? field.DefaultAggregation : null)] };
         }
 
         if (visual.Axis.Any(a => a.Field == field.Name) || visual.Legend?.Field == field.Name) return null;
@@ -98,7 +103,7 @@ public static class FieldVisuals
 
     /// <summary>
     /// The visual with a set of values added, or null when it does not take it (not a set, another model, no room). On
-    /// a visual showing the set's dimension, the set filters it on its values; otherwise the dimension joins the visual
+    /// a visual showing the set's column, the set filters it on its values; otherwise the column joins the visual
     /// as a field does, grouped into the set's values and the others.
     /// </summary>
     public static VisualDefinition? AddVariable(VisualDefinition visual, ReportVariable variable, VisualTypeCatalog? types = null)

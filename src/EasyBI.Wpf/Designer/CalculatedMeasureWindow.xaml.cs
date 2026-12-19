@@ -11,7 +11,7 @@ namespace EasyBI.Wpf.Designer;
 /// <summary>
 /// Built-in dialog of a <see cref="CalculatedMeasureEditor"/>: the formula on the left (colored, its problem underlined,
 /// suggestions of what can be written as it is typed, the function at the caret) with the operator keypad; the
-/// functions, measures and dimensions to search and insert on the right, each in its tab.
+/// functions, measures and columns to search and insert on the right, each in its tab.
 /// Saves the measure, or the variable (<see cref="CalculatedMeasureEditor.ForVariable"/>), in its context on OK.
 /// </summary>
 internal partial class CalculatedMeasureWindow : Window
@@ -26,8 +26,8 @@ internal partial class CalculatedMeasureWindow : Window
         DataContext = _editor = editor;
         editor.PropertyChanged += OnEditorChanged;
 
-        var dimensions = editor.InsertableDimensions.ToHashSet(StringComparer.CurrentCultureIgnoreCase);
-        var highlighter = new FormulaHighlighter(FormulaBox, caption => dimensions.Contains("[" + caption.Replace("]", "]]") + "]"));
+        var columns = editor.InsertableColumns.ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        var highlighter = new FormulaHighlighter(FormulaBox, caption => columns.Contains("[" + caption.Replace("]", "]]") + "]"));
         highlighter.SetBinding(FormulaHighlighter.ProblemProperty, new Binding(nameof(CalculatedMeasureEditor.Problem)));
         FormulaHost.Children.Insert(1, highlighter);
 

@@ -191,10 +191,10 @@ public sealed class EasyBIContext
     }
 
     /// <summary>
-    /// The measures a user can pick in a model: the model's own, as the report redefines them, then the calculated
-    /// measures of the report.
+    /// The fields a user can pick in a model: the model's own, as the report redefines them, then the calculated measures of
+    /// the report.
     /// </summary>
-    public IEnumerable<FieldDescriptor> MeasuresOf(ISemanticModel model) => Measures.MeasuresOf(model.Metadata);
+    public IEnumerable<FieldDescriptor> FieldsOf(ISemanticModel model) => Measures.FieldsOf(model.Metadata);
 
     /// <summary>A field of a model, as the report redefines it, or one of the report's calculated measures on it.</summary>
     public FieldDescriptor GetField(ISemanticModel model, string name) => Measures.GetField(model.Metadata, name);

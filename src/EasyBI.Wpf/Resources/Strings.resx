@@ -54,8 +54,8 @@
   <data name="RemoveFilter" xml:space="preserve">
     <value>Remove filter</value>
   </data>
-  <data name="NoDimensionAvailable" xml:space="preserve">
-    <value>No dimension available</value>
+  <data name="NoColumnAvailable" xml:space="preserve">
+    <value>No column available</value>
   </data>
   <data name="FieldListHint" xml:space="preserve">
     <value>Drag to a shelf, or double-click</value>
@@ -63,8 +63,8 @@
   <data name="ModelHeader" xml:space="preserve">
     <value>MODEL</value>
   </data>
-  <data name="DimensionsHeader" xml:space="preserve">
-    <value>DIMENSIONS</value>
+  <data name="ColumnsHeader" xml:space="preserve">
+    <value>COLUMNS</value>
   </data>
   <data name="MeasuresHeader" xml:space="preserve">
     <value>MEASURES</value>
@@ -235,7 +235,7 @@
     <value>Formula</value>
   </data>
   <data name="MeasureFormulaHint" xml:space="preserve">
-    <value>A measure on its own is aggregated as in the field list. Inside a function, measures and dimensions are read row by row: SUM([Quantity] * [Price]), SUM([Revenue]; [Region] = "North"), DISTINCTCOUNT([Customer]). Texts and dates go in double quotes ("2024-12-31"), decimals take a point, arguments are separated by “;”.</value>
+    <value>A column on its own is aggregated as in the field list. Inside a function, columns are read row by row: SUM([Quantity] * [Price]), SUM([Revenue]; [Region] = "North"), DISTINCTCOUNT([Customer]). Texts and dates go in double quotes ("2024-12-31"), decimals take a point, arguments are separated by “;”.</value>
   </data>
   <data name="MeasurePreview" xml:space="preserve">
     <value>Valid formula. Total: {0}</value>
@@ -315,11 +315,11 @@
   <data name="DropOtherModel" xml:space="preserve">
     <value>{0} belongs to the model “{1}”: choose this model first</value>
   </data>
-  <data name="DropMeasuresOnly" xml:space="preserve">
-    <value>Only measures go in {0}</value>
+  <data name="DropSetGroups" xml:space="preserve">
+    <value>{0} is a set of values: it groups or filters, it has no value for {1}</value>
   </data>
-  <data name="DropDimensionsOnly" xml:space="preserve">
-    <value>Only dimensions go in {0}</value>
+  <data name="DropMeasureNotColumn" xml:space="preserve">
+    <value>{0} is a measure: only columns go in {1}</value>
   </data>
   <data name="DropAlreadyThere" xml:space="preserve">
     <value>{0} is already in {1}</value>
@@ -384,11 +384,11 @@
   <data name="WellUnused" xml:space="preserve">
     <value>Not used by this type of visual</value>
   </data>
-  <data name="WellHintDimension" xml:space="preserve">
-    <value>Drop a dimension here</value>
+  <data name="WellHintColumn" xml:space="preserve">
+    <value>Drop a column here</value>
   </data>
-  <data name="WellHintMeasure" xml:space="preserve">
-    <value>Drop a measure here</value>
+  <data name="WellHintValue" xml:space="preserve">
+    <value>Drop a value here</value>
   </data>
   <data name="WellHintFilter" xml:space="preserve">
     <value>Drop a field to filter on it</value>
@@ -586,7 +586,7 @@
     <value>Replaces the content when filled in. Fields between braces: {0}</value>
   </data>
   <data name="TooltipWellHint" xml:space="preserve">
-    <value>Measures shown in the tooltip</value>
+    <value>Values shown in the tooltip</value>
   </data>
   <data name="LegendPreviousPage" xml:space="preserve">
     <value>Previous page of the legend</value>
@@ -684,14 +684,14 @@
   <data name="FormulaShortcutsHint" xml:space="preserve">
     <value>Suggestions appear as you type (Ctrl+Space shows them anywhere): ↑↓ to choose, Tab or Enter to insert, Esc to close. Double-click an item of the list to insert it.</value>
   </data>
-  <data name="FormulaMeasureHelp" xml:space="preserve">
-    <value>Measure of the model. On its own, it is aggregated as in the field list; inside a function such as SUM, it is read row by row.</value>
+  <data name="FormulaAggregatedHelp" xml:space="preserve">
+    <value>On its own, it is aggregated as in the field list; inside a function such as SUM, it is read row by row.</value>
   </data>
   <data name="FormulaCalculatedMeasureHelp" xml:space="preserve">
     <value>Measure computed for each group by the application: use it on its own, not inside a function.</value>
   </data>
-  <data name="FormulaDimensionHelp" xml:space="preserve">
-    <value>Dimension: use it inside a function, in a condition such as SUM(value; {0} = "...") or counted with DISTINCTCOUNT({0}).</value>
+  <data name="FormulaColumnHelp" xml:space="preserve">
+    <value>Column: use it inside a function, in a condition such as SUM(value; {0} = "...") or counted with DISTINCTCOUNT({0}).</value>
   </data>
   <data name="FormulaNoMatch" xml:space="preserve">
     <value>No function or field matches.</value>
@@ -709,10 +709,10 @@
     <value>The opposite of a condition.</value>
   </data>
   <data name="FormulaKeywordTRUE" xml:space="preserve">
-    <value>Yes, to compare a yes/no dimension.</value>
+    <value>Yes, to compare a yes/no column.</value>
   </data>
   <data name="FormulaKeywordFALSE" xml:space="preserve">
-    <value>No, to compare a yes/no dimension.</value>
+    <value>No, to compare a yes/no column.</value>
   </data>
   <data name="OperatorAdd" xml:space="preserve">
     <value>Add</value>
@@ -771,8 +771,8 @@
   <data name="FormulaTabMeasures" xml:space="preserve">
     <value>Measures</value>
   </data>
-  <data name="FormulaTabDimensions" xml:space="preserve">
-    <value>Dimensions</value>
+  <data name="FormulaTabColumns" xml:space="preserve">
+    <value>Columns</value>
   </data>
   <data name="FormulaReportMeasureHelp" xml:space="preserve">
     <value>Measure of this report, computed for each group: use it on its own, such as [Margin] / [Revenue], not inside a function.</value>
@@ -883,7 +883,7 @@
     <value>Variable</value>
   </data>
   <data name="VariableFormulaHint" xml:space="preserve">
-    <value>A value is a parameter the dashboard changes: 10, "Web", "2025-01-01", TRUE; with BETWEEN minimum AND maximum, a slider; with IN (...), a list. SELECT keeps values of a dimension: SELECT TOP 10 [Customer] WHERE [Region] = "North" ORDER BY [Revenue] DESC; a condition on dimensions keeps rows, on measures values. Any other formula is a number computed once: AVERAGE([Revenue]). Other variables are written [@Name].</value>
+    <value>A value is a parameter the dashboard changes: 10, "Web", "2025-01-01", TRUE; with BETWEEN minimum AND maximum, a slider; with IN (...), a list. SELECT keeps values of a column: SELECT TOP 10 [Customer] WHERE [Region] = "North" ORDER BY [Revenue] DESC; a condition on dimensions keeps rows, on measures values. Any other formula is a number computed once: AVERAGE([Revenue]). Other variables are written [@Name].</value>
   </data>
   <data name="VariableFormulaPlaceholder" xml:space="preserve">
     <value>10 BETWEEN 3 AND 25    or    SELECT TOP [@N] [Customer] ORDER BY [Revenue] DESC</value>
@@ -913,13 +913,13 @@
     <value>+ Variable</value>
   </data>
   <data name="FormulaKeywordSELECT" xml:space="preserve">
-    <value>Starts a set: values of a dimension</value>
+    <value>Starts a set: values of a column</value>
   </data>
   <data name="FormulaKeywordTOP" xml:space="preserve">
     <value>Keeps the first values, as many as a number or a variable says</value>
   </data>
   <data name="FormulaKeywordWHERE" xml:space="preserve">
-    <value>Keeps the values matching conditions: on dimensions, the rows; on measures, the values</value>
+    <value>Keeps the values matching conditions: on columns, the rows; on aggregated values, the values</value>
   </data>
   <data name="FormulaKeywordORDERBY" xml:space="preserve">
     <value>Orders the values by an expression, for TOP</value>
@@ -940,7 +940,7 @@
     <value>The step of the slider</value>
   </data>
   <data name="FormulaKeywordBY" xml:space="preserve">
-    <value>Reads a value for each value of a dimension, then aggregates them: the highest revenue of a customer</value>
+    <value>Reads a value for each value of a column, then aggregates them: the highest revenue of a customer</value>
   </data>
   <data name="PropertyTimeAccumulation" xml:space="preserve">
     <value>Add up</value>
@@ -1061,5 +1061,11 @@
   </data>
   <data name="ScrollableHint" xml:space="preserve">
     <value>Shows a part of the categories, with a bar under the chart to scroll through them (the mouse wheel zooms)</value>
+  </data>
+  <data name="FilterOnRows" xml:space="preserve">
+    <value>Each row</value>
+  </data>
+  <data name="FilterAggregationHint" xml:space="preserve">
+    <value>Filter the rows, or compare the aggregated value of each group of the visual</value>
   </data>
 </root>

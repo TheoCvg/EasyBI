@@ -16,8 +16,7 @@ public class ComboChartDesignerTests
     public void Each_measure_can_choose_its_chart_type_and_axis()
     {
         var designer = new DesignerContext(Context());
-        designer.AddToDefaultShelf(designer.Measures.First());
-        designer.AddToDefaultShelf(designer.Measures.Last());
+        foreach (var name in new[] { "Amount", "Quantity" }) designer.AddToDefaultShelf(designer.Fields.Single(f => f.Name == name));
 
         var units = designer.Values[1];
         units.SeriesType = VisualType.Line;
@@ -31,7 +30,7 @@ public class ComboChartDesignerTests
     public void Chart_type_options_only_show_for_cartesian_charts()
     {
         var designer = new DesignerContext(Context());
-        designer.AddToDefaultShelf(designer.Measures.First());
+        designer.AddToDefaultShelf(designer.Fields.Single(f => f.Name == "Amount"));
         Assert.True(designer.Values[0].ShowSeriesOptions);
 
         designer.SelectedType = VisualType.Pie;

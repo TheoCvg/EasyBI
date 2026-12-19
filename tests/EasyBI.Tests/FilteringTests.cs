@@ -198,7 +198,6 @@ public class FilteringTests
         [
             "“Inconnu”: unknown model 'nope'.",
             "“Cassé”: granularity 'Year' on 'Region', which is not a date.",
-            "“Cassé”: 'Region' is not a measure.",
             "“Cassé”: sort on 'Amount', which the visual does not display.",
             "Report filter: field 'Ghost' is not in model 'sales'.",
         ], problems);

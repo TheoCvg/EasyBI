@@ -76,8 +76,7 @@ internal static class Strings
     public static string ReportSortNotDisplayed => Get();
     public static string ReportGrainOnNonDate => Get();
     public static string ReportMissingField => Get();
-    public static string ReportNotADimension => Get();
-    public static string ReportNotAMeasure => Get();
+    public static string ReportNotAColumn => Get();
     public static string FormulaEmpty => Get();
     public static string FormulaUnexpected => Get();
     public static string FormulaExpectedOperand => Get();
@@ -86,13 +85,13 @@ internal static class Strings
     public static string FormulaDecimalComma => Get();
     public static string FormulaUnknownField => Get();
     public static string FormulaMissingQuote => Get();
-    public static string FormulaDimensionOutsideFunction => Get();
+    public static string FormulaColumnOutsideFunction => Get();
     public static string FormulaNotAggregatable => Get();
     public static string FormulaNestedAggregation => Get();
     public static string FormulaUsage => Get();
     public static string FormulaByUsage => Get();
     public static string FormulaByFunction => Get();
-    public static string FormulaByNotDimension => Get();
+    public static string FormulaByNotColumn => Get();
     public static string FormulaByInVariables => Get();
     public static string FormulaUnknownFunction => Get();
     public static string FormulaMismatch => Get();
@@ -131,7 +130,7 @@ internal static class Strings
     public static string VariableTop => Get();
     public static string VariableSelectField => Get();
     public static string VariableExpected => Get();
-    public static string VariableSetNotDimension => Get();
+    public static string VariableSetNotColumn => Get();
     public static string VariableMemberType => Get();
     public static string VariableCycle => Get();
     public static string VariableRowCondition => Get();

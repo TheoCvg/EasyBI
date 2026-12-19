@@ -1,16 +1,20 @@
 namespace EasyBI;
 
-/// <summary>Analytical role of a field: an analysis axis or an aggregated value.</summary>
-public enum FieldKind { Dimension, Measure }
+/// <summary>
+/// What a field is: a column of the rows, which a visual groups by or aggregates, or a measure computed from the rows of each
+/// group (a ratio, a number of rows), which is always a value.
+/// </summary>
+public enum FieldKind { Column, Measure }
 
 public enum DataType { Text, Number, Date, Boolean }
 
-/// <summary>Granularity applied to a date dimension.</summary>
+/// <summary>Granularity applied to a column of dates.</summary>
 public enum DateGrain { None, Year, Quarter, Month, Day }
 
 /// <summary>
-/// Description of a field exposed to the end user. A calculated measure (a ratio...) is computed from the rows of each
-/// group by the model: it has no aggregation to choose. <paramref name="Formula"/> is the formula of a measure the
+/// Description of a field exposed to the end user. <paramref name="DefaultAggregation"/> is how the values of a column are
+/// aggregated unless a visual says otherwise; without it, the column is grouped by unless a visual aggregates it. A calculated
+/// measure (a ratio...) is computed from the rows of each group by the model: it has no aggregation to choose. <paramref name="Formula"/> is the formula of a measure the
 /// developer declared as one (with field names, as in <see cref="CalculatedMeasure.Formula"/>), which the end user can
 /// read and rewrite.
 /// </summary>
@@ -26,6 +30,16 @@ public sealed record FieldDescriptor(
 {
     /// <summary>Which way a change of a measure is good: up (revenue) or down (costs).</summary>
     public Favorable Favorable { get; init; }
+
+    /// <summary>
+    /// Whether the field is a value unless a visual groups by it: a measure, or a column with a default aggregation. Alone in a
+    /// formula, it is the value of the group.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsAggregated => Kind == FieldKind.Measure || DefaultAggregation is not null;
+
+    /// <summary>The aggregation of a column used as a value without saying which: its own, or the number of its values.</summary>
+    internal Aggregation ValueAggregation => DefaultAggregation ?? Aggregation.Count;
 }
 
 /// <summary>Metadata of a semantic model: what the user is allowed to analyze.</summary>
@@ -36,7 +50,7 @@ public sealed record ModelMetadata(string Name, string Caption, IReadOnlyList<Fi
         ?? throw new KeyNotFoundException($"Unknown field '{name}' in model '{Name}'.");
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public IEnumerable<FieldDescriptor> Dimensions => Fields.Where(f => f.Kind == FieldKind.Dimension);
+    public IEnumerable<FieldDescriptor> Columns => Fields.Where(f => f.Kind == FieldKind.Column);
 
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<FieldDescriptor> Measures => Fields.Where(f => f.Kind == FieldKind.Measure);
@@ -57,21 +71,21 @@ public interface ISemanticModel
     Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Distinct values of a dimension, used by filters: in order, those containing the request's search, at most its
+    /// Distinct values of a column, used by filters: in order, those containing the request's search, at most its
     /// limit, telling when there are more.
     /// </summary>
     Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary>What a filter asks of a dimension: its distinct values, optionally those containing a text.</summary>
-/// <param name="Field">The name of the dimension.</param>
+/// <summary>What a filter asks of a column: its distinct values, optionally those containing a text.</summary>
+/// <param name="Field">The name of the column.</param>
 public sealed record DistinctValuesRequest(string Field)
 {
     /// <summary>The values a filter lists by default: a list longer than that is searched.</summary>
     public const int DefaultLimit = 10_000;
 
     /// <summary>
-    /// A text the values contain, ignoring case, for a dimension of texts; null or empty for every value. A filter
+    /// A text the values contain, ignoring case, for a column of texts; null or empty for every value. A filter
     /// asks it when the list of values was truncated, to find the others.
     /// </summary>
     public string? Search { get; init; }
@@ -80,7 +94,7 @@ public sealed record DistinctValuesRequest(string Field)
     public int Limit { get; init; } = DefaultLimit;
 }
 
-/// <summary>Distinct values of a dimension, in order.</summary>
+/// <summary>Distinct values of a column, in order.</summary>
 /// <param name="Values">The values, null standing for a missing value.</param>
 /// <param name="IsTruncated">Whether there are more values than the request's limit.</param>
 public sealed record DistinctValues(IReadOnlyList<object?> Values, bool IsTruncated = false);

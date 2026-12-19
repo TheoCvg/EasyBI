@@ -42,8 +42,8 @@ public class ScaleAxisUiTests
         };
         return VisualPipeline.Describe(visual, new VisualData(new ResultSet(
             [
-                new("Client", "Client", FieldKind.Dimension, DataType.Text), new("Channel", "Channel", FieldKind.Dimension, DataType.Text),
-                new("Cost", "Cost", FieldKind.Measure, DataType.Number), new("Amount", "Amount", FieldKind.Measure, DataType.Number), new("Count", "Count", FieldKind.Measure, DataType.Number),
+                new("Client", "Client", ResultRole.Dimension, DataType.Text), new("Channel", "Channel", ResultRole.Dimension, DataType.Text),
+                new("Cost", "Cost", ResultRole.Measure, DataType.Number), new("Amount", "Amount", ResultRole.Measure, DataType.Number), new("Count", "Count", ResultRole.Measure, DataType.Number),
             ],
             [["A", "Web", 10d, 1000d, 1d], ["B", "Shop", 11d, 1100d, 4d], ["C", "Web", 90d, 9000d, 16d]])));
     }
@@ -151,8 +151,8 @@ public class ScaleAxisUiTests
         var visual = new VisualDefinition { Type = VisualType.Scatter, Axis = [new("Client")], X = new("Amount"), Values = [new("Cost")], Size = new("Count") };
         var chart = VisualPipeline.Describe(visual, new VisualData(new ResultSet(
             [
-                new("Client", "Client", FieldKind.Dimension, DataType.Text), new("Cost", "Cost", FieldKind.Measure, DataType.Number),
-                new("Amount", "Amount", FieldKind.Measure, DataType.Number), new("Count", "Count", FieldKind.Measure, DataType.Number),
+                new("Client", "Client", ResultRole.Dimension, DataType.Text), new("Cost", "Cost", ResultRole.Measure, DataType.Number),
+                new("Amount", "Amount", ResultRole.Measure, DataType.Number), new("Count", "Count", ResultRole.Measure, DataType.Number),
             ],
             [["Large", 50d, 500d, 100d], ["Small", 50d, 535d, 1d], ["Far", 90d, 1000d, 1d], ["Origin", 10d, 0d, 1d]])));
         DataSelection? selected = null;

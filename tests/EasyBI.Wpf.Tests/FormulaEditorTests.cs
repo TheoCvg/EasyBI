@@ -73,19 +73,20 @@ public class FormulaEditorTests
     // --- Catalog and operators
 
     [Fact]
-    public void Functions_measures_and_dimensions_each_have_their_tab_filtered_by_the_search()
+    public void Functions_columns_and_measures_each_have_their_tab_filtered_by_the_search()
     {
         var editor = Editor();
-        Assert.Equal(["Functions", "Measures", "Dimensions"], editor.Tabs.Select(t => t.Header));
+        Assert.Equal(["Functions", "Columns", "Measures"], editor.Tabs.Select(t => t.Header));
         Assert.Equal(["SUM", "AVERAGE", "MIN", "MAX", "COUNT", "DISTINCTCOUNT", "IF"], editor.Tabs[0].Items.Select(i => i.Caption));
-        Assert.Equal(["Chiffre d'affaires", "Panier moyen"], editor.Tabs[1].Items.Select(i => i.Caption));
+        Assert.Equal(["Région", "En ligne", "Date", "Prix", "Chiffre d'affaires"], editor.Tabs[1].Items.Select(i => i.Caption));
+        Assert.Equal(["Panier moyen"], editor.Tabs[2].Items.Select(i => i.Caption));
         Assert.Equal("Sum", editor.Tabs[0].Items[0].Summary);
 
         // The open tab has no result: the first one with results opens
         editor.Search = "rég";
-        Assert.Equal(["Région"], editor.Tabs[2].Items.Select(i => i.Caption));
+        Assert.Equal(["Région"], editor.Tabs[1].Items.Select(i => i.Caption));
         Assert.Empty(editor.Tabs[0].Items);
-        Assert.Same(editor.Tabs[2], editor.SelectedTab);
+        Assert.Same(editor.Tabs[1], editor.SelectedTab);
     }
 
     [Fact]
@@ -206,7 +207,7 @@ public class FormulaEditorTests
     {
         var editor = Editor("[Chiffre d'affaires] + [Région]");
         Assert.Equal("[Région]", editor.Formula.Substring(editor.Problem!.Start, editor.Problem.Length));
-        Assert.StartsWith("[Région] is a dimension", editor.Error);
+        Assert.StartsWith("[Région] has no value of its own", editor.Error);
 
         editor.Formula = "  ";
         Assert.Null(editor.Problem);

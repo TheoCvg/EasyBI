@@ -74,7 +74,7 @@ public sealed class CalculatedMeasureEditor : ObservableObject
         IsVariable = isVariable;
         _variable = variable;
         _name = isVariable ? variable?.Name ?? "" : measure?.Name ?? MeasureContext.NewName();
-        _declared = isVariable ? null : model.Metadata.Fields.FirstOrDefault(f => f.Kind == FieldKind.Measure && f.Name == _name);
+        _declared = isVariable ? null : model.Metadata.Fields.FirstOrDefault(f => f.IsAggregated && f.Name == _name);
         IsNew = isVariable ? variable is null : measure is null;
         FormatOptions =
         [
@@ -95,26 +95,27 @@ public sealed class CalculatedMeasureEditor : ObservableObject
             : measure is null ? "" : MeasureFormula.ToDisplay(measure.Formula, model.Metadata, _others, _name);
         // Formulas use the model's fields and the report's other measures; under its own name, a redefinition reads the
         // model's measure
-        static string Reference(FieldDescriptor field) => "[" + field.Caption.Replace("]", "]]") + "]";
-        var measures = model.Metadata.Measures
-            .Select(f => _others.FirstOrDefault(m => m.Name == f.Name) is { } redefined ? MeasureContext.ToField(redefined, f) : f)
-            .Select(FormulaItem.For)
+        var fields = model.Metadata.Fields
+            .Select(f => f.IsAggregated && _others.FirstOrDefault(m => m.Name == f.Name) is { } redefined ? MeasureContext.ToField(redefined, f) : f)
+            .ToArray();
+        var measures = fields.Where(f => f.Kind == FieldKind.Measure).Select(FormulaItem.For)
             .Concat(_others.Where(m => !model.Metadata.Fields.Any(f => f.Name == m.Name))
                 .Select(m => FormulaItem.For(MeasureContext.ToField(m)) with { IsReportMeasure = true, Description = Strings.FormulaReportMeasureHelp, Example = null }))
             .ToArray();
-        Insertable = measures.Select(m => m.Text).ToArray();
-        InsertableDimensions = model.Metadata.Dimensions.Select(Reference).ToArray();
+        var columns = fields.Where(f => f.Kind == FieldKind.Column).Select(FormulaItem.For).ToArray();
+        Insertable = [.. columns.Where(c => c.Field!.IsAggregated).Concat(measures).Select(m => m.Text)];
+        InsertableColumns = [.. columns.Select(c => c.Text)];
         // The report's values (a variable does not use itself)
         var values = context.Variables.Values.Where(v => !isVariable || v.Name != _name).Select(FormulaItem.ForVariable).ToArray();
         var keywords = isVariable ? FormulaItem.VariableKeywords() : [];
-        _items = [.. keywords, .. MeasureFormula.Functions.Select(FormulaItem.For), .. measures, .. model.Metadata.Dimensions.Select(FormulaItem.For), .. values];
+        _items = [.. keywords, .. MeasureFormula.Functions.Select(FormulaItem.For), .. columns, .. measures, .. values];
         _catalog = _items;
         Tabs =
         [
             .. keywords.Count > 0 ? [new FormulaCatalogTab(FormulaItemKind.Keyword, Strings.FormulaTabKeywords, "≡", keywords)] : Array.Empty<FormulaCatalogTab>(),
             new(FormulaItemKind.Function, Strings.FormulaTabFunctions, "ƒ", _items.Where(i => i.Kind == FormulaItemKind.Function).ToArray()),
-            new(FormulaItemKind.Measure, Strings.FormulaTabMeasures, "Σ", _items.Where(i => i.Kind == FormulaItemKind.Measure).ToArray()),
-            new(FormulaItemKind.Dimension, Strings.FormulaTabDimensions, "Aa", _items.Where(i => i.Kind == FormulaItemKind.Dimension).ToArray()),
+            new(FormulaItemKind.Column, Strings.FormulaTabColumns, "Aa", columns),
+            new(FormulaItemKind.Measure, Strings.FormulaTabMeasures, "Σ", measures),
             // The report's variables, when it has some
             .. values.Length > 0 ? [new FormulaCatalogTab(FormulaItemKind.Variable, Strings.FormulaTabVariables, "@", values)] : Array.Empty<FormulaCatalogTab>(),
         ];
@@ -141,11 +142,14 @@ public sealed class CalculatedMeasureEditor : ObservableObject
 
     public IReadOnlyList<Option<string?>> FormatOptions { get; }
 
-    /// <summary>The model's measures, then the report's other measures, as they are inserted into the formula.</summary>
+    /// <summary>
+    /// What has a value on its own, as it is inserted into the formula: the model's aggregated columns and measures, then the
+    /// report's other measures.
+    /// </summary>
     public IReadOnlyList<string> Insertable { get; }
 
-    /// <summary>The model's dimensions as they are inserted into the formula, to be read inside a function.</summary>
-    public IReadOnlyList<string> InsertableDimensions { get; }
+    /// <summary>The model's columns as they are inserted into the formula; inside a function, they are read row by row.</summary>
+    public IReadOnlyList<string> InsertableColumns { get; }
 
     /// <summary>The functions of the formulas, with their usage and description.</summary>
     public IReadOnlyList<FormulaFunction> Functions => MeasureFormula.Functions;
@@ -300,15 +304,18 @@ public sealed class CalculatedMeasureEditor : ObservableObject
     private IEnumerable<FormulaItem> Allowed(FormulaContext context)
     {
         bool Of(FormulaItem item, FormulaItemKind kind) => item.Kind == kind;
-        bool RowMeasure(FormulaItem item) => Of(item, FormulaItemKind.Measure) && item.Field?.IsCalculated != true;
+        // A value on its own, and what a function reads row by row
+        bool IsValue(FormulaItem item) => Of(item, FormulaItemKind.Measure) || item.Field?.IsAggregated == true;
+        bool RowValue(FormulaItem item) => IsValue(item) && item.Field?.IsCalculated != true;
+        bool IsGroup(FormulaItem item) => Of(item, FormulaItemKind.Column) && !IsValue(item);
         var parameters = _items.Where(i => Of(i, FormulaItemKind.Variable));
         var items = context.Slot switch
         {
-            FormulaSlot.Value => _items.Where(i => Of(i, FormulaItemKind.Function) || Of(i, FormulaItemKind.Measure)).Concat(parameters),
-            FormulaSlot.RowValue => [.. _items.Where(RowMeasure), .. _items.Where(i => Of(i, FormulaItemKind.Dimension) && i.Field?.DataType == DataType.Number),
+            FormulaSlot.Value => _items.Where(i => Of(i, FormulaItemKind.Function) || IsValue(i)).Concat(parameters),
+            FormulaSlot.RowValue => [.. _items.Where(RowValue), .. _items.Where(i => IsGroup(i) && i.Field?.DataType == DataType.Number),
                 .. _items.Where(i => i.Caption == "IF"), .. parameters],
-            FormulaSlot.Condition => [.. _items.Where(i => Of(i, FormulaItemKind.Dimension)), .. _items.Where(RowMeasure), FormulaItem.ForKeyword("NOT"), .. parameters],
-            FormulaSlot.DistinctField => [.. _items.Where(i => Of(i, FormulaItemKind.Dimension)), .. _items.Where(RowMeasure)],
+            FormulaSlot.Condition => [.. _items.Where(IsGroup), .. _items.Where(RowValue), FormulaItem.ForKeyword("NOT"), .. parameters],
+            FormulaSlot.DistinctField => [.. _items.Where(IsGroup), .. _items.Where(RowValue)],
             FormulaSlot.AfterOperand when context.InCondition => [FormulaItem.ForKeyword("AND"), FormulaItem.ForKeyword("OR")],
             _ => [],
         };
@@ -323,14 +330,15 @@ public sealed class CalculatedMeasureEditor : ObservableObject
         var tokens = FormulaEditing.Tokenize(Formula).Where(t => t.Start + t.Length <= context.Start).ToArray();
         string Text(FormulaToken token) => Formula.Substring(token.Start, token.Length).ToUpperInvariant();
         FormulaItem Word(string word) => _items.First(i => i.Kind == FormulaItemKind.Keyword && i.Caption == word);
-        var dimensions = _items.Where(i => i.Kind == FormulaItemKind.Dimension);
-        if (tokens.Length == 0) return [Word("SELECT"), .. _items.Where(i => i.Kind is FormulaItemKind.Function or FormulaItemKind.Measure or FormulaItemKind.Variable)];
+        // Those users group by first: the others are rather compared
+        var columns = _items.Where(i => i.Kind == FormulaItemKind.Column).OrderBy(i => i.Field!.IsAggregated).ToArray();
+        if (tokens.Length == 0) return [Word("SELECT"), .. _items.Where(i => i.Kind is FormulaItemKind.Function or FormulaItemKind.Measure or FormulaItemKind.Variable || i.Field?.IsAggregated == true)];
         if (Text(tokens[0]) != "SELECT")
         {
             // After a value alone: its bounds or its choices
             if (tokens.Length == 1 && tokens[0].Kind is FormulaTokenKind.Number or FormulaTokenKind.Text) return [Word("BETWEEN"), Word("IN")];
-            // A computed value: an aggregation's value read BY a dimension, MAX([Revenue] BY [Customer])
-            if (Text(tokens[^1]) == "BY") return dimensions;
+            // A computed value: an aggregation's value read BY a column, MAX([Revenue] BY [Customer])
+            if (Text(tokens[^1]) == "BY") return columns;
             return tokens.Length >= 3 && context.Slot == FormulaSlot.AfterOperand && tokens[^1].Kind == FormulaTokenKind.Field
                 && Text(tokens[^2]) == "(" && Text(tokens[^3]) is "SUM" or "AVERAGE" or "AVG" or "MIN" or "MAX" ? [Word("BY")] : null;
         }
@@ -340,14 +348,14 @@ public sealed class CalculatedMeasureEditor : ObservableObject
         var afterField = after.Length > 0 && after[^1].Kind == FormulaTokenKind.Field;
         return Text(clause) switch
         {
-            "SELECT" when after.Length == 0 => [Word("TOP"), .. dimensions],
+            "SELECT" when after.Length == 0 => [Word("TOP"), .. columns],
             "TOP" when after.Length == 0 => _items.Where(i => i.Kind == FormulaItemKind.Variable),
-            "TOP" when after.Length == 1 => dimensions,
+            "TOP" when after.Length == 1 => columns,
             "SELECT" or "TOP" when afterField => [Word("IN"), Word("WHERE"), Word("ORDER BY")],
             "IN" when after.Length > 0 && Formula.Substring(after[^1].Start, after[^1].Length) == ")" => [Word("WHERE"), Word("ORDER BY")],
             "WHERE" when context.Slot == FormulaSlot.AfterOperand => [FormulaItem.ForKeyword("AND"), FormulaItem.ForKeyword("OR"), Word("ORDER BY")],
             "WHERE" when context.Slot == FormulaSlot.Value =>
-                [.. dimensions, .. _items.Where(i => i.Kind is FormulaItemKind.Measure or FormulaItemKind.Function or FormulaItemKind.Variable), FormulaItem.ForKeyword("NOT")],
+                [.. columns, .. _items.Where(i => i.Kind is FormulaItemKind.Measure or FormulaItemKind.Function or FormulaItemKind.Variable), FormulaItem.ForKeyword("NOT")],
             "BY" when context.Slot == FormulaSlot.AfterOperand => [Word("DESC"), Word("ASC")],
             _ => null,
         };
@@ -562,7 +570,7 @@ public sealed class CalculatedMeasureEditor : ObservableObject
 
     // Another measure of the model already shows this caption: the field list and the formulas could not tell them apart
     private bool IsTaken(string caption) =>
-        _context.MeasuresOf(Model).Any(f => f.Name != _name && string.Equals(f.Caption, caption, StringComparison.CurrentCultureIgnoreCase));
+        _context.FieldsOf(Model).Any(f => f.Name != _name && string.Equals(f.Caption, caption, StringComparison.CurrentCultureIgnoreCase));
 
     private async Task ComputePreviewsAsync()
     {

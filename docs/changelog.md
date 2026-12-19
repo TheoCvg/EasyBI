@@ -9,6 +9,15 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Added
 
+- **Any column anywhere**: a visual groups by a column of amounts, counts a column of texts or takes the last of a column of years;
+  in the designer, every column goes on the axis, in the legend, in the values and in the filters, and a chip moves from one to
+  the other. Until now, a property had to be declared twice to be both added up and grouped by. The list of fields shows the columns, then
+  the measures.
+- **Filters on any aggregated value**: `FilterSpec.Aggregation` (also a parameter of `NumericFilters.Compare` and `Range`)
+  compares an aggregation of a column for each group of a visual, whether the visual shows it or not: the customers with more than 3
+  products. In the designer, the filter's editor picks it, or filters each row. The filter bar offers the columns that are
+  added up too, filtered row by row.
+- A visual groups by 8 columns instead of 4: a table takes 8 rows, a matrix 7.
 - **Distinct count, and aggregations of the application**: a column can be aggregated by its number of distinct values, and
   an application adds its own aggregations to an `AggregationCatalog`, computed inside the query
   (`AggregationDefinition.Compute`). A count shows as a number (`N0`), not in the format of the column. See
@@ -108,6 +117,24 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Breaking changes
 
+- **A field is a column or a measure** (`FieldKind.Column`, `Measure`), no longer a dimension or a measure: a number added up by default
+  is a `Column`, with a `DefaultAggregation`. `FieldDescriptor.IsAggregated` tells what is a value unless a visual groups by it.
+
+    | Before | Now |
+    |---|---|
+    | `FieldKind.Dimension` | `FieldKind.Column`; `ResultRole.Dimension` for a `ResultColumn.Role`, whose JSON does not change |
+    | `ModelMetadata.Dimensions`, `Measures` | `Columns`, and `Measures` without the columns added up |
+    | `MeasureContext.MeasuresOf`, `EasyBIContext.MeasuresOf` | `FieldsOf`, every field as the report redefines it |
+    | `DesignerContext.Dimensions`, `FieldList.Dimensions`, `FieldListSlots.Dimensions` | `Columns`; `DesignerContext.Fields` gives all of them |
+    | `FilterItem.IsMeasure` | `IsOnGroups` |
+    | `NumericFilters.IsOnMeasure` | `IsOnGroups` |
+    | `FormulaItemKind.Dimension`, `CalculatedMeasureEditor.InsertableDimensions` | `Column`, `InsertableColumns` |
+
+- **A comparison on a column filters the rows** unless it has an aggregation: for the regions whose revenue is above 1,000,
+  write `NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1000, Aggregation.Sum)`, and add
+  `"aggregation": "Sum"` to the filters of a saved visual on a number that was a measure.
+- The caption of a value only names its aggregation when it is not the default one, and a value that the visual also groups by
+  needs its aggregation (`new MeasureRef("Amount", Aggregation.Sum)`).
 - `Aggregation` is an id instead of an enum, so that applications add theirs: `Aggregation.Sum` reads the same, a `switch`
   on it does not compile any more. `Aggregations.Caption` becomes `AggregationCatalog.Caption`, and
   `ShelfItem.AggregationOptions` belongs to the chip. `Aggregation.Count` of a column ignores its missing values.
@@ -130,6 +157,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
     | `"extensions": { "LiveCharts2": "{\"scrollable\":true}" }` | `"extensions": { "LiveCharts2": { "scrollable": true } }` (the C# property still holds texts) |
     | `"time": "PreviousYear"` | `"time": { "period": "lastYear" }` |
     | A sort on `Amount.PreviousYear` | `Amount.lastYear.value` |
+    | A filter comparing a measure that is a column: `"operator": "GreaterThan"` | The same with `"aggregation": "Sum"`; without it, it filters the rows |
     | `"key"` of fields and measures, `"grain": "None"`, `"descending": false`, empty lists and texts | Not written |
 
     The data exchange (`DataSerializer`) writes visuals the same way, with the `key` of their fields and measures: a server

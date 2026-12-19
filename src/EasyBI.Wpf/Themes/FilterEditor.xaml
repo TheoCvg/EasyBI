@@ -19,7 +19,11 @@
                             <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,0,8" />
                             <CheckBox Content="{bi:Localize FilterExcludeSet}" IsChecked="{Binding ExcludeSet}" />
                         </StackPanel>
-                        <!-- A number: a list of values (dimension) or any value (measure), or a comparison -->
+                        <!-- A column of a visual: each row, or the value of each group with an aggregation -->
+                        <ComboBox DockPanel.Dock="Top" Margin="0,0,0,8" MinWidth="250" ToolTip="{bi:Localize FilterAggregationHint}"
+                                  ItemsSource="{Binding AggregationOptions}" SelectedItem="{Binding AggregationOption}" DisplayMemberPath="Label"
+                                  Visibility="{Binding HasAggregationOptions, Converter={StaticResource Visible}}" />
+                        <!-- A number: a list of values (rows) or any value (groups), or a comparison -->
                         <ComboBox DockPanel.Dock="Top" Margin="0,0,0,8" MinWidth="250"
                                   ItemsSource="{Binding Conditions}" SelectedItem="{Binding Condition}" DisplayMemberPath="Label"
                                   Visibility="{Binding HasConditions, Converter={StaticResource Visible}}" />
@@ -65,7 +69,7 @@
                                     <CheckBox x:Name="AddToFilter" DockPanel.Dock="Top" Margin="0,2" Visibility="Collapsed"
                                               IsChecked="{Binding AddToFilter}" Content="{bi:Localize FilterAddToFilter}" />
                                     <Separator DockPanel.Dock="Top" Margin="0,4" />
-                                    <!-- Virtualized: a dimension can have thousands of values -->
+                                    <!-- Virtualized: a column can have thousands of values -->
                                     <ItemsControl ItemsSource="{Binding VisibleValues}" MaxHeight="284"
                                                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                                   ScrollViewer.CanContentScroll="True">

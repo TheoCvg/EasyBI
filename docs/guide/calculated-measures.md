@@ -3,7 +3,7 @@
 Ratios, shares, conditional sums: measures computed from the rows of each group, inside the same query. You declare
 some in the model; your users write their own in a formula editor.
 
-![The calculated measure editor: a colored formula, the help of the function at the caret, the operators and the catalog of functions, measures and dimensions](../images/measure-editor.png)
+![The calculated measure editor: a colored formula, the help of the function at the caret, the operators and the catalog of functions, columns and measures](../images/measure-editor.png)
 
 ## Why not just a measure?
 
@@ -40,9 +40,9 @@ The editor helps them as they type:
 
 - the formula is colored, and its problem underlined and explained;
 - the help of the function the caret is in shows above it;
-- suggestions only offer what can be written there: after `SUM(`, measures and number dimensions; in a condition,
-  dimensions; after `[Region] =`, the values of Region; after a condition, `AND` and `OR`;
-- operators come as a keypad, functions, measures and dimensions in tabs to search and insert;
+- suggestions only offer what can be written there: after `SUM(`, columns of numbers; in a condition,
+  columns; after `[Region] =`, the values of Region; after a condition, `AND` and `OR`;
+- operators come as a keypad, functions, columns and measures in tabs to search and insert;
 - the measure's total previews as it is typed.
 
 ## The formula language
@@ -66,7 +66,7 @@ The editor helps them as they type:
 | `DISTINCTCOUNT(field)` | The distinct non-empty values. |
 | `IF(condition; then; else)` | On the group or on each row; without `else`, empty. |
 
-A measure on its own (`[Revenue]`) is aggregated as in the field list. `MeasureFormula.Functions` lists the functions
+A column on its own (`[Revenue]`) is aggregated as the model says. `MeasureFormula.Functions` lists the functions
 with their usage and description, in the user's language.
 
 ### Syntax
@@ -76,7 +76,8 @@ with their usage and description, in the user's language.
   `TRUE` and `FALSE`.
 - Numbers take a decimal point; texts and dates go in double quotes: `"North"`, `"2024-12-31"`.
 - Arguments are separated by `;` or `,`.
-- A dimension is only used inside a function; a measure calculated by the model (`Ratio`, a `Measure` in C#) only outside.
+- Inside a function, any column is read row by row; a measure calculated by the model (`Ratio`, a `Measure` in C#) is only used
+  outside. A column with no aggregation of its own (a text, a year) is only used inside.
 
 In SQL, formulas become `CASE WHEN`, `COUNT(DISTINCT ...)`... in the same query as the other measures.
 
@@ -122,5 +123,5 @@ context sees them.
     `FormulaEditing` (`Tokenize`, `Calls`, `CallAt`, `CompletionAt`, `ContextAt`) and `MeasureFormula.Check` (the problem
     and where it is written) give the same help as EasyBI's editor. `CalculatedMeasureEditor` exposes it as
     bindable properties and methods: `Tabs`, `Search`, `OperatorGroups`, `Suggest`, `Accept`, `Insert`, `CurrentCall`, `Problem`.
-    `MeasureContext` gives `MeasuresOf`, `GetField`, `Definition`, `Needed`, `UsedBy`, `Using`; `MeasureFormula`
+    `MeasureContext` gives `FieldsOf`, `GetField`, `Definition`, `Needed`, `UsedBy`, `Using`; `MeasureFormula`
     `Validate`, `Check`, `ToDisplay` and `Rename`.

@@ -19,7 +19,7 @@ public class ScatterDesignerTests
 
     private static DesignerContext Designer(VisualType? type = null) => new(Context()) { SelectedType = type ?? VisualType.Scatter };
 
-    private static FieldDescriptor Field(DesignerContext designer, string name) => designer.Dimensions.Concat(designer.Measures).Single(f => f.Name == name);
+    private static FieldDescriptor Field(DesignerContext designer, string name) => designer.Fields.Single(f => f.Name == name);
 
     private static DesignerProperty Property(DesignerContext designer, string key) => designer.Properties.SelectMany(s => s.Properties).Single(p => p.Key == key);
 
@@ -51,7 +51,7 @@ public class ScatterDesignerTests
         var visual = designer.Visual!;
         Assert.Equal(("Amount", "Cost", "Quantity"), (visual.X!.Measure, visual.Values.Single().Measure, visual.Size!.Measure));
         Assert.Null(VisualValidator.Validate(visual));
-        Assert.Equal("Only measures go in X axis", designer.RefusalReason(Field(designer, "Region"), Shelf.X));
+        Assert.Null(designer.RefusalReason(Field(designer, "Region"), Shelf.X)); // counted
 
         designer.RemoveCommand.Execute(designer.X.Single());
         Assert.Null(designer.Visual!.X);

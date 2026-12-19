@@ -31,10 +31,10 @@ public static class ReportValidator
                 continue;
             }
             foreach (var axis in visual.Axis.Append(visual.Legend).OfType<FieldRef>())
-                CheckDimension(model, axis.Field, axis.Grain, where, problems);
+                CheckColumn(model, axis.Field, axis.Grain, where, problems);
             // The report's calculated measures are checked once, below
             foreach (var value in visual.Measures.Where(v => !report.Measures.Any(m => m.Model == visual.Model && m.Name == v.Measure)))
-                CheckField(model, value.Measure, FieldKind.Measure, where, problems);
+                FindField(model, value.Measure, where, problems);
             string[] calculated = [.. report.Measures.Where(m => m.Model == visual.Model).Select(m => m.Name)];
             foreach (var filter in visual.Filters)
                 CheckFilter(model, filter, where, problems, calculated);
@@ -86,7 +86,7 @@ public static class ReportValidator
         return problems;
     }
 
-    // measures: the calculated measures a filter may compare, or null where measures cannot filter (the report's
+    // measures: the calculated measures a filter may compare, or null where aggregated values cannot filter (the report's
     // filters, and the alternatives of an AnyOf filter, which keep rows)
     private static void CheckFilter(ModelMetadata model, FilterSpec filter, string where, List<string> problems, IReadOnlyCollection<string>? measures = null)
     {
@@ -98,33 +98,39 @@ public static class ReportValidator
         else if (filter.Operator.IsComparison())
         {
             var field = model.Fields.FirstOrDefault(f => f.Name == filter.Field);
-            if (field?.Kind == FieldKind.Measure || field is null && measures?.Contains(filter.Field) == true)
+            if (field?.Kind == FieldKind.Measure || field is not null && filter.Aggregation is not null || field is null && measures?.Contains(filter.Field) == true)
             {
                 if (measures is null) problems.Add(Strings.Format(Strings.ReportMeasureFilterOnReport, where, filter.Field));
             }
-            else if (CheckField(model, filter.Field, FieldKind.Dimension, where, problems) is { DataType: not DataType.Number })
+            else if (RequireColumn(model, filter.Field, where, problems) is { DataType: not DataType.Number })
                 problems.Add(Strings.Format(Strings.ReportComparisonOnNonNumber, where, filter.Field));
         }
         else if (!filter.Operator.IsPeriod())
-            CheckDimension(model, filter.Field, filter.Grain, where, problems);
-        else if (CheckField(model, filter.Field, FieldKind.Dimension, where, problems) is { DataType: not DataType.Date })
+            CheckColumn(model, filter.Field, filter.Grain, where, problems);
+        else if (RequireColumn(model, filter.Field, where, problems) is { DataType: not DataType.Date })
             problems.Add(Strings.Format(Strings.ReportPeriodOnNonDate, where, filter.Field));
     }
 
-    private static void CheckDimension(ModelMetadata model, string name, DateGrain grain, string where, List<string> problems)
+    private static void CheckColumn(ModelMetadata model, string name, DateGrain grain, string where, List<string> problems)
     {
-        if (CheckField(model, name, FieldKind.Dimension, where, problems) is { } field
+        if (RequireColumn(model, name, where, problems) is { } field
             && grain != DateGrain.None && field.DataType != DataType.Date)
             problems.Add(Strings.Format(Strings.ReportGrainOnNonDate, where, grain, name));
     }
 
-    private static FieldDescriptor? CheckField(ModelMetadata model, string name, FieldKind kind, string where, List<string> problems)
+    // What is grouped by or filtered row by row
+    private static FieldDescriptor? RequireColumn(ModelMetadata model, string name, string where, List<string> problems)
+    {
+        var field = FindField(model, name, where, problems);
+        if (field is null or { Kind: FieldKind.Column }) return field;
+        problems.Add(Strings.Format(Strings.ReportNotAColumn, where, name));
+        return null;
+    }
+
+    private static FieldDescriptor? FindField(ModelMetadata model, string name, string where, List<string> problems)
     {
         var field = model.Fields.FirstOrDefault(f => f.Name == name);
-        if (field is null)
-            problems.Add(Strings.Format(Strings.ReportMissingField, where, name, model.Name));
-        else if (field.Kind != kind)
-            problems.Add(Strings.Format(kind == FieldKind.Dimension ? Strings.ReportNotADimension : Strings.ReportNotAMeasure, where, name));
-        return field?.Kind == kind ? field : null;
+        if (field is null) problems.Add(Strings.Format(Strings.ReportMissingField, where, name, model.Name));
+        return field;
     }
 }

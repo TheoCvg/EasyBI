@@ -54,8 +54,8 @@
   <data name="RemoveFilter" xml:space="preserve">
     <value>Retirer le filtre</value>
   </data>
-  <data name="NoDimensionAvailable" xml:space="preserve">
-    <value>Aucune dimension disponible</value>
+  <data name="NoColumnAvailable" xml:space="preserve">
+    <value>Aucune colonne disponible</value>
   </data>
   <data name="FieldListHint" xml:space="preserve">
     <value>Glissez vers une étagère, ou double-cliquez</value>
@@ -63,8 +63,8 @@
   <data name="ModelHeader" xml:space="preserve">
     <value>MODÈLE</value>
   </data>
-  <data name="DimensionsHeader" xml:space="preserve">
-    <value>DIMENSIONS</value>
+  <data name="ColumnsHeader" xml:space="preserve">
+    <value>COLONNES</value>
   </data>
   <data name="MeasuresHeader" xml:space="preserve">
     <value>MESURES</value>
@@ -235,7 +235,7 @@
     <value>Formule</value>
   </data>
   <data name="MeasureFormulaHint" xml:space="preserve">
-    <value>Une mesure seule est agrégée comme dans la liste des champs. Dans une fonction, mesures et dimensions sont lues ligne par ligne : SUM([Quantité] * [Prix]), SUM([CA]; [Région] = "Nord"), DISTINCTCOUNT([Client]). Les textes et les dates s'écrivent entre guillemets ("2024-12-31"), les décimales avec un point, les arguments sont séparés par « ; ».</value>
+    <value>Une colonne seule est agrégée comme dans la liste des champs. Dans une fonction, les colonnes sont lues ligne par ligne : SUM([Quantité] * [Prix]), SUM([CA]; [Région] = "Nord"), DISTINCTCOUNT([Client]). Les textes et les dates s'écrivent entre guillemets ("2024-12-31"), les décimales avec un point, les arguments sont séparés par « ; ».</value>
   </data>
   <data name="MeasurePreview" xml:space="preserve">
     <value>Formule valide. Total : {0}</value>
@@ -315,11 +315,11 @@
   <data name="DropOtherModel" xml:space="preserve">
     <value>{0} appartient au modèle « {1} » : choisissez d'abord ce modèle</value>
   </data>
-  <data name="DropMeasuresOnly" xml:space="preserve">
-    <value>Seules les mesures vont dans {0}</value>
+  <data name="DropSetGroups" xml:space="preserve">
+    <value>{0} est un ensemble de valeurs : il regroupe ou filtre, il n'a pas de valeur pour {1}</value>
   </data>
-  <data name="DropDimensionsOnly" xml:space="preserve">
-    <value>Seules les dimensions vont dans {0}</value>
+  <data name="DropMeasureNotColumn" xml:space="preserve">
+    <value>{0} est une mesure : seules les colonnes vont dans {1}</value>
   </data>
   <data name="DropAlreadyThere" xml:space="preserve">
     <value>{0} est déjà dans {1}</value>
@@ -384,11 +384,11 @@
   <data name="WellUnused" xml:space="preserve">
     <value>Non utilisé par ce type de visuel</value>
   </data>
-  <data name="WellHintDimension" xml:space="preserve">
-    <value>Déposez une dimension ici</value>
+  <data name="WellHintColumn" xml:space="preserve">
+    <value>Déposez une colonne ici</value>
   </data>
-  <data name="WellHintMeasure" xml:space="preserve">
-    <value>Déposez une mesure ici</value>
+  <data name="WellHintValue" xml:space="preserve">
+    <value>Déposez une valeur ici</value>
   </data>
   <data name="WellHintFilter" xml:space="preserve">
     <value>Déposez un champ pour filtrer</value>
@@ -586,7 +586,7 @@
     <value>Remplace le contenu s'il est rempli. Champs entre accolades : {0}</value>
   </data>
   <data name="TooltipWellHint" xml:space="preserve">
-    <value>Mesures affichées dans l'infobulle</value>
+    <value>Valeurs affichées dans l'infobulle</value>
   </data>
   <data name="LegendPreviousPage" xml:space="preserve">
     <value>Page précédente de la légende</value>
@@ -684,14 +684,14 @@
   <data name="FormulaShortcutsHint" xml:space="preserve">
     <value>Les suggestions apparaissent pendant la saisie (Ctrl+Espace les affiche partout) : ↑↓ pour choisir, Tab ou Entrée pour insérer, Échap pour fermer. Double-cliquez un élément de la liste pour l'insérer.</value>
   </data>
-  <data name="FormulaMeasureHelp" xml:space="preserve">
-    <value>Mesure du modèle. Seule, elle est agrégée comme dans la liste des champs ; dans une fonction comme SUM, elle est lue ligne par ligne.</value>
+  <data name="FormulaAggregatedHelp" xml:space="preserve">
+    <value>Seule, elle est agrégée comme dans la liste des champs ; dans une fonction comme SUM, elle est lue ligne par ligne.</value>
   </data>
   <data name="FormulaCalculatedMeasureHelp" xml:space="preserve">
     <value>Mesure calculée pour chaque groupe par l'application : utilisez-la seule, pas dans une fonction.</value>
   </data>
-  <data name="FormulaDimensionHelp" xml:space="preserve">
-    <value>Dimension : utilisez-la dans une fonction, dans une condition comme SUM(valeur; {0} = "...") ou comptée avec DISTINCTCOUNT({0}).</value>
+  <data name="FormulaColumnHelp" xml:space="preserve">
+    <value>Colonne : utilisez-la dans une fonction, dans une condition comme SUM(valeur; {0} = "...") ou comptée avec DISTINCTCOUNT({0}).</value>
   </data>
   <data name="FormulaNoMatch" xml:space="preserve">
     <value>Aucune fonction ni aucun champ ne correspond.</value>
@@ -709,10 +709,10 @@
     <value>Le contraire d'une condition.</value>
   </data>
   <data name="FormulaKeywordTRUE" xml:space="preserve">
-    <value>Oui, pour comparer une dimension oui/non.</value>
+    <value>Oui, pour comparer une colonne oui/non.</value>
   </data>
   <data name="FormulaKeywordFALSE" xml:space="preserve">
-    <value>Non, pour comparer une dimension oui/non.</value>
+    <value>Non, pour comparer une colonne oui/non.</value>
   </data>
   <data name="OperatorAdd" xml:space="preserve">
     <value>Additionner</value>
@@ -771,8 +771,8 @@
   <data name="FormulaTabMeasures" xml:space="preserve">
     <value>Mesures</value>
   </data>
-  <data name="FormulaTabDimensions" xml:space="preserve">
-    <value>Dimensions</value>
+  <data name="FormulaTabColumns" xml:space="preserve">
+    <value>Colonnes</value>
   </data>
   <data name="FormulaReportMeasureHelp" xml:space="preserve">
     <value>Mesure de ce rapport, calculée pour chaque groupe : utilisez-la seule, comme [Marge] / [CA], pas dans une fonction.</value>
@@ -883,7 +883,7 @@
     <value>Variable</value>
   </data>
   <data name="VariableFormulaHint" xml:space="preserve">
-    <value>Une valeur est un paramètre que le tableau de bord change : 10, "Web", "2025-01-01", TRUE ; avec BETWEEN minimum AND maximum, un curseur ; avec IN (...), une liste. SELECT garde des valeurs d'une dimension : SELECT TOP 10 [Client] WHERE [Région] = "Nord" ORDER BY [CA] DESC ; une condition sur des dimensions garde des lignes, sur des mesures des valeurs. Toute autre formule est un nombre calculé une fois : AVERAGE([CA]). Les autres variables s'écrivent [@Nom].</value>
+    <value>Une valeur est un paramètre que le tableau de bord change : 10, "Web", "2025-01-01", TRUE ; avec BETWEEN minimum AND maximum, un curseur ; avec IN (...), une liste. SELECT garde des valeurs d'une colonne : SELECT TOP 10 [Client] WHERE [Région] = "Nord" ORDER BY [CA] DESC ; une condition sur des dimensions garde des lignes, sur des mesures des valeurs. Toute autre formule est un nombre calculé une fois : AVERAGE([CA]). Les autres variables s'écrivent [@Nom].</value>
   </data>
   <data name="VariableFormulaPlaceholder" xml:space="preserve">
     <value>10 BETWEEN 3 AND 25    ou    SELECT TOP [@N] [Client] ORDER BY [CA] DESC</value>
@@ -913,13 +913,13 @@
     <value>+ Variable</value>
   </data>
   <data name="FormulaKeywordSELECT" xml:space="preserve">
-    <value>Commence un ensemble : des valeurs d'une dimension</value>
+    <value>Commence un ensemble : des valeurs d'une colonne</value>
   </data>
   <data name="FormulaKeywordTOP" xml:space="preserve">
     <value>Garde les premières valeurs, autant qu'un nombre ou une variable</value>
   </data>
   <data name="FormulaKeywordWHERE" xml:space="preserve">
-    <value>Garde les valeurs vérifiant des conditions : sur des dimensions, les lignes ; sur des mesures, les valeurs</value>
+    <value>Garde les valeurs vérifiant des conditions : sur des colonnes, les lignes ; sur des valeurs agrégées, les valeurs</value>
   </data>
   <data name="FormulaKeywordORDERBY" xml:space="preserve">
     <value>Trie les valeurs selon une expression, pour TOP</value>
@@ -940,7 +940,7 @@
     <value>Le pas du curseur</value>
   </data>
   <data name="FormulaKeywordBY" xml:space="preserve">
-    <value>Lit une valeur pour chaque valeur d'une dimension, puis les agrège : le plus haut CA d'un client</value>
+    <value>Lit une valeur pour chaque valeur d'une colonne, puis les agrège : le plus haut CA d'un client</value>
   </data>
   <data name="PropertyTimeAccumulation" xml:space="preserve">
     <value>Cumuler</value>
@@ -1061,5 +1061,11 @@
   </data>
   <data name="ScrollableHint" xml:space="preserve">
     <value>Affiche une partie des catégories, avec une barre sous le graphique pour les faire défiler (la molette zoome)</value>
+  </data>
+  <data name="FilterOnRows" xml:space="preserve">
+    <value>Chaque ligne</value>
+  </data>
+  <data name="FilterAggregationHint" xml:space="preserve">
+    <value>Filtrer les lignes, ou comparer la valeur agrégée de chaque groupe du visuel</value>
   </data>
 </root>

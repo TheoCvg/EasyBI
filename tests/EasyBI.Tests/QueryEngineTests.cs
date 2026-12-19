@@ -31,7 +31,9 @@ public class QueryEngineTests
         var meta = Model().Metadata;
         Assert.Equal(["Region", "Product.Category", "Date", "Amount", "Quantity", "Count"], meta.Fields.Select(f => f.Name));
         Assert.Equal(DataType.Date, meta.GetField("Date").DataType);
-        Assert.Equal(FieldKind.Measure, meta.GetField("Amount").Kind);
+        Assert.Equal((FieldKind.Column, Aggregation.Sum, true), (meta.GetField("Amount").Kind, meta.GetField("Amount").DefaultAggregation, meta.GetField("Amount").IsAggregated));
+        Assert.Equal((FieldKind.Column, false), (meta.GetField("Region").Kind, meta.GetField("Region").IsAggregated));
+        Assert.Equal((FieldKind.Measure, true), (meta.GetField("Count").Kind, meta.GetField("Count").IsAggregated));
     }
 
     [Fact]

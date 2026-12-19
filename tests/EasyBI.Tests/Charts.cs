@@ -13,8 +13,8 @@ internal static class Charts
         var dimensions = visual.Axis.Concat(visual.Legend is { } legend ? [legend] : []);
         var result = new ResultSet(
             [
-                .. dimensions.Select(d => new ResultColumn(d.Key, d.Field, FieldKind.Dimension, DataType.Text)),
-                .. measures.Select((m, i) => new ResultColumn(visual.Values[i].Key, m.Caption ?? visual.Values[i].Measure, FieldKind.Measure, DataType.Number, m.Format) { Change = m.Change }),
+                .. dimensions.Select(d => new ResultColumn(d.Key, d.Field, ResultRole.Dimension, DataType.Text)),
+                .. measures.Select((m, i) => new ResultColumn(visual.Values[i].Key, m.Caption ?? visual.Values[i].Measure, ResultRole.Measure, DataType.Number, m.Format) { Change = m.Change }),
             ],
             [.. keys.Select((key, row) => (object?[])[.. key, .. measures.Select(m => (object?)m.Values[row])])]);
         return VisualPipeline.Describe(visual, new VisualData(result));

@@ -30,8 +30,8 @@ the query engine and the JSON of reports) and draws the charts with LiveCharts2.
 
 ## 2. Describe your data
 
-A **semantic model** tells EasyBI what can be analyzed in a collection: its **dimensions** (what you group by: a
-region, a date...) and its **measures** (what you add up: a revenue, a quantity...).
+A **semantic model** tells EasyBI what can be analyzed in a collection: its **columns** (a region, a date, an amount...),
+which visuals group by, add up or filter on, and its **measures**, computed from several rows (a number of sales, a rate).
 
 ```csharp
 public sealed record Sale(DateTime Date, string Region, string Channel,

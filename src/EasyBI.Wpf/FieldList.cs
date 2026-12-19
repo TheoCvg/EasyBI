@@ -15,7 +15,7 @@ namespace EasyBI.Wpf;
 /// </summary>
 /// <remarks>
 /// Lookless: the default template (in <c>Themes/FieldList.xaml</c>) shows <see cref="ModelOptions"/>,
-/// <see cref="Dimensions"/>, <see cref="Measures"/> and the report's <see cref="Variables"/>, declares the
+/// <see cref="Columns"/>, <see cref="Measures"/> and the report's <see cref="Variables"/>, declares the
 /// <see cref="FieldListSlots"/> and acts through <see cref="AddMeasureCommand"/>, <see cref="EditMeasureCommand"/>,
 /// <see cref="DeleteMeasureCommand"/>, <see cref="ResetMeasureCommand"/>, <see cref="AddVariableCommand"/>,
 /// <see cref="EditVariableCommand"/> and <see cref="DeleteVariableCommand"/>.
@@ -48,10 +48,10 @@ public class FieldList : Control
 
     public static readonly DependencyProperty ModelOptionsProperty = ModelOptionsPropertyKey.DependencyProperty;
 
-    private static readonly DependencyPropertyKey DimensionsPropertyKey = DependencyProperty.RegisterReadOnly(
-        nameof(Dimensions), typeof(IReadOnlyList<ModelField>), typeof(FieldList), new PropertyMetadata(Array.Empty<ModelField>()));
+    private static readonly DependencyPropertyKey ColumnsPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(Columns), typeof(IReadOnlyList<ModelField>), typeof(FieldList), new PropertyMetadata(Array.Empty<ModelField>()));
 
-    public static readonly DependencyProperty DimensionsProperty = DimensionsPropertyKey.DependencyProperty;
+    public static readonly DependencyProperty ColumnsProperty = ColumnsPropertyKey.DependencyProperty;
 
     private static readonly DependencyPropertyKey MeasuresPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(Measures), typeof(IReadOnlyList<ModelField>), typeof(FieldList), new PropertyMetadata(Array.Empty<ModelField>()));
@@ -156,8 +156,8 @@ public class FieldList : Control
     /// <summary>The models of the <see cref="Context"/>, to pick the <see cref="SelectedModel"/> from.</summary>
     public IReadOnlyList<Option<ISemanticModel>> ModelOptions => (IReadOnlyList<Option<ISemanticModel>>)GetValue(ModelOptionsProperty);
 
-    /// <summary>The dimensions of the <see cref="SelectedModel"/> matching the <see cref="Search"/>.</summary>
-    public IReadOnlyList<ModelField> Dimensions => (IReadOnlyList<ModelField>)GetValue(DimensionsProperty);
+    /// <summary>The columns of the <see cref="SelectedModel"/> matching the <see cref="Search"/>.</summary>
+    public IReadOnlyList<ModelField> Columns => (IReadOnlyList<ModelField>)GetValue(ColumnsProperty);
 
     /// <summary>The measures of the <see cref="SelectedModel"/>, followed by the report's calculated measures, matching the <see cref="Search"/>.</summary>
     public IReadOnlyList<ModelField> Measures => (IReadOnlyList<ModelField>)GetValue(MeasuresProperty);
@@ -220,13 +220,15 @@ public class FieldList : Control
     {
         var model = SelectedModel;
         var search = Search;
-        SetValue(DimensionsPropertyKey, model is null ? Array.Empty<ModelField>() : model.Metadata.Dimensions
-            .Where(f => TextMatch.Matches(f.Caption, search)).Select(f => new ModelField(model, f)).ToArray());
         var measures = Context?.Measures ?? new MeasureContext();
-        SetValue(MeasuresPropertyKey, model is null ? Array.Empty<ModelField>() : measures.MeasuresOf(model.Metadata)
-            .Select(f => new ModelField(model, f, measures.Find(model.Metadata.Name, f.Name)))
-            .Where(f => TextMatch.Matches(f.Caption, search))
-            .ToArray());
+        ModelField[] fields = model is null ? [] :
+        [
+            .. measures.FieldsOf(model.Metadata)
+                .Select(f => new ModelField(model, f, f.IsAggregated ? measures.Find(model.Metadata.Name, f.Name) : null))
+                .Where(f => TextMatch.Matches(f.Caption, search)),
+        ];
+        SetValue(ColumnsPropertyKey, fields.Where(f => !f.IsMeasure).ToArray());
+        SetValue(MeasuresPropertyKey, fields.Where(f => f.IsMeasure).ToArray());
         SetValue(CanAddMeasurePropertyKey, model is not null && Context is not null);
         SetValue(VariablesPropertyKey, Context is not { } context ? Array.Empty<VariableItem>() : context.Variables.Variables
             .Where(v => v.Model == model?.Metadata.Name || VariableFormula.Definition(v).Kind == VariableKind.Parameter)

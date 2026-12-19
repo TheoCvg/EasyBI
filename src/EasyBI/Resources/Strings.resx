@@ -114,11 +114,8 @@
   <data name="ReportMissingField" xml:space="preserve">
     <value>{0}: field '{1}' is not in model '{2}'.</value>
   </data>
-  <data name="ReportNotADimension" xml:space="preserve">
-    <value>{0}: '{1}' is not a dimension.</value>
-  </data>
-  <data name="ReportNotAMeasure" xml:space="preserve">
-    <value>{0}: '{1}' is not a measure.</value>
+  <data name="ReportNotAColumn" xml:space="preserve">
+    <value>{0}: '{1}' is a measure, only a column has a value for each row.</value>
   </data>
   <data name="FormulaEmpty" xml:space="preserve">
     <value>The formula is empty.</value>
@@ -235,7 +232,7 @@
     <value>{0}: comparison on &apos;{1}&apos;, which is not a number.</value>
   </data>
   <data name="ReportMeasureFilterOnReport" xml:space="preserve">
-    <value>{0}: &apos;{1}&apos; is a measure, which can only filter a visual.</value>
+    <value>{0}: the filter on '{1}' compares an aggregated value, which can only filter a visual.</value>
   </data>
   <data name="ValidationGauge" xml:space="preserve">
     <value>A gauge shows a single value, without axis or legend.</value>
@@ -249,8 +246,8 @@
   <data name="FormulaMissingQuote" xml:space="preserve">
     <value>A closing quote “"” is missing.</value>
   </data>
-  <data name="FormulaDimensionOutsideFunction" xml:space="preserve">
-    <value>{0} is a dimension: use it inside a function, such as DISTINCTCOUNT({0}) or SUM(value; {0} = "...").</value>
+  <data name="FormulaColumnOutsideFunction" xml:space="preserve">
+    <value>{0} has no value of its own for a group: use it inside a function, such as DISTINCTCOUNT({0}) or SUM(value; {0} = "...").</value>
   </data>
   <data name="FormulaNotAggregatable" xml:space="preserve">
     <value>{0} is computed for each group: it cannot be used inside {1}(...).</value>
@@ -259,13 +256,13 @@
     <value>{0}(...) cannot be used inside {1}(...).</value>
   </data>
   <data name="FormulaByUsage" xml:space="preserve">
-    <value>Write {0}([value] BY [dimension]).</value>
+    <value>Write {0}([value] BY [column]).</value>
   </data>
   <data name="FormulaByFunction" xml:space="preserve">
     <value>BY goes in SUM, AVERAGE, MIN or MAX: MAX([Revenue] BY [Customer]).</value>
   </data>
-  <data name="FormulaByNotDimension" xml:space="preserve">
-    <value>{0} is not a dimension: BY reads the value for each value of a dimension.</value>
+  <data name="FormulaByNotColumn" xml:space="preserve">
+    <value>{0} is not a column: BY reads the value for each value of a column.</value>
   </data>
   <data name="FormulaByInVariables" xml:space="preserve">
     <value>BY is only written in a variable, whose value is computed once.</value>
@@ -487,13 +484,13 @@
     <value>After TOP, write a number of values or a number variable: TOP 10, TOP [@N]</value>
   </data>
   <data name="VariableSelectField" xml:space="preserve">
-    <value>After SELECT, write the dimension whose values the set keeps: SELECT [Customer]</value>
+    <value>After SELECT, write the column whose values the set keeps: SELECT [Customer]</value>
   </data>
   <data name="VariableExpected" xml:space="preserve">
     <value>{0} is missing at position {1}</value>
   </data>
-  <data name="VariableSetNotDimension" xml:space="preserve">
-    <value>[{0}] is not a dimension: a set keeps values of a dimension</value>
+  <data name="VariableSetNotColumn" xml:space="preserve">
+    <value>[{0}] is not a column: a set keeps values of a column</value>
   </data>
   <data name="VariableMemberType" xml:space="preserve">
     <value>{0} is not a value of [{1}]</value>
@@ -502,7 +499,7 @@
     <value>A variable cannot use itself: {0}</value>
   </data>
   <data name="VariableRowCondition" xml:space="preserve">
-    <value>On dimensions, write a dimension compared with a value: [Region] = "North"</value>
+    <value>To keep rows, compare a column with a value: [Region] = "North"</value>
   </data>
   <data name="VariableBetweenNumbers" xml:space="preserve">
     <value>Only a number has a minimum and a maximum</value>

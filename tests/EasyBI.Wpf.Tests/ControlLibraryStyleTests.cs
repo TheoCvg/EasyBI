@@ -16,7 +16,7 @@ public class ControlLibraryStyleTests
         var host = new Border { Resources = { [typeof(ListBox)] = listStyle }, Child = fields };
         host.Measure(new Size(300, 600));
 
-        foreach (var name in new[] { "DimensionList", "MeasureList" })
+        foreach (var name in new[] { "ColumnList", "MeasureList" })
         {
             var list = (ListBox)fields.Template.FindName(name, fields);
             Assert.Same(listStyle, list.Style);

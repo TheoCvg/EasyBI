@@ -122,7 +122,7 @@ public class DataSerializerTests
     public void A_response_written_as_an_object_is_written_as_its_own_type()
     {
         IReadOnlyList<object?> values = [new DateOnly(2024, 3, 10), "Nord", 3];
-        var data = new VisualData(new ResultSet([new("Store", "Store", FieldKind.Dimension, DataType.Number)], [[1]]));
+        var data = new VisualData(new ResultSet([new("Store", "Store", ResultRole.Dimension, DataType.Number)], [[1]]));
 
         // Web frameworks serialize their results as object (ASP.NET Core's Results.Json)
         var json = JsonSerializer.Serialize<object>(values, DataSerializer.Options);
@@ -169,9 +169,9 @@ public class DataSerializerTests
     {
         var result = new ResultSet(
             [
-                new("Date.Month", "Date (mois)", FieldKind.Dimension, DataType.Date),
-                new("Shipped", "Shipped", FieldKind.Dimension, DataType.Date),
-                new("Amount", "CA", FieldKind.Measure, DataType.Number, "N0"),
+                new("Date.Month", "Date (mois)", ResultRole.Dimension, DataType.Date),
+                new("Shipped", "Shipped", ResultRole.Dimension, DataType.Date),
+                new("Amount", "CA", ResultRole.Measure, DataType.Number, "N0"),
             ],
             [[new DatePeriod(DateGrain.Month, 202403), new DateOnly(2024, 3, 10), 85.5m], [null, null, double.NaN]]);
 

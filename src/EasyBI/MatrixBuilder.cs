@@ -43,7 +43,7 @@ public static class MatrixBuilder
     {
         var query = visual.ToQuery(measures, model.Metadata);
         var metadata = model.Metadata;
-        var rowFilters = (query.Filters ?? []).Where(f => !NumericFilters.IsOnMeasure(f, metadata, query.Calculations)).ToList();
+        var rowFilters = (query.Filters ?? []).Where(f => !NumericFilters.IsOnGroups(f, metadata, query.Calculations)).ToList();
         IReadOnlyList<FieldRef> columnFields = visual.Legend is { } legend ? [legend] : [];
 
         // Rows, with their totals: a sort on a column of the legend has no meaning for them

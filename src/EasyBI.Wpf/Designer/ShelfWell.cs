@@ -56,10 +56,10 @@ public sealed class ShelfWell : ObservableObject
     /// <summary>What to drop on the well while it is empty.</summary>
     public string Hint => Kind switch
     {
-        Shelf.Values or Shelf.X or Shelf.Size => Strings.WellHintMeasure,
+        Shelf.Values or Shelf.X or Shelf.Size => Strings.WellHintValue,
         Shelf.Tooltip => Strings.TooltipWellHint,
         Shelf.Filters => Strings.WellHintFilter,
-        _ => Strings.WellHintDimension,
+        _ => Strings.WellHintColumn,
     };
 
     /// <summary>During a drag, whether the dragged item can be dropped on the well; null when nothing is dragged.</summary>

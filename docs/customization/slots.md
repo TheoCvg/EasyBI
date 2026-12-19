@@ -41,7 +41,7 @@ Several slots with the same name show in declaration order; the last `Replace` o
 | Component | `...Slots` |
 |---|---|
 | `ReportDesigner` | `FieldPanel`, `Fields`, `Header` (with `Title`, `VisualTypes`), `Shelves` (with `AxisShelf`, `LegendShelf`, `XShelf`, `ValuesShelf`, `SizeShelf`, `TooltipShelf`, `FiltersShelf`), `Preview`, `Properties` |
-| `FieldList` | `Model`, `Search`, `Dimensions`, `Measures`, `AddMeasureButton` |
+| `FieldList` | `Model`, `Search`, `Columns`, `Measures`, `AddMeasureButton` |
 | `FilterBar` | `Filters`, `Label`, `Slicer`, `AddButton`, `Selection` |
 | `FilterEditor` | `Values`, `Period` |
 | `DashboardView` | `Body`, `ItemContent`, `EmptyItemChoices`, `ItemToolbar` |
@@ -86,6 +86,6 @@ yours keeps the slots it hosts. A template works with the components' read-only 
 | Component | For templates |
 |---|---|
 | `ReportDesigner` | Its `State` (`DesignerContext`), the template's data context |
-| `FieldList` | `ModelOptions`, `Dimensions`, `Measures`, `CanAddMeasure`, `AddMeasureCommand`, `EditMeasureCommand`, `DeleteMeasureCommand`, `ResetMeasureCommand` (with `ModelField.IsEditable`, `IsReportMeasure`, `IsRedefined`) |
+| `FieldList` | `ModelOptions`, `Columns`, `Measures`, `CanAddMeasure`, `AddMeasureCommand`, `EditMeasureCommand`, `DeleteMeasureCommand`, `ResetMeasureCommand` (with `ModelField.IsEditable`, `IsReportMeasure`, `IsRedefined`) |
 | `FilterBar` | `Slicers`, `SelectionDescription`, `AddFilterCommand`, `RemoveFilterCommand` (on the slicer of its data context), `ClearSelectionCommand` |
 | `DashboardView` | `Panel`, `DashboardCommands` |

@@ -23,8 +23,8 @@ public sealed class MeasureContext
         new(measure.Name, measure.Caption, FieldKind.Measure, DataType.Number, Format: measure.Format, IsCalculated: true);
 
     /// <summary>
-    /// A measure of a model as a report redefines it: renamed and reformatted, and calculated by the report when its
-    /// formula is more than the measure itself. An empty caption keeps the model's.
+    /// A measure or a column of a model as a report redefines it: renamed and reformatted, and a measure calculated by the
+    /// report when its formula is more than the field itself. An empty caption keeps the model's.
     /// </summary>
     public static FieldDescriptor ToField(CalculatedMeasure measure, FieldDescriptor declared)
     {
@@ -50,22 +50,26 @@ public sealed class MeasureContext
     public IEnumerable<CalculatedMeasure> For(string model) => _measures.Where(m => m.Model == model);
 
     /// <summary>
-    /// The measures a user can pick in a model: the model's own, as the report redefines them, then the report's
-    /// calculated measures.
+    /// The fields a user can pick in a model: the model's own, as the report redefines them, then the report's calculated
+    /// measures.
     /// </summary>
-    public IEnumerable<FieldDescriptor> MeasuresOf(ModelMetadata metadata) =>
-        metadata.Measures.Select(f => Find(metadata.Name, f.Name) is { } redefined ? ToField(redefined, f) : f)
+    public IEnumerable<FieldDescriptor> FieldsOf(ModelMetadata metadata) =>
+        metadata.Fields.Select(f => GetField(metadata, f.Name))
             .Concat(For(metadata.Name).Where(m => !metadata.Fields.Any(f => f.Name == m.Name)).Select(ToField));
 
     /// <summary>A field of a model, as the report redefines it, or one of the report's calculated measures.</summary>
-    public FieldDescriptor GetField(ModelMetadata metadata, string name)
+    public FieldDescriptor GetField(ModelMetadata metadata, string name) => FieldOf(metadata, For(metadata.Name), name) ?? metadata.GetField(name);
+
+    /// <summary>A field of a model as the report's <paramref name="measures"/> for it redefine it, or one of them; null when there is none.</summary>
+    internal static FieldDescriptor? FieldOf(ModelMetadata metadata, IEnumerable<CalculatedMeasure>? measures, string name)
     {
         var declared = metadata.Fields.FirstOrDefault(f => f.Name == name);
-        return (Find(metadata.Name, name), declared) switch
+        return (measures?.FirstOrDefault(m => m.Name == name), declared) switch
         {
-            ({ } measure, { Kind: FieldKind.Measure }) => ToField(measure, declared),
+            // Only what is a value can be redefined: a column users group by has no formula
+            ({ } measure, { IsAggregated: true }) => ToField(measure, declared),
             ({ } measure, null) => ToField(measure),
-            _ => declared ?? metadata.GetField(name),
+            _ => declared,
         };
     }
 

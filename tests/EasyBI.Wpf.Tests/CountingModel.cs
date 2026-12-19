@@ -8,15 +8,15 @@ internal sealed class CountingModel(string name) : ISemanticModel
 
     public ModelMetadata Metadata { get; } = new(name, name,
     [
-        new FieldDescriptor("Region", "Region", FieldKind.Dimension, DataType.Text),
-        new FieldDescriptor("Amount", "Amount", FieldKind.Measure, DataType.Number, Aggregation.Sum),
+        new FieldDescriptor("Region", "Region", FieldKind.Column, DataType.Text),
+        new FieldDescriptor("Amount", "Amount", FieldKind.Column, DataType.Number, Aggregation.Sum),
     ]);
 
     public Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default)
     {
         Queries++;
         return Task.FromResult(new VisualData(new ResultSet(
-            [new ResultColumn("Region", "Region", FieldKind.Dimension, DataType.Text), new ResultColumn("Amount", "Amount", FieldKind.Measure, DataType.Number)],
+            [new ResultColumn("Region", "Region", ResultRole.Dimension, DataType.Text), new ResultColumn("Amount", "Amount", ResultRole.Measure, DataType.Number)],
             [["North", (object?)(double)Queries]])));
     }
 

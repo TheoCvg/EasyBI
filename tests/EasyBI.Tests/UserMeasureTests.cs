@@ -105,7 +105,7 @@ public class UserMeasureTests
     [InlineData("[Margin] % [Amount]", "%")]
     [InlineData("[Margin] * 0,5", "decimal")]
     [InlineData("[Revenue] / [Amount]", "unknown field: “Revenue”")]
-    [InlineData("[Region] / [Amount]", "[Region] is a dimension")]
+    [InlineData("[Region] / [Amount]", "[Region] has no value of its own")]
     public void Invalid_formulas_are_explained(string formula, string expected)
     {
         var problem = MeasureFormula.Validate(formula, Model().Metadata);

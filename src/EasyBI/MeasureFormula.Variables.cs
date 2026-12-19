@@ -356,9 +356,9 @@ public static partial class MeasureFormula
         if (parsed.Computed is { } computed) return checker.Check(computed) ?? scope.CheckCycles(computed, byCaption);
         if (parsed.Field is not { } dimension) return null;
 
-        // A set: the values of a dimension
+        // A set: the values of a column
         if (resolve(dimension.Text, out var unknown) is not { } field) return new Fault(unknown!, dimension.Start, dimension.End);
-        if (field.Kind != FieldKind.Dimension) return new Fault(Strings.Format(Strings.VariableSetNotDimension, dimension.Text), dimension.Start, dimension.End);
+        if (metadata.Fields.FirstOrDefault(f => f.Name == field.Name)?.Kind != FieldKind.Column) return new Fault(Strings.Format(Strings.VariableSetNotColumn, dimension.Text), dimension.Start, dimension.End);
         foreach (var member in parsed.Members)
         {
             var type = TypeOf(member);
@@ -375,8 +375,8 @@ public static partial class MeasureFormula
         }
         foreach (var (condition, _) in parsed.Conditions)
         {
-            // On rows when it only reads dimensions and values: a condition on measures keeps groups
-            var fault = IsOnRows(condition, reference => scope.Resolve(reference, byCaption, out _) is { Kind: FieldKind.Measure })
+            // On rows when it only reads columns to group by and values: a condition on aggregated fields keeps groups
+            var fault = IsOnRows(condition, reference => scope.Resolve(reference, byCaption, out _) is { IsAggregated: true })
                 ? checker.CheckCondition(condition, "WHERE") ?? RowFilter(condition, reference => resolve(reference, out _), _ => "0", text).Fault
                 : checker.CheckCondition(condition, null) ?? scope.CheckCycles(condition, byCaption);
             if (fault is not null) return fault;
@@ -384,7 +384,7 @@ public static partial class MeasureFormula
         return parsed.Order is { } order ? checker.Check(order) ?? scope.CheckCycles(order, byCaption) : null;
     }
 
-    // On rows when it only reads dimensions, variables and values: a condition on measures or with a function keeps groups
+    // On rows when it only reads columns to group by, variables and values: an aggregated field or a function keeps groups
     private static bool IsOnRows(Node condition, Func<string, bool> isMeasure) => condition switch
     {
         CallNode => false,
@@ -495,7 +495,7 @@ public static partial class MeasureFormula
                 var (reference, value, op) = comparison.Left is FieldNode { Text: var l } && !IsVariable(l)
                     ? (comparison.Left as FieldNode, comparison.Right, comparison.Operator)
                     : (comparison.Right as FieldNode, comparison.Left, Flip(comparison.Operator));
-                if (reference is null || IsVariable(reference.Text) || field(reference.Text) is not { Kind: FieldKind.Dimension } dimension)
+                if (reference is null || IsVariable(reference.Text) || field(reference.Text) is not { Kind: FieldKind.Column } dimension)
                     break;
                 string? text;
                 switch (value)

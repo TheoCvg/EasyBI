@@ -5,10 +5,10 @@ public class ComboChartTests
 {
     private static readonly ResultSet Result = new(
         [
-            new ResultColumn("Region", "Region", FieldKind.Dimension, DataType.Text),
-            new ResultColumn("Channel", "Channel", FieldKind.Dimension, DataType.Text),
-            new ResultColumn("Amount", "Revenue", FieldKind.Measure, DataType.Number, "#,##0 €"),
-            new ResultColumn("Count", "Orders", FieldKind.Measure, DataType.Number),
+            new ResultColumn("Region", "Region", ResultRole.Dimension, DataType.Text),
+            new ResultColumn("Channel", "Channel", ResultRole.Dimension, DataType.Text),
+            new ResultColumn("Amount", "Revenue", ResultRole.Measure, DataType.Number, "#,##0 €"),
+            new ResultColumn("Count", "Orders", ResultRole.Measure, DataType.Number),
         ],
         [
             ["North", "Web", 10m, 1],

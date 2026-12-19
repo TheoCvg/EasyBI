@@ -63,7 +63,7 @@ public static class TimeCalculations
             var shifted = baseQuery with
             {
                 Filters = query.Filters?
-                    .Where(f => !NumericFilters.IsOnMeasure(f, metadata, query.Calculations))
+                    .Where(f => !NumericFilters.IsOnGroups(f, metadata, query.Calculations))
                     .Select(f => ShiftFilter(metadata, f, s, today))
                     .ToArray(),
                 Sort = null,

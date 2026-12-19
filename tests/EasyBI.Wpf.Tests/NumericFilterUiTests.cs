@@ -32,20 +32,21 @@ public class NumericFilterUiTests
             .Column(s => s.Quantity, "Quantité", Aggregation.None)
             .Column(s => s.Amount, "CA", format: "N0"));
 
-    private static FilterItem Filter(ISemanticModel model, string field, FilterSpec? loaded = null, Action? changed = null) =>
+    private static FilterItem Filter(ISemanticModel model, string field, FilterSpec? loaded = null, Action? changed = null, Aggregation? aggregation = null) =>
         // Created on the thread pool: its values load asynchronously, which xUnit's context could starve
         Task.Run(() => new FilterItem(model.Metadata.GetField(field), model, changed ?? (() => { }),
-            loaded?.Values, loaded?.Operator ?? FilterOperator.In)).Result;
+            loaded?.Values, loaded?.Operator ?? FilterOperator.In,
+            aggregation: aggregation, aggregations: AggregationCatalog.Default)).Result;
 
     private static void AssertSame(FilterSpec expected, FilterSpec? actual)
     {
         Assert.NotNull(actual);
-        Assert.Equal((expected.Field, expected.Operator), (actual.Field, actual.Operator));
+        Assert.Equal((expected.Field, expected.Operator, expected.Aggregation), (actual.Field, actual.Operator, actual.Aggregation));
         Assert.Equal(expected.Values, actual.Values);
     }
 
     [Fact]
-    public void A_number_dimension_is_filtered_on_its_values_or_compared()
+    public void A_column_of_numbers_is_filtered_on_its_values_or_compared()
     {
         var changes = 0;
         var filter = Filter(Model(), "Quantity", changed: () => changes++);
@@ -76,12 +77,13 @@ public class NumericFilterUiTests
     }
 
     [Fact]
-    public void A_measure_is_compared_and_loads_no_values()
+    public void An_aggregated_column_is_compared_and_loads_no_values()
     {
         var model = Model();
-        var filter = Filter(model, "Amount");
+        var filter = Filter(model, "Amount", aggregation: Aggregation.Sum);
+        Assert.Equal("CA (Sum)", filter.Caption);
 
-        Assert.True(filter.IsMeasure && !filter.IsValueList);
+        Assert.True(filter.IsOnGroups && !filter.IsValueList);
         Assert.Null(filter.Condition.Value); // any value
         Assert.Null(filter.ToFilterSpec());
         Assert.Equal(0, model.DistinctQueries);
@@ -90,13 +92,44 @@ public class NumericFilterUiTests
         filter.Number = "15";
 
         Assert.Equal("≥ 15", filter.Summary);
-        AssertSame(NumericFilters.Compare("Amount", FilterOperator.GreaterThanOrEqual, 15), filter.ToFilterSpec());
+        AssertSame(NumericFilters.Compare("Amount", FilterOperator.GreaterThanOrEqual, 15, Aggregation.Sum), filter.ToFilterSpec());
     }
 
     [Fact]
-    public void A_text_dimension_offers_no_condition()
+    public async Task A_filter_goes_from_the_groups_to_the_rows_with_its_comparison()
     {
-        Assert.False(Filter(Model(), "Region").HasConditions);
+        var model = Model();
+        var changes = 0;
+        var filter = Filter(model, "Amount", NumericFilters.Compare("Amount", FilterOperator.LessThan, 15), () => changes++, Aggregation.Sum);
+        Assert.Equal(["Each row", "Sum", "Average", "Min", "Max", "Count", "Distinct count"], filter.AggregationOptions.Select(o => o.Label));
+
+        filter.AggregationOption = filter.AggregationOptions[0];
+
+        AssertSame(NumericFilters.Compare("Amount", FilterOperator.LessThan, 15), filter.ToFilterSpec());
+        Assert.Equal((1, 0, "CA", "< 15"), (changes, model.DistinctQueries, filter.Caption, filter.Summary));
+        Assert.Equal((FilterOperator?)FilterOperator.In, filter.Conditions[0].Value);
+
+        // Its values are only read to list them
+        await Task.Run(() => filter.Condition = filter.Conditions[0]);
+        Assert.Equal((1, true), (model.DistinctQueries, filter.IsValueList));
+
+        filter.AggregationOption = filter.AggregationOptions[2];
+        Assert.True(filter.IsOnGroups && filter.Condition.Value is null);
+        Assert.Null(filter.ToFilterSpec());
+    }
+
+    [Fact]
+    public void A_column_of_texts_is_compared_once_counted()
+    {
+        var filter = Filter(Model(), "Region");
+        Assert.False(filter.HasConditions);
+
+        filter.AggregationOption = filter.AggregationOptions.Single(o => o.Value == Aggregation.DistinctCount);
+        filter.Condition = filter.Conditions.Single(c => c.Value == FilterOperator.GreaterThan);
+        filter.Number = "1000";
+
+        AssertSame(NumericFilters.Compare("Region", FilterOperator.GreaterThan, 1000, Aggregation.DistinctCount), filter.ToFilterSpec());
+        Assert.Equal(("Région (Distinct count)", "> 1,000"), (filter.Caption, filter.Summary));
     }
 
     [Fact]
@@ -112,11 +145,11 @@ public class NumericFilterUiTests
     }
 
     [Fact]
-    public void The_designer_takes_a_measure_as_filter_and_keeps_its_comparison()
+    public void The_designer_takes_an_aggregated_column_as_filter_and_keeps_its_comparison()
     {
         var model = Model();
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(model));
-        var comparison = NumericFilters.Compare("Amount", FilterOperator.LessThan, 15);
+        var comparison = NumericFilters.Compare("Amount", FilterOperator.LessThan, 15, Aggregation.Sum);
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount")], Filters = [comparison] });
 
         Assert.Equal("< 15", Assert.Single(designer.Filters).Summary);
@@ -124,6 +157,7 @@ public class NumericFilterUiTests
         Assert.False(designer.CanDrop(model.Metadata.GetField("Amount"), Shelf.Filters)); // already there
 
         designer.RemoveCommand.Execute(designer.Filters.Single());
-        Assert.True(designer.CanDrop(model.Metadata.GetField("Amount"), Shelf.Filters));
+        designer.Drop(model.Metadata.GetField("Amount"), Shelf.Filters);
+        Assert.Equal(Aggregation.Sum, designer.Filters.Single().Aggregation); // as the visual would show it
     }
 }

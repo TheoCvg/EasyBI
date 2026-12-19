@@ -49,7 +49,7 @@ other visuals), `ElementFilters` those selecting the element clicked. `ReportLin
 filters of the target report:
 
 - the element's values replace the other filters on the same fields;
-- only filters on a dimension of the target's model are kept (a filter on a measure stays behind); fields named
+- only filters on a column of the target's model are kept (a filter on the groups of a visual stays behind); fields named
   otherwise in the target are renamed (`ReportLink.Fields`);
 - a filter bar holds one filter per field, so several filters on one field, and selections over several fields
   (`FilterOperator.AnyOf`), are combined into a single `AnyOf` requiring them all;

@@ -107,7 +107,7 @@ public class PeriodFilterTests
         Assert.Contains("\"operator\": \"Between\"", ReportSerializer.Serialize(report));
 
         var problems = ReportValidator.Validate(report, [Model(Sales().AsQueryable()).Metadata]);
-        Assert.Equal(["Report filter: 'Amount' is not a dimension."], problems);
+        Assert.Equal(["Report filter: period filter on 'Amount', which is not a date."], problems);
     }
 }
 

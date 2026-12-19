@@ -1,7 +1,7 @@
 
 namespace EasyBI.Tests;
 
-/// <summary>Comparisons with numbers: on number dimensions (rows), and on measures of a visual (groups).</summary>
+/// <summary>Comparisons with numbers: on columns of numbers (rows), and on the values of a visual (groups).</summary>
 public class NumericFilterTests
 {
     private sealed record Sale(string Region, int Quantity, decimal Amount, DateTime Date);
@@ -59,10 +59,10 @@ public class NumericFilterTests
     }
 
     [Fact]
-    public async Task A_filter_on_a_measure_keeps_the_groups_whose_aggregate_matches()
+    public async Task A_filter_on_an_aggregated_column_keeps_the_groups_whose_value_matches()
     {
         // Totals: Nord 300, Sud 590, Est 410
-        var visual = ByRegion with { Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 500)] };
+        var visual = ByRegion with { Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 500, Aggregation.Sum)] };
 
         var amounts = await AmountsAsync(visual);
 
@@ -70,11 +70,49 @@ public class NumericFilterTests
     }
 
     [Fact]
+    public async Task The_same_comparison_without_an_aggregation_keeps_the_rows()
+    {
+        // Less than 100: Sud 50 and 40, Est 10
+        var rows = await AmountsAsync(ByRegion with { Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 100)] });
+
+        Assert.Equal(new Dictionary<string, double> { ["Est"] = 10, ["Sud"] = 90 }, rows);
+    }
+
+    [Fact]
+    public async Task Groups_are_filtered_on_an_aggregation_that_the_visual_does_not_show()
+    {
+        // Sales: Nord 2, Sud 3, Est 2; averages: Nord 150, Sud 197, Est 205
+        Assert.Equal(["Sud"], (await AmountsAsync(ByRegion with { Filters = [NumericFilters.Range("Date", 3, null, Aggregation.Count)] })).Keys);
+        Assert.Equal(["Nord"], (await AmountsAsync(ByRegion with { Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 160, Aggregation.Average)] })).Keys);
+    }
+
+    [Fact]
+    public async Task A_filter_on_groups_compares_the_value_that_the_report_computes()
+    {
+        // The largest sales: Nord 200, Sud 500, Est 400
+        var largest = new CalculatedMeasure { Name = "Amount", Caption = "CA", Model = "sales", Formula = "MAX([Amount])" };
+        var visual = ByRegion with { Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 450, Aggregation.Sum)] };
+
+        Assert.Equal(new Dictionary<string, double> { ["Est"] = 400, ["Nord"] = 200 }, await AmountsAsync(visual, [largest]));
+        // The rows are still those of the model
+        Assert.Equal(new Dictionary<string, double> { ["Est"] = 400, ["Nord"] = 200, ["Sud"] = 50 },
+            await AmountsAsync(ByRegion with { Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 450)] }, [largest]));
+    }
+
+    [Fact]
+    public async Task A_list_of_values_does_not_filter_aggregated_values()
+    {
+        var filter = new FilterSpec("Amount", FilterOperator.In, ["100"]) { Aggregation = Aggregation.Sum };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => AmountsAsync(ByRegion with { Filters = [filter] }));
+    }
+
+    [Fact]
     public async Task Top_applies_to_the_groups_kept_by_a_measure_filter()
     {
         var visual = ByRegion with
         {
-            Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 500)],
+            Filters = [NumericFilters.Compare("Amount", FilterOperator.LessThan, 500, Aggregation.Sum)],
             Sort = new SortSpec("Amount", Descending: true),
             Top = 1,
         };
@@ -88,7 +126,7 @@ public class NumericFilterTests
         // Rows of 2024 only: Nord 300, Sud 90, Est 400
         var visual = ByRegion with
         {
-            Filters = [PeriodFilters.Between("Date", new(2024, 1, 1), new(2024, 12, 31)), NumericFilters.Range("Amount", 100, 350)],
+            Filters = [PeriodFilters.Between("Date", new(2024, 1, 1), new(2024, 12, 31)), NumericFilters.Range("Amount", 100, 350, Aggregation.Sum)],
         };
 
         Assert.Equal(["Nord"], (await AmountsAsync(visual)).Keys);
@@ -111,7 +149,7 @@ public class NumericFilterTests
         var query = new AnalyticQuery(
             [new("Region")],
             [new("Amount"), new("Amount") { Time = MeasureTime.PreviousYear }],
-            [PeriodFilters.Between("Date", new(2024, 1, 1), new(2024, 12, 31)), NumericFilters.Compare("Amount", FilterOperator.LessThan, 100)]);
+            [PeriodFilters.Between("Date", new(2024, 1, 1), new(2024, 12, 31)), NumericFilters.Compare("Amount", FilterOperator.LessThan, 100, Aggregation.Sum)]);
 
         var result = await Model().ExecuteWithTimeAsync(query);
 
@@ -140,16 +178,20 @@ public class NumericFilterTests
     }
 
     [Fact]
-    public void Measures_only_filter_visuals_and_comparisons_need_numbers()
+    public void Aggregated_values_only_filter_visuals_and_comparisons_need_numbers()
     {
         var report = new ReportDefinition
         {
             Visuals =
             [
-                ByRegion with { Title = "ok", Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1), NumericFilters.Range("Quantity", 1, 2)] },
+                ByRegion with { Title = "ok", Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1, Aggregation.Sum), NumericFilters.Range("Quantity", 1, 2)] },
                 ByRegion with { Title = "text", Filters = [NumericFilters.Compare("Region", FilterOperator.GreaterThan, 1)] },
             ],
-            Filters = [new ReportFilter("sales", NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1))],
+            Filters =
+            [
+                new ReportFilter("sales", NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1)), // the sales of more than 1
+                new ReportFilter("sales", NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1, Aggregation.Sum)),
+            ],
         };
 
         var problems = ReportValidator.Validate(report, [Model().Metadata]);

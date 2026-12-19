@@ -92,7 +92,7 @@ public class ModelMeasureFormulaTests
     }
 
     [Fact]
-    public void The_report_lists_the_model_measures_as_it_redefines_them()
+    public void The_report_lists_the_model_fields_as_it_redefines_them()
     {
         var metadata = Model().Metadata;
         var context = new MeasureContext();
@@ -100,12 +100,13 @@ public class ModelMeasureFormulaTests
         context.Set(Redefinition("Margin", "MAX([Margin])"));
         context.Set(new CalculatedMeasure { Name = "calc_1", Caption = "Double", Model = "m", Formula = "[Amount] * 2" });
 
-        var fields = context.MeasuresOf(metadata).ToArray();
+        var fields = context.FieldsOf(metadata).ToArray();
 
-        Assert.Equal(["Ventes", "Marge", "Taux de marge", "Part du Nord", "Double"], fields.Select(f => f.Caption));
-        Assert.Equal(("Amount", "N0", false, Aggregation.Sum), (fields[0].Name, fields[0].Format, fields[0].IsCalculated, fields[0].DefaultAggregation));
-        Assert.True(fields[1].IsCalculated);
-        Assert.Equal(fields[1], context.GetField(metadata, "Margin"));
+        Assert.Equal(["Région", "Ventes", "Marge", "Taux de marge", "Part du Nord", "Double"], fields.Select(f => f.Caption));
+        Assert.Equal(("Amount", "N0", false, Aggregation.Sum), (fields[1].Name, fields[1].Format, fields[1].IsCalculated, fields[1].DefaultAggregation));
+        // Computed by a formula, it is no longer a column
+        Assert.Equal((FieldKind.Measure, true), (fields[2].Kind, fields[2].IsCalculated));
+        Assert.Equal(fields[2], context.GetField(metadata, "Margin"));
         Assert.Equal(metadata.GetField("Region"), context.GetField(metadata, "Region"));
     }
 
