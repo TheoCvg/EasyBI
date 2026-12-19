@@ -159,5 +159,13 @@ public class NumericFilterUiTests
         designer.RemoveCommand.Execute(designer.Filters.Single());
         designer.Drop(model.Metadata.GetField("Amount"), Shelf.Filters);
         Assert.Equal(Aggregation.Sum, designer.Filters.Single().Aggregation); // as the visual would show it
+
+        // The properties panel names what is compared
+        designer.SelectedItem = designer.Filters.Single();
+        var section = designer.Properties.First(s => s.Header == "CA (Sum)");
+        var headers = 0;
+        section.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(section.Header)) headers++; };
+        designer.Filters.Single().AggregationOption = designer.Filters.Single().AggregationOptions[0];
+        Assert.Equal(("CA", true), (section.Header, headers > 0));
     }
 }

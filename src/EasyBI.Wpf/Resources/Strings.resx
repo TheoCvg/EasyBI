@@ -883,7 +883,7 @@
     <value>Variable</value>
   </data>
   <data name="VariableFormulaHint" xml:space="preserve">
-    <value>A value is a parameter the dashboard changes: 10, "Web", "2025-01-01", TRUE; with BETWEEN minimum AND maximum, a slider; with IN (...), a list. SELECT keeps values of a column: SELECT TOP 10 [Customer] WHERE [Region] = "North" ORDER BY [Revenue] DESC; a condition on dimensions keeps rows, on measures values. Any other formula is a number computed once: AVERAGE([Revenue]). Other variables are written [@Name].</value>
+    <value>A value is a parameter the dashboard changes: 10, "Web", "2025-01-01", TRUE; with BETWEEN minimum AND maximum, a slider; with IN (...), a list. SELECT keeps values of a column: SELECT TOP 10 [Customer] WHERE [Region] = "North" ORDER BY [Revenue] DESC; a condition on columns that are grouped by keeps rows, on aggregated values it keeps values. Any other formula is a number computed once: AVERAGE([Revenue]). Other variables are written [@Name].</value>
   </data>
   <data name="VariableFormulaPlaceholder" xml:space="preserve">
     <value>10 BETWEEN 3 AND 25    or    SELECT TOP [@N] [Customer] ORDER BY [Revenue] DESC</value>

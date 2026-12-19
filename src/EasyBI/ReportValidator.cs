@@ -35,6 +35,10 @@ public static class ReportValidator
             // The report's calculated measures are checked once, below
             foreach (var value in visual.Measures.Where(v => !report.Measures.Any(m => m.Model == visual.Model && m.Name == v.Measure)))
                 FindField(model, value.Measure, where, problems);
+            // Grouped by and aggregated, a column gives two columns of the result: only the aggregation tells them apart
+            var groups = visual.Axis.Append(visual.Legend).Select(g => g?.Key).ToArray();
+            foreach (var value in visual.Measures.Concat(visual.Tooltip?.Values ?? []).Where(v => groups.Contains(v.Key)).DistinctBy(v => v.Key))
+                problems.Add(Strings.Format(Strings.ReportGroupedAndAggregated, where, value.Measure));
             string[] calculated = [.. report.Measures.Where(m => m.Model == visual.Model).Select(m => m.Name)];
             foreach (var filter in visual.Filters)
                 CheckFilter(model, filter, where, problems, calculated);
@@ -95,6 +99,8 @@ public static class ReportValidator
             foreach (var alternative in (filter.Alternatives ?? []).SelectMany(group => group))
                 CheckFilter(model, alternative, where, problems);
         }
+        else if (filter.Aggregation is not null && !filter.Operator.IsComparison())
+            problems.Add(Strings.Format(Strings.ReportAggregationNotCompared, where, filter.Field));
         else if (filter.Operator.IsComparison())
         {
             var field = model.Fields.FirstOrDefault(f => f.Name == filter.Field);

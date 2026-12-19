@@ -231,6 +231,12 @@
   <data name="ReportComparisonOnNonNumber" xml:space="preserve">
     <value>{0}: comparison on &apos;{1}&apos;, which is not a number.</value>
   </data>
+  <data name="ReportGroupedAndAggregated" xml:space="preserve">
+    <value>{0}: '{1}' is both grouped by and aggregated, the value must give its aggregation.</value>
+  </data>
+  <data name="ReportAggregationNotCompared" xml:space="preserve">
+    <value>{0}: the filter on '{1}' has an aggregation, which can only be compared with numbers.</value>
+  </data>
   <data name="ReportMeasureFilterOnReport" xml:space="preserve">
     <value>{0}: the filter on '{1}' compares an aggregated value, which can only filter a visual.</value>
   </data>

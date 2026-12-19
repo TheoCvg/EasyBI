@@ -883,7 +883,7 @@
     <value>Variable</value>
   </data>
   <data name="VariableFormulaHint" xml:space="preserve">
-    <value>Une valeur est un paramètre que le tableau de bord change : 10, "Web", "2025-01-01", TRUE ; avec BETWEEN minimum AND maximum, un curseur ; avec IN (...), une liste. SELECT garde des valeurs d'une colonne : SELECT TOP 10 [Client] WHERE [Région] = "Nord" ORDER BY [CA] DESC ; une condition sur des dimensions garde des lignes, sur des mesures des valeurs. Toute autre formule est un nombre calculé une fois : AVERAGE([CA]). Les autres variables s'écrivent [@Nom].</value>
+    <value>Une valeur est un paramètre que le tableau de bord change : 10, "Web", "2025-01-01", TRUE ; avec BETWEEN minimum AND maximum, un curseur ; avec IN (...), une liste. SELECT garde des valeurs d'une colonne : SELECT TOP 10 [Client] WHERE [Région] = "Nord" ORDER BY [CA] DESC ; une condition sur des colonnes qui regroupent garde des lignes, sur des valeurs agrégées elle garde des valeurs. Toute autre formule est un nombre calculé une fois : AVERAGE([CA]). Les autres variables s'écrivent [@Nom].</value>
   </data>
   <data name="VariableFormulaPlaceholder" xml:space="preserve">
     <value>10 BETWEEN 3 AND 25    ou    SELECT TOP [@N] [Client] ORDER BY [CA] DESC</value>

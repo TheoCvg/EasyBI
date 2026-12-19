@@ -129,8 +129,8 @@ public static class VisualTransfer
         if (renamed.Count == 0) return visual;
         string NameOf(string measure) => renamed.GetValueOrDefault((visual.Model, measure), measure);
         var sort = visual.Sort;
-        // A sort key starts with the measure's name ("calc_x", "calc_x.Sum"...)
-        if (sort is not null && renamed.FirstOrDefault(r => r.Key.Model == visual.Model && (sort.Key == r.Key.Name || sort.Key.StartsWith(r.Key.Name + "."))) is { Value: { } name } match)
+        // A sort key starts with the measure's name ("calc_x", "calc_x.Sum"...), unless the visual is sorted on a column it groups by
+        if (sort is not null && visual.Axis.Append(visual.Legend).All(g => g?.Key != sort.Key) && renamed.FirstOrDefault(r => r.Key.Model == visual.Model && (sort.Key == r.Key.Name || sort.Key.StartsWith(r.Key.Name + "."))) is { Value: { } name } match)
             sort = sort with { Key = name + sort.Key[match.Key.Name.Length..] };
         MeasureRef Renamed(MeasureRef measure) => measure with { Measure = NameOf(measure.Measure) };
         return visual with

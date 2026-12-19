@@ -111,6 +111,8 @@ internal static class Strings
     public static string ReportPeriodOnNonDate => Get();
     public static string ReportComparisonOnNonNumber => Get();
     public static string ReportMeasureFilterOnReport => Get();
+    public static string ReportGroupedAndAggregated => Get();
+    public static string ReportAggregationNotCompared => Get();
     public static string CompareGreaterThan => Get();
     public static string CompareGreaterThanOrEqual => Get();
     public static string CompareLessThan => Get();

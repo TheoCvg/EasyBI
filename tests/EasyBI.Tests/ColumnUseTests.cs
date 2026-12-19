@@ -111,6 +111,18 @@ public class ColumnUseTests
     }
 
     [Fact]
+    public void The_validator_finds_what_a_visual_cannot_compute()
+    {
+        var visual = new VisualDefinition { Title = "V", Model = "sales", Type = VisualType.Table, Axis = [new("Amount")], Values = [new("Amount")] };
+        IReadOnlyList<string> Validate(VisualDefinition v) => ReportValidator.Validate(new() { Visuals = [v] }, [Model().Metadata]);
+
+        Assert.Contains("'Amount' is both grouped by and aggregated", Assert.Single(Validate(visual)));
+        Assert.Empty(Validate(visual with { Values = [new("Amount", Aggregation.Sum)] }));
+        var listed = new FilterSpec("Amount", FilterOperator.In, ["10"]) { Aggregation = Aggregation.Sum };
+        Assert.Contains("can only be compared with numbers", Assert.Single(Validate(visual with { Values = [], Filters = [listed] })));
+    }
+
+    [Fact]
     public void The_aggregation_of_a_filter_is_saved_with_the_report()
     {
         var report = new ReportDefinition

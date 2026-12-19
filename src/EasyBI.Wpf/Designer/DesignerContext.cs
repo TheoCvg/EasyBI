@@ -514,11 +514,11 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         Shelf.Values => Values.Count < Limit(shelf),
         // One value: a new one replaces it
         Shelf.X or Shelf.Size => true,
-        Shelf.Tooltip => TooltipValues.All(t => t.Field != field),
-        Shelf.Axis => field.Kind == FieldKind.Column && Axis.Count < Limit(shelf) && Axis.All(a => a.Field != field),
+        Shelf.Tooltip => TooltipValues.All(t => t.Field.Name != field.Name),
+        Shelf.Axis => field.Kind == FieldKind.Column && Axis.Count < Limit(shelf) && Axis.All(a => a.Field.Name != field.Name),
         Shelf.Legend => field.Kind == FieldKind.Column,
         // A measure or an aggregated column filters the visual's groups by comparing its value
-        Shelf.Filters => Filters.All(f => f.Field != field),
+        Shelf.Filters => Filters.All(f => f.Field.Name != field.Name),
         _ => false,
     };
 
@@ -581,7 +581,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 Insert(Collection(shelf), index, new ShelfItem(SetField(set)!, shelf, Rebuild) { Set = set.Variable.Name });
                 break;
             case FieldDescriptor field:
-                Insert(Collection(shelf), index, new ShelfItem(field, shelf, Rebuild));
+                Insert(Collection(shelf), index, NewChip(field, shelf, Rebuild));
                 break;
             case ShelfItem chip when chip.Shelf == shelf:
                 Move(Collection(shelf), chip, index);
@@ -597,13 +597,27 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         Rebuild();
     }
 
+    private ShelfItem NewChip(FieldDescriptor field, Shelf shelf, Action changed)
+    {
+        var chip = new ShelfItem(field, shelf, changed);
+        chip.LoadAggregation(DefaultAggregationOf(_selectedModel!, field.Name));
+        return chip;
+    }
+
+    // The model's, even when the report computes the column from a formula: it names the value if the visual also groups by the column
+    private static Aggregation DefaultAggregationOf(ISemanticModel model, string field) =>
+        model.Metadata.Fields.FirstOrDefault(f => f.Name == field)?.DefaultAggregation ?? Aggregation.Count;
+
     // The chip of the same field on another shelf, with its settings
     private ShelfItem Moved(ShelfItem chip, Shelf shelf)
     {
         // Not a change yet: the visual changes once the chip is on its shelf
         var suspended = _suspended;
         _suspended = true;
-        var moved = new ShelfItem(chip.Field, shelf, Rebuild) { SortDirection = chip.SortDirection };
+        // Aggregated instead of grouped by, a column is the value the report makes of it
+        var field = chip.IsGroup && IsValueShelf(shelf) ? Context.GetField(_selectedModel!, chip.Field.Name) : chip.Field;
+        var moved = NewChip(field, shelf, Rebuild);
+        moved.SortDirection = chip.SortDirection;
         // The settings of what is grouped by mean nothing to what is aggregated
         if (chip.IsGroup && moved.IsGroup)
         {
@@ -680,15 +694,15 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private string? FieldRefusal(FieldDescriptor field, Shelf shelf)
     {
         if (IsValueShelf(shelf))
-            return shelf == Shelf.Tooltip && TooltipValues.Any(t => t.Field == field) ? Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf))
+            return shelf == Shelf.Tooltip && TooltipValues.Any(t => t.Field.Name == field.Name) ? Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf))
                 : shelf == Shelf.Values && Values.Count >= Limit(shelf) ? WellFull(shelf)
                 : null;
         if (field.Kind != FieldKind.Column && shelf != Shelf.Filters) return Strings.Format(Strings.DropMeasureNotColumn, field.Caption, ShelfName(shelf));
         return shelf switch
         {
-            Shelf.Axis when Axis.Any(a => a.Field == field) => Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf)),
+            Shelf.Axis when Axis.Any(a => a.Field.Name == field.Name) => Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf)),
             Shelf.Axis when Axis.Count >= Limit(shelf) => WellFull(shelf),
-            Shelf.Filters when Filters.Any(f => f.Field == field) => Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf)),
+            Shelf.Filters when Filters.Any(f => f.Field.Name == field.Name) => Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf)),
             _ => null,
         };
     }
@@ -808,17 +822,20 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         SyncSelectedType();
         OnPropertyChanged(nameof(Top));
         OnPropertyChanged(nameof(TopVariable));
-        foreach (var a in visual.Axis)
-            Axis.Add(new(ColumnOf(model, a.Field), Shelf.Axis, Rebuild) { Grain = a.Grain, Labels = a.Labels, Set = a.Set });
-        if (visual.Legend is { } legend)
-            Legend.Add(new(ColumnOf(model, legend.Field), Shelf.Legend, Rebuild) { Grain = legend.Grain, Labels = legend.Labels, Set = legend.Set });
+        // The keys as the visual writes them: the designer may write a value otherwise (without its default aggregation)
+        var keys = new Dictionary<ShelfItem, string>();
+        foreach (var (a, shelf) in visual.Axis.Select(a => (a, Shelf.Axis)).Concat(visual.Legend is { } legend ? [(legend, Shelf.Legend)] : []))
+        {
+            var chip = new ShelfItem(ColumnOf(model, a.Field), shelf, Rebuild) { Grain = a.Grain, Labels = a.Labels, Set = a.Set };
+            Collection(shelf).Add(chip);
+            keys[chip] = a.Key;
+        }
         foreach (var (v, shelf) in visual.Values.Select(v => (v, Shelf.Values))
                      .Concat(visual.X is { } x ? [(x, Shelf.X)] : []).Concat(visual.Size is { } size ? [(size, Shelf.Size)] : []))
         {
-            var field = Context.GetField(model, v.Measure);
-            var chip = new ShelfItem(field, shelf, Rebuild)
+            var chip = new ShelfItem(Context.GetField(model, v.Measure), shelf, Rebuild)
             {
-                Aggregation = v.Aggregation ?? field.DefaultAggregation ?? Aggregation.Count,
+                Aggregation = v.Aggregation ?? DefaultAggregationOf(model, v.Measure),
                 SeriesType = v.SeriesType,
                 SecondaryAxis = v.SecondaryAxis,
                 Time = v.Time,
@@ -826,14 +843,12 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             };
             chip.LoadFormat(v.Format);
             Collection(shelf).Add(chip);
+            keys[chip] = v.Key;
         }
         foreach (var t in visual.Tooltip?.Values ?? [])
-        {
-            var field = Context.GetField(model, t.Measure);
-            TooltipValues.Add(new ShelfItem(field, Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? field.DefaultAggregation ?? Aggregation.Count });
-        }
+            TooltipValues.Add(new ShelfItem(Context.GetField(model, t.Measure), Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? DefaultAggregationOf(model, t.Measure) });
         // A sort on a column that is not displayed is dropped, as the query could not sort on it
-        if (visual.Sort is { } sort && ShownChips.FirstOrDefault(c => KeyOf(c, GroupKeys(Axis, Legend)) == sort.Key) is { } sorted)
+        if (visual.Sort is { } sort && ShownChips.FirstOrDefault(c => keys[c] == sort.Key) is { } sorted)
             sorted.SortDirection = sort.Descending ? ListSortDirection.Descending : ListSortDirection.Ascending;
         foreach (var f in visual.Filters)
         {
@@ -862,7 +877,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         var isOnGroups = NumericFilters.IsOnGroups(filter, model.Metadata, Context.Measures.For(model.Metadata.Name));
         var field = isOnGroups ? Context.GetField(model, filter.Field) : ColumnOf(model, filter.Field);
         return new(field, model, Rebuild, filter.Values, filter.Operator, filter.Grain,
-            aggregation: field.Kind == FieldKind.Column ? filter.Aggregation : null, aggregations: Context.Aggregations);
+            aggregation: filter.Aggregation, aggregations: Context.Aggregations);
     }
 
     private static HashSet<string> GroupKeys(IEnumerable<ShelfItem> axis, IEnumerable<ShelfItem> legend) => [.. axis.Concat(legend).Select(g => g.Key)];
@@ -966,7 +981,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         switch (Unwrap(item))
         {
             case FieldDescriptor field:
-                lists[shelf].Add(new ShelfItem(field, shelf, () => { }));
+                lists[shelf].Add(NewChip(field, shelf, () => { }));
                 break;
             case VariableItem set:
                 lists[shelf].Add(new ShelfItem(SetField(set)!, shelf, () => { }) { Set = set.Variable.Name });
@@ -1035,7 +1050,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         if (_propertiesShape is ValueTuple<object?, RendererOptionSetting[], bool> previous
             && Equals(previous.Item1, shape._selectedItem) && previous.Item2.SequenceEqual(shape.Options) && previous.Item3 == shape.Tooltips)
         {
-            foreach (var property in Properties.SelectMany(s => s.Properties)) property.Refresh();
+            foreach (var section in Properties) section.Refresh();
             return;
         }
         _propertiesShape = shape;
@@ -1221,17 +1236,21 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     }
 
     /// <summary>
-    /// A calculated measure was changed or removed: the visual is loaded again, so that its shelves show the new
+    /// A measure was changed or removed, or a column renamed: the visual is loaded again, so that its shelves show the new
     /// caption, and without the measures that no longer exist.
     /// </summary>
     private void OnMeasuresChanged(object? sender, EventArgs e)
     {
+        OnPropertyChanged(nameof(Fields));
+        OnPropertyChanged(nameof(Columns));
         OnPropertyChanged(nameof(Measures));
         if (Visual is not { } visual || _selectedModel is not { } model) return;
-        bool Exists(MeasureRef v) => model.Metadata.Fields.Any(f => f.Name == v.Measure) || Context.Measures.Find(model.Metadata.Name, v.Measure) is not null;
-        // Reloaded when a measure it shows changed: deleted, or defined differently (renamed, redefined, restored...)
-        var shown = visual.Measures.Concat(visual.Tooltip?.Values ?? []).ToArray();
-        if (shown.All(Exists) && Values.Concat(X).Concat(Size).Concat(TooltipValues).Select(c => c.Field).SequenceEqual(shown.Select(v => Context.GetField(model, v.Measure))))
+        bool HasField(string name) => model.Metadata.Fields.Any(f => f.Name == name) || Context.Measures.Find(model.Metadata.Name, name) is not null;
+        bool Exists(MeasureRef v) => HasField(v.Measure);
+        // Reloaded when a field it shows changed: deleted, or defined differently (renamed, redefined, restored...)
+        bool IsCurrent(FieldDescriptor field, bool isValue) =>
+            HasField(field.Name) && field == (isValue ? Context.GetField(model, field.Name) : ColumnOf(model, field.Name));
+        if (ShownChips.Concat(TooltipValues).All(c => IsCurrent(c.Field, !c.IsGroup)) && Filters.All(f => IsCurrent(f.Field, f.IsOnGroups)))
             return;
         Reload(visual with
         {
@@ -1239,6 +1258,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             X = visual.X is { } x && Exists(x) ? x : null,
             Size = visual.Size is { } size && Exists(size) ? size : null,
             Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = tooltip.Values.Where(Exists).ToArray() } : null,
+            Filters = visual.Filters.Where(f => f.Operator == FilterOperator.AnyOf || HasField(f.Field)).ToArray(),
         });
     }
 

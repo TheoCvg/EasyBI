@@ -72,7 +72,7 @@ The properties panel shows the settings of the selected chip, in sections:
 | Selection | Sections |
 |---|---|
 | A value | Aggregation (of a column), [chart type and secondary axis](../../visuals/combined-charts.md), sort; [over time](../../visuals/time-comparisons.md) (added up, compared, favorable direction); [formatting](../../visuals/conditional-formatting.md) |
-| A dimension | Grain (dates), sort, [value labels](../../visuals/value-labels.md) |
+| A field of the axis or the legend | Grain (dates), sort, [value labels](../../visuals/value-labels.md) |
 | A filter | Its values, or a period for a date |
 | Nothing (Escape) | Title, sort, Top N, [legend](../../visuals/legends.md), [horizontal axis](../../visuals/axis-scale.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
 

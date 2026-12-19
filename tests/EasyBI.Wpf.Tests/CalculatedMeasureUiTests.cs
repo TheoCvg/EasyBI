@@ -248,6 +248,80 @@ public class CalculatedMeasureUiTests
     }
 
     [Fact]
+    public void A_column_the_report_computes_stays_apart_from_the_groups_of_the_visual()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Measures.Set(Redefinition("MAX([Amount])"));
+        var designer = new DesignerContext(context);
+
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Amount")], Values = [new("Amount", Aggregation.Sum)], Sort = new("Amount.Sum", true) });
+
+        Assert.Equal(("Amount", "Amount.Sum", "Amount.Sum"), (designer.Visual!.Axis[0].Key, designer.Visual.Values[0].Key, designer.Visual.Sort!.Key));
+        // Moved from the rows to the values, the column is the one the report computes
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Region"), new("Amount")] });
+        designer.Drop(designer.Axis[1], Shelf.Values);
+        Assert.Equal(("Ventes", false), (designer.Values[0].Caption, designer.Values[0].HasAggregation));
+        Assert.Equal(new MeasureRef("Amount"), Assert.Single(designer.Visual!.Values));
+    }
+
+    [Fact]
+    public void The_sort_of_a_visual_that_writes_the_usual_aggregation_is_kept()
+    {
+        var designer = new DesignerContext(EasyBIContext.Create().AddModel(Model()));
+
+        designer.Load(new() { Model = "sales", Type = VisualType.Bar, Axis = [new("Amount")], Values = [new("Region", Aggregation.Count)], Sort = new("Region.Count", true) });
+
+        Assert.Equal(new SortSpec(designer.Visual!.Values[0].Key, Descending: true), designer.Visual.Sort);
+    }
+
+    [Fact]
+    public void A_column_renamed_by_the_report_is_renamed_wherever_the_designer_shows_it()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        var designer = new DesignerContext(context);
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Amount")], Filters = [NumericFilters.Range("Margin", 1, null)] });
+        var changed = new List<string?>();
+        designer.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        context.Measures.Set(new() { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]" });
+        context.Measures.Set(new() { Name = "Margin", Caption = "Gain", Model = "sales", Formula = "[Margin]" });
+
+        Assert.Equal(("Ticket", "Gain"), (designer.Axis[0].Caption, designer.Filters[0].Caption));
+        Assert.Contains(nameof(DesignerContext.Columns), changed);
+        Assert.Contains(nameof(DesignerContext.Fields), changed);
+        // Still the same column: it is not grouped by twice
+        Assert.False(designer.CanDrop(designer.Columns.Single(c => c.Name == "Amount"), Shelf.Axis));
+        Assert.False(designer.CanDrop(context.Models[0].Metadata.GetField("Amount"), Shelf.Axis));
+    }
+
+    [Fact]
+    public void A_filter_on_a_measure_that_is_deleted_goes_with_it()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Measures.Set(Rate());
+        var designer = new DesignerContext(context);
+        designer.Load(new() { Model = "sales", Type = VisualType.Table, Axis = [new("Region")], Filters = [NumericFilters.Range("calc_rate", 0.1, null)] });
+        Assert.Single(designer.Visual!.Filters);
+
+        context.Measures.Remove("calc_rate");
+
+        Assert.Empty(designer.Filters);
+        Assert.Empty(designer.Visual!.Filters);
+    }
+
+    [Fact]
+    public void The_lists_of_the_formula_editor_style_every_kind_they_name() => Sta.Run(() =>
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        var window = new CalculatedMeasureWindow(new CalculatedMeasureEditor(context, context.Models[0]));
+
+        var kinds = ((DataTemplate)window.FindResource("ItemRow")).Triggers.OfType<DataTrigger>().Select(t => t.Value.ToString()).ToArray();
+
+        Assert.Contains(nameof(FormulaItemKind.Column), kinds);
+        Assert.All(kinds, kind => Assert.Contains(kind, Enum.GetNames(typeof(FormulaItemKind))));
+    });
+
+    [Fact]
     public void The_designer_keeps_what_a_visual_does_of_a_column_the_report_redefines()
     {
         var context = EasyBIContext.Create().AddModel(Model());
@@ -258,7 +332,7 @@ public class CalculatedMeasureUiTests
             Model = "sales",
             Type = VisualType.Table,
             Axis = [new("Amount")],
-            Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1), NumericFilters.Compare("Amount", FilterOperator.LessThan, 9, Aggregation.Sum)],
+            Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1), NumericFilters.Compare("Amount", FilterOperator.LessThan, 9, Aggregation.Average)],
         };
 
         designer.Load(visual);
@@ -267,7 +341,7 @@ public class CalculatedMeasureUiTests
         Assert.Equal(["Chiffre d'affaires", "Ventes"], designer.Filters.Select(f => f.Caption));
         Assert.Equal([false, true], designer.Filters.Select(f => f.IsOnGroups));
         Assert.Equal(visual.Axis, designer.Visual!.Axis);
-        Assert.Equal([null, Aggregation.Sum], designer.Visual.Filters.Select(f => f.Aggregation));
+        Assert.Equal([null, Aggregation.Average], designer.Visual.Filters.Select(f => f.Aggregation));
     }
 
     // --- Dashboards

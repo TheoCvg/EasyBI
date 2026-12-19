@@ -372,9 +372,15 @@ public sealed class ShelfItem : ObservableObject
     /// <summary>Starts from a saved format (when a visual is loaded).</summary>
     internal void LoadFormat(ValueFormat? format) => _format = new ValueFormatSettings(format, _changed);
 
-    /// <param name="isAlsoGrouped">Whether the visual also groups by the column: the aggregation then tells one from the other.</param>
+    /// <summary>Starts from an aggregation, without changing the visual.</summary>
+    internal void LoadAggregation(Aggregation aggregation) => _aggregation = aggregation;
+
+    /// <param name="isAlsoGrouped">
+    /// Whether the visual also groups by the column: the aggregation then tells one from the other, even when the report computes
+    /// the value from a formula.
+    /// </param>
     public MeasureRef ToMeasureRef(bool isAlsoGrouped = false) =>
-        new(Field.Name, HasAggregation && (isAlsoGrouped || Aggregation != DefaultAggregation) ? Aggregation : null)
+        new(Field.Name, isAlsoGrouped || HasAggregation && Aggregation != DefaultAggregation ? Aggregation : null)
     {
         SeriesType = SeriesType,
         SecondaryAxis = SecondaryAxis,
@@ -408,6 +414,7 @@ public sealed class FilterItem : ObservableObject
     private bool _valuesRequested;
     private Option<Aggregation?>? _aggregation;
     private readonly AggregationCatalog _aggregations;
+    private readonly Aggregation? _loadedAggregation;
     private Option<FilterOperator?> _periodKind;
     private DateTime? _from;
     private DateTime? _to;
@@ -475,6 +482,7 @@ public sealed class FilterItem : ObservableObject
         _periodKind = PeriodKinds[0];
         _unit = Units[1];
         _aggregations = aggregations ?? AggregationCatalog.Default;
+        _loadedAggregation = aggregation;
         AggregationOptions = field.Kind != FieldKind.Column || set is not null || aggregations is null ? [] : OptionsOf(aggregations, aggregation);
         _aggregation = AggregationOptions.FirstOrDefault(o => o.Value == aggregation);
         Conditions = AvailableConditions();
@@ -789,7 +797,8 @@ public sealed class FilterItem : ObservableObject
 
     // A column that the report computes from a formula is a measure for the user: the filter still says it is on groups
     private Aggregation? SavedAggregation => Aggregation
-        ?? (IsOnGroups && _model.Metadata.Fields.FirstOrDefault(f => f.Name == Field.Name) is { Kind: FieldKind.Column } column ? column.DefaultAggregation : null);
+        ?? (IsOnGroups && _model.Metadata.Fields.FirstOrDefault(f => f.Name == Field.Name) is { Kind: FieldKind.Column } column
+            ? _loadedAggregation ?? column.DefaultAggregation : null);
 
     public FilterSpec? ToFilterSpec()
     {

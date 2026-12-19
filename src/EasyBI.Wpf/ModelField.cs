@@ -89,13 +89,12 @@ public static class FieldVisuals
         if (field.IsAggregated)
         {
             if (!HasRoom(definition.Values, visual.Values.Count) || visual.Values.Any(v => v.Measure == field.Name)) return null;
-            // Also grouped by, its aggregation tells one from the other
-            var isGrouped = visual.Axis.Append(visual.Legend).Any(a => a?.Key == field.Name);
-            return visual with { Values = [.. visual.Values, new MeasureRef(field.Name, isGrouped ? field.DefaultAggregation : null)] };
+            // A sort under this name meant the column it groups by: the value was not there
+            return TellApart(visual with { Values = [.. visual.Values, new MeasureRef(field.Name)] }, model) with { Sort = visual.Sort };
         }
 
         if (visual.Axis.Any(a => a.Field == field.Name) || visual.Legend?.Field == field.Name) return null;
-        return WithAxis(visual, definition, AxisOf(field));
+        return WithAxis(visual, definition, AxisOf(field)) is { } grouped ? TellApart(grouped, model) : null;
     }
 
     /// <summary>A visual showing a variable: a parameter's control, a computed value or a set's values.</summary>
@@ -116,6 +115,29 @@ public static class FieldVisuals
             return visual with { Filters = [.. visual.Filters, new FilterSpec(set.Field, FilterOperator.In, values)] };
         }
         return WithAxis(visual, (types ?? VisualTypeCatalog.Default).Get(visual.Type), new FieldRef(set.Field) { Set = variable.Name });
+    }
+
+    // A column both grouped by and aggregated: the aggregation of the value, written out, tells one from the other
+    private static VisualDefinition TellApart(VisualDefinition visual, ISemanticModel model)
+    {
+        var groups = visual.Axis.Append(visual.Legend).Select(g => g?.Key).ToArray();
+        var sort = visual.Sort;
+        MeasureRef Named(MeasureRef value)
+        {
+            if (value.Aggregation is not null || !groups.Contains(value.Measure)) return value;
+            var named = value with { Aggregation = model.Metadata.GetField(value.Measure).DefaultAggregation ?? Aggregation.Count };
+            // Sorted on the value before its column joined the groups, the visual still is
+            if (visual.Sort is { } sorted && sorted.Key == value.Key) sort = sorted with { Key = named.Key };
+            return named;
+        }
+        return visual with
+        {
+            Values = [.. visual.Values.Select(Named)],
+            X = visual.X is { } x ? Named(x) : null,
+            Size = visual.Size is { } size ? Named(size) : null,
+            Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = [.. tooltip.Values.Select(Named)] } : null,
+            Sort = sort,
+        };
     }
 
     private static VisualDefinition? WithAxis(VisualDefinition visual, VisualTypeDefinition definition, FieldRef axis)
