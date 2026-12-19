@@ -17,13 +17,13 @@ public class FormulaFunctionTests
 
     private static QueryableSemanticModel<Sale> Model(IQueryable<Sale>? source = null) =>
         SemanticModel.For(source ?? Sales.AsQueryable(), "m")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Customer, "Client")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Online, "En ligne")
-            .Dimension(s => s.Price, "Prix")
-            .Measure(s => s.Quantity, "Quantité")
-            .Measure(s => s.Amount, "CA")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Customer, "Client")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Online, "En ligne")
+            .Column(s => s.Price, "Prix", Aggregation.None)
+            .Column(s => s.Quantity, "Quantité")
+            .Column(s => s.Amount, "CA")
             .Count("Ventes")
             .Ratio(s => s.Amount, s => s.Quantity, "Prix moyen", "AveragePrice");
 

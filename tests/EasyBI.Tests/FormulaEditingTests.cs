@@ -7,7 +7,7 @@ public class FormulaEditingTests
     private sealed record Row(string Region, decimal Amount);
 
     private static readonly EasyBI.ModelMetadata Metadata =
-        SemanticModel.For(Array.Empty<Row>(), "m").Dimension(r => r.Region, "Région").Measure(r => r.Amount, "CA").Metadata;
+        SemanticModel.For(Array.Empty<Row>(), "m").Column(r => r.Region, "Région").Column(r => r.Amount, "CA").Metadata;
 
     private static string Located(string text)
     {

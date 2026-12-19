@@ -16,9 +16,9 @@ public class ReportComparisonTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales.AsQueryable(), "m")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Region, "Région")
-            .Measure(s => s.Amount, "CA", format: "N0");
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Amount, "CA", format: "N0");
 
     private static readonly ReportComparisonPeriod TwoYearsAgo = new() { Id = "report.twoYears", Caption = "Il y a 2 ans", Count = 2, Unit = TimeUnit.Year };
 

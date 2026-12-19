@@ -13,11 +13,11 @@ public class ModelMeasureFormulaTests
 
     private static QueryableSemanticModel<Row> Model(IQueryable<Row>? source = null) =>
         SemanticModel.For(source ?? Rows.AsQueryable(), "m")
-            .Dimension(r => r.Region, "Région")
-            .Measure(r => r.Amount, "Chiffre d'affaires", format: "#,##0 €")
-            .Measure(r => r.Margin, "Marge")
-            .Formula("[Margin] / [Amount]", "Taux de marge", "Rate", format: "P1")
-            .Formula("SUM([Amount]; [Region] = \"Nord\") / [Amount]", "Part du Nord", "NorthShare");
+            .Column(r => r.Region, "Région")
+            .Column(r => r.Amount, "Chiffre d'affaires", format: "#,##0 €")
+            .Column(r => r.Margin, "Marge")
+            .Measure("[Margin] / [Amount]", "Taux de marge", "Rate", format: "P1")
+            .Measure("SUM([Amount]; [Region] = \"Nord\") / [Amount]", "Part du Nord", "NorthShare");
 
     private static async Task<ResultSet> ByRegion(MeasureRef measure, params CalculatedMeasure[] calculations) =>
         await Model().ExecuteAsync(new([new("Region")], [measure], Calculations: calculations));
@@ -43,7 +43,7 @@ public class ModelMeasureFormulaTests
     [Fact]
     public async Task A_formula_measure_can_use_formula_measures_declared_before_it()
     {
-        var model = Model().Formula("[Rate] * 100", "Taux en points", "Points");
+        var model = Model().Measure("[Rate] * 100", "Taux en points", "Points");
 
         var result = await model.ExecuteAsync(new([], [new("Points")]));
 
@@ -56,7 +56,7 @@ public class ModelMeasureFormulaTests
     [InlineData("SUM([Rate])")]
     public void A_formula_that_does_not_match_the_fields_declared_so_far_is_refused(string formula)
     {
-        var problem = Assert.Throws<ArgumentException>(() => Model().Formula(formula, "Mesure", "Bad"));
+        var problem = Assert.Throws<ArgumentException>(() => Model().Measure(formula, "Mesure", "Bad"));
 
         Assert.StartsWith("Invalid formula for 'Bad': ", problem.Message);
     }

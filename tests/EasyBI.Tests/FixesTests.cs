@@ -14,8 +14,8 @@ public class FixesTests
     public async Task Filter_on_empty_value_matches_nulls()
     {
         var model = SemanticModel.For(new Row[] { new("Nord", "A", 10m), new(null, "A", 5m), new("", "A", 1m) }, "m")
-            .Dimension(r => r.Region, "Région")
-            .Measure(r => r.Amount, "CA");
+            .Column(r => r.Region, "Région")
+            .Column(r => r.Amount, "CA");
 
         var distinct = (await model.GetDistinctValuesAsync(new("Region"))).Values;
         Assert.Contains(null, distinct);
@@ -37,10 +37,10 @@ public class FixesTests
                 new(new(2024, 2, 10), new(2024, 2, 10), new(new DateTime(2024, 2, 10)), 1m),
                 new(null, null, null, 2m),
             }, "m")
-            .Dimension(s => s.Shipped, "Expédition")
-            .Dimension(s => s.Day, "Jour")
-            .Dimension(s => s.At, "Horodatage")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Shipped, "Expédition")
+            .Column(s => s.Day, "Jour")
+            .Column(s => s.At, "Horodatage")
+            .Column(s => s.Amount, "CA");
 
     [Theory]
     [InlineData("Shipped", DateGrain.Year)]
@@ -82,9 +82,9 @@ public class FixesTests
                 new(new(2024, 2, 1), new DateTimeOffset(2024, 2, 1, 10, 0, 0, TimeSpan.Zero), 1m),
                 new(new(2024, 5, 1), null, 2m),
             }, "m")
-            .Dimension(d => d.Day, "Jour")
-            .Dimension(d => d.At, "Horodatage")
-            .Measure(d => d.Amount, "CA");
+            .Column(d => d.Day, "Jour")
+            .Column(d => d.At, "Horodatage")
+            .Column(d => d.Amount, "CA");
 
         Assert.Equal(DataType.Date, model.Metadata.GetField("Day").DataType);
         Assert.Equal(DataType.Date, model.Metadata.GetField("At").DataType);
@@ -105,9 +105,9 @@ public class FixesTests
     public async Task Categories_with_same_label_do_not_merge()
     {
         var model = SemanticModel.For(new Row[] { new("A / B", "C", 1m), new("A", "B / C", 2m) }, "m")
-            .Dimension(r => r.Region, "Région")
-            .Dimension(r => r.Category, "Catégorie")
-            .Measure(r => r.Amount, "CA");
+            .Column(r => r.Region, "Région")
+            .Column(r => r.Category, "Catégorie")
+            .Column(r => r.Amount, "CA");
         var visual = new VisualDefinition { Model = "m", Axis = [new("Region"), new("Category")], Values = [new("Amount")] };
 
         var chart = await VisualPipeline.DescribeAsync(model, visual);
@@ -121,7 +121,7 @@ public class FixesTests
     public async Task Sort_and_top_are_pushed_to_the_provider()
     {
         var source = new RecordingQueryable<Row>(new Row[] { new("Nord", "A", 1m), new("Sud", "A", 3m), new("Est", "A", 2m) });
-        var model = SemanticModel.For(source, "m").Dimension(r => r.Region, "Région").Measure(r => r.Amount, "CA");
+        var model = SemanticModel.For(source, "m").Column(r => r.Region, "Région").Column(r => r.Amount, "CA");
 
         var result = await model.ExecuteAsync(new([new("Region")], [new("Amount")], Sort: [new("Amount", true)], Top: 2));
 
@@ -138,7 +138,7 @@ public class FixesTests
     {
         // A constant in the key ends up in SQL's GROUP BY (and a subquery), which slows databases down
         var source = new RecordingQueryable<Row>(new Row[] { new("Nord", "A", 1m), new("Sud", "B", 3m), new("Nord", "B", 2m) });
-        var model = SemanticModel.For(source, "m").Dimension(r => r.Region, "Région").Dimension(r => r.Category, "Catégorie").Measure(r => r.Amount, "CA");
+        var model = SemanticModel.For(source, "m").Column(r => r.Region, "Région").Column(r => r.Category, "Catégorie").Column(r => r.Amount, "CA");
         FieldRef[] groupBy = [new("Region"), new("Category")];
 
         var result = await model.ExecuteAsync(new(groupBy.Take(fields).ToArray(), [new("Amount")]));
@@ -152,7 +152,7 @@ public class FixesTests
     [Fact]
     public async Task Cancelled_query_throws()
     {
-        var model = SemanticModel.For(new Row[] { new("Nord", "A", 1m) }, "m").Dimension(r => r.Region, "Région").Measure(r => r.Amount, "CA");
+        var model = SemanticModel.For(new Row[] { new("Nord", "A", 1m) }, "m").Column(r => r.Region, "Région").Column(r => r.Amount, "CA");
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
@@ -163,7 +163,7 @@ public class FixesTests
     public async Task Shared_source_is_never_queried_concurrently()
     {
         var source = new RecordingQueryable<Row>(new Row[] { new("Nord", "A", 1m) }, delay: TimeSpan.FromMilliseconds(30));
-        var model = SemanticModel.For(source, "m").Dimension(r => r.Region, "Région").Measure(r => r.Amount, "CA");
+        var model = SemanticModel.For(source, "m").Column(r => r.Region, "Région").Column(r => r.Amount, "CA");
 
         await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => model.ExecuteAsync(new([new("Region")], [new("Amount")]))));
 
@@ -180,7 +180,7 @@ public class FixesTests
                 () => { Interlocked.Increment(ref created); return new FakeContext(log); },
                 context => context.Rows,
                 "m")
-            .Dimension(r => r.Region, "Région").Measure(r => r.Amount, "CA");
+            .Column(r => r.Region, "Région").Column(r => r.Amount, "CA");
 
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => model.ExecuteAsync(new([new("Region")], [new("Amount")]))));
         await model.GetDistinctValuesAsync(new("Region"));

@@ -18,9 +18,7 @@ drag and drop, inside your application.
 
     ```csharp
     var model = SemanticModel.For(sales, "sales", "Sales")
-        .Dimension(s => s.Date, "Date")
-        .Dimension(s => s.Region, "Region")
-        .Measure(s => s.Amount, "Revenue", format: "#,##0 €");
+        .Column(s => s.Amount, "Revenue", format: "#,##0 €");
     ```
 
 === "2. Create the context"

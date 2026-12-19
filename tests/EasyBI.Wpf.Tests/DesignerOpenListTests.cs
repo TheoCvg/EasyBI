@@ -24,7 +24,7 @@ public class DesignerOpenListTests
     {
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         var control = new ReportDesigner { Context = EasyBIContext.Create().AddModel(
-            SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Dimension(s => s.Date, "Date").Measure(s => s.Amount, "Amount")) };
+            SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Column(s => s.Date, "Date").Column(s => s.Amount, "Amount")) };
         var window = new System.Windows.Window { Content = control, Width = 1200, Height = 800, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
         window.Show();
         try

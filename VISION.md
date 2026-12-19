@@ -83,9 +83,11 @@ Modelled on Power BI:
 - **Tables.** A table is an `IQueryable`. Its columns are discovered from the entity type; configuration only adds
   captions, formats and hidden columns.
 - **Relations between models on common fields** (`Sales.Customer ↔ Customers.Id`, `Sales.Region ↔ Budget.Region`).
-  A filter on a common field applies to every related model. A visual may mix fields of related models: the engine
+  A filter goes from the "one" side to the "many" side, like Power BI (*Customers* filters *Sales*, not the other way
+  round), and both ways when the relation says so. A visual may mix fields of related models: the engine
   queries each model grouped by the common fields (each query stays inside its `IQueryable`, so it is translated to
-  SQL), then combines the aggregated results.
+  SQL), then combines the aggregated results. What cannot be combined without being wrong (some distinct counts, some
+  measures written in C#) is refused with a clear message.
 - **Columns go anywhere.** On an axis a column groups, numbers included. In the values it is aggregated, chosen from
   the field's menu: sum, average, min, max, count, distinct count, don't summarize.
 - **Explicit measures** (declared by the developer or built by the user) go in the values only.
@@ -224,3 +226,4 @@ Nothing is dropped without a replacement:
 | 2026-12-17 | Several models combined on common fields; drill-down and navigation both, on one context; `Abstractions` and `Core` merged into `EasyBI`; no DAX; schema `easybi/v2` without migration; grid and free layout both; every contract serializable for a web port. |
 | 2026-12-17 | Report editor validated on the mockup, panes collapsible; roadmap in six phases, betas after phases 3 and 4 only; developer customization at three levels (engine, described, platform), Power BI Embedded is not a model for it; report theme in JSON; security and permissions out of scope. |
 | 2026-12-18 | `UseRenderer` replaces the default LiveCharts2 connector, without falling back to it, so that an application never mixes two chart libraries by surprise; the `...ViewModel` classes renamed, `DesignerViewModel` to `DesignerContext`. |
+| 2026-12-19 | Data model: `Column` replaces `Dimension` and `Measure` of a column, `Measure` is kept for explicit measures; simple columns are visible unless hidden; relations filter from one to many by default; a result that cannot be combined is refused rather than approximated. |

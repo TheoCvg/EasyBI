@@ -17,9 +17,9 @@ public class CrossFilteringTests
 
     private static QueryableSemanticModel<Sale> Model(IEnumerable<Sale>? sales = null) =>
         SemanticModel.For(sales ?? Sales, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA");
 
     private static readonly VisualDefinition ByRegion = new()
     {

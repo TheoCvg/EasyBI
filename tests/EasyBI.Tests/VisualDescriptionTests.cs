@@ -16,11 +16,11 @@ public class VisualDescriptionTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Region, "Region")
-            .Dimension(s => s.Channel, "Channel")
-            .Dimension(s => s.Online, "Online")
-            .Measure(s => s.Amount, "Revenue", format: "N0");
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Channel, "Channel")
+            .Column(s => s.Online, "Online")
+            .Column(s => s.Amount, "Revenue", format: "N0");
 
     private static readonly ValueFormat Format = new()
     {

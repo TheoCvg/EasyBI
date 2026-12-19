@@ -36,8 +36,8 @@ public class DesignerLocalizationTests
     public void Designer_follows_the_language_without_losing_the_visual()
     {
         var model = SemanticModel.For(new[] { new Sale("Nord", 1m) }, "sales", "Sales")
-            .Dimension(s => s.Region, "Region")
-            .Measure(s => s.Amount, "Amount")
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Amount, "Amount")
             .Localize(new FrenchCaptions());
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(model));
         designer.Load(new VisualDefinition { Title = "T", Model = "sales", Axis = [new("Region")], Values = [new("Amount")] });

@@ -9,6 +9,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Added
 
+- **Columns discovered from the class**: every property holding a value is a column of the model without declaring it.
+  `Column` gives it a caption, a format and an aggregation, or adds one that the class does not have (`s => s.Product.Category`,
+  an expression); `Hide` removes columns and `HideOtherColumns` those the code has not declared. Identifiers (`Id`,
+  `CustomerId`) are grouped by, not summed, and `Aggregation.None` says it of another number. Filters read `Guid` and
+  `TimeSpan` values. See [Semantic model](guide/semantic-model.md).
 - **Text renderer options**: `RendererOption.Text` offers a text, edited in a text box of the properties panel and saved
   with the visual like the other options.
 - **Settings of the application saved with the visual**: `DesignerContext.GetSetting` and `SetSetting` read and write
@@ -97,6 +102,17 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Breaking changes
 
+- **A model offers every column of its class**, not only those declared: hide the others with `Hide`, or end the model with
+  `HideOtherColumns()` to keep exactly the fields of before. How a model is declared changes:
+
+    | Before | Now |
+    |---|---|
+    | `.Dimension(s => s.Region, "Region")` | `.Column(s => s.Region, "Region")`, needed only for the caption |
+    | `.Dimension(s => s.Customer.Name, "Customer", "Customer")` | `.Column(s => s.Customer.Name, "Customer", name: "Customer")` |
+    | `.Dimension(s => s.Year, "Year")`, a number | `.Column(s => s.Year, "Year", Aggregation.None)` |
+    | `.Measure(s => s.Amount, "Revenue", format: "C0")` | `.Column(s => s.Amount, "Revenue", format: "C0")` |
+    | `.Calculated(g => ..., "Caption", "Name")` | `.Measure(g => ..., "Caption", "Name")` |
+    | `.Formula("...", "Caption", "Name")` | `.Measure("...", "Caption", "Name")` |
 - **The report format is `easybi/v2`, and reports in `easybi/v1` do not open any more** (`NotSupportedException`, which names
   the version), nor do dashboards in `easybi-dashboard/v1`, now `easybi-dashboard/v2`. What changes in the JSON:
 

@@ -58,10 +58,10 @@ public class PeriodFilterTests
 
     private static QueryableSemanticModel<Sale> Model(IQueryable<Sale> source) =>
         SemanticModel.For(source, "m")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Shipped, "Expédition")
-            .Dimension(s => s.Day, "Jour")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Shipped, "Expédition")
+            .Column(s => s.Day, "Jour")
+            .Column(s => s.Amount, "CA");
 
     private static async Task<object?> Total(FilterSpec filter, IQueryable<Sale>? source = null) =>
         Assert.Single((await Model(source ?? Sales().AsQueryable()).ExecuteAsync(new([], [new("Amount")], [filter]))).Rows)[0];

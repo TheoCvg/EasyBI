@@ -16,10 +16,12 @@ back to the caption itself).
 
 ```csharp
 var model = SemanticModel.For(db.Sales, "sales", "Sales")
-    .Dimension(s => s.Region, "Region")
-    .Measure(s => s.Amount, "Revenue")
+    .Column(s => s.Region, "Region")
+    .Column(s => s.Amount, "Revenue")
     .Localize(MyStrings.ResourceManager);
 ```
+
+The columns found in the class are translated too, without declaring them: the key is the name of the property.
 
 Your own XAML texts can follow it as well with `LocalizedStrings` and the `Localize` markup extension:
 

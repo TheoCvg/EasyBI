@@ -17,10 +17,10 @@ public class VariableTests
 
     private static QueryableSemanticModel<Row> Model() =>
         SemanticModel.For(Rows.AsQueryable(), "m")
-            .Dimension(r => r.Region, "Région")
-            .Dimension(r => r.Channel, "Canal")
-            .Dimension(r => r.Day, "Jour")
-            .Measure(r => r.Amount, "CA");
+            .Column(r => r.Region, "Région")
+            .Column(r => r.Channel, "Canal")
+            .Column(r => r.Day, "Jour")
+            .Column(r => r.Amount, "CA");
 
     private static ReportVariable Variable(string name, string formula, string? format = null) =>
         new() { Name = name, Model = "m", Formula = formula, Format = format };

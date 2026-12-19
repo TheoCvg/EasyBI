@@ -13,9 +13,9 @@ public class ValueFormatUiTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(new[] { new Sale("Nord", "Web", 10m), new Sale("Nord", "Shop", 200m), new Sale("Sud", "Web", 50m) }, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA", format: "N0");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA", format: "N0");
 
     private static readonly BiTheme Theme = BiTheme.Default with { Success = "#00AA00", Warning = "#FFAA00", Error = "#CC0000" };
 

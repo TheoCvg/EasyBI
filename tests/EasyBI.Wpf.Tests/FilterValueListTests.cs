@@ -12,8 +12,8 @@ public class FilterValueListTests
 
     private static QueryableSemanticModel<Purchase> Model(int suppliers = 10) =>
         SemanticModel.For(Enumerable.Range(1, suppliers).Select(i => new Purchase($"Supplier {i:00000}", i)).ToArray(), "purchases")
-            .Dimension(p => p.Supplier, "Fournisseur")
-            .Measure(p => p.Amount, "Montant");
+            .Column(p => p.Supplier, "Fournisseur")
+            .Column(p => p.Amount, "Montant");
 
     private static string Name(int i) => $"Supplier {i:00000}";
 

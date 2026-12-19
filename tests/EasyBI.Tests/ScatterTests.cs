@@ -15,11 +15,11 @@ public class ScatterTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Product, "Product")
-            .Dimension(s => s.Channel, "Channel")
-            .Measure(s => s.Amount, "Revenue", format: "N0")
-            .Measure(s => s.Cost, "Cost", format: "N2")
-            .Measure(s => s.Quantity, "Units");
+            .Column(s => s.Product, "Product")
+            .Column(s => s.Channel, "Channel")
+            .Column(s => s.Amount, "Revenue", format: "N0")
+            .Column(s => s.Cost, "Cost", format: "N2")
+            .Column(s => s.Quantity, "Units");
 
     private static readonly VisualDefinition Scatter = new()
     {

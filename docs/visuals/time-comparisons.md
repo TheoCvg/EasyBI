@@ -92,7 +92,7 @@ Filters = [PeriodFilters.Relative("Date", FilterOperator.Current, DateGrain.Year
 | `Show` | What the comparison shows (`TimeIds.Value`, `Change`, `PercentChange`) |
 
 `MeasureTime.PreviousYear`, `ChangeFromPreviousYear`, `PercentChangeFromPreviousYear` and `YearToDate` are ready-made.
-A model declares which way its measures are good: `.Measure(s => s.Cost, "Cost", favorable: Favorable.Lower)`.
+A model declares which way its measures are good: `.Column(s => s.Cost, "Cost", favorable: Favorable.Lower)`.
 
 ## Your own periods, presentations and accumulations
 

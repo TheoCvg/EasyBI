@@ -18,12 +18,12 @@ public class DataSerializerTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales", "Sales")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Shipped, "Shipped")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Store, "Store")
-            .Dimension(s => s.Online, "Online")
-            .Measure(s => s.Amount, "CA", format: "N0")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Shipped, "Shipped")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Store, "Store", Aggregation.None)
+            .Column(s => s.Online, "Online")
+            .Column(s => s.Amount, "CA", format: "N0")
             .Ratio(s => s.Cost, s => s.Amount, "Cost rate", "CostRate", format: "P1");
 
     /// <summary>The application's side of a server: every request, result and value goes through the JSON.</summary>

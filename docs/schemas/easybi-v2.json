@@ -63,13 +63,15 @@
   ],
   "$defs": {
     "Aggregation": {
+      "description": "How the values of a column are combined. None: they are not, the column is grouped by even when it holds numbers (a year, an age).",
       "type": "string",
       "enum": [
         "Sum",
         "Count",
         "Average",
         "Min",
-        "Max"
+        "Max",
+        "None"
       ]
     },
     "AxisScale": {

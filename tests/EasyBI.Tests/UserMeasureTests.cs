@@ -16,9 +16,9 @@ public class UserMeasureTests
 
     private static QueryableSemanticModel<Row> Model(IQueryable<Row>? source = null) =>
         SemanticModel.For(source ?? Rows.AsQueryable(), "m")
-            .Dimension(r => r.Region, "Région")
-            .Measure(r => r.Amount, "Chiffre d'affaires")
-            .Measure(r => r.Margin, "Marge")
+            .Column(r => r.Region, "Région")
+            .Column(r => r.Amount, "Chiffre d'affaires")
+            .Column(r => r.Margin, "Marge")
             .Count("Nb ventes")
             .Ratio(r => r.Margin, r => r.Amount, "Taux", "Rate");
 
@@ -136,7 +136,7 @@ public class UserMeasureTests
     [Fact]
     public void Typed_formulas_that_cannot_be_resolved_explain_why()
     {
-        var ambiguous = SemanticModel.For(Rows, "m").Measure(r => r.Amount, "CA").Measure(r => r.Margin, "CA", name: "Other").Metadata;
+        var ambiguous = SemanticModel.For(Rows, "m").Column(r => r.Amount, "CA").Column(r => r.Margin, "CA", name: "Other").Metadata;
 
         Assert.Null(MeasureFormula.FromDisplay("[CA] * 2", ambiguous, out var error));
         Assert.Contains("Several fields", error);
@@ -147,7 +147,7 @@ public class UserMeasureTests
     [Fact]
     public void Brackets_inside_a_caption_are_doubled()
     {
-        var metadata = SemanticModel.For(Rows, "m").Measure(r => r.Amount, "CA [HT]").Metadata;
+        var metadata = SemanticModel.For(Rows, "m").Column(r => r.Amount, "CA [HT]").Metadata;
 
         Assert.Equal("[CA [HT]]]", MeasureFormula.ToDisplay("[Amount]", metadata));
         Assert.Equal("[Amount]", MeasureFormula.FromDisplay("[CA [HT]]]", metadata, out _));

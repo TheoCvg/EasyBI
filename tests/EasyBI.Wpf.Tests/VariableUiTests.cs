@@ -23,9 +23,9 @@ public class VariableUiTests
     private sealed class RecordingModel : ISemanticModel
     {
         private readonly QueryableSemanticModel<Sale> _inner = SemanticModel.For(Sales.AsQueryable(), "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA");
 
         public List<VisualDataRequest> Requests { get; } = [];
 

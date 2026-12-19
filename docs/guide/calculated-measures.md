@@ -16,20 +16,20 @@ be sorted, limited to a Top N and filtered like the others. Users cannot change 
 | Method | For |
 |---|---|
 | `Ratio` | A sum divided by a sum; empty when the denominator sums to zero |
-| `Calculated` | Any aggregate expression over the rows of the group |
-| `Formula` | A formula, as users write them: they can read and rewrite it |
+| `Measure`, with a lambda | Any aggregate expression over the rows of the group |
+| `Measure`, with a text | A formula, as users write them: they can read and rewrite it |
 
 ```csharp
 model
     .Ratio(s => s.Margin, s => s.Amount, "Margin rate", "MarginRate", format: "P1")      // Σ margin / Σ revenue
     .Ratio(s => s.Amount, s => 1, "Average basket", "AverageBasket", format: "#,##0 €")   // Σ revenue / number of sales
-    .Calculated(g => g.Sum(s => s.Amount) - g.Sum(s => s.Cost), "Gross profit", "GrossProfit")
-    .Formula("SUM([Amount]; [Channel] = \"Web\") / [Amount]", "Web share", "WebShare", format: "P1");
+    .Measure(g => g.Sum(s => s.Amount) - g.Sum(s => s.Cost), "Gross profit", "GrossProfit")
+    .Measure("SUM([Amount]; [Channel] = \"Web\") / [Amount]", "Web share", "WebShare", format: "P1");
 ```
 
 !!! warning "Guard your divisions"
-    With `Calculated`, guard divisions yourself: some databases fail on a division by zero. `Ratio` and formulas do it
-    for you. A `Formula` may only use fields declared before it; an invalid one throws an `ArgumentException`.
+    In a lambda, guard divisions yourself: some databases fail on a division by zero. `Ratio` and formulas do it
+    for you. A formula may only use the columns and the measures declared before it; an invalid one throws an `ArgumentException`.
 
 ## Created by your users
 
@@ -76,7 +76,7 @@ with their usage and description, in the user's language.
   `TRUE` and `FALSE`.
 - Numbers take a decimal point; texts and dates go in double quotes: `"North"`, `"2024-12-31"`.
 - Arguments are separated by `;` or `,`.
-- A dimension is only used inside a function; a measure calculated by the model (`Ratio`, `Calculated`) only outside.
+- A dimension is only used inside a function; a measure calculated by the model (`Ratio`, a `Measure` in C#) only outside.
 
 In SQL, formulas become `CASE WHEN`, `COUNT(DISTINCT ...)`... in the same query as the other measures.
 

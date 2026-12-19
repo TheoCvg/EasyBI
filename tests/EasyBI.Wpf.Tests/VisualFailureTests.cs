@@ -158,7 +158,7 @@ public class VisualFailureTests
     public void A_format_that_cannot_show_a_value_is_a_failure_to_draw_at_each_drawing() => Sta.Run(() =>
     {
         // "D2" is for integers: the label of the zone cannot be written
-        var model = SemanticModel.For(new[] { new { Region = "North", Amount = 1m } }, "sales").Dimension(s => s.Region, "Region").Measure(s => s.Amount, "Amount", format: "D2");
+        var model = SemanticModel.For(new[] { new { Region = "North", Amount = 1m } }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount", format: "D2");
         var format = new ValueFormat { Rules = [new FormatRule { Operator = FilterOperator.GreaterThan, Value = 1, Color = ThemeColors.Error, ShowOnChart = true }] };
         var view = new VisualView
         {

@@ -44,9 +44,9 @@ public sealed class EfCoreTranslationTests : IDisposable
 
     private QueryableSemanticModel<Shipment> Model() =>
         SemanticModel.For(() => new Shipments(_connection), c => c.Rows, "m")
-            .Dimension(s => s.Shipped, "Expédition")
-            .Dimension(s => s.Day, "Jour")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Shipped, "Expédition")
+            .Column(s => s.Day, "Jour")
+            .Column(s => s.Amount, "CA");
 
     [Theory]
     [InlineData("Shipped", DateGrain.Year)]

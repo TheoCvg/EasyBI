@@ -113,8 +113,8 @@ public class ChartTooltipTests
         var renderer = new RecordingRenderer();
         var context = EasyBIContext.Create()
             .AddModel(SemanticModel.For(new Sale[] { new("Nord", "Web", 1m, 1) }, "sales")
-                .Dimension(s => s.Region, "Région")
-                .Measure(s => s.Amount, "CA"))
+                .Column(s => s.Region, "Région")
+                .Column(s => s.Amount, "CA"))
             .UseRenderer(renderer);
         TooltipOpeningEventArgs? opening = null;
         context.TooltipOpening += (_, e) =>
@@ -160,10 +160,10 @@ public class ChartTooltipTests
     {
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", "Web", 1m, 1) }, "sales")
-                .Dimension(s => s.Region, "Region")
-                .Dimension(s => s.Channel, "Channel")
-                .Measure(s => s.Amount, "Amount")
-                .Measure(s => s.Quantity, "Quantity")));
+                .Column(s => s.Region, "Region")
+                .Column(s => s.Channel, "Channel")
+                .Column(s => s.Amount, "Amount")
+                .Column(s => s.Quantity, "Quantity")));
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount")] });
         return designer;
     }

@@ -17,9 +17,9 @@ public class VisualDataSourceTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Date, "Date")
-            .Dimension(s => s.Region, "Région")
-            .Measure(s => s.Amount, "CA", format: "N0");
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Amount, "CA", format: "N0");
 
     private static readonly VisualDefinition ByRegion =
         new() { Model = "sales", Type = VisualType.Bar, Axis = [new("Region")], Values = [new("Amount")] };

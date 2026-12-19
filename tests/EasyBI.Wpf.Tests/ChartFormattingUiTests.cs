@@ -96,7 +96,7 @@ public class ChartFormattingUiTests
     public void The_format_editor_only_shows_what_the_visual_type_uses()
     {
         var designer = new DesignerContext(EasyBIContext.Create().AddModel(
-            SemanticModel.For(new[] { new { Region = "Nord", Amount = 1m } }, "sales").Dimension(s => s.Region, "Région").Measure(s => s.Amount, "CA")));
+            SemanticModel.For(new[] { new { Region = "Nord", Amount = 1m } }, "sales").Column(s => s.Region, "Région").Column(s => s.Amount, "CA")));
         designer.Load(new VisualDefinition { Model = "sales", Type = VisualType.Bar, Axis = [new("Region")], Values = [new("Amount")] });
         var chip = designer.Values.Single();
         designer.SelectedItem = chip;

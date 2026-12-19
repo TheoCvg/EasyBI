@@ -138,9 +138,9 @@ public class ChartFormattingTests
     public async Task Each_series_knows_its_measure_to_take_its_format()
     {
         var model = SemanticModel.For(new[] { ("Nord", "Web", 1m), ("Sud", "Shop", 2m) }.Select(t => new { Region = t.Item1, Channel = t.Item2, Amount = t.Item3 }), "m")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Amount, "CA");
         var visual = new VisualDefinition { Model = "m", Axis = [new("Region")], Legend = new("Channel"), Values = [new("Amount", Aggregation.Average)] };
 
         var chart = await VisualPipeline.DescribeAsync(model, visual);

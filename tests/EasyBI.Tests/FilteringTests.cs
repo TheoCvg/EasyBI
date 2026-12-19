@@ -16,10 +16,10 @@ public class FilteringTests
 
     private static QueryableSemanticModel<Sale> Model() =>
         SemanticModel.For(Sales, "sales")
-            .Dimension(s => s.Region, "Région")
-            .Dimension(s => s.Channel, "Canal")
-            .Dimension(s => s.Date, "Date")
-            .Measure(s => s.Amount, "CA");
+            .Column(s => s.Region, "Région")
+            .Column(s => s.Channel, "Canal")
+            .Column(s => s.Date, "Date")
+            .Column(s => s.Amount, "CA");
 
     private static readonly VisualDefinition ByRegionAndChannel = new()
     {

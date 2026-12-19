@@ -8,9 +8,9 @@ public class ComboChartDesignerTests
 
     private static EasyBIContext Context() => EasyBIContext.Create().AddModel(
         SemanticModel.For(new[] { new Sale("North", 1m, 1) }, "sales")
-            .Dimension(s => s.Region, "Region")
-            .Measure(s => s.Amount, "Revenue")
-            .Measure(s => s.Quantity, "Units"));
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Amount, "Revenue")
+            .Column(s => s.Quantity, "Units"));
 
     [Fact]
     public void Each_measure_can_choose_its_chart_type_and_axis()
