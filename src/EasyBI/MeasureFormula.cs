@@ -103,6 +103,28 @@ public static partial class MeasureFormula
     public static string Rename(string formula, Func<string, string> rename) => Rewrite(formula, rename);
 
     /// <summary>
+    /// The formula with the measures it reads replaced: a name read row by row, as in <c>MAX([Amount])</c>, is the one of a
+    /// column, and stays. A formula that is not valid stays as it is.
+    /// </summary>
+    internal static string RenameMeasures(string formula, Func<string, string> rename)
+    {
+        if (Parse(formula, out var tree) is not null || tree is null) return formula;
+        var values = new HashSet<int>(Values(tree).Select(v => v.Start));
+        return Rewrite(formula, (name, start) => values.Contains(start) ? rename(name) : name);
+    }
+
+    // The references read for the group, not those read for its rows
+    private static IEnumerable<FieldNode> Values(Node node) => node switch
+    {
+        FieldNode reference => [reference],
+        NegateNode negate => Values(negate.Operand),
+        NotNode not => Values(not.Operand),
+        BinaryNode binary => Values(binary.Left).Concat(Values(binary.Right)),
+        CallNode call when call.Function.Name == "IF" || call.By is not null => call.Arguments.SelectMany(Values),
+        _ => [],
+    };
+
+    /// <summary>
     /// The formula typed by the user (fields named by caption, or by name) in its stored form, with field names.
     /// </summary>
     /// <returns>The stored formula, or null with <paramref name="error"/> worded for the end user.</returns>
@@ -269,7 +291,9 @@ public static partial class MeasureFormula
     }
 
     // Replaces each field reference, keeping the rest of the text (spaces, parentheses) as the user typed it
-    private static string Rewrite(string formula, Func<string, string> replace)
+    private static string Rewrite(string formula, Func<string, string> replace) => Rewrite(formula, (name, _) => replace(name));
+
+    private static string Rewrite(string formula, Func<string, int, string> replace)
     {
         var text = new StringBuilder();
         var position = 0;
@@ -277,7 +301,7 @@ public static partial class MeasureFormula
         Tokenize(formula, out var tokens);
         foreach (var token in tokens.Where(t => t.Kind == TokenKind.Field))
         {
-            text.Append(formula, position, token.Start - position).Append('[').Append(replace(token.Text).Replace("]", "]]")).Append(']');
+            text.Append(formula, position, token.Start - position).Append('[').Append(replace(token.Text, token.Start).Replace("]", "]]")).Append(']');
             position = token.End;
         }
         return text.Append(formula, position, formula.Length - position).ToString();

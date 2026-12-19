@@ -149,6 +149,46 @@ public class VisualTransferTests
         Assert.Equal(name, pasted[1].Visual.Sort!.Key);
     }
 
+    [Theory]
+    // Renamed only: the formulas read the column as before
+    [InlineData("[Amount]", "IF([Amount] > 1; MAX([Amount]; [Amount] < 100); -[Amount])", "IF([Amount] > 1; MAX([Amount]; [Amount] < 100); -[Amount])")]
+    // Computed another way: its value follows the new name, not the rows
+    [InlineData("MIN([Amount])", "IF([Amount] > 1; MAX([Amount]; [Amount] < 100); -[Amount])", "IF([calc_new] > 1; MAX([Amount]; [Amount] < 100); -[calc_new])")]
+    public async Task A_pasted_formula_still_reads_the_rows_of_a_column_that_the_report_redefines(string redefinition, string formula, string expected)
+    {
+        var model = SemanticModel.For(new[] { new { Region = "North", Amount = 2m }, new { Region = "North", Amount = 13m } }, "sales");
+        var source = Measures(
+            new CalculatedMeasure { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = redefinition },
+            new CalculatedMeasure { Name = "calc_r", Caption = "R", Model = "sales", Formula = formula });
+        var target = Measures();
+
+        var json = VisualTransfer.Copy([Chart("a", "calc_r")], source, _ => model.Metadata);
+        var pasted = Assert.Single(VisualTransfer.Paste(json, target, Sales, _ => model.Metadata)).Visual;
+
+        var renamed = target.Measures.FirstOrDefault(m => m.Caption == "Ticket")?.Name ?? "Amount";
+        Assert.Equal(expected.Replace("calc_new", renamed), target.Measures.Single(m => m.Caption == "R").Formula);
+        var result = await model.ExecuteAsync(pasted.ToQuery(target.Measures, model.Metadata));
+        Assert.Equal(13d, Convert.ToDouble(Assert.Single(result.Rows)[1]));
+    }
+
+    [Fact]
+    public void A_filter_on_the_rows_adds_no_measure_and_a_sort_on_a_value_of_the_tooltips_follows_it()
+    {
+        var ticket = new CalculatedMeasure { Name = "Amount", Caption = "Ticket", Model = "sales", Formula = "[Amount]" };
+        var metadata = SemanticModel.For(new[] { new { Region = "", Amount = 1m } }, "sales").Metadata;
+        MeasureRef average = new("Amount", Aggregation.Average);
+        var filtered = Chart("a") with { Values = [average], Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1)] };
+        var sorted = Chart("b") with { Tooltip = new() { Values = [average] }, Sort = new(average.Key) };
+        VisualDefinition Paste(VisualDefinition visual, MeasureContext target) =>
+            Assert.Single(VisualTransfer.Paste(VisualTransfer.Copy([visual], Measures(ticket), _ => metadata), target, Sales, _ => metadata)).Visual;
+        var untouched = Measures();
+
+        Paste(filtered, untouched);
+
+        Assert.Empty(untouched.Measures);
+        Assert.Equal(average.Key, Paste(sorted, Measures()).Sort!.Key);
+    }
+
     [Fact]
     public void Without_metadata_a_comparison_on_a_field_still_filters_the_rows()
     {

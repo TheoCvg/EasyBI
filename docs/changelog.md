@@ -103,6 +103,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   variable used by its formula refreshes the visual.
 - A renamed column that a visual aggregates its own way (an average) was summed once the visual was pasted into another report: the
   visual now reads the column of that report with its aggregation, and takes the name it has there.
+- A pasted calculated measure whose formula reads a column row by row (`MAX([Amount])`) no longer fails when the copied report
+  redefines that column.
 - The share of the total in the tooltips of a waterfall counted the total itself: each share showed half of its value.
 - A chart turned into a matrix without another change to its fields failed with « The request has no matrix data ».
 
