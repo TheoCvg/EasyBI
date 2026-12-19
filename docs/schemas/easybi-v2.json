@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://theocvg.github.io/EasyBI/latest/schemas/easybi-v2.json",
+  "$id": "https://theocvg.github.io/EasyBI/dev/schemas/easybi-v2.json",
   "title": "EasyBI report",
   "description": "A report = a set of visuals and global filters. The schema is versioned.",
   "type": "object",

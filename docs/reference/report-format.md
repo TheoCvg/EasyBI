@@ -5,7 +5,7 @@ the C# contracts: an editor completes and checks a report that names it, and oth
 
 ```json
 {
-  "$schema": "https://theocvg.github.io/EasyBI/latest/schemas/easybi-v2.json",
+  "$schema": "https://theocvg.github.io/EasyBI/dev/schemas/easybi-v2.json",
   "schema": "easybi/v2",
   "title": "Dashboard",
   "visuals": [
