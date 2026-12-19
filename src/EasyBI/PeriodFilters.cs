@@ -31,6 +31,9 @@ public static class PeriodFilters
     public static int Count(FilterSpec filter) =>
         int.TryParse(filter.Values.ElementAtOrDefault(0), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) && count > 0 ? count : 1;
 
+    /// <summary>The day after, where a period ends (excluded); null, for open, after the last date there is.</summary>
+    internal static DateTime? DayAfter(DateTime day) => day < DateTime.MaxValue.Date ? day.AddDays(1) : null;
+
     /// <summary>The days a period filter keeps on <paramref name="today"/>: from Start (included) to End (excluded); null is open.</summary>
     public static (DateTime? Start, DateTime? End) Range(FilterSpec filter, DateOnly today)
     {
@@ -40,7 +43,7 @@ public static class PeriodFilters
         return filter.Operator switch
         {
             FilterOperator.Between => Bounds(filter) is var (from, to)
-                ? (from?.ToDateTime(TimeOnly.MinValue), to?.ToDateTime(TimeOnly.MinValue).AddDays(1))
+                ? (from?.ToDateTime(TimeOnly.MinValue), to is { } last ? DayAfter(last.ToDateTime(TimeOnly.MinValue)) : null)
                 : default,
             FilterOperator.Current => (current, Add(current, unit, 1)),
             FilterOperator.Last => (Add(current, unit, 1 - count), Add(current, unit, 1)),

@@ -143,7 +143,7 @@ public static class TimeCalculations
             if (spec.Grain is DateGrain.Year or DateGrain.Quarter or DateGrain.Month)
                 return [.. values.Select(v => new DatePeriod(spec.Grain, int.Parse(v, CultureInfo.InvariantCulture))).Select(p => (StartOf(p), (DateTime?)EndOf(p)))];
             var days = values.Select(DayOf).ToList();
-            return days.Any(d => d != d.Date) ? null : [.. days.Select(d => (d, (DateTime?)d.AddDays(1)))];
+            return days.Any(d => d != d.Date) ? null : [.. days.Select(d => (d, PeriodFilters.DayAfter(d)))];
         }
     }
 
@@ -185,7 +185,7 @@ public static class TimeCalculations
             return (periods.Min(StartOf), periods.Max(p => EndOf(p)));
         }
         var days = filter.Values.Select(v => DayOf(v!)).ToList();
-        return (days.Min(), days.Max().AddDays(1));
+        return (days.Min(), PeriodFilters.DayAfter(days.Max()));
     }
 
     private static DateTime Tomorrow(DateOnly today) => today.AddDays(1).ToDateTime(TimeOnly.MinValue);
@@ -264,7 +264,15 @@ public static class TimeCalculations
         if ((end is null || end > tomorrow) && (start is null || start < tomorrow)) end = tomorrow;
         return PeriodFilters.Between(field,
             start is { } s ? DateOnly.FromDateTime(shift.Apply(s)) : null,
-            end is { } e ? DateOnly.FromDateTime(shift.Apply(e).AddDays(-1)) : null);
+            end is { } e ? DateOnly.FromDateTime(LastDay(e)) : null);
+
+        // Up to the day after, moved as well: a month ends on its last day. Moved to a shorter month (the 31st), it would leave out
+        // the last day itself: the 30th of March goes to the end of February
+        DateTime LastDay(DateTime after)
+        {
+            var (before, last) = (shift.Apply(after).AddDays(-1), shift.Apply(after.AddDays(-1)));
+            return before > last ? before : last;
+        }
     }
 
     // A day of a filter (yyyy-MM-dd, or an invariant date and time) moved by the shift

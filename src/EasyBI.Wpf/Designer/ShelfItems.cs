@@ -470,7 +470,7 @@ public sealed class SortOption(ListSortDirection? direction, string symbol, Func
 /// <summary>
 /// A filter on a column, or on a value of the visual's groups. Most columns list their values to check, as in Excel: every value checked does not
 /// filter, unchecking one leaves it out, and "(Select all)" checks or unchecks every value shown. The filter is the
-/// shorter list: "one of" the checked values (In) or "all except" the others (NotIn), which a model filtering others does not use. A column of dates filters on a
+/// shorter list: "one of" the checked values (In) or "all except" the others (NotIn). A column of dates filters on a
 /// period instead: between two dates, or relative to today (the current, last or previous months...). A measure, or a column
 /// with an <see cref="AggregationOption"/>, keeps the groups of the visual whose value compares with numbers.
 /// </summary>
@@ -499,6 +499,8 @@ public sealed class FilterItem : ObservableObject
     private bool _isTruncated;
     // Whether the values not listed (beyond a truncated list) are kept by the filter
     private bool _othersChecked = true;
+    // An "all except" filter that says nothing of the missing values keeps them until the user changes it
+    private bool _keepsMissing;
     // Values found by a search are announced once
     private bool _merging;
     private CancellationTokenSource? _searching;
@@ -568,7 +570,10 @@ public sealed class FilterItem : ObservableObject
         else if (@operator.IsComparison())
             LoadComparison(new FilterSpec(field.Name, @operator, selection?.ToArray() ?? []));
         else
+        {
             _pendingSelection = selection?.ToHashSet();
+            _keepsMissing = @operator == FilterOperator.NotIn && _pendingSelection?.Contains(null) != true;
+        }
         RequestValues();
     }
 
@@ -857,7 +862,9 @@ public sealed class FilterItem : ObservableObject
             if (filter.Values.Count == 0) return Strings.FilterNone;
             // Captions of the loaded values, the stored texts while loading
             var labels = Values.ToDictionary(v => InvariantValue.Format(v.Value) ?? "", v => v.Label);
-            var listed = filter.Values.Select(v => labels.TryGetValue(v ?? "", out var label) ? label : v ?? "").ToList();
+            // Left out for the related models: nothing to say of it here
+            var said = FiltersOthers && !HasBlank ? filter.Values.Where(v => v is not null) : filter.Values;
+            var listed = said.Select(v => labels.TryGetValue(v ?? "", out var label) ? label : v ?? "").ToList();
             var summary = listed.Count <= 2 ? string.Join(", ", listed) : $"{listed[0]}, {listed[1]} +{listed.Count - 2}";
             return filter.Operator == FilterOperator.NotIn ? Strings.Format(Strings.FilterExcept, summary) : summary;
         }
@@ -872,10 +879,12 @@ public sealed class FilterItem : ObservableObject
             ? _loadedAggregation ?? column.DefaultAggregation : null);
 
     /// <summary>
-    /// Whether the filter says the values kept, even when they are the longer list: "all except" would also keep, in a related
-    /// model, the rows without one of these values, which the list does not show.
+    /// Whether the filter also filters related models. Their rows without one of these values are blank there, which the list does
+    /// not show: "all except" leaves them out, as "one of" does.
     /// </summary>
-    internal bool KeepsListed { get; init; }
+    internal bool FiltersOthers { get; init; }
+
+    private bool HasBlank => Values.Any(v => v.Value is null);
 
     public FilterSpec? ToFilterSpec()
     {
@@ -906,10 +915,11 @@ public sealed class FilterItem : ObservableObject
         // As in Excel, every value checked does not filter; otherwise the shorter list: the values kept, or those left out
         var (kept, left) = (Values.Where(v => v.IsChecked).ToArray(), Values.Where(v => !v.IsChecked).ToArray());
         // Beyond a truncated list, the values not listed keep their state: "all except" when they are kept
-        var allExcept = IsTruncated ? _othersChecked : left.Length < kept.Length && !KeepsListed;
+        var allExcept = IsTruncated ? _othersChecked : left.Length < kept.Length;
         if (left.Length == 0 && (allExcept || !IsTruncated)) return null;
         return allExcept
-            ? new FilterSpec(Field.Name, FilterOperator.NotIn, left.Select(v => InvariantValue.Format(v.Value)).ToArray())
+            ? new FilterSpec(Field.Name, FilterOperator.NotIn,
+                [.. left.Select(v => InvariantValue.Format(v.Value)), .. FiltersOthers && !_keepsMissing && !HasBlank ? new string?[] { null } : []])
             : new FilterSpec(Field.Name, FilterOperator.In, kept.Select(v => InvariantValue.Format(v.Value)).ToArray());
     }
 
@@ -1057,6 +1067,7 @@ public sealed class FilterItem : ObservableObject
     private void Toggle(Action change)
     {
         _toggling = true;
+        _keepsMissing = false;
         try
         {
             change();

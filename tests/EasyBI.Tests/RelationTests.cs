@@ -237,6 +237,45 @@ public class RelationTests
         Assert.Equal(expected, Convert.ToInt32(data.Result.Rows.Single()[0]));
     }
 
+    // The day after a period may move to a shorter month: the last day itself still counts
+    [Theory]
+    [InlineData("2025-03-27", 27)]
+    [InlineData("2025-03-28", 28)]
+    [InlineData("2025-03-29", 28)]
+    [InlineData("2025-03-30", 28)]
+    [InlineData("2025-03-31", 28)]
+    public async Task A_month_under_way_is_compared_with_as_many_days_of_a_shorter_one(string today, int expected)
+    {
+        var visits = SemanticModel.For(Enumerable.Range(0, 90).Select(i => new Visit(new DateTime(2025, 1, 1).AddDays(i))), "visits").Count("Visits", "Visits");
+        var visual = new VisualDefinition
+        {
+            Model = "visits",
+            Type = VisualType.Table,
+            Values = [new("Visits") { Time = new MeasureTime { Period = TimeIds.Offset, Count = 1, Unit = TimeUnit.Month } }],
+            Filters = [PeriodFilters.Relative("Date", FilterOperator.Current, DateGrain.Month, 1)],
+        };
+
+        var data = await visits.GetDataAsync(visual.ToDataRequest(visits.Metadata) with { Today = DateTime.Parse(today) });
+
+        Assert.Equal(expected, Convert.ToInt32(data.Result.Rows.Single()[0]));
+    }
+
+    [Fact]
+    public async Task A_filter_may_go_up_to_the_last_date_there_is()
+    {
+        var visits = SemanticModel.For([new Visit(new(2025, 1, 5)), new Visit(new(2026, 1, 5)), new Visit(new(9999, 12, 31))], "visits").Count("Visits", "Visits");
+        FilterSpec[] filters = [In("Date", "2026-01-05", "9999-12-31"), PeriodFilters.Between("Date", new(2026, 1, 1), DateOnly.MaxValue)];
+        foreach (var filter in filters)
+        {
+            foreach (var time in new[] { MeasureTime.PreviousYear, MeasureTime.YearToDate })
+            {
+                var visual = new VisualDefinition { Model = "visits", Type = VisualType.Table, Axis = [new("Date", DateGrain.Month)], Values = [new("Visits"), new("Visits") { Time = time }], Filters = [filter] };
+                var data = await visits.GetDataAsync(visual.ToDataRequest(visits.Metadata) with { Today = new(2026, 9, 16) });
+                Assert.Equal(1, Convert.ToInt32(data.Result.Rows[0][2]));
+            }
+        }
+    }
+
     [Theory]
     [InlineData("9999-12-31")]
     [InlineData("9999-12-10")]

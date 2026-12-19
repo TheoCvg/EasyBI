@@ -150,7 +150,7 @@ public class FilterBar : Control
         slicer = new Slicer(model.Metadata.Name, caption,
             new FilterItem(field, model, () => Apply(slicer!), values, @operator, grain)
             {
-                KeepsListed = Context?.Relations.Relations.Any(r => r.To == model.Metadata.Name) == true,
+                FiltersOthers = Context?.Relations.Relations.Any(r => r.To == model.Metadata.Name) == true,
             });
         return slicer;
     }

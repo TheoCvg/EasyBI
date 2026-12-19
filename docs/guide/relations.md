@@ -39,13 +39,14 @@ Two models with many rows for each value can be related as well, such as sales a
 - Not the filters of one visual, nor those on a measure (*Revenue > 1000*), which compare the groups of each visual.
 
 A sale without a customer, or of one that the customers do not have, has a blank country, as in Power BI: *Country = France* leaves it
-out, *Country is not France* keeps it. The filter bar only keeps the countries checked: it leaves those sales out.
+out, *Country is not France* keeps it. The filter bar shows the countries of the customers: unchecking one leaves out those sales too
+(`NotIn` with the missing value). A filter written in code or saved before keeps its meaning until the user changes it.
 
 ## How it works
 
 Each model keeps its own source: one may be a database, the other a list in memory or a server. EasyBI asks the filtered
 model which values it keeps, then filters the other on them. It asks once for the same filters, until
-[`RefreshData`](semantic-model.md#when-the-data-changes), and not at all when the filter lists the values of the common
+[`RefreshData`](semantic-model.md#when-the-data-changes) (as long as the model is the same object), and not at all when the filter lists the values of the common
 column itself.
 
 !!! warning "Many values"
