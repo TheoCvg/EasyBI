@@ -141,6 +141,22 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task Accumulated_averages_and_formulas_run_in_the_database()
+    {
+        var model = Model()
+            .Ratio(s => s.Amount, s => s.Amount + 1, "Ratio", "Ratio")
+            .Measure("IF(COUNT() > 1; AVERAGE([Amount]; [Amount] > 1); MAX([Amount]))", "Formule", "Formula");
+        MeasureRef Running(string measure, Aggregation? aggregation = null) => new(measure, aggregation) { Time = new() { Accumulation = TimeIds.Running } };
+
+        var result = await model.ExecuteWithTimeAsync(new([new("Shipped", DateGrain.Year)],
+            [Running("Amount", Aggregation.Average), Running("Amount", Aggregation.Max), Running("Ratio"), Running("Formula"), Running("Day", Aggregation.Count)],
+            [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 0)]));
+
+        // 2024: 1; 2025: 4 (the row without a date is on its own)
+        Assert.Equal([2.5, 4d, 5d / 7, 4d, 2d], result.Rows[^1].Skip(1).Select(Convert.ToDouble));
+    }
+
+    [Fact]
     public async Task A_set_chosen_by_conditions_and_an_order_runs_in_the_database()
     {
         var model = Model();

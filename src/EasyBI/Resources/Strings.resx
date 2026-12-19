@@ -594,6 +594,9 @@
   <data name="TimeLetterPeriod" xml:space="preserve">
     <value>P</value>
   </data>
+  <data name="TimeNotAccumulable" xml:space="preserve">
+    <value>“{0}” cannot be added up over time: the values of each period do not give the one of all of them together. A distinct count, for instance, would count the same customer in each month.</value>
+  </data>
   <data name="TimeBadgeAccumulation" xml:space="preserve">
     <value>Cum.</value>
   </data>

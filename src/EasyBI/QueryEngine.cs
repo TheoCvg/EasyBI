@@ -27,6 +27,32 @@ internal static class QueryEngine<T>
         AnalyticQuery query,
         CancellationToken cancellationToken)
     {
+        var (columns, rows, _) = await RunAsync(source, metadata, selectors, aggregations, query, inParts: false, cancellationToken).ConfigureAwait(false);
+        return new ResultSet(columns, rows);
+    }
+
+    /// <summary>The measures of a query in parts that combine over several of its groups (see <see cref="ValueParts"/>).</summary>
+    public static async Task<MeasureParts> ExecutePartsAsync(
+        IQueryable<T> source,
+        ModelMetadata metadata,
+        IReadOnlyDictionary<string, LambdaExpression> selectors,
+        AggregationCatalog aggregations,
+        AnalyticQuery query,
+        CancellationToken cancellationToken)
+    {
+        var (_, rows, measures) = await RunAsync(source, metadata, selectors, aggregations, query with { Sort = null, Top = null }, inParts: true, cancellationToken).ConfigureAwait(false);
+        return new MeasureParts(rows, measures);
+    }
+
+    private static async Task<(List<ResultColumn> Columns, List<object?[]> Rows, IReadOnlyList<AccumulatedValue?> Measures)> RunAsync(
+        IQueryable<T> source,
+        ModelMetadata metadata,
+        IReadOnlyDictionary<string, LambdaExpression> selectors,
+        AggregationCatalog aggregations,
+        AnalyticQuery query,
+        bool inParts,
+        CancellationToken cancellationToken)
+    {
         if (query.GroupBy.Count > GroupKeyTypes.Length)
             throw new NotSupportedException($"A visual groups by {GroupKeyTypes.Length} columns at most.");
         if (query.Measures.FirstOrDefault(m => query.GroupBy.Any(g => g.Key == m.Key)) is { } ambiguous)
@@ -106,6 +132,14 @@ internal static class QueryEngine<T>
             columns.Add(new ResultColumn(measureRef.Key, caption, ResultRole.Measure, DataType.Number, format));
         }
 
+        AccumulatedValue?[] measures = [];
+        if (inParts)
+        {
+            var split = cells.Skip(keyBodies.Count).Select(cell => ValueParts.Of(cell, group)).ToArray();
+            measures = [.. split.Select(s => s?.Value)];
+            cells = [.. cells.Take(keyBodies.Count), .. split.SelectMany(s => s?.Cells ?? [])];
+        }
+
         var grouped = CallQueryable(filtered, nameof(Queryable.GroupBy), [typeof(T), keyType], keySelector);
         foreach (var filter in groupFilters)
         {
@@ -124,7 +158,7 @@ internal static class QueryEngine<T>
 
         var rows = await ToListAsync(projected, cancellationToken).ConfigureAwait(false);
         ToDatePeriods(rows, query.GroupBy);
-        return new ResultSet(columns, rows);
+        return (columns, rows, measures);
     }
 
     public static Task<DistinctValues> DistinctValuesAsync(
