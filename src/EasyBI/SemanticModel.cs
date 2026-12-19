@@ -300,22 +300,24 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     {
         if (_declared.Any(f => f.Name == field.Name))
             throw new InvalidOperationException($"Field '{field.Name}' is already declared.");
-        if (replaces is not null) RemoveDiscovered(replaces);
-        RemoveDiscovered(field.Name); // what the code declares wins
+        if (replaces is not null) RemoveDiscovered(replaces, field);
+        RemoveDiscovered(field.Name, field); // what the code declares wins
         _declared.Add(field);
         if (selector is not null) _selectors[field.Name] = selector;
         _metadata = null;
         return this;
     }
 
-    private void RemoveDiscovered(string name)
+    private void RemoveDiscovered(string name, FieldDescriptor? replacement = null)
     {
         if (_discovered.All(f => f.Name != name)) return;
         // The formula would compute something else, or itself when it reads a measure that reads it
         if (_declared.FirstOrDefault(f => f.Formula is { } formula && MeasureFormula.References(formula).Contains(name)) is { } reader)
             throw new InvalidOperationException($"The formula of '{reader.Name}' reads the column '{name}': declare or hide the column before the formula.");
-        if (_declared.All(f => f.Name != name) && _hierarchies.FirstOrDefault(h => h.Levels.Any(l => l.Field == name)) is { } hierarchy)
-            throw new InvalidOperationException($"The hierarchy '{hierarchy.Name}' uses the column '{name}': declare or hide the column before the hierarchy.");
+        // A column declared under the same name is still the level
+        if (replacement is not { Kind: FieldKind.Column } || replacement.Name != name)
+            if (_hierarchies.FirstOrDefault(h => h.Levels.Any(l => l.Field == name)) is { } hierarchy)
+                throw new InvalidOperationException($"The hierarchy '{hierarchy.Name}' uses the column '{name}': declare or hide the column before the hierarchy.");
         _discovered.RemoveAll(f => f.Name == name);
         _selectors.Remove(name);
         _metadata = null;

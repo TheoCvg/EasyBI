@@ -495,6 +495,43 @@
         "field"
       ]
     },
+    "DrillAction": {
+      "description": "How the end user goes down a hierarchy.",
+      "type": "string",
+      "enum": [
+        "Into",
+        "Next",
+        "Expand"
+      ]
+    },
+    "DrillPath": {
+      "description": "Where the end user is in the hierarchy of a visual: the moves made from its first level. It belongs to what the user does, not to the report, which opens on the first level. Going up undoes the last move. See Drilling.",
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrillStep"
+          }
+        }
+      }
+    },
+    "DrillStep": {
+      "description": "One move down a hierarchy.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/DrillAction"
+        },
+        "element": {
+          "$ref": "#/$defs/SelectedElement",
+          "description": "The element gone into, by the levels that were shown; null for the other actions."
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
     "Favorable": {
       "description": "The direction in which a change of a measure is good: up for revenue, down for costs.",
       "type": "string",
@@ -604,6 +641,10 @@
             "type": "string"
           },
           "description": "Texts the visual shows instead of some values of the field (\"Île-de-France\" shown as \"IDF\"), keyed by the value's invariant text. Only what is shown changes: filters and selections keep the values themselves."
+        },
+        "hierarchy": {
+          "type": "string",
+          "description": "The name of the hierarchy of the model (HierarchyDescriptor) that the end user explores from this field, the level the visual opens on. Null for the field alone. Only the axis of a visual is explored; a request carries the levels shown, without it."
         }
       },
       "required": [
@@ -752,6 +793,32 @@
         }
       }
     },
+    "HierarchyDescriptor": {
+      "description": "Columns of a model from the widest to the finest (region, city, shop), which a visual explores level by level when its axis references the hierarchy (hierarchy). Every column of dates has one under its own name, by year, quarter, month and day, unless the model declares another under that name.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "What references it."
+        },
+        "caption": {
+          "type": "string",
+          "description": "What the end user reads."
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "description": "The columns, with a granularity for dates."
+        }
+      },
+      "required": [
+        "name",
+        "caption",
+        "levels"
+      ]
+    },
     "IconKind": {
       "type": "string",
       "enum": [
@@ -843,6 +910,10 @@
             ]
           },
           "description": "The value of each parameter of the report, in invariant form (see value)."
+        },
+        "drill": {
+          "$ref": "#/$defs/DrillPath",
+          "description": "Where the user is in the hierarchy of the visual, its filters being among filters; null on its first level."
         },
         "elementFilters": {
           "type": "array",
@@ -1159,6 +1230,13 @@
           "items": {
             "$ref": "#/$defs/FieldDescriptor"
           }
+        },
+        "hierarchies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HierarchyDescriptor"
+          },
+          "description": "The hierarchies the model declares; those of its dates go without saying (HierarchiesOf)."
         }
       },
       "required": [

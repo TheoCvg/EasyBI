@@ -206,6 +206,10 @@
             "type": "string"
           },
           "description": "Texts the visual shows instead of some values of the field (\"Île-de-France\" shown as \"IDF\"), keyed by the value's invariant text. Only what is shown changes: filters and selections keep the values themselves."
+        },
+        "hierarchy": {
+          "type": "string",
+          "description": "The name of the hierarchy of the model (HierarchyDescriptor) that the end user explores from this field, the level the visual opens on. Null for the field alone. Only the axis of a visual is explored; a request carries the levels shown, without it."
         }
       },
       "required": [
