@@ -16,7 +16,7 @@ public static class FieldListSlots
     /// <summary>The "Columns" header and the list of columns.</summary>
     public const string Columns = "FieldList.Columns";
 
-    /// <summary>The "Hierarchies" header and the list of the hierarchies that the model declares.</summary>
+    /// <summary>The "Hierarchies" header and the list of the hierarchies of the model and of the report, and the button adding one.</summary>
     public const string Hierarchies = "FieldList.Hierarchies";
 
     /// <summary>The "Measures" header and the list of measures.</summary>

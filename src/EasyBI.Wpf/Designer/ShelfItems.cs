@@ -97,7 +97,7 @@ public sealed class ShelfItem : ObservableObject
         {
             var badges = new List<string>();
             if (HasAggregation) badges.Add(Aggregations.Describe(Aggregation)?.Badge?.ToString() ?? Aggregations.Caption(Aggregation));
-            if (Hierarchy is not null) badges.Add(Strings.HierarchyBadge);
+            if (IsExplored) badges.Add(Strings.HierarchyBadge);
             if (HasGrain) badges.Add(DateGrains.Caption(Grain));
             if (IsValue && Time is { } time) badges.Add(TimeCatalog.Badge(time));
             if (ShowSeriesType && SeriesType is not null) badges.Add(SeriesTypeOption.Label);
@@ -309,16 +309,35 @@ public sealed class ShelfItem : ObservableObject
         get
         {
             var options = Hierarchies.Where(h => h.Levels.Any(l => l.Field == Field.Name)).Select(h => (h.Name, h.Caption)).ToList();
-            if (_hierarchy is { } own && options.All(o => o.Name != own)) options.Add((own, own));
+            if (_hierarchy is { } own && options.All(o => o.Name != own)) options.Add((own, ReportHierarchy?.Invoke(own)?.Caption ?? own));
             return [new(null, () => Strings.HierarchyNone), .. options.Select(o => new Option<string?>(o.Name, () => o.Caption))];
         }
     }
+
+    /// <summary>Whether the field opens a hierarchy that is there: one it names may have been deleted.</summary>
+    internal bool IsExplored => Hierarchies.Any(h => h.Name == _hierarchy && IsLevelOf(h));
 
     /// <summary>Whether the field can open a hierarchy: a column of the axis which is one of its levels.</summary>
     public bool HasHierarchies => Shelf == Shelf.Axis && Set is null && HierarchyOptions.Count > 1;
 
     /// <summary>The hierarchies of the model.</summary>
-    internal IReadOnlyList<HierarchyDescriptor> Hierarchies { get; init; } = [];
+    internal IReadOnlyList<HierarchyDescriptor> Hierarchies
+    {
+        get => _hierarchies;
+        set
+        {
+            var wasExplored = IsExplored;
+            _hierarchies = value;
+            // Deleted from the report, or no longer with this level: the field alone
+            if (wasExplored && !IsExplored) Hierarchy = null;
+            OnPropertyChanged(nameof(Caption));
+        }
+    }
+
+    private IReadOnlyList<HierarchyDescriptor> _hierarchies = [];
+
+    /// <summary>A hierarchy of the report by its name, even one that does not fit the model: the user reads its caption.</summary>
+    internal Func<string, ReportHierarchy?>? ReportHierarchy { get; init; }
 
     /// <summary>Starts from a hierarchy, without changing the visual.</summary>
     internal void LoadHierarchy(string? name)

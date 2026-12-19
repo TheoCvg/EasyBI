@@ -65,6 +65,10 @@ public static class Drilling
             ? hierarchy
             : null;
 
+    /// <summary>The hierarchy that a field of an axis opens; null when it names none, or one that is not there or that it is not a level of.</summary>
+    public static HierarchyDescriptor? HierarchyOf(ModelMetadata metadata, FieldRef field) =>
+        field is { Hierarchy: { } name, Set: null } && Find(metadata, name) is { } hierarchy && hierarchy.Levels.Any(l => l.Key == field.Key) ? hierarchy : null;
+
     /// <summary>A reference to a hierarchy, opening on its first level.</summary>
     public static FieldRef Reference(HierarchyDescriptor hierarchy) => hierarchy.Levels[0] with { Hierarchy = hierarchy.Name };
 
@@ -79,14 +83,15 @@ public static class Drilling
     public static DrillState? StateOf(VisualDefinition visual, ModelMetadata metadata, DrillPath? path = null, VisualTypeCatalog? types = null)
     {
         if (visual.Type.IsContent()) return null;
-        var index = visual.Axis.ToList().FindIndex(a => a.Hierarchy is not null && a.Set is null);
-        if (index < 0 || Find(metadata, visual.Axis[index].Hierarchy!) is not { } hierarchy) return null;
+        // The first one that leads somewhere: a field may name a hierarchy that is no longer there
+        var index = visual.Axis.ToList().FindIndex(a => HierarchyOf(metadata, a) is not null);
+        if (index < 0) return null;
+        var hierarchy = HierarchyOf(metadata, visual.Axis[index])!;
         var well = (types ?? VisualTypeCatalog.Default).Get(visual.Type).Axis;
         if (!well.IsUsed) return null;
         // The level the report opens on
         var opened = visual.Axis[index];
         var first = hierarchy.Levels.ToList().FindIndex(l => l.Key == opened.Key);
-        if (first < 0) return null;
         if (path is not null && (path.VisualId is { } id && id != visual.Id || path.From is { } start && (start.Key, start.Hierarchy) != (opened.Key, opened.Hierarchy)))
             path = null;
         var count = 1;

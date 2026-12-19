@@ -192,7 +192,7 @@ public class VisualView : ContentControl
     /// <summary>Where the user is in the hierarchy of the visual, and where they can go; null without a hierarchy.</summary>
     internal DrillState? Drill =>
         Context is { } context && Definition is { } visual && context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model) is { } model
-            ? Drilling.StateOf(visual, model.Metadata, DrillPath, context.VisualTypes)
+            ? Drilling.StateOf(visual, context.MetadataOf(model), DrillPath, context.VisualTypes)
             : null;
 
     private void OnContextChanged(EasyBIContext? old)
@@ -216,6 +216,7 @@ public class VisualView : ContentControl
             context.Measures.Changed += OnMeasuresUpdated;
             context.Variables.Changed += OnVariablesUpdated;
             context.Comparisons.Changed += OnMeasuresUpdated;
+            context.Hierarchies.Changed += OnHierarchiesUpdated;
         }
         if (filters is not null) filters.Changed += OnFiltersUpdated;
     }
@@ -229,6 +230,7 @@ public class VisualView : ContentControl
             context.Measures.Changed -= OnMeasuresUpdated;
             context.Variables.Changed -= OnVariablesUpdated;
             context.Comparisons.Changed -= OnMeasuresUpdated;
+            context.Hierarchies.Changed -= OnHierarchiesUpdated;
         }
         if (filters is not null) filters.Changed -= OnFiltersUpdated;
     }
@@ -249,6 +251,11 @@ public class VisualView : ContentControl
     // A calculated measure or a comparison of the report changed: only the visuals showing it get another query (it is
     // part of the query key)
     private void OnMeasuresUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Refresh);
+
+    private void OnHierarchiesUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() =>
+    {
+        if (Definition?.Axis.Any(a => a.Hierarchy is not null) == true) Refresh();
+    });
 
     // Only the visuals using a variable, directly or through their measures, query again: the others are not even redrawn.
     // A variable visual updates its own view.
@@ -429,7 +436,7 @@ public class VisualView : ContentControl
             var (path, drill) = _resolvedDrill;
             // What was picked at another level is no longer shown. Known here rather than when the path changes: a view going from a
             // visual to another may get its path first
-            if (_drawn?.Id == visual.Id && _drawnDrill is { } before && drill is not null && !IsSamePlace(before, drill)) filters?.ClearSelection(visual.Id);
+            if (_drawn?.Id == visual.Id && _drawnDrill is { } before && (drill is null ? before.CanGoUp : !IsSamePlace(before, drill))) filters?.ClearSelection(visual.Id);
             var host = new VisualHost(description, theme)
             {
                 Highlight = filters?.HighlightFor(description),

@@ -120,6 +120,15 @@
   <data name="ReportUnknownHierarchy" xml:space="preserve">
     <value>{0}: unknown hierarchy “{1}”.</value>
   </data>
+  <data name="ReportHierarchy" xml:space="preserve">
+    <value>Hierarchy “{0}”</value>
+  </data>
+  <data name="ReportHierarchyName" xml:space="preserve">
+    <value>{0}: the name '{1}' is already used in its model.</value>
+  </data>
+  <data name="ReportHierarchyLevels" xml:space="preserve">
+    <value>{0}: a hierarchy needs at least two levels, each of them once.</value>
+  </data>
   <data name="ReportNotAColumn" xml:space="preserve">
     <value>{0}: '{1}' is a measure, only a column has a value for each row.</value>
   </data>

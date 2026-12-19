@@ -12,6 +12,22 @@ namespace EasyBI;
 /// <param name="Levels">The columns, with a granularity for dates.</param>
 public sealed record HierarchyDescriptor(string Name, string Caption, IReadOnlyList<FieldRef> Levels);
 
+/// <summary>
+/// A hierarchy the end user builds from the columns of a model and saves in the report: the axes of its visuals reference it by
+/// <see cref="Name"/>, like one of the model.
+/// </summary>
+public sealed record ReportHierarchy
+{
+    public string Name { get; init; } = "";
+
+    public string Caption { get; init; } = "";
+
+    public string Model { get; init; } = "";
+
+    /// <summary>The columns from the widest to the finest, at least two.</summary>
+    public IReadOnlyList<FieldRef> Levels { get; init; } = [];
+}
+
 /// <summary>How the end user goes down a hierarchy.</summary>
 public enum DrillAction
 {
