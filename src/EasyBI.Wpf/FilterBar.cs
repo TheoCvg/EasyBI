@@ -150,7 +150,7 @@ public class FilterBar : Control
         slicer = new Slicer(model.Metadata.Name, caption,
             new FilterItem(field, model, () => Apply(slicer!), values, @operator, grain)
             {
-                KeepsListed = Context?.Relations.Relations.Any(r => r.To == model.Metadata.Name) == true,
+                FiltersOthers = Context?.Relations.Relations.Any(r => r.To == model.Metadata.Name) == true,
             });
         return slicer;
     }
@@ -203,7 +203,11 @@ public class FilterBar : Control
 
     private static bool Same(ReportFilter a, ReportFilter b) =>
         a.Model == b.Model && a.Filter.Field == b.Filter.Field && a.Filter.Operator == b.Filter.Operator
-        && a.Filter.Grain == b.Filter.Grain && a.Filter.Values.SequenceEqual(b.Filter.Values);
+        && a.Filter.Grain == b.Filter.Grain
+        // The order of a list of values says nothing, the one of a minimum and a maximum does
+        && (a.Filter.Operator is FilterOperator.In or FilterOperator.NotIn
+            ? new HashSet<string?>(a.Filter.Values).SetEquals(b.Filter.Values)
+            : a.Filter.Values.SequenceEqual(b.Filter.Values));
 }
 
 /// <summary>A global filter of the bar: a field of a model and its checked values.</summary>

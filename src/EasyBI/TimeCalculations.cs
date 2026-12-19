@@ -141,9 +141,9 @@ public static class TimeCalculations
             if (spec.Operator != FilterOperator.In || spec.Values.Any(v => VariableReferences.NameOf(v) is not null)) return null;
             var values = spec.Values.OfType<string>().ToList();
             if (spec.Grain is DateGrain.Year or DateGrain.Quarter or DateGrain.Month)
-                return [.. values.Select(v => new DatePeriod(spec.Grain, int.Parse(v, CultureInfo.InvariantCulture))).Select(p => (StartOf(p), (DateTime?)EndOf(p)))];
+                return [.. values.Select(v => new DatePeriod(spec.Grain, int.Parse(v, CultureInfo.InvariantCulture))).Select(p => (StartOf(p), EndOf(p)))];
             var days = values.Select(DayOf).ToList();
-            return days.Any(d => d != d.Date) ? null : [.. days.Select(d => (d, (DateTime?)d.AddDays(1)))];
+            return days.Any(d => d != d.Date) ? null : [.. days.Select(d => (d, PeriodFilters.DayAfter(d)))];
         }
     }
 
@@ -182,10 +182,10 @@ public static class TimeCalculations
         if (filter.Grain is DateGrain.Year or DateGrain.Quarter or DateGrain.Month)
         {
             var periods = filter.Values.Select(v => new DatePeriod(filter.Grain, int.Parse(v!, CultureInfo.InvariantCulture))).ToList();
-            return (periods.Min(StartOf), periods.Max(p => EndOf(p)));
+            return (periods.Min(StartOf), periods.Any(p => EndOf(p) is null) ? null : periods.Max(EndOf));
         }
         var days = filter.Values.Select(v => DayOf(v!)).ToList();
-        return (days.Min(), days.Max().AddDays(1));
+        return (days.Min(), PeriodFilters.DayAfter(days.Max()));
     }
 
     private static DateTime Tomorrow(DateOnly today) => today.AddDays(1).ToDateTime(TimeOnly.MinValue);
@@ -264,7 +264,15 @@ public static class TimeCalculations
         if ((end is null || end > tomorrow) && (start is null || start < tomorrow)) end = tomorrow;
         return PeriodFilters.Between(field,
             start is { } s ? DateOnly.FromDateTime(shift.Apply(s)) : null,
-            end is { } e ? DateOnly.FromDateTime(shift.Apply(e).AddDays(-1)) : null);
+            end is { } e ? DateOnly.FromDateTime(LastDay(e)) : null);
+
+        // Up to the day after, moved as well: a month ends on its last day. Moved to a shorter month (the 31st), it would leave out
+        // the last day itself: the 30th of March goes to the end of February
+        DateTime LastDay(DateTime after)
+        {
+            var (before, last) = (shift.Apply(after).AddDays(-1), shift.Apply(after.AddDays(-1)));
+            return before > last ? before : last;
+        }
     }
 
     // A day of a filter (yyyy-MM-dd, or an invariant date and time) moved by the shift
@@ -417,7 +425,9 @@ public static class TimeCalculations
         _ => new DateTime(period.Key, 1, 1),
     };
 
-    private static DateTime EndOf(DatePeriod period) => StartOf(period).AddMonths(Months(period.Grain));
+    // The day after its last one; null, for open, when there is none (see PeriodFilters.DayAfter)
+    private static DateTime? EndOf(DatePeriod period) => PeriodFilters.DayAfter(StartOf(period).AddMonths(Months(period.Grain) - 1) is var last
+        ? new DateTime(last.Year, last.Month, DateTime.DaysInMonth(last.Year, last.Month)) : default);
 
     internal static DatePeriod PeriodOf(DateTime date, DateGrain grain) => new(grain, grain switch
     {

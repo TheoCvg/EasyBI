@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Threading;
-using EasyBI.Wpf.Designer;
 
 namespace EasyBI.Wpf.Tests;
 
@@ -68,22 +67,87 @@ public class RelationUiTests
         }
     });
 
-    [Theory]
-    [InlineData(false, FilterOperator.NotIn, "France")]
-    [InlineData(true, FilterOperator.In, "Germany,Japan")]
-    public void A_filter_on_a_model_that_filters_others_says_the_values_it_keeps(bool keepsListed, FilterOperator @operator, string values) => Sta.Run(() =>
+    [Fact]
+    public void Unchecking_a_value_in_the_filter_bar_leaves_out_the_rows_that_the_list_does_not_show() => Sta.Run(() =>
     {
-        var model = Context(customers: [new(1, "France"), new(2, "Germany"), new(3, "Japan")]).Models[1];
-        var filter = new FilterItem(model.Metadata.GetField("Country"), model, () => { }) { KeepsListed = keepsListed };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-        _ = filter.Values;
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (filter.Values.Count < 3 && DateTime.UtcNow < deadline) Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), DispatcherPriority.ContextIdle);
+        var context = Context(customers: [new(1, "France"), new(2, "Germany"), new(3, "Japan")]).Relate("sales", "Customer", "customers", "Id");
+        var filters = new FilterContext();
+        // Saved by an application, or before the models were related
+        filters.Load([new("customers", new("Country", FilterOperator.NotIn, ["France"])), new("sales", new("Product", FilterOperator.NotIn, ["Bike"]))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        // It follows the filters once shown
+        var window = new Window { Content = bar, Width = 300, Height = 200, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            Wait(() => bar.Slicers.Count == 2 && bar.Slicers.All(s => s.Filter.Values.Count == 3 && !s.Filter.IsLoading));
+            var (country, product) = (bar.Slicers[0], bar.Slicers[1]);
+            Assert.Equal("all except France", country.Filter.Summary);
 
-        filter.Values[0].IsChecked = false;
+            // Another filter changes: this one is the same, in the bar and in the page
+            product.Filter.Values[0].IsChecked = true;
+            Wait(() => filters.Filters.Count == 1);
+            Assert.Same(country, bar.Slicers[0]);
+            Assert.Equal(["France"], filters.Filters[0].Filter.Values);
 
-        Assert.Equal((@operator, values), (filter.ToFilterSpec()!.Operator, string.Join(",", filter.ToFilterSpec()!.Values)));
+            country.Filter.Values[1].IsChecked = false;
+            country.Filter.Values[0].IsChecked = true;
+            Wait(() => filters.Filters[0].Filter.Values.FirstOrDefault() == "Germany");
+            Assert.Equal((FilterOperator.NotIn, "Germany,"), (filters.Filters[0].Filter.Operator, string.Join(",", filters.Filters[0].Filter.Values)));
+            Assert.Equal("all except Germany", country.Filter.Summary);
+            Assert.Same(country, bar.Slicers[0]);
+
+            // Opened again, it reads the same
+            var reopened = new FilterBar { Context = context, FilterContext = filters };
+            Wait(() => reopened.Slicers.Count == 1 && reopened.Slicers[0].Filter.Values.Count == 3 && !reopened.Slicers[0].Filter.IsLoading);
+            Assert.Equal("all except Germany", reopened.Slicers[0].Filter.Summary);
+            Assert.Equal(filters.Filters[0].Filter.Values, reopened.Slicers[0].Filter.ToFilterSpec()!.Values);
+
+            // Nothing is filtered by the sales: their list is as it was
+            product.Filter.Values[0].IsChecked = false;
+            Assert.Equal(["Bike"], product.Filter.ToFilterSpec()!.Values);
+        }
+        finally
+        {
+            window.Close();
+        }
     });
+
+    [Fact]
+    public void A_filter_on_thousands_of_values_stays_the_same_in_the_filter_bar() => Sta.Run(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var context = Context(customers: [.. Enumerable.Range(0, 12_000).Select(i => new Customer(i, $"C{i:00000}"))]).Relate("sales", "Customer", "customers", "Id");
+        var filters = new FilterContext();
+        filters.Load([new("customers", new("Country", FilterOperator.NotIn, ["C00010", null])), new("sales", new("Product", FilterOperator.NotIn, ["Bike"]))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        var window = new Window { Content = bar, Width = 300, Height = 200, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            Wait(() => bar.Slicers.Count == 2 && bar.Slicers.All(s => s.Filter.Values.Count > 0 && !s.Filter.IsLoading));
+            var country = bar.Slicers[0];
+            Assert.True(country.Filter.IsTruncated);
+            Assert.Equal("all except C00010", country.Filter.Summary);
+
+            bar.Slicers[1].Filter.Values[0].IsChecked = true;
+            Wait(() => filters.Filters.Count == 1);
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+
+            Assert.Same(country, bar.Slicers[0]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    private static void Wait(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!condition() && DateTime.UtcNow < deadline) Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), DispatcherPriority.ContextIdle);
+    }
 
     [Fact]
     public void Models_are_related_on_columns_holding_the_same_type_of_values()
