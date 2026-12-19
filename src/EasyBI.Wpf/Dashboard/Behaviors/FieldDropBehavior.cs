@@ -37,8 +37,8 @@ public sealed class FieldDropBehavior : DashboardBehavior
 
     public FieldDropBehavior()
     {
-        AddField = (visual, field) => FieldVisuals.AddField(visual, field.Model, field.Field, AssociatedObject?.Context?.VisualTypes);
-        AddHierarchy = (visual, item) => FieldVisuals.AddHierarchy(visual, item.Model, item.Hierarchy, AssociatedObject?.Context?.VisualTypes);
+        AddField = (visual, field) => FieldVisuals.AddField(AssociatedObject?.Context?.Hierarchies.Clean(visual) ?? visual, field.Model, field.Field, AssociatedObject?.Context?.VisualTypes);
+        AddHierarchy = (visual, item) => FieldVisuals.AddHierarchy(AssociatedObject?.Context?.Hierarchies.Clean(visual) ?? visual, item.Model, item.Hierarchy, AssociatedObject?.Context?.VisualTypes);
         AddVariable = (visual, variable) => FieldVisuals.AddVariable(visual, variable, AssociatedObject?.Context?.VisualTypes);
     }
 
@@ -60,7 +60,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
     private VisualDefinition? Create(object dragged) => dragged switch
     {
         ModelField field => CreateVisual(field),
-        ModelHierarchy hierarchy => CreateHierarchyVisual(hierarchy),
+        ModelHierarchy hierarchy => hierarchy.IsBroken ? null : CreateHierarchyVisual(hierarchy),
         VariableItem variable => CreateVariableVisual(variable.Variable),
         _ => null,
     };
@@ -68,7 +68,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
     private VisualDefinition? Add(VisualDefinition visual, object dragged) => dragged switch
     {
         ModelField field => AddField(visual, field),
-        ModelHierarchy hierarchy => AddHierarchy(visual, hierarchy),
+        ModelHierarchy hierarchy => hierarchy.IsBroken ? null : AddHierarchy(visual, hierarchy),
         VariableItem variable => AddVariable(visual, variable.Variable),
         _ => null,
     };

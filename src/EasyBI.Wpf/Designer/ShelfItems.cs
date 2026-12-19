@@ -314,6 +314,9 @@ public sealed class ShelfItem : ObservableObject
         }
     }
 
+    /// <summary>Whether the field opens a hierarchy that is there: one it names may have been deleted.</summary>
+    internal bool IsExplored => Hierarchies.Any(h => h.Name == _hierarchy && IsLevelOf(h));
+
     /// <summary>Whether the field can open a hierarchy: a column of the axis which is one of its levels.</summary>
     public bool HasHierarchies => Shelf == Shelf.Axis && Set is null && HierarchyOptions.Count > 1;
 
@@ -323,11 +326,10 @@ public sealed class ShelfItem : ObservableObject
         get => _hierarchies;
         set
         {
-            bool IsExplored() => _hierarchies.Any(h => h.Name == _hierarchy && IsLevelOf(h));
-            var wasExplored = IsExplored();
+            var wasExplored = IsExplored;
             _hierarchies = value;
             // Deleted from the report, or no longer with this level: the field alone
-            if (wasExplored && !IsExplored()) Hierarchy = null;
+            if (wasExplored && !IsExplored) Hierarchy = null;
             OnPropertyChanged(nameof(Caption));
         }
     }

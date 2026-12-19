@@ -21,8 +21,8 @@ public sealed class HierarchyEditor : ObservableObject
     {
         _context = context;
         _edited = hierarchy ?? new() { Name = HierarchyContext.NewName(), Model = model.Metadata.Name };
-        _caption = _edited.Caption;
-        var columns = model.Metadata.Columns.ToArray();
+        // The columns of the model, under the names the report gives them
+        var columns = model.Metadata.Columns.Select(c => c with { Caption = context.GetField(model, c.Name).Caption }).ToArray();
         // A date gives one level for each of its periods
         _columns =
         [
@@ -32,6 +32,8 @@ public sealed class HierarchyEditor : ObservableObject
         ];
         // A level the model no longer has stays, for the user to remove it
         foreach (var level in _edited.Levels) Levels.Add(_columns.FirstOrDefault(c => c.Value == level) ?? OptionOf(level));
+        // A name made from the levels follows them
+        _caption = _edited.Caption == DefaultCaption ? "" : _edited.Caption;
         Levels.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(AvailableColumns));

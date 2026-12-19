@@ -220,6 +220,7 @@ internal static class Strings
     public static string HierarchyHint => Get();
     public static string DropHierarchyOnAxis => Get();
     public static string DropSingleHierarchy => Get();
+    public static string HierarchyBroken => Get();
     public static string DrillInto => Get();
     public static string DrillMode => Get();
     public static string DrillNext => Get();

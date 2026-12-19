@@ -436,7 +436,7 @@ public class VisualView : ContentControl
             var (path, drill) = _resolvedDrill;
             // What was picked at another level is no longer shown. Known here rather than when the path changes: a view going from a
             // visual to another may get its path first
-            if (_drawn?.Id == visual.Id && _drawnDrill is { } before && drill is not null && !IsSamePlace(before, drill)) filters?.ClearSelection(visual.Id);
+            if (_drawn?.Id == visual.Id && _drawnDrill is { } before && (drill is null ? before.CanGoUp : !IsSamePlace(before, drill))) filters?.ClearSelection(visual.Id);
             var host = new VisualHost(description, theme)
             {
                 Highlight = filters?.HighlightFor(description),

@@ -123,8 +123,11 @@
   <data name="ReportHierarchy" xml:space="preserve">
     <value>Hiérarchie « {0} »</value>
   </data>
+  <data name="ReportHierarchyName" xml:space="preserve">
+    <value>{0} : le nom '{1}' est déjà utilisé dans son modèle.</value>
+  </data>
   <data name="ReportHierarchyLevels" xml:space="preserve">
-    <value>{0} : une hiérarchie a au moins deux niveaux.</value>
+    <value>{0} : une hiérarchie a au moins deux niveaux, chacun une seule fois.</value>
   </data>
   <data name="ReportNotAColumn" xml:space="preserve">
     <value>{0} : '{1}' est une mesure, seule une colonne a une valeur pour chaque ligne.</value>

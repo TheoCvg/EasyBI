@@ -263,8 +263,10 @@ public class FieldList : Control
         // Not what a column of dates already brings
         ModelHierarchy[] hierarchies = model is null ? [] :
         [
-            .. (Context?.MetadataOf(model) ?? model.Metadata).Hierarchies.Where(h => Drilling.OfDate(model.Metadata, h.Name) is null)
-                .Select(h => new ModelHierarchy(model, h, model.Metadata.Hierarchies.Contains(h) ? null : Context?.Hierarchies.Hierarchies.FirstOrDefault(r => r.Name == h.Name)))
+            .. model.Metadata.Hierarchies.Where(h => Drilling.OfDate(model.Metadata, h.Name) is null).Select(h => new ModelHierarchy(model, h))
+                // Those of the report, even when they no longer fit the model: the user can repair them
+                .Concat((Context?.Hierarchies.Hierarchies ?? []).Where(h => h.Model == model.Metadata.Name)
+                    .Select(h => new ModelHierarchy(model, new(h.Name, h.Caption, h.Levels), h) { IsBroken = !HierarchyContext.IsUsable(h, model.Metadata) }))
                 .Where(h => TextMatch.Matches(h.Caption, search)),
         ];
         SetValue(HierarchiesPropertyKey, hierarchies);
@@ -316,7 +318,7 @@ public class FieldList : Control
     {
         var answer = MessageBox.Show(Window.GetWindow(this)!, Strings.Format(Strings.DeleteHierarchyConfirm, hierarchy.Caption),
             Strings.DeleteHierarchy, MessageBoxButton.OKCancel, MessageBoxImage.Question);
-        if (answer == MessageBoxResult.OK) Context?.Hierarchies.Remove(hierarchy.Name);
+        if (answer == MessageBoxResult.OK) Context?.Hierarchies.Remove(hierarchy.Model, hierarchy.Name);
     }
 
     private void DeleteMeasure(CalculatedMeasure measure)

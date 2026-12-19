@@ -553,7 +553,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         FilterItem filter => shelf == Shelf.Filters && Filters.Contains(filter),
         // Explored on the axis, one at a time
         HierarchyDescriptor hierarchy => shelf == Shelf.Axis && Axis.Count < Limit(shelf)
-            && Axis.All(a => a.Hierarchy is null && a.Field.Name != hierarchy.Levels[0].Field),
+            && Axis.All(a => !a.IsExplored && a.Field.Name != hierarchy.Levels[0].Field),
         // A set: like its column, once per well
         VariableItem set => SetField(set) is not null && shelf switch
         {
@@ -614,7 +614,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     // A date on the axis brings its hierarchy, unless the axis already has one to explore
     private ShelfItem DroppedChip(FieldDescriptor field, Shelf shelf, Action changed) =>
-        shelf == Shelf.Axis && Axis.All(a => a.Hierarchy is null) && Drilling.OfDate(Context.MetadataOf(_selectedModel!), field.Name) is { } hierarchy
+        shelf == Shelf.Axis && Axis.All(a => !a.IsExplored) && Drilling.OfDate(Context.MetadataOf(_selectedModel!), field.Name) is { } hierarchy
             ? NewChip(hierarchy, changed)
             : NewChip(field, shelf, changed);
 
@@ -714,11 +714,12 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             return Strings.Format(Strings.DropOtherModel, field.Caption, field.Model.Metadata.Caption);
         if (item is ModelHierarchy other && other.Model != _selectedModel)
             return Strings.Format(Strings.DropOtherModel, other.Caption, other.Model.Metadata.Caption);
+        if (item is ModelHierarchy { IsBroken: true } broken) return broken.Hint;
         return Unwrap(item) switch
         {
             FieldDescriptor descriptor => FieldRefusal(descriptor, shelf),
             HierarchyDescriptor hierarchy when shelf != Shelf.Axis => Strings.Format(Strings.DropHierarchyOnAxis, hierarchy.Caption, ShelfName(Shelf.Axis)),
-            HierarchyDescriptor when Axis.Any(a => a.Hierarchy is not null) => Strings.Format(Strings.DropSingleHierarchy, ShelfName(shelf)),
+            HierarchyDescriptor when Axis.Any(a => a.IsExplored) => Strings.Format(Strings.DropSingleHierarchy, ShelfName(shelf)),
             HierarchyDescriptor hierarchy when Axis.FirstOrDefault(a => a.Field.Name == hierarchy.Levels[0].Field) is { } level =>
                 Strings.Format(Strings.DropAlreadyThere, level.Caption, ShelfName(shelf)),
             HierarchyDescriptor => WellFull(shelf),
@@ -766,7 +767,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private object? Unwrap(object? item) => item switch
     {
         ModelField field => field.Model == _selectedModel ? field.Field : null,
-        ModelHierarchy hierarchy => hierarchy.Model == _selectedModel ? hierarchy.Hierarchy : null,
+        ModelHierarchy hierarchy => hierarchy.Model == _selectedModel && !hierarchy.IsBroken ? hierarchy.Hierarchy : null,
         _ => item,
     };
 
@@ -877,7 +878,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         foreach (var (a, shelf) in visual.Axis.Select(a => (a, Shelf.Axis)).Concat(visual.Legend is { } legend ? [(legend, Shelf.Legend)] : []))
         {
             var chip = new ShelfItem(ColumnOf(model, a.Field), shelf, Rebuild) { Hierarchies = HierarchiesOf(model), Grain = a.Grain, Labels = a.Labels, Set = a.Set };
-            chip.LoadHierarchy(a.Hierarchy);
+            // Deleted since (undo): the field alone
+            chip.LoadHierarchy(Context.Hierarchies.Clean(visual with { Axis = [a] }).Axis[0].Hierarchy);
             Collection(shelf).Add(chip);
             keys[chip] = a.Key;
         }
@@ -1134,7 +1136,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                     DesignerProperty.Choice("Hierarchy", () => Strings.PropertyHierarchy, chip.HierarchyOptions,
                         () => chip.Hierarchy, v => chip.Hierarchy = v,
                         // Only one is explored: another can only be taken off
-                        () => chip.HasHierarchies && (chip.Hierarchy is not null || Axis.All(a => a.Hierarchy is null)), () => Strings.HierarchyHint),
+                        () => chip.HasHierarchies && (chip.Hierarchy is not null || Axis.All(a => !a.IsExplored)), () => Strings.HierarchyHint),
                     DesignerProperty.Choice("Grain", () => Strings.PropertyGrain, ShelfItem.GrainOptions,
                         () => chip.Grain, v => chip.Grain = v, () => chip.HasGrain),
                     DesignerProperty.Choice("SeriesType", () => Strings.PropertySeriesMark, ShelfItem.SeriesTypeOptions,

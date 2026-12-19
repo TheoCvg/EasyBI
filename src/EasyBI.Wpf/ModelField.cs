@@ -44,8 +44,14 @@ public sealed record ModelHierarchy(ISemanticModel Model, HierarchyDescriptor Hi
 
     public string Caption => Hierarchy.Caption;
 
+    /// <summary>It has a level that its model no longer has: no visual can explore it, but the user can change or delete it.</summary>
+    public bool IsBroken { get; init; }
+
     /// <summary>Its levels, from the widest: "Region › City".</summary>
-    public string Summary => string.Join(" › ", Hierarchy.Levels.Select(l => DateGrains.Caption(Model.Metadata.GetField(l.Field).Caption, l.Grain)));
+    public string Summary => string.Join(" › ", Hierarchy.Levels.Select(l => DateGrains.Caption(Model.Metadata.Fields.FirstOrDefault(f => f.Name == l.Field)?.Caption ?? l.Field, l.Grain)));
+
+    /// <summary>Its <see cref="Summary"/>, and what is wrong with it.</summary>
+    public string Hint => IsBroken ? Strings.Format(Strings.HierarchyBroken, Summary) : Summary;
 }
 
 /// <summary>

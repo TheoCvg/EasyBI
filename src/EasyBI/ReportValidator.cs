@@ -83,7 +83,9 @@ public static class ReportValidator
                 problems.Add(Strings.Format(Strings.ReportUnknownModel, where, hierarchy.Model));
                 continue;
             }
-            if (hierarchy.Levels.Count < 2) problems.Add(Strings.Format(Strings.ReportHierarchyLevels, where));
+            if (hierarchy.Levels.Select(l => l.Key).Distinct().Count() < Math.Max(2, hierarchy.Levels.Count)) problems.Add(Strings.Format(Strings.ReportHierarchyLevels, where));
+            if (Drilling.Find(model, hierarchy.Name) is not null || report.Hierarchies.First(h => (h.Model, h.Name) == (hierarchy.Model, hierarchy.Name)) != hierarchy)
+                problems.Add(Strings.Format(Strings.ReportHierarchyName, where, hierarchy.Name));
             foreach (var level in hierarchy.Levels) CheckColumn(model, level.Field, level.Grain, where, problems);
         }
 

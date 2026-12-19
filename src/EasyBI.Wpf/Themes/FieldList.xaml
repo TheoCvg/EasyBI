@@ -113,7 +113,7 @@
                                          dnd:DragSource.IsEnabled="True" dnd:DragSource.AllowedEffects="Copy">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <DockPanel ToolTip="{Binding Summary}">
+                                            <DockPanel ToolTip="{Binding Hint}">
                                                 <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
                                                     <Button Content="✎" ToolTip="{bi:Localize EditHierarchy}" Command="{x:Static bi:FieldList.EditHierarchyCommand}"
                                                             Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand"
@@ -124,9 +124,13 @@
                                                 </StackPanel>
                                                 <TextBlock Text="◆" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,7,0"
                                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
-                                                <TextBlock Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="HierarchyCaption" Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
                                             </DockPanel>
                                             <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsBroken}" Value="True">
+                                                    <Setter TargetName="HierarchyCaption" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                                    <Setter TargetName="HierarchyCaption" Property="TextDecorations" Value="Strikethrough" />
+                                                </DataTrigger>
                                                 <MultiDataTrigger>
                                                     <MultiDataTrigger.Conditions>
                                                         <Condition Binding="{Binding IsReportHierarchy}" Value="True" />

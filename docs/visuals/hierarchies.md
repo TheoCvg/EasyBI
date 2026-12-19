@@ -33,7 +33,8 @@ Users find the hierarchies in the field list, between the columns and the measur
 
 **+ Hierarchy** in the field list opens a window where users pick the columns, from the widest to the finest. They can change or
 delete their hierarchies, not yours. One deleted, or without the level a visual opens on any more,
-leaves the visual on that level alone.
+leaves the visual on that level alone. One with a column that your model no longer has shows crossed out in the list: no visual
+can use it, but users can change or delete it.
 
 They are saved in the report (`ReportDefinition.Hierarchies`) and copied with the visuals that use them. A `DashboardView` loads
 and saves them with its document; without one, use `EasyBIContext.Hierarchies`. `HierarchyContext.Apply` gives the metadata of a

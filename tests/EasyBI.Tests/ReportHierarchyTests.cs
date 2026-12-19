@@ -36,8 +36,9 @@ public class ReportHierarchyTests
         Assert.Single(HierarchyContext.Apply(Model().Metadata, [Places with { Name = "Declared" }, Places with { Name = "Date" }]).Hierarchies);
 
         context.Set(Places with { Caption = "Where" });
-        context.Remove("hierarchy_1");
-        context.Remove("hierarchy_1");
+        context.Remove("other", "hierarchy_1");
+        context.Remove("sales", "hierarchy_1");
+        context.Remove("sales", "hierarchy_1");
         Assert.Empty(context.Hierarchies);
         Assert.Equal(3, changes);
     }
@@ -55,9 +56,12 @@ public class ReportHierarchyTests
         Assert.Empty(ReportValidator.Validate(read, [Model().Metadata]));
         Assert.Contains("unknown hierarchy", Assert.Single(ReportValidator.Validate(report with { Hierarchies = [] }, [Model().Metadata])));
         string Problem(ReportHierarchy hierarchy) => Assert.Single(ReportValidator.Validate(new() { Hierarchies = [hierarchy] }, [Model().Metadata]));
-        Assert.Equal("Hierarchy “Places”: a hierarchy needs at least two levels.", Problem(Places with { Levels = [new("Region")] }));
+        Assert.Equal("Hierarchy “Places”: a hierarchy needs at least two levels, each of them once.", Problem(Places with { Levels = [new("Region")] }));
         Assert.Contains("'Gone'", Problem(Places with { Levels = [new("Region"), new("Gone")] }));
         Assert.Contains("'other'", Problem(Places with { Model = "other" }));
+        Assert.Contains("each of them once", Problem(Places with { Levels = [new("Region"), new("City"), new("Region")] }));
+        Assert.Contains("'Date' is already used", Problem(Places with { Name = "Date" }));
+        Assert.Contains("'hierarchy_1' is already used", Assert.Single(ReportValidator.Validate(new() { Hierarchies = [Places, Places with { Caption = "Again" }] }, [Model().Metadata])));
     }
 
     [Fact]
@@ -79,6 +83,62 @@ public class ReportHierarchyTests
         target.Set(Places with { Caption = "Mine" });
         VisualTransfer.Paste(json, new(), _ => true, hierarchies: target);
         Assert.Equal("Mine", Assert.Single(target.Hierarchies).Caption);
+    }
+
+    [Fact]
+    public void Two_models_may_use_the_same_name()
+    {
+        var context = new HierarchyContext();
+        context.Set(Places);
+        context.Set(Places with { Model = "budget", Caption = "Budget" });
+        Assert.Equal("Places", context.Find("sales", Places.Name)!.Caption);
+
+        context.Remove("sales", Places.Name);
+        Assert.Equal("budget", Assert.Single(context.Hierarchies).Model);
+        Assert.Empty(ReportValidator.Validate(new() { Hierarchies = [Places, Places with { Model = "budget" }] }, [Model().Metadata, Model("budget").Metadata]));
+    }
+
+    [Fact]
+    public void A_visual_forgets_the_hierarchies_that_the_user_deleted()
+    {
+        var context = new HierarchyContext();
+        context.Set(Places);
+        var visual = ByPlace();
+        Assert.Same(visual, context.Clean(visual));
+
+        // Another level to open on
+        context.Set(Places with { Levels = [new("City"), new("Date", DateGrain.Year)] });
+        Assert.Equal([new FieldRef("Region")], context.Clean(visual).Axis);
+        context.Set(Places);
+        context.Remove("sales", Places.Name);
+        Assert.Equal([new FieldRef("Region")], context.Clean(visual).Axis);
+        Assert.DoesNotContain("hierarchy_1", VisualTransfer.Copy([visual], new(), hierarchies: context));
+
+        // One that was never there is not theirs: the validator tells the developer
+        Assert.Equal("Other", context.Clean(ByPlace("Other")).Axis[0].Hierarchy);
+        context.Load([]);
+        Assert.Same(visual, context.Clean(visual));
+    }
+
+    [Fact]
+    public void A_hierarchy_that_the_model_cannot_explore_is_not_pasted()
+    {
+        var source = new HierarchyContext();
+        source.Set(Places with { Levels = [new("Region"), new("Gone")] });
+        var target = new HierarchyContext();
+
+        var pasted = VisualTransfer.Paste(VisualTransfer.Copy([ByPlace()], new(), hierarchies: source), new(), _ => true, _ => Model().Metadata, hierarchies: target);
+
+        Assert.Empty(target.Hierarchies);
+        Assert.Equal([new FieldRef("Region")], Assert.Single(pasted).Visual.Axis);
+    }
+
+    [Fact]
+    public void A_field_whose_hierarchy_is_gone_does_not_hide_the_next_one()
+    {
+        var visual = ByPlace() with { Axis = [new("Region") { Hierarchy = "gone" }, new("City") { Hierarchy = "Declared" }] };
+
+        Assert.Equal("Declared", Drilling.StateOf(visual, Model().Metadata)!.Hierarchy.Name);
     }
 
     [Fact]

@@ -79,6 +79,7 @@ internal static class Strings
     public static string ReportNotAColumn => Get();
     public static string ReportHierarchy => Get();
     public static string ReportHierarchyLevels => Get();
+    public static string ReportHierarchyName => Get();
     public static string ReportUnknownHierarchy => Get();
     public static string ReportNotALevel => Get();
     public static string FormulaEmpty => Get();

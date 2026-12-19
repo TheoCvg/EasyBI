@@ -419,7 +419,7 @@ public class HierarchyUiTests
         view.Context.Hierarchies.Set(Cities with { Levels = [new("City"), new("Region")] });
         WaitFor(renderer, "North", "South");
 
-        view.Context.Hierarchies.Remove(Cities.Name);
+        view.Context.Hierarchies.Remove(Cities.Model, Cities.Name);
         WaitFor(renderer, "Amiens", "Lille", "Nice");
         Assert.Empty(Buttons(view));
     });
@@ -440,13 +440,87 @@ public class HierarchyUiTests
         Assert.Contains("Towns", Hierarchy().Choices!.Select(c => c.Label));
 
         // Deleted, or without this level: the column alone
-        designer.Context.Hierarchies.Remove(Cities.Name);
+        designer.Context.Hierarchies.Remove(Cities.Model, Cities.Name);
         Assert.Equal([new FieldRef("City")], designer.Visual!.Axis);
         designer.Context.Hierarchies.Set(Cities);
         designer.Axis[0].Hierarchy = Cities.Name;
         designer.Context.Hierarchies.Set(Cities with { Levels = [new("Region"), new("Date", DateGrain.Year)] });
         Assert.Equal([new FieldRef("City")], designer.Visual.Axis);
     }
+
+    [Fact]
+    public void A_visual_takes_another_hierarchy_once_its_own_is_deleted() => Sta.Run(() =>
+    {
+        var visual = ByPlace with { Axis = [new("City") { Hierarchy = Cities.Name }] };
+        var context = EasyBIContext.Create().AddModel(Model());
+        var view = new Dashboard.DashboardView { Context = context };
+        view.Load(new() { Report = new() { Visuals = [visual], Hierarchies = [Cities] } });
+        var geo = new ModelHierarchy(context.Models[0], context.Models[0].Metadata.Hierarchies[0]);
+        Assert.Null(FieldVisuals.AddHierarchy(context.Hierarchies.Clean(visual), geo.Model, geo.Hierarchy));
+
+        context.Hierarchies.Remove(Cities.Model, Cities.Name);
+
+        Assert.Equal([new FieldRef("City"), new("Region") { Hierarchy = "Geo" }], FieldVisuals.AddHierarchy(context.Hierarchies.Clean(visual), geo.Model, geo.Hierarchy)!.Axis);
+        var saved = view.Capture().Report;
+        Assert.Equal([new FieldRef("City")], Assert.Single(saved.Visuals).Axis);
+        Assert.Empty(context.Validate(saved));
+
+        // The designer too, opened on the visual as it was
+        var designer = new DesignerContext(context);
+        designer.Load(visual);
+        Assert.Null(designer.Axis[0].Hierarchy);
+        Assert.Null(designer.RefusalReason(geo, Shelf.Axis));
+    });
+
+    [Fact]
+    public void A_hierarchy_that_no_longer_fits_its_model_can_be_repaired() => Sta.Run(() =>
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Hierarchies.Set(Cities with { Levels = [new("Region"), new("Gone")] });
+        var list = new FieldList { Context = context };
+
+        var broken = list.Hierarchies.Single(h => h.IsReportHierarchy);
+        Assert.Equal((true, "Region › Gone"), (broken.IsBroken, broken.Summary));
+        Assert.True(FieldList.EditHierarchyCommand.CanExecute(broken, list) && FieldList.DeleteHierarchyCommand.CanExecute(broken, list));
+        var designer = new DesignerContext(context);
+        Assert.False(designer.CanDrop(broken, Shelf.Axis));
+        Assert.Equal("Region › Gone: a level is missing from the model. Edit the hierarchy to replace it.", designer.RefusalReason(broken, Shelf.Axis));
+
+        var editor = new HierarchyEditor(context, context.Models[0], broken.Definition);
+        editor.RemoveCommand.Execute(editor.Levels[1]);
+        editor.AddCommand.Execute(editor.AvailableColumns.Single(c => c.Value.Key == "City"));
+        editor.Save();
+        Assert.False(list.Hierarchies.Single(h => h.IsReportHierarchy).IsBroken);
+    });
+
+    [Fact]
+    public void A_name_made_from_the_levels_follows_them()
+    {
+        var context = EasyBIContext.Create().AddModel(Model());
+        context.Hierarchies.Set(Cities with { Caption = "City › Date (Year)" });
+        var editor = new HierarchyEditor(context, context.Models[0], context.Hierarchies.Hierarchies[0]);
+
+        Assert.Equal("", editor.Caption);
+        editor.RemoveCommand.Execute(editor.Levels[1]);
+        editor.AddCommand.Execute(editor.AvailableColumns.Single(c => c.Value.Key == "Region"));
+        Assert.Equal("City › Region", editor.Save()!.Caption);
+    }
+
+    [Fact]
+    public void What_was_picked_in_a_detail_goes_with_its_hierarchy() => Shown((view, renderer, filters) =>
+    {
+        view.Context!.Hierarchies.Set(Cities);
+        view.Definition = ByPlace with { Axis = [new("City") { Hierarchy = Cities.Name }] };
+        WaitFor(renderer, "Amiens", "Lille", "Nice");
+        view.DrillPath = Drilling.Into(view.Drill!, new([new("City")], ["Lille"]));
+        WaitFor(renderer, "2023", "2024");
+        renderer.Host!.Select(new CategorySelection(0));
+        Assert.Single(filters.Selections);
+
+        view.Context.Hierarchies.Remove(Cities.Model, Cities.Name);
+        WaitFor(renderer, "Amiens", "Lille", "Nice");
+        Assert.Empty(filters.Selections);
+    });
 
     [Fact]
     public void A_dashboard_opens_and_saves_the_hierarchies_of_its_report() => Sta.Run(() =>
@@ -458,7 +532,7 @@ public class HierarchyUiTests
 
         view.Context = EasyBIContext.Create().AddModel(Model());
         Assert.Equal([Cities], view.Context.Hierarchies.Hierarchies);
-        view.Context.Hierarchies.Remove(Cities.Name);
+        view.Context.Hierarchies.Remove(Cities.Model, Cities.Name);
         Assert.Empty(view.Capture().Report.Hierarchies);
         view.Load(document);
         Assert.Equal([Cities], view.Context.Hierarchies.Hierarchies);
