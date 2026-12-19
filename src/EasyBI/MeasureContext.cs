@@ -96,7 +96,7 @@ public sealed class MeasureContext
     /// <summary>
     /// The calculated measures among <paramref name="measures"/> (those of one model) that the measures named
     /// <paramref name="names"/> need: their own, and those their formulas use, through the formulas of the model
-    /// (<paramref name="metadata"/>) too. In the order of <paramref name="measures"/>.
+    /// (<paramref name="metadata"/>) too. A name read row by row (<c>MAX([Amount])</c>) is a column's, not a measure's. In the order of <paramref name="measures"/>.
     /// </summary>
     public static IReadOnlyList<CalculatedMeasure> Needed(IEnumerable<string> names, IEnumerable<CalculatedMeasure> measures, ModelMetadata? metadata = null)
     {

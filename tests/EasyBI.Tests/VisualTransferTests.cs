@@ -208,9 +208,14 @@ public class VisualTransferTests
     [Fact]
     public void A_variable_the_target_has_keeps_its_own_measures()
     {
-        var best = new ReportVariable { Name = "Best", Model = "sales", Formula = "SELECT TOP 5 [Region] ORDER BY [calc_rate] DESC" };
+        // What only the copied formula needs stays out: the rate, its parameter, the floor and its measure
+        var scaled = Rate with { Formula = "[Margin] / [Amount] * [@Scale]" };
+        var cost = new CalculatedMeasure { Name = "calc_cost", Caption = "Cost", Model = "sales", Formula = "[Amount] - [Margin]" };
+        var scale = new ReportVariable { Name = "Scale", Model = "sales", Formula = "2" };
+        var floor = new ReportVariable { Name = "Floor", Model = "sales", Formula = "[calc_cost] / 100" };
+        var best = new ReportVariable { Name = "Best", Model = "sales", Formula = "SELECT TOP 5 [Region] WHERE [calc_rate] > [@Floor] ORDER BY [calc_rate] DESC" };
         var own = best with { Formula = "SELECT TOP 3 [Region] ORDER BY [Amount] DESC" };
-        var json = VisualTransfer.Copy([Chart("a") with { Axis = [new("Region") { Set = "Best" }] }], Measures(Rate), variables: Variables(best));
+        var json = VisualTransfer.Copy([Chart("a") with { Axis = [new("Region") { Set = "Best" }] }], Measures(scaled, cost), variables: Variables(best, floor, scale));
         var (measures, variables) = (Measures(), Variables(own));
 
         VisualTransfer.Paste(json, measures, Sales, variables: variables);
