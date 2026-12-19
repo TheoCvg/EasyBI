@@ -37,10 +37,18 @@ public sealed class FieldDropBehavior : DashboardBehavior
 
     public FieldDropBehavior()
     {
-        AddField = (visual, field) => FieldVisuals.AddField(AssociatedObject?.Context?.Clean(visual) ?? visual, field.Model, field.Field, AssociatedObject?.Context?.VisualTypes, AssociatedObject?.Context?.MetadataOf(field.Model));
-        AddHierarchy = (visual, item) => FieldVisuals.AddHierarchy(AssociatedObject?.Context?.Clean(visual) ?? visual, item.Model, item.Hierarchy, AssociatedObject?.Context?.VisualTypes, AssociatedObject?.Context?.MetadataOf(item.Model));
-        AddVariable = (visual, variable) => FieldVisuals.AddVariable(visual, variable, AssociatedObject?.Context?.VisualTypes);
+        // A field of a related model joins the visual under the name it has there
+        AddField = (visual, field) => ModelOf(visual) is { Context: var context, Model: var model }
+            ? context.FieldIn(model, field) is { } own ? FieldVisuals.AddField(context.Clean(visual), context.WithRelated(model), own, context.VisualTypes, context.MetadataOf(model)) : null
+            : FieldVisuals.AddField(visual, field.Model, field.Field);
+        AddHierarchy = (visual, item) => ModelOf(visual) is { Context: var context, Model: var model }
+            ? context.HierarchyIn(model, item) is { } own ? FieldVisuals.AddHierarchy(context.Clean(visual), context.WithRelated(model), own, context.VisualTypes, context.MetadataOf(model)) : null
+            : FieldVisuals.AddHierarchy(visual, item.Model, item.Hierarchy);
+        AddVariable = (visual, variable) => FieldVisuals.AddVariable(visual, variable, AssociatedObject?.Context?.VisualTypes, AssociatedObject?.Context?.FindModel(visual.Model)?.Metadata);
     }
+
+    private (EasyBIContext Context, ISemanticModel Model)? ModelOf(VisualDefinition visual) =>
+        AssociatedObject?.Context is { } context && context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model) is { } model ? (context, model) : null;
 
     /// <summary>
     /// A visual with a field dropped on it; null refuses the drop. <see cref="FieldVisuals.AddField"/> by default, with

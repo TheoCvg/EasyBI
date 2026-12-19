@@ -301,8 +301,14 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// <summary>Adds a field (or a <see cref="ModelField"/> of the selected model) to its default shelf (see <see cref="AddToDefaultShelf"/>), a <see cref="ModelHierarchy"/> to the axis; bound to a double-click.</summary>
     public ICommand AddFieldCommand { get; }
 
-    /// <summary>What the user can drop on the shelves: the columns and the measures of the selected model, as the report redefines them.</summary>
-    public IEnumerable<FieldDescriptor> Fields => _selectedModel is { } model ? Context.FieldsOf(model) : [];
+    // The selected model with the fields of those related to it
+    private ISemanticModel? Model => _selectedModel is { } model ? Context.WithRelated(model) : null;
+
+    /// <summary>
+    /// What the user can drop on the shelves: the columns and the measures of the selected model, then of those related to it, as
+    /// the report redefines them.
+    /// </summary>
+    public IEnumerable<FieldDescriptor> Fields => Model is { } model ? Context.FieldsOf(model) : [];
 
     public IEnumerable<FieldDescriptor> Columns => Fields.Where(f => f.Kind == FieldKind.Column);
 
@@ -576,11 +582,11 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         switch (item)
         {
             case FieldDescriptor field when shelf == Shelf.Filters:
-                Insert(Filters, index, new FilterItem(field, _selectedModel, Rebuild,
+                Insert(Filters, index, new FilterItem(field, Model!, Rebuild,
                     aggregation: field.Kind == FieldKind.Column ? field.DefaultAggregation : null, aggregations: Context.Aggregations));
                 break;
             case VariableItem set when shelf == Shelf.Filters:
-                Insert(Filters, index, new FilterItem(SetField(set)!, _selectedModel, Rebuild, set: set.Variable.Name));
+                Insert(Filters, index, new FilterItem(SetField(set)!, Model!, Rebuild, set: set.Variable.Name));
                 break;
             case VariableItem set:
                 Insert(Collection(shelf), index, new ShelfItem(SetField(set)!, shelf, Rebuild) { Set = set.Variable.Name });
@@ -607,14 +613,14 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     private ShelfItem NewChip(FieldDescriptor field, Shelf shelf, Action changed)
     {
-        var chip = new ShelfItem(field, shelf, changed) { Hierarchies = HierarchiesOf(_selectedModel!), ReportHierarchy = ReportHierarchyOf(_selectedModel!) };
-        chip.LoadAggregation(DefaultAggregationOf(_selectedModel!, field.Name));
+        var chip = new ShelfItem(field, shelf, changed) { Hierarchies = HierarchiesOf(Model!), ReportHierarchy = ReportHierarchyOf(Model!) };
+        chip.LoadAggregation(DefaultAggregationOf(Model!, field.Name));
         return chip;
     }
 
     // A date on the axis brings its hierarchy, unless the axis already has one to explore
     private ShelfItem DroppedChip(FieldDescriptor field, Shelf shelf, Action changed) =>
-        shelf == Shelf.Axis && Axis.All(a => !a.IsExplored) && Drilling.OfDate(Context.MetadataOf(_selectedModel!), field.Name) is { } hierarchy
+        shelf == Shelf.Axis && Axis.All(a => !a.IsExplored) && Drilling.OfDate(Context.MetadataOf(Model!), field.Name) is { } hierarchy
             ? NewChip(hierarchy, changed)
             : NewChip(field, shelf, changed);
 
@@ -623,7 +629,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         // Not a change yet: the visual changes once the chip is on its shelf
         var suspended = _suspended;
         _suspended = true;
-        var chip = NewChip(ColumnOf(_selectedModel!, hierarchy.Levels[0].Field), Shelf.Axis, changed);
+        var chip = NewChip(ColumnOf(Model!, hierarchy.Levels[0].Field), Shelf.Axis, changed);
         chip.Grain = hierarchy.Levels[0].Grain;
         chip.LoadHierarchy(hierarchy.Name);
         _suspended = suspended;
@@ -655,7 +661,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         var suspended = _suspended;
         _suspended = true;
         // Aggregated instead of grouped by, a column is the value the report makes of it
-        var field = chip.IsGroup && IsValueShelf(shelf) ? Context.GetField(_selectedModel!, chip.Field.Name) : chip.Field;
+        var field = chip.IsGroup && IsValueShelf(shelf) ? Context.GetField(Model!, chip.Field.Name) : chip.Field;
         var moved = NewChip(field, shelf, Rebuild);
         moved.SortDirection = chip.SortDirection;
         // The settings of what is grouped by mean nothing to what is aggregated
@@ -686,15 +692,18 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     // The set a filter keeps or leaves out (a set dropped on Filters): "one of" or "none of" its values
     private string? SetFilter(FilterSpec filter) =>
         filter is { Operator: FilterOperator.In or FilterOperator.NotIn, Values: [var value] } && VariableReferences.NameOf(value) is { } name
-        && Context.Variables.Definition(name) is SetDefinition { } set && set.Field == filter.Field
+        && Context.Variables.Definition(name) is SetDefinition { } set && FieldOfSet(Context.Variables.Find(name)!, set) == filter.Field
             ? name
             : null;
 
-    // The column of a set of the selected model, null for another variable
+    // The column of a set of the selected model or of a related one, null for another variable
     private FieldDescriptor? SetField(VariableItem item) =>
-        VariableFormula.Definition(item.Variable) is SetDefinition set && item.Variable.Model == _selectedModel?.Metadata.Name
-            ? _selectedModel.Metadata.Fields.FirstOrDefault(f => f.Name == set.Field && f.Kind == FieldKind.Column)
+        VariableFormula.Definition(item.Variable) is SetDefinition set && FieldOfSet(item.Variable, set) is var name
+            ? Model?.Metadata.Fields.FirstOrDefault(f => f.Name == name && f.Kind == FieldKind.Column)
             : null;
+
+    private string FieldOfSet(ReportVariable variable, SetDefinition set) =>
+        variable.Model == _selectedModel?.Metadata.Name ? set.Field : RelatedSemanticModel.NameOf(variable.Model, set.Field);
 
     void IDropHandler.Drop(DropInfo drop)
     {
@@ -712,11 +721,11 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         if (Accepts(item, shelf)) return DropRefusal(item, shelf);
         if (!ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes)) return Strings.Format(Strings.DropNotUsed, WellOf(shelf).Label);
-        if (item is ModelField field && field.Model != _selectedModel)
+        if (item is ModelField field && Unwrap(field) is null)
             return Strings.Format(Strings.DropOtherModel, field.Caption, field.Model.Metadata.Caption);
-        if (item is ModelHierarchy other && other.Model != _selectedModel)
+        if (item is ModelHierarchy { IsBroken: true } broken && broken.Model == _selectedModel) return broken.Hint;
+        if (item is ModelHierarchy other && Unwrap(other) is null)
             return Strings.Format(Strings.DropOtherModel, other.Caption, other.Model.Metadata.Caption);
-        if (item is ModelHierarchy { IsBroken: true } broken) return broken.Hint;
         return Unwrap(item) switch
         {
             FieldDescriptor descriptor => FieldRefusal(descriptor, shelf),
@@ -730,7 +739,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 ?? (shelf == Shelf.Filters ? Strings.Format(Strings.DropFilterFromList, chip.Caption) : null),
             FilterItem => Strings.DropFilterStays,
             VariableItem { IsSet: false } value => Strings.Format(Strings.DropVariableValue, value.Variable.Name),
-            VariableItem set when set.Variable.Model != _selectedModel?.Metadata.Name => Strings.DropSetOtherModel,
+            VariableItem set when set.Variable.Model != _selectedModel?.Metadata.Name && SetField(set) is null => Strings.DropSetOtherModel,
             VariableItem set when IsValueShelf(shelf) => Strings.Format(Strings.DropSetGroups, set.Caption, ShelfName(shelf)),
             VariableItem set => Strings.Format(Strings.DropAlreadyThere, set.Caption, ShelfName(shelf)),
             _ => null,
@@ -765,11 +774,11 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     // The name the well shows for the visual type
     private string ShelfName(Shelf shelf) => WellOf(shelf).Label;
 
-    /// <summary>The field of a <see cref="ModelField"/> of the selected model; other models' fields are refused (null).</summary>
+    /// <summary>The field of a <see cref="ModelField"/> of the selected model or of a related one, under its name there; the others are refused (null).</summary>
     private object? Unwrap(object? item) => item switch
     {
-        ModelField field => field.Model == _selectedModel ? field.Field : null,
-        ModelHierarchy hierarchy => hierarchy.Model == _selectedModel && !hierarchy.IsBroken ? hierarchy.Hierarchy : null,
+        ModelField field => _selectedModel is { } model ? Context.FieldIn(model, field) : null,
+        ModelHierarchy hierarchy => _selectedModel is { } model && !hierarchy.IsBroken ? Context.HierarchyIn(model, hierarchy) : null,
         _ => item,
     };
 
@@ -856,6 +865,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _historyHold++;
         var model = Context.GetModel(visual.Model);
         SelectedModel = model;
+        model = Context.WithRelated(model);
         ClearCore();
         _suspended = true;
         _visualId = visual.Id;
@@ -929,7 +939,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private FilterItem FilterOf(ISemanticModel model, FilterSpec filter)
     {
         // A measure that the report adds is not in the model
-        var isOnGroups = NumericFilters.IsOnGroups(filter, model.Metadata, Context.Measures.For(model.Metadata.Name));
+        var isOnGroups = NumericFilters.IsOnGroups(filter, model.Metadata, Context.Measures.For(model.Metadata));
         var field = isOnGroups ? Context.GetField(model, filter.Field) : ColumnOf(model, filter.Field);
         return new(field, model, Rebuild, filter.Values, filter.Operator, filter.Grain,
             aggregation: filter.Aggregation, aggregations: Context.Aggregations);
@@ -1149,7 +1159,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                         () => chip.SortDirection, v => chip.SortDirection = v, () => chip.CanSort, () => Strings.SortHint),
                 ]));
                 if (chip.IsValue) sections.Add(TimeSection(chip));
-                if (chip.HasValueLabels && _selectedModel is { } model)
+                if (chip.HasValueLabels && Model is { } model)
                     sections.Add(new DesignerPropertySection(DesignerPropertySections.ValueLabels, () => Strings.PropertiesValueLabels,
                         [DesignerProperty.Custom("Labels", () => Strings.PropertiesValueLabels, chip.ValueLabels(model))]));
                 if (chip is { IsValue: true, Shelf: Shelf.Values })
@@ -1306,8 +1316,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         OnPropertyChanged(nameof(Fields));
         OnPropertyChanged(nameof(Columns));
         OnPropertyChanged(nameof(Measures));
-        if (Visual is not { } visual || _selectedModel is not { } model) return;
-        bool HasField(string name) => model.Metadata.Fields.Any(f => f.Name == name) || Context.Measures.Find(model.Metadata.Name, name) is not null;
+        if (Visual is not { } visual || Model is not { } model) return;
+        var fields = new HashSet<string>(Context.FieldsOf(model).Select(f => f.Name));
+        bool HasField(string name) => fields.Contains(name);
         bool Exists(MeasureRef v) => HasField(v.Measure);
         // Reloaded when a field it shows changed: deleted, or defined differently (renamed, redefined, restored...)
         bool IsCurrent(FieldDescriptor field, bool isValue) =>
@@ -1386,7 +1397,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         // The filters not filled in yet are not in the visual: their chips stay, for the fields that still exist
         var unfilled = Filters.Where(f => !f.IsSet && f.ToFilterSpec() is null).ToArray();
         LoadCore(visual);
-        if (_selectedModel is { } model)
+        if (Model is { } model)
         {
             foreach (var f in unfilled.Where(f => Context.FieldsOf(model).Any(field => field.Name == f.Field.Name)))
                 Filters.Add(new(f.IsOnGroups ? Context.GetField(model, f.Field.Name) : ColumnOf(model, f.Field.Name), model, Rebuild,

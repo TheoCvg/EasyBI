@@ -28,6 +28,13 @@ public sealed record FieldDescriptor(
     bool IsCalculated = false,
     string? Formula = null)
 {
+    /// <summary>
+    /// The related model the field comes from, its name then starting with it (<c>customers.Country</c>); null for one of the model
+    /// itself.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Model { get; init; }
+
     /// <summary>Which way a change of a measure is good: up (revenue) or down (costs).</summary>
     public Favorable Favorable { get; init; }
 

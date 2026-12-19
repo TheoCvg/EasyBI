@@ -13,6 +13,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   filters the customers (the filter bar, a click in one of their visuals, through a variable or another relation) then filters
   the sales, and the other way round with `bothWays`. The models may come from different sources: `RelationContext`, also without WPF, asks one for
   the keys it keeps and filters the other on them. See [Relations between models](guide/relations.md).
+- **Visuals over several models**: a visual of the sales shows them by a column of the customers (`customers.Country`), next to the budget of each
+  country. Each related model runs its own query and the results are put together; what cannot be is refused with a message. The designer
+  lists the fields of the related models (`FieldList.ShowRelated`), a dashboard takes them on its visuals, and an element picked filters the model of each of
+  its fields. `RelatedSemanticModel` does it without WPF, `EasyBIContext.WithRelated` gives it. See
+  [Fields of several models in a visual](guide/relations.md#fields-of-several-models-in-a-visual).
 - **Filters on thousands of values** are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column
   cannot hold (a text for a column of numbers) matches no row instead of failing.
 - **Hierarchies**: users go down a visual level by level, from the years to the quarters of 2024 and their months, with the buttons of the

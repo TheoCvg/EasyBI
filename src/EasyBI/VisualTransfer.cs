@@ -129,7 +129,7 @@ public static class VisualTransfer
             if (MeasureFormula.IsOnly(measure.Formula, measure.Name))
             {
                 // Nothing to add when every visual chooses the aggregation of the column
-                if (!copied.Visuals.Any(v => v.Model == measure.Model && LeavesAggregation(v, measure.Name, metadata?.Invoke(v.Model)))) continue;
+                if (!copied.Visuals.Any(v => LeavesAggregation(v, RelatedSemanticModel.NameIn(v.Model, measure.Model, measure.Name), metadata?.Invoke(v.Model)))) continue;
                 captions.Add((measure.Model, measure.Name));
             }
             var name = MeasureContext.NewName();
@@ -155,7 +155,7 @@ public static class VisualTransfer
         }
 
         return pasted
-            .Select(v => left.Count == 0 ? v : v with { Axis = [.. v.Axis.Select(a => left.Contains((v.Model, a.Hierarchy)) && Drilling.HierarchyOf(metadata!(v.Model)!, a) is null ? a with { Hierarchy = null } : a)] })
+            .Select(v => left.Count == 0 ? v : v with { Axis = [.. v.Axis.Select(a => left.Any(l => l.Name is not null && RelatedSemanticModel.NameIn(v.Model, l.Model, l.Name) == a.Hierarchy) && Drilling.HierarchyOf(metadata!(v.Model)!, a) is null ? a with { Hierarchy = null } : a)] })
             .Select(v => new PastedVisual(v.Id, Rename(v, renamed, captions, metadata?.Invoke(v.Model)) with { Id = Guid.NewGuid().ToString("N") }))
             .ToArray();
     }
@@ -185,15 +185,19 @@ public static class VisualTransfer
         IReadOnlyCollection<(string Model, string Name)> captions, ModelMetadata? metadata)
     {
         if (renamed.Count == 0) return visual;
+        // The names that the visual gives to the measures, those of the related models too
+        string Seen((string Model, string Name) measure) => RelatedSemanticModel.NameIn(visual.Model, measure.Model, measure.Name);
+        var names = renamed.ToDictionary(r => Seen(r.Key), r => Seen((r.Key.Model, r.Value)));
+        var columns = captions.Select(Seen).ToArray();
         // Without metadata, only a generated name is surely not a field's
-        var calculations = renamed.Keys.Where(k => k.Model == visual.Model && (metadata is not null || MeasureContext.IsNewName(k.Name))).Select(k => new CalculatedMeasure { Name = k.Name, Model = k.Model }).ToArray();
+        var calculations = renamed.Keys.Where(k => metadata is not null || MeasureContext.IsNewName(k.Name)).Select(k => new CalculatedMeasure { Name = Seen(k), Model = k.Model }).ToArray();
         string NameOf(string measure, Aggregation? aggregation) =>
-            aggregation is not null && captions.Contains((visual.Model, measure)) ? measure : renamed.GetValueOrDefault((visual.Model, measure), measure);
+            aggregation is not null && columns.Contains(measure) ? measure : names.GetValueOrDefault(measure, measure);
         var sort = visual.Sort;
         // A sort key starts with the measure's name ("calc_x", "calc_x.Sum"...), unless the visual is sorted on a column it groups by
-        if (sort is not null && visual.Axis.Append(visual.Legend).All(g => g?.Key != sort.Key) && renamed.FirstOrDefault(r => r.Key.Model == visual.Model && (sort.Key == r.Key.Name || sort.Key.StartsWith(r.Key.Name + "."))
-                && !visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(m => m.Key == sort.Key && NameOf(m.Measure, m.Aggregation) == r.Key.Name)) is { Value: { } name } match)
-            sort = sort with { Key = name + sort.Key[match.Key.Name.Length..] };
+        if (sort is not null && visual.Axis.Append(visual.Legend).All(g => g?.Key != sort.Key) && names.FirstOrDefault(r => (sort.Key == r.Key || sort.Key.StartsWith(r.Key + "."))
+                && !visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(m => m.Key == sort.Key && NameOf(m.Measure, m.Aggregation) == r.Key)) is { Value: { } name } match)
+            sort = sort with { Key = name + sort.Key[match.Key.Length..] };
         MeasureRef Renamed(MeasureRef measure) => measure with { Measure = NameOf(measure.Measure, measure.Aggregation) };
         return visual with
         {

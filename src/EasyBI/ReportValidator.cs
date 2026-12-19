@@ -11,7 +11,9 @@ public static class ReportValidator
     /// <returns>The problems found, worded for the end user (empty when the report is consistent).</returns>
     public static IReadOnlyList<string> Validate(ReportDefinition report, IEnumerable<ModelMetadata> models)
     {
-        var byName = models.ToDictionary(m => m.Name);
+        var seen = models.ToDictionary(m => m.Name);
+        // A formula, a hierarchy or a filter of the page only has fields of its own model
+        var byName = seen.ToDictionary(m => m.Key, m => RelatedSemanticModel.PartOf(m.Value, m.Key));
         var problems = new List<string>();
 
         foreach (var visual in report.Visuals)
@@ -25,7 +27,7 @@ public static class ReportValidator
                 problems.Add(Strings.Format(Strings.ReportUnknownVariable, where, name));
             // Text, image and variable visuals carry their content and reference no model
             if (visual.Type.IsContent()) continue;
-            if (!byName.TryGetValue(visual.Model, out var model))
+            if (!seen.TryGetValue(visual.Model, out var model))
             {
                 problems.Add(Strings.Format(Strings.ReportUnknownModel, where, visual.Model));
                 continue;
@@ -38,14 +40,17 @@ public static class ReportValidator
                 else if (hierarchy.Levels.All(l => l.Key != axis.Key)) problems.Add(Strings.Format(Strings.ReportNotALevel, where, axis.Field, hierarchy.Caption));
             }
             // The report's calculated measures are checked once, below
-            foreach (var value in visual.Measures.Where(v => !report.Measures.Any(m => m.Model == visual.Model && m.Name == v.Measure)))
+            string[] calculated =
+            [
+                .. report.Measures.Where(m => m.Model == visual.Model || model.Fields.Any(f => f.Model == m.Model)).Select(m => RelatedSemanticModel.NameIn(visual.Model, m.Model, m.Name)),
+            ];
+            foreach (var value in visual.Measures.Where(v => !calculated.Contains(v.Measure)))
                 FindField(model, value.Measure, where, problems);
             // Grouped by and aggregated, a column gives two columns of the result: only the aggregation tells them apart
             var groups = visual.Axis.Append(visual.Legend).Select(g => g?.Key).ToArray();
             var tooltip = Tooltips.Has(visual.Type) ? visual.Tooltip?.Values ?? [] : [];
             foreach (var name in visual.Measures.Concat(tooltip).Where(v => v.Aggregation is null && groups.Contains(v.Measure)).Select(v => v.Measure).Distinct())
                 problems.Add(Strings.Format(Strings.ReportGroupedAndAggregated, where, name));
-            string[] calculated = [.. report.Measures.Where(m => m.Model == visual.Model).Select(m => m.Name)];
             foreach (var filter in visual.Filters)
                 CheckFilter(model, filter, where, problems, calculated);
 

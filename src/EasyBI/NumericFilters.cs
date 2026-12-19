@@ -63,6 +63,20 @@ public static class NumericFilters
         };
     }
 
+    /// <summary>Whether a value matches a comparison; a missing one never does, unless both ends are open.</summary>
+    internal static bool Matches(FilterSpec filter, double? value)
+    {
+        var (first, second) = Bounds(filter);
+        return filter.Operator switch
+        {
+            FilterOperator.GreaterThan => first is null || value > first,
+            FilterOperator.GreaterThanOrEqual => first is null || value >= first,
+            FilterOperator.LessThan => first is null || value < first,
+            FilterOperator.LessThanOrEqual => first is null || value <= first,
+            _ => (first is null || value >= first) && (second is null || value <= second),
+        };
+    }
+
     private static string Format(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
     private static double? Parse(string? text) =>

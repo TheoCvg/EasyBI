@@ -711,7 +711,7 @@ public class DashboardView : Control
         if (visuals.Length == 0) return null;
         var data = new DataObject();
         data.SetData(VisualTransfer.ClipboardFormat, VisualTransfer.Copy(visuals, Context?.Measures ?? new MeasureContext(),
-            model => Context?.Models.FirstOrDefault(m => m.Metadata.Name == model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies));
+            model => Context?.FindModel(model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies));
         data.SetText(string.Join(Environment.NewLine, visuals.Select(v => v.Title).Where(t => !string.IsNullOrEmpty(t))));
         // Their arrangement and sizes, so that they are pasted as they were laid out
         var layout = DashboardLayoutEngine.Extract(Capture().Layout ?? new DashboardLayoutDefinition(), visuals.Select(v => v.Id).ToHashSet());
@@ -754,7 +754,7 @@ public class DashboardView : Control
         if (IsReadOnly || Copied(data) is not { } json) return [];
         var measures = Context?.Measures ?? new MeasureContext();
         var visuals = VisualTransfer.Paste(json, measures, model => Context?.Models.Any(m => m.Metadata.Name == model) ?? false,
-            model => Context?.Models.FirstOrDefault(m => m.Metadata.Name == model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies);
+            model => Context?.FindModel(model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies);
         if (visuals.Count == 0) return [];
         if (CopiedLayout(data) is { } copiedLayout) return PasteWithLayout(visuals, copiedLayout);
 

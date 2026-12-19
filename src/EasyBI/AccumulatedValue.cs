@@ -31,8 +31,9 @@ internal sealed class AccumulatedValue(IReadOnlyList<PartKind> kinds, Func<objec
             var value = read(parts, missing);
             return missing[0] ? null : value;
         }
-        // The zero or the first day read in place of a missing part may be refused further on
-        catch (Exception) when (missing[0])
+        // The zero or the first day read in place of a missing part may be refused further on. Without any part, the group is one of
+        // another model only
+        catch (Exception) when (missing[0] || parts.All(p => p is null))
         {
             return null;
         }

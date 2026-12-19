@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using EasyBI.Wpf.Renderers;
 
 namespace EasyBI.Wpf;
@@ -12,6 +13,7 @@ public sealed class EasyBIContext
     private static readonly IVisualRenderer[] BuiltInRenderers = [new KpiRenderer(), new GaugeRenderer(), new TableRenderer(), new MatrixRenderer(), new TextRenderer(), new ImageRenderer()];
 
     private readonly List<ISemanticModel> _models = [];
+    private readonly ConcurrentDictionary<ISemanticModel, RelatedSemanticModel> _related = new();
     private readonly List<IVisualRenderer> _renderers = [];
     // Draws the charts until the application plugs in renderers of its own
     private readonly LiveCharts2Renderer _defaultRenderer = new();
@@ -90,7 +92,7 @@ public sealed class EasyBIContext
     /// Where the sets chosen by a rule find their values: the models of the context, the report's filters of
     /// <paramref name="filters"/>, the calculated measures.
     /// </summary>
-    public SetSource SetSource(FilterContext? filters) => new(name => _models.FirstOrDefault(m => m.Metadata.Name == name))
+    public SetSource SetSource(FilterContext? filters) => new(FindModel)
     {
         Filters = model => filters?.Filters.Where(f => f.Model == model).Select(f => f.Filter) ?? [],
         Measures = Measures.Measures,
@@ -134,10 +136,10 @@ public sealed class EasyBIContext
     public RelationContext Relations { get; } = new();
 
     /// <summary>The metadata of a model with the hierarchies of the report (<see cref="Hierarchies"/>) after its own.</summary>
-    public ModelMetadata MetadataOf(ISemanticModel model) => Hierarchies.Apply(model.Metadata);
+    public ModelMetadata MetadataOf(ISemanticModel model) => Hierarchies.Apply(WithRelated(model).Metadata);
 
     /// <summary>The visual without the hierarchies that the user deleted from the report (see <see cref="HierarchyContext.Clean"/>).</summary>
-    internal VisualDefinition Clean(VisualDefinition visual) => Hierarchies.Clean(visual, Models.FirstOrDefault(m => m.Metadata.Name == visual.Model)?.Metadata);
+    internal VisualDefinition Clean(VisualDefinition visual) => Hierarchies.Clean(visual, FindModel(visual.Model)?.Metadata);
 
     /// <summary>The catalog the designer offers: <see cref="Time"/> with the entries of the report (<see cref="Comparisons"/>).</summary>
     public TimeCatalog ReportTime => Comparisons.Apply(Time);
@@ -240,13 +242,42 @@ public sealed class EasyBIContext
     /// <summary>A field of a model, as the report redefines it, or one of the report's calculated measures on it.</summary>
     public FieldDescriptor GetField(ISemanticModel model, string name) => Measures.GetField(model.Metadata, name);
 
+    /// <summary>
+    /// The model with the fields of those related to it (<see cref="Relate"/>): what a visual of the model can show. The model
+    /// itself when none is, or when it does not run queries (<see cref="QuerySemanticModel"/>).
+    /// </summary>
+    public ISemanticModel WithRelated(ISemanticModel model) =>
+        model is QuerySemanticModel own and not RelatedSemanticModel && Relations.Relations.Any(r => r.Model == own.Metadata.Name || r.To == own.Metadata.Name)
+            ? _related.GetOrAdd(own, _ => new RelatedSemanticModel(own, Relations, name => _models.FirstOrDefault(m => m.Metadata.Name == name)))
+            : model;
+
+    /// <summary>The models whose fields a visual of <paramref name="model"/> can show besides its own, the closest first.</summary>
+    internal IEnumerable<ISemanticModel> RelatedTo(ISemanticModel model) =>
+        WithRelated(model).Metadata.Fields.Select(f => f.Model).OfType<string>().Distinct().Select(GetModel);
+
+    /// <summary>The model of a visual, with the fields of the related ones; null when it is not registered.</summary>
+    internal ISemanticModel? FindModel(string name) => _models.FirstOrDefault(m => m.Metadata.Name == name) is { } model ? WithRelated(model) : null;
+
+    /// <summary>A field of any model as a visual of <paramref name="model"/> has it; null when the models are not related.</summary>
+    internal FieldDescriptor? FieldIn(ISemanticModel model, ModelField field)
+    {
+        if (field.Model == model) return field.Field;
+        var name = RelatedSemanticModel.NameOf(field.Model.Metadata.Name, field.Field.Name);
+        return FieldsOf(WithRelated(model)).FirstOrDefault(f => f.Name == name && f.Model is not null);
+    }
+
+    /// <summary>A hierarchy of any model as a visual of <paramref name="model"/> has it; null when the models are not related.</summary>
+    internal HierarchyDescriptor? HierarchyIn(ISemanticModel model, ModelHierarchy hierarchy) =>
+        hierarchy.Model == model ? hierarchy.Hierarchy
+        : Drilling.Find(MetadataOf(model), RelatedSemanticModel.NameOf(hierarchy.Model.Metadata.Name, hierarchy.Hierarchy.Name));
+
     public ISemanticModel GetModel(string name) =>
         _models.FirstOrDefault(m => m.Metadata.Name == name)
         ?? throw new KeyNotFoundException($"Model '{name}' is not registered.");
 
     /// <summary>Checks that a loaded report only references registered models and fields.</summary>
     public IReadOnlyList<string> Validate(ReportDefinition report) =>
-        ReportValidator.Validate(report, _models.Select(m => m.Metadata));
+        ReportValidator.Validate(report, _models.Select(m => WithRelated(m).Metadata));
 
     /// <summary>
     /// Capability negotiation: the active renderer if it can draw the type, otherwise another

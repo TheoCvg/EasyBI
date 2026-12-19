@@ -118,7 +118,7 @@ public class FilterBar : Control
         var filters = FilterContext;
         SetValue(SelectionDescriptionPropertyKey,
             filters is not { Selections.Count: > 0 } ? null
-            : filters.DescribeSelections(model => Context?.Models.FirstOrDefault(m => m.Metadata.Name == model)?.Metadata) is { Length: > 0 } description
+            : filters.DescribeSelections(model => Context?.FindModel(model)?.Metadata) is { Length: > 0 } description
                 ? Strings.Format(Strings.Selection, description)
                 : "");
         CommandManager.InvalidateRequerySuggested();

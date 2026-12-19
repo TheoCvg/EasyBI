@@ -45,11 +45,9 @@ public static class VisualPipeline
         FieldRef[] groupBy = [.. visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(g => g.Hierarchy is null ? g : g with { Hierarchy = null })];
         // A chart's tooltips may show other measures: they are queried with it, not drawn
         IEnumerable<MeasureRef> tooltip = hasTooltips ? visual.Tooltip?.Values ?? [] : [];
-        // Shown, in a tooltip, grouped by (a column may be renamed) or filtered on, and what they use
-        var names = visual.Measures.Concat(tooltip).Select(v => v.Measure)
-            .Concat(groupBy.Select(g => g.Field))
-            .Concat(visual.Filters.Where(f => f.Operator.IsComparison()).Select(f => f.Field));
-        var used = measures is null ? null : MeasureContext.Needed(names, measures.Where(m => m.Model == visual.Model), metadata);
+        var used = measures is null ? [] : UsedMeasures(visual, measures, metadata, hasTooltips)
+            // Those of the related models are named as their fields are
+            .Select(m => m with { Name = RelatedSemanticModel.NameIn(visual.Model, m.Model, m.Name) }).ToArray();
         return new AnalyticQuery(
             groupBy,
             // Chart types, axes and formats only change the drawing: changing them must not query again
@@ -60,7 +58,17 @@ public static class VisualPipeline
             visual.Filters,
             visual.Sort is null ? null : [visual.Sort],
             visual.Top,
-            used is { Count: > 0 } ? used : null);
+            used.Length > 0 ? used : null);
+    }
+
+    // The measures of the report that a visual uses, with those they use
+    private static IEnumerable<CalculatedMeasure> UsedMeasures(VisualDefinition visual, IEnumerable<CalculatedMeasure> measures, ModelMetadata? metadata, bool hasTooltips)
+    {
+        // Shown, in a tooltip, grouped by (a column may be renamed) or filtered on
+        var names = visual.Measures.Concat(hasTooltips ? visual.Tooltip?.Values ?? [] : []).Select(v => v.Measure)
+            .Concat(visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(g => g.Field))
+            .Concat(visual.Filters.Where(f => f.Operator.IsComparison()).Select(f => f.Field));
+        return MeasureContext.Needed(visual.Model, names, measures, metadata);
     }
 
     /// <summary>
@@ -75,7 +83,7 @@ public static class VisualPipeline
         var (periods, outputs) = comparisons?.UsedBy(visual) ?? ([], []);
         return new(visual)
         {
-            Measures = measures is null ? [] : visual.ToQuery(measures, metadata, hasTooltips).Calculations ?? [],
+            Measures = measures is null ? [] : UsedMeasures(visual, measures, metadata, hasTooltips).ToArray(),
             ComparisonPeriods = periods,
             ComparisonOutputs = outputs,
             HasTooltips = hasTooltips,
