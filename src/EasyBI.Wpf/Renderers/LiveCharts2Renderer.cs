@@ -41,7 +41,8 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     {
         var type when type.IsCircular() => RenderPie(visual, host),
         var type when type == VisualType.Waterfall => RenderWaterfall(visual, host),
-        var type when type.IsCartesian() => visual.GetRendererOption<bool>(Name, ScrollableOption)
+        // Points placed by a measure have no order to scroll along
+        var type when type.IsCartesian() => visual.GetRendererOption<bool>(Name, ScrollableOption) && !IsPlacedByMeasure(visual)
             ? RenderScrollable(visual, host)
             : RenderCartesian(visual, host),
         _ => throw new NotSupportedException($"LiveCharts2Renderer does not support '{visual.Type}'."),
@@ -56,12 +57,12 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         var categories = visual.X!.Categories;
         var view = RenderCartesian(visual, host);
         var axis = (Axis)view.XAxes.Last(); // the category axis, below its group axes
-        double first = -0.5, last = categories.Count - 0.5;
+        var (first, last) = Range(visual);
         view.ZoomMode = ZoomAndPanMode.X;
         if (categories.Count > ScrollWindow)
         {
             axis.MinLimit = first;
-            axis.MaxLimit = first + ScrollWindow;
+            axis.MaxLimit = first + (last - first) * ScrollWindow / categories.Count;
         }
 
         var thumb = new RectangularSection
@@ -74,9 +75,9 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         {
             Height = 56,
             Margin = new Thickness(0, 6, 0, 0),
-            Series = visual.Series.Select((s, i) => (ISeries)new LineSeries<ObservableValue>
+            Series = visual.Series.Select((s, i) => (ISeries)new LineSeries<ObservablePoint>
             {
-                Values = s.Points.Select(p => new ObservableValue(p.Value)).ToArray(),
+                Values = s.Points.Select((p, c) => new ObservablePoint(p.X ?? c, p.Value)).ToArray(),
                 Stroke = new SolidColorPaint(Color(host.Theme, i), 1.5f),
                 Fill = null,
                 GeometrySize = 0,
@@ -147,7 +148,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         var theme = host.Theme;
         // Several axis fields: each category labelled by its innermost field, the outer ones once under their group
         var levels = x.Levels;
-        var categoryAxis = Themed(new Axis
+        var categoryAxis = x.Kind != AxisKind.Category ? ScaleAxis(visual, theme) : Themed(new Axis
         {
             Labels = [.. levels?.Labels ?? x.Categories],
             Name = x.Caption,
@@ -188,13 +189,19 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         if (host.LegendPager is { } pager)
             pager.Changed += (_, _) => FitCartesian(view, categoryAxis, visual, pager);
 
-        // Only bars: the bar under the pointer (category + legend series).
+        // Points placed by a measure: the one under the pointer. Only bars: the bar under it (category + legend series).
         // With lines, areas or points: the points closest to the pointer's X position.
-        view.FindingStrategy = visual.Series.All(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar)
+        view.FindingStrategy = IsPlacedByMeasure(visual) ? FindingStrategy.ExactMatchTakeClosest
+            : visual.Series.All(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar)
             ? FindingStrategy.ExactMatch
             : FindingStrategy.CompareOnlyXTakeClosest;
         view.Tooltip = new EasyBITooltip(view, host, points =>
-            points.FirstOrDefault() is { } first ? (first.Index, [.. points.Select(p => Array.IndexOf(series, p.Context.Series)).Where(i => i >= 0)]) : null);
+        {
+            if (Nearest(points, view.FindingStrategy, System.Windows.Input.Mouse.GetPosition(view)) is not { } nearest) return null;
+            // Points placed by a measure: each one is another category. Otherwise every series of the category.
+            var shown = IsPlacedByMeasure(visual) ? [nearest] : points.Where(p => p.Index == nearest.Index);
+            return (nearest.Index, [.. shown.Select(p => Array.IndexOf(series, p.Context.Series)).Where(i => i >= 0)]);
+        });
 
         Interact(view, view.FindingStrategy, host, point =>
         {
@@ -202,6 +209,53 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             return new CategorySelection(point.Index, index < 0 ? null : index);
         });
         return view;
+    }
+
+    // The points of a scatter chart with a measure on X: its categories are only what the points stand for
+    private static bool IsPlacedByMeasure(VisualDescription visual) =>
+        visual.X is { Kind: AxisKind.Number, MeasureKey: not null };
+
+    /// <summary>The room of a category along the horizontal axis: around it, the pointer finds its points.</summary>
+    private static double UnitWidth(VisualDescription visual)
+    {
+        if (visual.X!.Kind == AxisKind.Category) return 1;
+        var positions = visual.Series.SelectMany(s => s.Points).Select(p => p.X).OfType<double>().Distinct().ToList();
+        if (positions.Count < 2) return 1;
+        // Bars must not overlap; points find themselves by their own size
+        if (visual.Series.Any(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar)) return ChartFitting.CategoryWidth(visual);
+        var length = positions.Max() - positions.Min();
+        // LiveCharts2 labels multiples of the unit: a power of ten keeps them round
+        return IsPlacedByMeasure(visual) ? Math.Pow(10, Math.Floor(Math.Log10(length)) - 3) : length / (positions.Count - 1);
+    }
+
+    /// <summary>Where the horizontal axis starts and ends, the room of its first and last categories included.</summary>
+    private static (double First, double Last) Range(VisualDescription visual)
+    {
+        if (visual.X!.Kind == AxisKind.Category) return (-0.5, visual.X.Categories.Count - 0.5);
+        var positions = visual.Series.SelectMany(s => s.Points).Select(p => p.X).OfType<double>().DefaultIfEmpty(0).ToList();
+        var margin = UnitWidth(visual) / 2;
+        return (positions.Min() - margin, positions.Max() + margin);
+    }
+
+    /// <summary>A horizontal axis of numbers or dates. Its labels follow the size of the chart (<see cref="FitCartesian"/>).</summary>
+    private static Axis ScaleAxis(VisualDescription visual, BiTheme theme)
+    {
+        var x = visual.X!;
+        var axis = Themed(new Axis { Name = x.Caption, NameTextSize = 13, TextSize = 12, UnitWidth = UnitWidth(visual) }, theme);
+        if (IsPlacedByMeasure(visual)) axis.Labeler = value => ValueFormatter.Format(value, x.Format);
+        else FitScale(axis, visual, 600);
+        return axis;
+    }
+
+    // Round dates or numbers of the part of the axis that shows, as many as fit
+    private static void FitScale(Axis axis, VisualDescription visual, double width)
+    {
+        var (first, last) = Range(visual);
+        var ticks = ChartFitting.ScaleTicks(visual.X!, axis.MinLimit ?? first, axis.MaxLimit ?? last, width);
+        double[] positions = [.. ticks.Select(t => t.Position)];
+        if (axis.CustomSeparators is { } current && current.SequenceEqual(positions)) return;
+        axis.Labeler = value => ChartFitting.LabelAt(ticks, value);
+        axis.CustomSeparators = positions;
     }
 
     /// <summary>
@@ -345,7 +399,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         // By the innermost axis field when the axis has several
         var categories = levels?.Labels ?? x.Categories;
         // A zoomed or scrollable chart shows part of the categories: labels are fitted to those
-        var shown = categoryAxis.MaxLimit - categoryAxis.MinLimit is double range && range < categories.Count
+        var shown = x.Kind == AxisKind.Category && categoryAxis.MaxLimit - categoryAxis.MinLimit is double range && range < categories.Count
             ? visual with { X = x with { Categories = [.. categories.Take(Math.Max(1, (int)Math.Ceiling(range)))], Levels = null } }
             : visual;
         // Each group axis below the category labels takes a row of the height
@@ -355,6 +409,13 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         var legend = Position(fit.Legend);
         if (view.LegendPosition != legend) view.LegendPosition = legend;
         ShowLegendPage(view.Series.Take(visual.Series.Count), ChartFitting.LegendEntries(fit, pager));
+        if (x.Kind != AxisKind.Category)
+        {
+            if (!IsPlacedByMeasure(visual)) FitScale(categoryAxis, visual, fit.PlotWidth);
+            var caption = fit.ShowAxisTitles ? x.Caption : null;
+            if (categoryAxis.Name != caption) categoryAxis.Name = caption;
+            return;
+        }
         if (categoryAxis.LabelsRotation != fit.LabelRotation) categoryAxis.LabelsRotation = fit.LabelRotation;
         // Skipped labels are blanked: LiveCharts2 does not apply a step to an axis made of labels. Short labels under
         // groups that stay flat are each shown where they do not overlap the previous one (more of them than a step)
@@ -441,18 +502,27 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     private static IEnumerable<ISeries> Outlines(VisualDescription visual, BiTheme theme) =>
         visual.Outlines
             .GroupBy(o => (Color: theme.ColorOf(o.Color), o.SecondaryAxis))
-            .Select(group => new ColumnSeries<ObservableValue>
+            .Select(group =>
             {
-                Values = [.. Enumerable.Range(0, visual.X!.Categories.Count).Select(c => new ObservableValue(group.FirstOrDefault(o => o.Category == c)?.Top))],
-                Fill = null,
-                Stroke = new SolidColorPaint(SKColor.Parse(group.Key.Color), 3),
-                MaxBarWidth = 48,
-                IgnoresBarPosition = true,
-                ScalesYAt = group.Key.SecondaryAxis ? 1 : 0,
-                IsHoverable = false,
-                IsVisibleAtLegend = false,
-                ZIndex = 1000,
+                double?[] tops = [.. Enumerable.Range(0, visual.X!.Categories.Count).Select(c => group.FirstOrDefault(o => o.Category == c)?.Top)];
+                return visual.X.Kind == AxisKind.Category
+                    ? Outline(theme, group.Key, tops.Select(top => new ObservableValue(top)))
+                    : Outline(theme, group.Key, tops.Select((top, c) => new ObservablePoint(visual.Series[0].Points[c].X, top)));
             });
+
+    private static ISeries Outline<TPoint>(BiTheme theme, (string? Color, bool SecondaryAxis) stack, IEnumerable<TPoint> tops) =>
+        new ColumnSeries<TPoint>
+        {
+            Values = [.. tops],
+            Fill = null,
+            Stroke = new SolidColorPaint(SKColor.Parse(stack.Color), 3),
+            MaxBarWidth = 48,
+            IgnoresBarPosition = true,
+            ScalesYAt = stack.SecondaryAxis ? 1 : 0,
+            IsHoverable = false,
+            IsVisibleAtLegend = false,
+            ZIndex = 1000,
+        };
 
     /// <summary>
     /// The zone of a rule shown on the chart (<see cref="ChartBand"/>): a translucent band across the chart between
@@ -480,13 +550,16 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     /// LiveCharts2's conditional draw. With a highlight (cross-filtering), the points left out of it are faded, and so
     /// is the line or area of a series that has none of them.
     /// </summary>
-    private static ISeries CreateSeries(VisualDescription visual, IVisualHost host, int index)
+    private static ISeries CreateSeries(VisualDescription visual, IVisualHost host, int index) => visual.X!.Kind == AxisKind.Category
+        // A null value = missing point: LiveCharts2 draws it as a gap (or no bar, no point)
+        ? CreateSeries(visual, host, index, visual.Series[index].Points.Select(p => new ObservableValue(p.Value)).ToArray())
+        : CreateSeries(visual, host, index, visual.Series[index].Points.Select(p => new ObservablePoint(p.X, p.Value)).ToArray());
+
+    private static ISeries CreateSeries<TPoint>(VisualDescription visual, IVisualHost host, int index, TPoint[] values)
     {
         var source = visual.Series[index];
         var color = Color(host.Theme, index);
         var lineColor = host.Highlight.IsEmphasized(index) ? color : Dim(color);
-        // ObservableValue(null) = missing point: LiveCharts2 draws it as a gap (or no bar, no point).
-        var values = source.Points.Select(p => new ObservableValue(p.Value)).ToArray();
         var colored = source.Points.Any(p => p.Color is not null);
         var axis = source.SecondaryAxis ? 1 : 0;
         string Tooltip(double value) => ValueFormatter.Format(value, source.Format);
@@ -509,7 +582,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
 
         return source.Type switch
         {
-            var type when type == VisualType.Line || type == VisualType.Area => new LineSeries<ObservableValue>
+            var type when type == VisualType.Line || type == VisualType.Area => new LineSeries<TPoint>
             {
                 Name = source.Name,
                 Values = values,
@@ -517,12 +590,16 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
                 Fill = source.Type == VisualType.Area ? new SolidColorPaint(color.WithAlpha((byte)(lineColor.Alpha * 0x55 / 0xFF))) : null,
                 GeometrySize = source.Type == VisualType.Area ? 0 : 8,
                 GeometryStroke = new SolidColorPaint(color, 3),
-                LineSmoothness = 0.3,
+                // Between points at very different distances, a curve would turn back
+                LineSmoothness = visual.X!.Kind == AxisKind.Category || ChartFitting.CategoryWidth(visual) * 2 >= UnitWidth(visual) ? 0.3 : 0,
                 ScalesYAt = axis,
                 YToolTipLabelFormatter = p => Tooltip(p.Coordinate.PrimaryValue),
             }.OnPointMeasured(p => Fade(p.Visual, p.Index)),
+            // Points along a scale, or with a size
+            var type when type == VisualType.Scatter && (visual.X!.Kind != AxisKind.Category || visual.Size is not null) =>
+                Points(visual, source, color).OnPointMeasured(p => Fade(p.Visual, p.Index)),
             // Points sit on the categories, without a line between them
-            var type when type == VisualType.Scatter => new LineSeries<ObservableValue>
+            var type when type == VisualType.Scatter => new LineSeries<TPoint>
             {
                 Name = source.Name,
                 Values = values,
@@ -534,7 +611,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
                 ScalesYAt = axis,
                 YToolTipLabelFormatter = p => Tooltip(p.Coordinate.PrimaryValue),
             }.OnPointMeasured(p => Fade(p.Visual, p.Index)),
-            var type when type == VisualType.StackedBar => new StackedColumnSeries<ObservableValue>
+            var type when type == VisualType.StackedBar => new StackedColumnSeries<TPoint>
             {
                 Name = source.Name,
                 Values = values,
@@ -545,7 +622,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
                 ScalesYAt = axis,
                 YToolTipLabelFormatter = p => Tooltip(p.Coordinate.PrimaryValue),
             }.OnPointMeasured(p => Fade(p.Visual, p.Index)),
-            _ => new ColumnSeries<ObservableValue>
+            _ => new ColumnSeries<TPoint>
             {
                 Name = source.Name,
                 Values = values,
@@ -554,6 +631,29 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
                 ScalesYAt = axis,
                 YToolTipLabelFormatter = p => Tooltip(p.Coordinate.PrimaryValue),
             }.OnPointMeasured(p => Fade(p.Visual, p.Index)),
+        };
+    }
+
+    /// <summary>
+    /// The points of a scatter chart, each as large as its size says. LiveCharts2 spreads sizes between the smallest and the
+    /// largest weight of the chart: the weights are the diameters themselves.
+    /// </summary>
+    private static ScatterSeries<WeightedPoint> Points(VisualDescription visual, SeriesDescription source, SKColor color)
+    {
+        double Diameter(PointDescription point) => ChartFitting.PointSize(visual.Size, point.Size);
+        var diameters = visual.Series.Where(s => s.Type == VisualType.Scatter).SelectMany(s => s.Points)
+            .Where(p => p.Value is not null).Select(Diameter).DefaultIfEmpty(ChartFitting.DefaultPointSize).ToList();
+        return new ScatterSeries<WeightedPoint>
+        {
+            Name = source.Name,
+            Values = source.Points.Select((p, i) => new WeightedPoint(p.X ?? i, p.Value, Diameter(p))).ToArray(),
+            GeometrySize = diameters.Max(),
+            MinGeometrySize = diameters.Min(),
+            StackGroup = 0,
+            // Large points cover each other: they let see through
+            Fill = new SolidColorPaint(visual.Size is null ? color : color.WithAlpha(0xA0)),
+            Stroke = new SolidColorPaint(color, visual.Size is null ? 0 : 1.5f),
+            ScalesYAt = source.SecondaryAxis ? 1 : 0,
         };
     }
 
@@ -646,11 +746,27 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             view.MouseRightButtonUp += (_, e) =>
             {
                 var position = e.GetPosition(view);
-                var point = view.GetPointsAt(new LvcPointD(position.X, position.Y), strategy).FirstOrDefault();
+                var point = Nearest(view.GetPointsAt(new LvcPointD(position.X, position.Y), strategy), strategy, position);
                 host.OpenMenu(point is null ? null : locate(point));
                 e.Handled = true;
             };
         }
+    }
+
+    /// <summary>
+    /// The point the user means among those found under the pointer, of which LiveCharts2 gives one per series, in the order
+    /// of the series. Points free on both axes can cover each other: the closest one. Found by their place on the
+    /// horizontal axis, those of different series can be different categories (a series without a value for a date close
+    /// to others): the first one of the closest category. Otherwise the first one.
+    /// </summary>
+    internal static ChartPoint? Nearest(IEnumerable<ChartPoint> found, FindingStrategy strategy, Point pointer)
+    {
+        ChartPoint[] points = [.. found];
+        if (strategy == FindingStrategy.ExactMatchTakeClosest)
+            return points.OrderBy(p => p.Context.HoverArea?.DistanceTo(new LvcPoint((float)pointer.X, (float)pointer.Y), strategy) ?? double.MaxValue).FirstOrDefault();
+        if (strategy != FindingStrategy.CompareOnlyXTakeClosest) return points.FirstOrDefault();
+        var closest = points.OrderBy(p => p.Context.HoverArea is LiveChartsCore.Kernel.Drawing.RectangleHoverArea area ? Math.Abs(area.X + area.Width / 2 - pointer.X) : double.MaxValue).FirstOrDefault();
+        return points.FirstOrDefault(p => p.Index == closest!.Index);
     }
 
     private static void OnPointClicked<TView>(TView view, FindingStrategy strategy, Action<ChartPoint> clicked)
@@ -660,13 +776,13 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         {
             // A right click opens the menu: it does not select
             if (System.Windows.Input.Mouse.RightButton == System.Windows.Input.MouseButtonState.Pressed) return;
-            if (points?.FirstOrDefault() is { } point) clicked(point);
+            if (Nearest(points ?? [], strategy, System.Windows.Input.Mouse.GetPosition(view)) is { } point) clicked(point);
         };
         view.MouseLeftButtonDown += (_, e) =>
         {
             if (System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None) return;
             var position = e.GetPosition(view);
-            if (view.GetPointsAt(new LvcPointD(position.X, position.Y), strategy).FirstOrDefault() is { } point) clicked(point);
+            if (Nearest(view.GetPointsAt(new LvcPointD(position.X, position.Y), strategy), strategy, position) is { } point) clicked(point);
         };
     }
 

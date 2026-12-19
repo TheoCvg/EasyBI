@@ -82,6 +82,22 @@ public sealed record GaugeSettings
     public double? Target { get; init; }
 }
 
+/// <summary>How the horizontal axis of a chart places the values of its dimension.</summary>
+public enum AxisScale
+{
+    /// <summary>Along a scale of time for lines and areas showing dates in order; otherwise as categories.</summary>
+    Auto,
+
+    /// <summary>Side by side, in the order of the visual's sort, each with its label.</summary>
+    Categories,
+
+    /// <summary>
+    /// Along a scale of dates or numbers, in their order whatever the sort: the place of a missing month stays empty. An axis made of
+    /// several dimensions or of texts, or holding an empty value, keeps its categories.
+    /// </summary>
+    Continuous,
+}
+
 /// <summary>
 /// Definition of a visual, independent of any charting library.
 /// This is what the user builds in the designer and what is saved as JSON.
@@ -111,6 +127,25 @@ public sealed record VisualDefinition
     public FieldRef? Legend { get; init; }
 
     public IReadOnlyList<MeasureRef> Values { get; init; } = [];
+
+    /// <summary>
+    /// The measure placing the points of a <see cref="VisualType.Scatter"/> horizontally, <see cref="Values"/> placing them
+    /// vertically: each value of the axis and the legend is then a point. Null: the points stand on the categories.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MeasureRef? X { get; init; }
+
+    /// <summary>The measure giving the size of the points of a <see cref="VisualType.Scatter"/>; null for points of one size.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MeasureRef? Size { get; init; }
+
+    /// <summary>Whether the horizontal axis places categories side by side or along a scale of dates or numbers.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public AxisScale AxisScale { get; init; }
+
+    /// <summary>Every measure the visual draws: its <see cref="Values"/>, <see cref="X"/> and <see cref="Size"/> (not those of its tooltips).</summary>
+    [JsonIgnore]
+    public IEnumerable<MeasureRef> Measures => Values.Concat(new[] { X, Size }.OfType<MeasureRef>());
 
     public IReadOnlyList<FilterSpec> Filters { get; init; } = [];
 

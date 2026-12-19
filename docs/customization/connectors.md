@@ -57,10 +57,11 @@ nothing else.
 
 | Part | What it holds |
 |---|---|
-| `X` | The category axis: its `Caption`, the text of each category (`Categories`), and their `Levels` when it has several fields |
+| `X` | The horizontal axis: its `Caption`, its `Kind` (`Category`, or `Date` and `Number` for a [scale](../visuals/axis-scale.md)), the text of each category (`Categories`), and their `Levels` when it has several fields |
 | `Y` | The value axes: the left one, then the right one when a series uses it, with their `Format` and the bound to hold (`Minimum`, `Maximum`; null leaves it to the library) |
 | `Series` | Each with its `Name`, its own `Type` (one chart can mix bars, lines, areas and points), its `Format`, whether it uses the `SecondaryAxis`, and a point per category |
-| `Series[].Points` | The `Value` (null when missing), the `Color` of a conditional format, and for a waterfall where the bar starts (`Start`, `End`) and which one is the total (`IsTotal`, not to be selected) |
+| `Series[].Points` | The `Value` (null when missing), the `Color` of a conditional format, and for a waterfall where the bar starts (`Start`, `End`) and which one is the total (`IsTotal`, not to be selected); on a scale, where it stands (`X`); its `Size` |
+| `Size` | What the size of the points stands for, when they have one |
 | `Legend` | The side the visual wants |
 | `Bands`, `Outlines` | The zones to shade and the stacks to frame |
 | `Values`, `Gauge`, `Table`, `Matrix`, `Text`, `Image` | What the visuals that are no charts show |
@@ -117,6 +118,22 @@ n-th one (`LabelStep`), and shortened with an ellipsis when that is the only way
 axis.LabelsAngle = fit.LabelRotation;
 axis.Labels = [.. visual.X!.Categories.Select((c, i) => i % fit.LabelStep == 0 ? ChartFitting.Shorten(c, fit) : "")];
 ```
+
+### Dates and numbers on the horizontal axis
+
+When `X.Kind` is not `Category`, each point stands at its `X` instead of its index: a number, or for a date a number of
+milliseconds since 1970 (`DatePosition.ToDate`). Indexes still name the elements: `host.Select` and `host.TooltipFor` take
+the place of the point in its series. A connector that ignores `Kind` still draws a readable chart, its categories side by
+side, except for a [scatter chart](../visuals/scatter.md) with a measure on X (`X.MeasureKey` names it).
+
+```csharp
+var place = point.X ?? index;                                          // the same code for categories and scales
+var diameter = ChartFitting.PointSize(visual.Size, point.Size);        // the area follows the value
+var barRoom = ChartFitting.CategoryWidth(visual);                      // 1 on categories
+var labels = ChartFitting.ScaleTicks(visual.X, from, to, fit.PlotWidth); // round dates or numbers, as many as fit
+```
+
+Ask for the labels again when the chart is resized or zoomed.
 
 ### Which renderer draws
 

@@ -76,7 +76,7 @@ public sealed class MeasureContext
     /// <paramref name="metadata"/>, those its formula measures use too.
     /// </summary>
     public IReadOnlyList<CalculatedMeasure> UsedBy(VisualDefinition visual, ModelMetadata? metadata = null) =>
-        Needed(visual.Values.Select(v => v.Measure), For(visual.Model), metadata);
+        Needed(visual.Measures.Select(v => v.Measure), For(visual.Model), metadata);
 
     /// <summary>The report's measures of a model whose formula uses the measure <paramref name="name"/>.</summary>
     public IReadOnlyList<CalculatedMeasure> Using(string model, string name) =>

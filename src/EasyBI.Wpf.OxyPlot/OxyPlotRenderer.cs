@@ -34,13 +34,13 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         view.SizeChanged += (_, _) => Fit(view, model, visual, host.LegendPager);
         // The host's pager turns the pages of the legend
         if (host.LegendPager is { } pager) pager.Changed += (_, _) => Fit(view, model, visual, pager);
-        view.Controller = Controller(model, host);
+        view.Controller = Controller(visual, model, host);
         // A right click opens the menu for the element under the pointer
         if (host.HasMenu)
             view.PreviewMouseRightButtonUp += (_, e) =>
             {
                 var pointer = e.GetPosition(view);
-                host.OpenMenu(HitTest(model, new ScreenPoint(pointer.X, pointer.Y)));
+                host.OpenMenu(HitTest(visual, model, new ScreenPoint(pointer.X, pointer.Y)));
                 e.Handled = true;
             };
         // EasyBI's tooltip over the element under the pointer, instead of OxyPlot's tracker
@@ -48,7 +48,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         view.MouseMove += (_, e) =>
         {
             var pointer = e.GetPosition(view);
-            tooltip.Show(HitTest(model, new ScreenPoint(pointer.X, pointer.Y), withTotal: true) is CategorySelection hovered
+            tooltip.Show(HitTest(visual, model, new ScreenPoint(pointer.X, pointer.Y), withTotal: true) is CategorySelection hovered
                 ? host.TooltipFor(hovered.Category, [hovered.Series ?? 0])
                 : null);
         };
@@ -85,7 +85,15 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         var levels = x.Levels;
         var fit = ChartFitting.Cartesian(visual, width, height - groupAxes.Length * GroupRowHeight, LegendSize);
 
-        var changed = false;
+        var changed = FitLegend(model, visual, fit, pager);
+        if (model.Axes.First(a => a.Key == CategoryAxisKey) is ScaleAxis scale)
+        {
+            // Its labels are dates or numbers of the scale, as many as fit
+            if (scale.PlotWidth != fit.PlotWidth) (scale.PlotWidth, changed) = (fit.PlotWidth, true);
+            var caption = fit.ShowAxisTitles ? x.Caption : null;
+            if (scale.Title != caption) (scale.Title, changed) = (caption, true);
+            return changed;
+        }
         var axis = (CategoryAxis)model.Axes.First(a => a.Key == CategoryAxisKey);
         if (axis.Angle != fit.LabelRotation) (axis.Angle, changed) = (fit.LabelRotation, true);
         if (axis.MajorStep != fit.LabelStep) (axis.MajorStep, changed) = (fit.LabelStep, true);
@@ -115,7 +123,12 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             var name = bottom == titled ? title : null;
             if (bottom.Title != name) (bottom.Title, changed) = (name, true);
         }
+        return changed;
+    }
 
+    private static bool FitLegend(PlotModel model, VisualDescription visual, ChartFit fit, LegendPager? pager)
+    {
+        var changed = false;
         var visible = fit.Legend != ChartLegend.Hidden;
         if (model.IsLegendVisible != visible) (model.IsLegendVisible, changed) = (visible, true);
         if (visible && model.Legends.FirstOrDefault() is { } legend)
@@ -159,7 +172,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     /// Left click selects the element that was hit (OxyPlot's tracker gives way to EasyBI's tooltip). A binding only
     /// applies to its own modifier keys: Ctrl+click (adding to the selection) is bound too.
     /// </summary>
-    private static PlotController Controller(PlotModel model, IVisualHost host)
+    private static PlotController Controller(VisualDescription visual, PlotModel model, IVisualHost host)
     {
         var controller = new PlotController();
         controller.UnbindMouseDown(OxyMouseButton.Left);
@@ -168,7 +181,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         if (!host.CanSelect) return controller;
         var click = new DelegatePlotCommand<OxyMouseDownEventArgs>((_, _, args) =>
         {
-            if (HitTest(model, args.Position) is { } selection) host.Select(selection);
+            if (HitTest(visual, model, args.Position) is { } selection) host.Select(selection);
         });
         controller.BindMouseDown(OxyMouseButton.Left, click);
         controller.BindMouseDown(OxyMouseButton.Left, OxyModifierKeys.Control, click);
@@ -176,28 +189,54 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     }
 
     // The element under the pointer; a waterfall's total (its last item) is no category to select, but has a tooltip
-    private static DataSelection? HitTest(PlotModel model, ScreenPoint position, bool withTotal = false)
+    private static DataSelection? HitTest(VisualDescription visual, PlotModel model, ScreenPoint position, bool withTotal = false)
     {
         const double tolerance = 12;
+        // Points can be close to each other, whatever their series: the closest one to the pointer
+        (DataSelection Point, double Distance)? closest = null;
         for (var s = 0; s < model.Series.Count; s++)
         {
+            if (model.Series[s] is ScatterSeries { XAxis: not null, YAxis: not null } scatter)
+            {
+                // Each point with its own size: a large one is still under the pointer when the center of a small one is closer
+                foreach (var point in scatter.Points)
+                    if (point.Tag is int category)
+                        Closer(category, Math.Max(tolerance, double.IsNaN(point.Size) ? 0 : point.Size), scatter.Transform(point.X, point.Y));
+                continue;
+            }
             var hit = model.Series[s].GetNearestPoint(position, false);
             if (hit is null) continue;
             switch (model.Series[s])
             {
                 case PieSeries pie when hit.Item is PieSlice slice && pie.Tag is int[] categories:
                     return new CategorySelection(categories[pie.Slices.IndexOf(slice)]);
-                case BarSeries:
-                    return new CategorySelection((int)hit.Index, s);
+                case BarSeries or RectangleBarSeries:
+                    return closest?.Point ?? new CategorySelection((int)hit.Index, s);
                 // A step of a waterfall; its total (the last item) is no category
                 case IntervalBarSeries steps when withTotal || (int)hit.Index < steps.Items.Count - 1:
                     return new CategorySelection((int)hit.Index);
-                case LineSeries or ScatterSeries when hit.Position.DistanceTo(position) <= tolerance:
-                    return new CategorySelection((int)Math.Round(hit.DataPoint.X), s);
+                case LineSeries:
+                    Closer(CategoryAt(visual.Series[s], hit.DataPoint.X), tolerance, hit.Position);
+                    break;
+            }
+
+            void Closer(int category, double reach, ScreenPoint center)
+            {
+                var distance = center.DistanceTo(position);
+                if (distance <= reach && !(distance >= closest?.Distance)) closest = (new CategorySelection(category, s), distance);
             }
         }
-        return null;
+        return closest?.Point;
+
+        static int CategoryAt(SeriesDescription source, double x)
+        {
+            var index = source.Points.Select((p, i) => (p.X, i)).Where(p => p.X == x).Select(p => p.i).DefaultIfEmpty(-1).First();
+            return index >= 0 ? index : (int)Math.Round(x);
+        }
     }
+
+    /// <summary>The part of an axis left free at its ends for points with a size.</summary>
+    private const double PointPadding = 0.12;
 
     private const string CategoryAxisKey = "categories";
     private const string PrimaryAxisKey = "values";
@@ -212,6 +251,14 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         var x = visual.X!;
         var model = new PlotModel();
 
+        var bars = new BarLayout(visual);
+        if (x.Kind != AxisKind.Category)
+        {
+            model.Axes.Add(new ScaleAxis(visual, bars.Width) { Title = x.Caption, AxisTitleDistance = 10, Key = CategoryAxisKey });
+            Draw(model, visual, host, bars);
+            return model;
+        }
+
         var categoryAxis = new CategoryAxis
         {
             Position = AxisPosition.Bottom,
@@ -219,6 +266,8 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             AxisTitleDistance = 10,
             Key = CategoryAxisKey,
         };
+        if (visual.Size is not null && x.Levels is null)
+            (categoryAxis.Minimum, categoryAxis.Maximum) = (-0.5 - x.Categories.Count * PointPadding / 2, x.Categories.Count - 0.5 + x.Categories.Count * PointPadding / 2);
         // Several axis fields: the innermost one's values under the categories, each outer one once under its groups
         var levels = x.Levels;
         categoryAxis.Labels.AddRange(levels?.Labels ?? x.Categories);
@@ -239,21 +288,94 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                     Layer = AnnotationLayer.BelowSeries,
                 });
         }
+        Draw(model, visual, host, bars);
+        return model;
+    }
+
+    // What stands on the horizontal axis, whatever its kind
+    private static void Draw(PlotModel model, VisualDescription visual, IVisualHost host, BarLayout bars)
+    {
         for (var i = 0; i < visual.Y.Count; i++)
-            model.Axes.Add(ValueAxis(visual.Y[i], secondary: i > 0));
+        {
+            var axis = ValueAxis(visual.Y[i], secondary: i > 0);
+            // OxyPlot cuts the points at the edges of the plot: the large ones need room
+            if (visual.Size is not null) axis.MinimumPadding = axis.MaximumPadding = PointPadding;
+            model.Axes.Add(axis);
+        }
 
         for (var i = 0; i < visual.Series.Count; i++)
-            model.Series.Add(CreateSeries(visual, host, i));
+            model.Series.Add(CreateSeries(visual, host, i, bars));
         foreach (var band in visual.Bands)
             model.Annotations.Add(Zone(band, host.Theme));
-        var groups = visual.Series.Where(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar)
-            .Select(s => s.Type == VisualType.StackedBar ? (s.SecondaryAxis ? "stack2" : "stack") : s.Name).Distinct().ToList();
         foreach (var outline in visual.Outlines)
-            model.Annotations.Add(Frame(outline, categoryAxis, groups, host.Theme));
+            model.Annotations.Add(Frame(outline, bars, host.Theme));
 
         // Shown or not by the fit: a visual can ask for the legend of a single series
         model.Legends.Add(new Legend { LegendPosition = LegendPosition.RightTop, LegendPlacement = LegendPlacement.Outside });
-        return model;
+    }
+
+    /// <summary>
+    /// Where the bars of a chart stand: each category shares its room between its bar groups (each stack is one group, each
+    /// other bar series one too), as OxyPlot does on a category axis, a gap as wide as one bar on each side.
+    /// </summary>
+    private sealed class BarLayout(VisualDescription visual)
+    {
+        private readonly List<string> _groups = [.. visual.Series
+            .Where(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar).Select(GroupOf).Distinct()];
+
+        /// <summary>The room of a category along the axis: 1 on categories.</summary>
+        public double Width { get; } = ChartFitting.CategoryWidth(visual);
+
+        public static string GroupOf(SeriesDescription series) =>
+            series.Type == VisualType.StackedBar ? StackOf(series.SecondaryAxis) : series.MeasureKey + "/" + series.Name;
+
+        public static string StackOf(bool secondary) => secondary ? "stack2" : "stack";
+
+        public (double Left, double Right) Of(string group, int category)
+        {
+            const double gapWidth = 1; // of OxyPlot's category axis
+            var center = visual.Series[0].Points[category].X ?? category;
+            var width = Width / (1 + gapWidth) / Math.Max(1, _groups.Count);
+            var left = center - Width * 0.5 / (1 + gapWidth) + _groups.IndexOf(group) * width;
+            return (left, left + width);
+        }
+    }
+
+    /// <summary>
+    /// A horizontal axis of numbers or dates: dates have their labels at round ones (the first of a month, of a year...), as
+    /// many as fit.
+    /// </summary>
+    private sealed class ScaleAxis : LinearAxis
+    {
+        private readonly AxisDescription _axis;
+        private IReadOnlyList<AxisTick> _ticks = [];
+
+        public ScaleAxis(VisualDescription visual, double categoryWidth)
+        {
+            _axis = visual.X!;
+            Position = AxisPosition.Bottom;
+            var hasBars = visual.Series.Any(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar);
+            var positions = visual.Series.SelectMany(s => s.Points).Select(p => p.X).OfType<double>().ToList();
+            // The bars at both ends show whole
+            if (hasBars && positions.Count > 0) (Minimum, Maximum) = (positions.Min() - categoryWidth / 2, positions.Max() + categoryWidth / 2);
+            else MinimumPadding = MaximumPadding = visual.Size is null ? 0.03 : PointPadding;
+            // The numbers of a measure keep OxyPlot's own places
+            LabelFormatter = value => _axis.MeasureKey is null
+                ? ChartFitting.LabelAt(_ticks, value)
+                : ValueFormatter.Format(value, _axis.Format);
+        }
+
+        public double PlotWidth { get; set; } = 600;
+
+        public override void GetTickValues(out IList<double> majorLabelValues, out IList<double> majorTickValues, out IList<double> minorTickValues)
+        {
+            base.GetTickValues(out majorLabelValues, out majorTickValues, out minorTickValues);
+            if (_axis.MeasureKey is not null) return;
+            _ticks = ChartFitting.ScaleTicks(_axis, ActualMinimum, ActualMaximum, PlotWidth);
+            majorLabelValues = [.. _ticks.Select(t => t.Position)];
+            majorTickValues = [.. majorLabelValues];
+            minorTickValues = [];
+        }
     }
 
     /// <summary>
@@ -344,21 +466,17 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     }
 
     /// <summary>
-    /// The frame of a stack a rule or a scale picks out (<see cref="StackOutline"/>), over the stack's bar: its slot
-    /// among the category's bar groups (each stack is one group, each other bar series one too).
+    /// The frame of a stack a rule or a scale picks out (<see cref="StackOutline"/>), over the stack's bar.
     /// </summary>
-    private static RectangleAnnotation Frame(StackOutline outline, CategoryAxis axis, List<string> groups, BiTheme theme)
+    private static RectangleAnnotation Frame(StackOutline outline, BarLayout bars, BiTheme theme)
     {
-        // OxyPlot shares a category between its bar groups, a gap as wide as one bar on each side
-        var width = 1 / (1 + axis.GapWidth) / Math.Max(1, groups.Count);
-        var slot = groups.IndexOf(outline.SecondaryAxis ? "stack2" : "stack");
-        var left = outline.Category - 0.5 / (1 + axis.GapWidth) + slot * width;
+        var (left, right) = bars.Of(BarLayout.StackOf(outline.SecondaryAxis), outline.Category);
         return new RectangleAnnotation
         {
             XAxisKey = CategoryAxisKey,
             YAxisKey = outline.SecondaryAxis ? SecondaryAxisKey : PrimaryAxisKey,
             MinimumX = left,
-            MaximumX = left + width,
+            MaximumX = right,
             MinimumY = 0,
             MaximumY = outline.Top,
             Fill = OxyColors.Transparent,
@@ -368,7 +486,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         };
     }
 
-    private static Series CreateSeries(VisualDescription visual, IVisualHost host, int index)
+    private static Series CreateSeries(VisualDescription visual, IVisualHost host, int index, BarLayout layout)
     {
         var source = visual.Series[index];
         var color = host.Highlight.IsEmphasized(index) ? Color(host.Theme, index) : Dim(Color(host.Theme, index));
@@ -387,7 +505,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                 line.YAxisKey = valueAxis;
                 line.TrackerFormatString = "{0}\n{2}: " + valueFormat;
                 // DataPoint.Undefined = missing point: OxyPlot breaks the line.
-                line.Points.AddRange(source.Points.Select((p, x) => p.Value is { } value ? new DataPoint(x, value) : DataPoint.Undefined));
+                line.Points.AddRange(source.Points.Select((p, x) => p.Value is { } value ? new DataPoint(p.X ?? x, value) : DataPoint.Undefined));
                 return line;
 
             case var type when type == VisualType.Scatter:
@@ -396,16 +514,30 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                     Title = source.Name,
                     MarkerType = MarkerType.Circle,
                     MarkerSize = 6,
-                    MarkerFill = color,
+                    // Large points cover each other: they let see through
+                    MarkerFill = visual.Size is null ? color : OxyColor.FromAColor((byte)(color.A * 0xA0 / 0xFF), color),
                     XAxisKey = CategoryAxisKey,
                     YAxisKey = valueAxis,
                     TrackerFormatString = "{0}\n{2}: " + valueFormat,
                 };
                 points.Points.AddRange(source.Points
-                    .Select((p, x) => (p.Value, X: x))
-                    .Where(p => p.Value is not null)
-                    .Select(p => new ScatterPoint(p.X, p.Value!.Value)));
+                    .Select((p, category) => (Point: p, Category: category))
+                    .Where(p => p.Point.Value is not null)
+                    .Select(p => new ScatterPoint(p.Point.X ?? p.Category, p.Point.Value!.Value,
+                        ChartFitting.PointSize(visual.Size, p.Point.Size) / 2, tag: p.Category)));
                 return points;
+
+            // OxyPlot's bars only stand on categories: along a scale, they are rectangles
+            case var _ when visual.X!.Kind != AxisKind.Category:
+                var columns = new RectangleBarSeries { Title = source.Name, FillColor = color, StrokeThickness = 0, XAxisKey = CategoryAxisKey, YAxisKey = valueAxis };
+                for (var category = 0; category < source.Points.Count; category++)
+                {
+                    var bar = source.Points[category];
+                    var (left, right) = layout.Of(BarLayout.GroupOf(source), category);
+                    var start = source.Type == VisualType.StackedBar ? StackStart(visual, index, category) : 0;
+                    columns.Items.Add(new RectangleBarItem(left, start, right, start + (bar.Value ?? 0)) { Color = BarColor(host, bar, index, category) });
+                }
+                return columns;
 
             default:
                 // Since OxyPlot 2.1, BarSeries follows its axes: categories at the bottom = columns.
@@ -426,6 +558,18 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                 }));
                 return bars;
         }
+    }
+
+    // Where a segment of a stack starts: on the previous ones of its sign
+    private static double StackStart(VisualDescription visual, int index, int category)
+    {
+        var source = visual.Series[index];
+        var isNegative = source.Points[category].Value < 0;
+        return visual.Series.Take(index)
+            .Where(s => s.Type == VisualType.StackedBar && s.SecondaryAxis == source.SecondaryAxis)
+            .Select(s => s.Points[category].Value ?? 0)
+            .Where(v => v < 0 == isNegative)
+            .Sum();
     }
 
     /// <summary>

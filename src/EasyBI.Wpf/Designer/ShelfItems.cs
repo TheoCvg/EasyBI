@@ -6,9 +6,10 @@ using EasyBI.Wpf.Resources;
 
 namespace EasyBI.Wpf.Designer;
 
-public enum Shelf { Axis, Legend, Values, Tooltip, Filters }
+/// <summary>The shelves of the designer, from top to bottom.</summary>
+public enum Shelf { Axis, Legend, X, Values, Size, Tooltip, Filters }
 
-/// <summary>A field dropped on the Axis, Legend, Values or Tooltip shelf.</summary>
+/// <summary>A field dropped on the Axis, Legend, X, Values, Size or Tooltip shelf.</summary>
 public sealed class ShelfItem : ObservableObject
 {
     public static IReadOnlyList<Option<DateGrain>> GrainOptions { get; } =
@@ -65,6 +66,7 @@ public sealed class ShelfItem : ObservableObject
     private VisualType? _seriesType;
     private bool _secondaryAxis;
     private bool _showSeriesOptions;
+    private bool _showSeriesType;
     private string? _set;
 
     public ShelfItem(FieldDescriptor field, Shelf shelf, Action changed)
@@ -108,7 +110,7 @@ public sealed class ShelfItem : ObservableObject
             });
             if (HasGrain) badges.Add(DateGrains.Caption(Grain));
             if (IsValue && Time is { } time) badges.Add(TimeCatalog.Badge(time));
-            if (ShowSeriesOptions && SeriesType is not null) badges.Add(SeriesTypeOption.Label);
+            if (ShowSeriesType && SeriesType is not null) badges.Add(SeriesTypeOption.Label);
             if (ShowSeriesOptions && SecondaryAxis) badges.Add(Strings.SecondaryAxis);
             if (CanSort && SortDirection is not null) badges.Add(SortOption.Symbol);
             if (Set is not null) badges.Add("{ }");
@@ -132,8 +134,8 @@ public sealed class ShelfItem : ObservableObject
         internal set => SetProperty(ref _isSelected, value);
     }
 
-    /// <summary>The visual can be sorted on the fields of the Axis and Values shelves.</summary>
-    public bool CanSort => Shelf is Shelf.Axis or Shelf.Values;
+    /// <summary>The visual can be sorted on its axis and on the measures it draws.</summary>
+    public bool CanSort => Shelf is Shelf.Axis or Shelf.Values or Shelf.X or Shelf.Size;
 
     /// <summary>The sort of the visual on this field, or null; the designer keeps at most one sorted field.</summary>
     public ListSortDirection? SortDirection
@@ -160,8 +162,8 @@ public sealed class ShelfItem : ObservableObject
     /// <summary>The column of this field in the query result: what a sort on it refers to.</summary>
     public string Key => Field.Kind == FieldKind.Measure ? ToMeasureRef().Key : ToFieldRef().Key;
 
-    /// <summary>A measure of the Values shelf: it can be seen through time.</summary>
-    public bool IsValue => Field.Kind == FieldKind.Measure && Shelf == Shelf.Values;
+    /// <summary>A measure the visual draws (Values, X or Size shelf): it can be seen through time.</summary>
+    public bool IsValue => Field.Kind == FieldKind.Measure && Shelf is Shelf.Values or Shelf.X or Shelf.Size;
 
     /// <summary>How the measure is seen through time; null for its plain value. The Time… properties edit its parts.</summary>
     public MeasureTime? Time
@@ -287,7 +289,14 @@ public sealed class ShelfItem : ObservableObject
         set { if (SetProperty(ref _secondaryAxis, value)) _changed(); }
     }
 
-    /// <summary>True while the chart type and axis of this measure can be chosen (a measure of a cartesian chart).</summary>
+    /// <summary>True while the chart type of this measure can be chosen: not for the points of a scatter chart with a measure on X.</summary>
+    public bool ShowSeriesType
+    {
+        get => _showSeriesType;
+        internal set => SetProperty(ref _showSeriesType, value);
+    }
+
+    /// <summary>True while the axis of this measure can be chosen (a measure of a cartesian chart).</summary>
     public bool ShowSeriesOptions
     {
         get => _showSeriesOptions;

@@ -6,7 +6,7 @@ using EasyBI.Wpf.Resources;
 namespace EasyBI.Wpf.Designer;
 
 /// <summary>
-/// A well of the designer (the Axis, Legend, Values, Tooltip or Filters shelf) as the visual type sees it: its name ("Category"
+/// A well of the designer (the Axis, Legend, X, Values, Size, Tooltip or Filters shelf) as the visual type sees it: its name ("Category"
 /// for a pie, "Rows" and "Columns" for a matrix), whether the type uses it, the hint of an empty well, and whether the item being
 /// dragged can be dropped on it.
 /// </summary>
@@ -41,6 +41,8 @@ public sealed class ShelfWell : ObservableObject
         Shelf.Axis => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.ToString() ?? Strings.Axis,
         Shelf.Legend => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.ToString() ?? Strings.Legend,
         Shelf.Values => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.ToString() ?? Strings.Values,
+        Shelf.X => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.ToString() ?? Strings.WellX,
+        Shelf.Size => DefinitionOf(Kind, Designer.SelectedType, Designer.Context.VisualTypes)?.Caption?.ToString() ?? Strings.WellSize,
         Shelf.Tooltip => Strings.WellTooltip,
         _ => Strings.Filters,
     };
@@ -54,7 +56,7 @@ public sealed class ShelfWell : ObservableObject
     /// <summary>What to drop on the well while it is empty.</summary>
     public string Hint => Kind switch
     {
-        Shelf.Values => Strings.WellHintMeasure,
+        Shelf.Values or Shelf.X or Shelf.Size => Strings.WellHintMeasure,
         Shelf.Tooltip => Strings.TooltipWellHint,
         Shelf.Filters => Strings.WellHintFilter,
         _ => Strings.WellHintDimension,
@@ -82,7 +84,9 @@ public sealed class ShelfWell : ObservableObject
         {
             Shelf.Axis => definition.Axis,
             Shelf.Legend => definition.Legend,
+            Shelf.X => definition.X,
             Shelf.Values => definition.Values,
+            Shelf.Size => definition.Size,
             _ => null,
         };
     }

@@ -86,6 +86,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private GaugeSettings? _gauge;
     private TooltipSettings _tooltip = new();
     private ChartLegend _legendPosition;
+    private AxisScale _axisScale;
     private string? _sortSummary;
     private object? _selectedItem;
     private bool _isTypeGalleryOpen;
@@ -133,10 +134,12 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         WeakEventManager<MeasureContext, EventArgs>.AddHandler(context.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
         WeakEventManager<ComparisonContext, EventArgs>.AddHandler(context.Comparisons, nameof(ComparisonContext.Changed), OnComparisonsChanged);
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
-        foreach (var chips in new[] { Axis, Legend, Values, TooltipValues }) chips.CollectionChanged += OnChipsChanged;
+        foreach (var chips in new[] { Axis, Legend, X, Values, Size, TooltipValues }) chips.CollectionChanged += OnChipsChanged;
         AxisWell = new ShelfWell(this, Shelf.Axis, Axis);
         LegendWell = new ShelfWell(this, Shelf.Legend, Legend);
+        XWell = new ShelfWell(this, Shelf.X, X);
         ValuesWell = new ShelfWell(this, Shelf.Values, Values);
+        SizeWell = new ShelfWell(this, Shelf.Size, Size);
         TooltipWell = new ShelfWell(this, Shelf.Tooltip, TooltipValues);
         FiltersWell = new ShelfWell(this, Shelf.Filters, Filters);
         Filters.CollectionChanged += (_, e) =>
@@ -197,6 +200,15 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     public ObservableCollection<ShelfItem> Values { get; } = [];
 
+    /// <summary>The measure placing the points of a scatter chart horizontally: one at most (<see cref="VisualDefinition.X"/>).</summary>
+    public ObservableCollection<ShelfItem> X { get; } = [];
+
+    /// <summary>The measure giving the size of the points of a scatter chart: one at most (<see cref="VisualDefinition.Size"/>).</summary>
+    public ObservableCollection<ShelfItem> Size { get; } = [];
+
+    // The fields the visual shows: it can be sorted on any of them
+    private IEnumerable<ShelfItem> ShownChips => [.. Axis, .. Legend, .. X, .. Values, .. Size];
+
     /// <summary>The measures shown in the tooltips of a chart, besides its values.</summary>
     public ObservableCollection<ShelfItem> TooltipValues { get; } = [];
 
@@ -207,13 +219,17 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     public ShelfWell LegendWell { get; }
 
+    public ShelfWell XWell { get; }
+
     public ShelfWell ValuesWell { get; }
+
+    public ShelfWell SizeWell { get; }
 
     public ShelfWell TooltipWell { get; }
 
     public ShelfWell FiltersWell { get; }
 
-    private IEnumerable<ShelfWell> Wells => [AxisWell, LegendWell, ValuesWell, TooltipWell, FiltersWell];
+    private IEnumerable<ShelfWell> Wells => [AxisWell, LegendWell, XWell, ValuesWell, SizeWell, TooltipWell, FiltersWell];
 
     /// <summary>
     /// The item being dragged (a field or a chip), set by the designer's view while a drag is in progress: each well
@@ -320,7 +336,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         Shelf.Axis => AxisWell,
         Shelf.Legend => LegendWell,
+        Shelf.X => XWell,
         Shelf.Values => ValuesWell,
+        Shelf.Size => SizeWell,
         Shelf.Tooltip => TooltipWell,
         _ => FiltersWell,
     };
@@ -387,6 +405,27 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         new(ChartLegend.Hidden, () => Strings.LegendHidden),
     ];
 
+    /// <summary>Whether the horizontal axis places categories or follows a scale of dates or numbers (see <see cref="VisualDefinition.AxisScale"/>).</summary>
+    public AxisScale AxisScale
+    {
+        get => _axisScale;
+        set
+        {
+            if (SetProperty(ref _axisScale, value)) Rebuild();
+        }
+    }
+
+    public static IReadOnlyList<Option<AxisScale>> AxisScaleOptions { get; } =
+    [
+        new(AxisScale.Auto, () => Strings.AxisScaleAuto),
+        new(AxisScale.Categories, () => Strings.AxisScaleCategories),
+        new(AxisScale.Continuous, () => Strings.AxisScaleContinuous),
+    ];
+
+    // Only a single dimension of dates or numbers makes a scale
+    private bool HasAxisScale() => SelectedType.IsCartesian() && X.Count == 0
+        && Axis is [{ Set: null, Field.DataType: DataType.Date or DataType.Number }];
+
     private bool HasLegend() => SelectedType.IsCartesian() || SelectedType.IsCircular();
 
     /// <summary>Whether the chart shows tooltips.</summary>
@@ -426,7 +465,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     /// <summary>The fields a tooltip text can use: the category, the hovered series and value, and the measures' captions.</summary>
     public IReadOnlyList<string> TooltipFields =>
-        ["category", "series", "value", "percent", .. Values.Concat(TooltipValues).Select(c => c.Caption).Distinct()];
+        ["category", "series", "value", "percent", .. Values.Concat(X).Concat(Size).Concat(TooltipValues).Select(c => c.Caption).Distinct()];
 
     private void SetTooltip(TooltipSettings tooltip)
     {
@@ -468,6 +507,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private bool Accepts(FieldDescriptor field, Shelf shelf) => ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes) && shelf switch
     {
         Shelf.Values => field.Kind == FieldKind.Measure && Values.Count < Limit(shelf),
+        // One measure: a new one replaces it
+        Shelf.X or Shelf.Size => field.Kind == FieldKind.Measure,
         Shelf.Tooltip => field.Kind == FieldKind.Measure && TooltipValues.All(t => t.Field != field),
         Shelf.Axis => field.Kind == FieldKind.Dimension && Axis.Count < Limit(shelf) && Axis.All(a => a.Field != field),
         Shelf.Legend => field.Kind == FieldKind.Dimension,
@@ -481,7 +522,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// <summary>
     /// Whether <paramref name="item"/> can be dropped on <paramref name="shelf"/>: a field (a <see cref="FieldDescriptor"/>,
     /// or a <see cref="ModelField"/> of the selected model, see <see cref="CanDrop(FieldDescriptor, Shelf)"/>), a chip
-    /// moved within its shelf, or a dimension moved between Axis and Legend.
+    /// moved within its shelf, a dimension moved between Axis and Legend, or a measure between X, Values and Size.
     /// </summary>
     public bool CanDrop(object item, Shelf shelf) => Accepts(item, shelf) && DropRefusal(item, shelf) is null;
 
@@ -495,6 +536,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         {
             (Shelf.Legend, Shelf.Axis) => Accepts(chip.Field, Shelf.Axis),
             (Shelf.Axis, Shelf.Legend) => true,
+            (Shelf.X or Shelf.Size, Shelf.Values) => Accepts(chip.Field, Shelf.Values),
+            (Shelf.Values or Shelf.X or Shelf.Size, Shelf.X or Shelf.Size) => true,
             _ => false,
         },
         FilterItem filter => shelf == Shelf.Filters && Filters.Contains(filter),
@@ -511,7 +554,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     /// <summary>
     /// Drops <paramref name="item"/> on <paramref name="shelf"/> before the item at <paramref name="index"/>
-    /// (appended past the end). A chip moved to another shelf keeps its settings; Legend holds one field.
+    /// (appended past the end). A chip moved to another shelf keeps its settings; Legend, X and Size hold one field.
     /// </summary>
     public void Drop(object item, Shelf shelf, int index = int.MaxValue)
     {
@@ -536,13 +579,36 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 break;
             case ShelfItem chip:
                 Collection(chip.Shelf).Remove(chip);
-                Insert(Collection(shelf), index, new ShelfItem(chip.Field, shelf, Rebuild) { Grain = chip.Grain, SortDirection = chip.SortDirection, Labels = chip.Labels, Set = chip.Set });
+                Insert(Collection(shelf), index, Moved(chip, shelf));
                 break;
             case FilterItem filter:
                 Move(Filters, filter, index);
                 break;
         }
         Rebuild();
+    }
+
+    // The chip of the same field on another shelf, with its settings
+    private ShelfItem Moved(ShelfItem chip, Shelf shelf)
+    {
+        // Not a change yet: the visual changes once the chip is on its shelf
+        var suspended = _suspended;
+        _suspended = true;
+        var moved = new ShelfItem(chip.Field, shelf, Rebuild)
+        {
+            Grain = chip.Grain,
+            SortDirection = chip.SortDirection,
+            Labels = chip.Labels,
+            Set = chip.Set,
+            Aggregation = chip.Aggregation,
+            SeriesType = chip.SeriesType,
+            SecondaryAxis = chip.SecondaryAxis,
+            Time = chip.Time,
+            Favorable = chip.Favorable,
+        };
+        if (chip.Field.Kind == FieldKind.Measure) moved.LoadFormat(chip.ToMeasureRef().Format);
+        _suspended = suspended;
+        return moved;
     }
 
     DragDropEffects IDropHandler.DragOver(DropInfo drop) =>
@@ -589,16 +655,18 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             FilterItem => Strings.DropFilterStays,
             VariableItem { IsSet: false } value => Strings.Format(Strings.DropVariableValue, value.Variable.Name),
             VariableItem set when set.Variable.Model != _selectedModel?.Metadata.Name => Strings.DropSetOtherModel,
-            VariableItem set when shelf is Shelf.Values or Shelf.Tooltip => Strings.DropMeasuresOnly,
+            VariableItem set when IsMeasureShelf(shelf) => Strings.Format(Strings.DropMeasuresOnly, ShelfName(shelf)),
             VariableItem set => Strings.Format(Strings.DropAlreadyThere, set.Caption, ShelfName(shelf)),
             _ => null,
         };
     }
 
+    private static bool IsMeasureShelf(Shelf shelf) => shelf is Shelf.X or Shelf.Values or Shelf.Size or Shelf.Tooltip;
+
     private string? FieldRefusal(FieldDescriptor field, Shelf shelf)
     {
-        if (shelf is Shelf.Values or Shelf.Tooltip)
-            return field.Kind != FieldKind.Measure ? Strings.DropMeasuresOnly
+        if (IsMeasureShelf(shelf))
+            return field.Kind != FieldKind.Measure ? Strings.Format(Strings.DropMeasuresOnly, ShelfName(shelf))
                 : shelf == Shelf.Tooltip && TooltipValues.Any(t => t.Field == field) ? Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf))
                 : shelf == Shelf.Values && Values.Count >= Limit(shelf) ? WellFull(shelf)
                 : null;
@@ -629,15 +697,17 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         Shelf.Axis => Axis,
         Shelf.Legend => Legend,
+        Shelf.X => X,
         Shelf.Values => Values,
+        Shelf.Size => Size,
         Shelf.Tooltip => TooltipValues,
         _ => throw new ArgumentOutOfRangeException(nameof(shelf)),
     };
 
     private void Insert(ObservableCollection<ShelfItem> items, int index, ShelfItem item)
     {
-        // Legend shows one field: a new one replaces it
-        if (items == Legend) items.Clear();
+        // These shelves show one field: a new one replaces it
+        if (items == Legend || items == X || items == Size) items.Clear();
         items.Insert(Compat.Clamp(index, 0, items.Count), item);
     }
 
@@ -669,7 +739,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _suspended = true;
         Axis.Clear();
         Legend.Clear();
+        X.Clear();
         Values.Clear();
+        Size.Clear();
         TooltipValues.Clear();
         Filters.Clear();
         _title = "";
@@ -681,6 +753,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _tooltip = new();
         _legendPosition = ChartLegend.Auto;
         OnPropertyChanged(nameof(LegendPosition));
+        _axisScale = AxisScale.Auto;
+        OnPropertyChanged(nameof(AxisScale));
         OnPropertyChanged(nameof(Top));
         OnPropertyChanged(nameof(TopVariable));
         _extensions = null;
@@ -714,6 +788,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _tooltip = (visual.Tooltip ?? new()) with { Values = [] };
         _legendPosition = visual.LegendPosition;
         OnPropertyChanged(nameof(LegendPosition));
+        _axisScale = visual.AxisScale;
+        OnPropertyChanged(nameof(AxisScale));
         _extensions = visual.Extensions;
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(SelectedType));
@@ -724,10 +800,11 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             Axis.Add(new(metadata.GetField(a.Field), Shelf.Axis, Rebuild) { Grain = a.Grain, Labels = a.Labels, Set = a.Set });
         if (visual.Legend is { } legend)
             Legend.Add(new(metadata.GetField(legend.Field), Shelf.Legend, Rebuild) { Grain = legend.Grain, Labels = legend.Labels, Set = legend.Set });
-        foreach (var v in visual.Values)
+        foreach (var (v, shelf) in visual.Values.Select(v => (v, Shelf.Values))
+                     .Concat(visual.X is { } x ? [(x, Shelf.X)] : []).Concat(visual.Size is { } size ? [(size, Shelf.Size)] : []))
         {
             var field = Context.GetField(model, v.Measure);
-            var chip = new ShelfItem(field, Shelf.Values, Rebuild)
+            var chip = new ShelfItem(field, shelf, Rebuild)
             {
                 Aggregation = v.Aggregation ?? field.DefaultAggregation ?? Aggregation.Sum,
                 SeriesType = v.SeriesType,
@@ -736,7 +813,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 Favorable = v.Favorable,
             };
             chip.LoadFormat(v.Format);
-            Values.Add(chip);
+            Collection(shelf).Add(chip);
         }
         foreach (var t in visual.Tooltip?.Values ?? [])
         {
@@ -744,7 +821,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             TooltipValues.Add(new ShelfItem(field, Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? field.DefaultAggregation ?? Aggregation.Sum });
         }
         // A sort on a column that is not displayed is dropped, as the query could not sort on it
-        if (visual.Sort is { } sort && Axis.Concat(Legend).Concat(Values).FirstOrDefault(c => c.Key == sort.Key) is { } sorted)
+        if (visual.Sort is { } sort && ShownChips.FirstOrDefault(c => c.Key == sort.Key) is { } sorted)
             sorted.SortDirection = sort.Descending ? ListSortDirection.Descending : ListSortDirection.Ascending;
         foreach (var f in visual.Filters)
         {
@@ -767,10 +844,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         switch (item)
         {
-            case ShelfItem s when s.Shelf == Shelf.Axis: Axis.Remove(s); break;
-            case ShelfItem s when s.Shelf == Shelf.Legend: Legend.Remove(s); break;
-            case ShelfItem s when s.Shelf == Shelf.Tooltip: TooltipValues.Remove(s); break;
-            case ShelfItem s: Values.Remove(s); break;
+            case ShelfItem s: Collection(s.Shelf).Remove(s); break;
             case FilterItem f: Filters.Remove(f); break;
         }
         Rebuild();
@@ -780,11 +854,16 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         if (_suspended) return;
         // Chart types per measure only exist in cartesian charts; the settings are kept for when the user comes back
-        foreach (var value in Values) value.ShowSeriesOptions = SelectedType.IsCartesian();
-        var sorted = Axis.Concat(Legend).Concat(Values).FirstOrDefault(c => c.SortDirection is not null);
+        foreach (var value in Values)
+        {
+            value.ShowSeriesOptions = SelectedType.IsCartesian();
+            // Points placed by a measure stay points
+            value.ShowSeriesType = value.ShowSeriesOptions && X.Count == 0;
+        }
+        var sorted = ShownChips.FirstOrDefault(c => c.SortDirection is not null);
         SortSummary = sorted is null ? null : Strings.Format(Strings.SortSummary, sorted.Caption,
             sorted.SortDirection == ListSortDirection.Descending ? Strings.SortDescending : Strings.SortAscending);
-        var visual = Build(SelectedType, Axis, Legend, Values, TooltipValues, Filters);
+        var visual = Build(SelectedType, Lists(), Filters);
         // A change a rule refuses: the designer goes back to the visual as it was
         if (_historyHold == 0 && _current is { } current && visual is not null && RefusalOf(current, visual) is { } refusal)
         {
@@ -802,24 +881,25 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// The visual the designer shows with these chips and this type: what <see cref="Rebuild"/> makes, and what the
     /// rules are asked about before the user makes a change.
     /// </summary>
-    private VisualDefinition? Build(VisualType type, IEnumerable<ShelfItem> axisChips, IEnumerable<ShelfItem> legendChips,
-        IEnumerable<ShelfItem> valueChips, IEnumerable<ShelfItem> tooltipChips, IEnumerable<FilterItem> filters)
+    private VisualDefinition? Build(VisualType type, Dictionary<Shelf, List<ShelfItem>> chips, IEnumerable<FilterItem> filters)
     {
         if (_selectedModel is null) return null;
         // Saved only when it differs from the default; kept for when the user comes back to a chart
-        var tooltip = _tooltip with { Values = [.. tooltipChips.Select(t => t.ToMeasureRef())] };
+        var tooltip = _tooltip with { Values = [.. chips[Shelf.Tooltip].Select(t => t.ToMeasureRef())] };
         var hasTooltip = Tooltips.Has(type, Context.VisualTypes) && (tooltip.Values.Count > 0 || _tooltip is not { IsHidden: false, HideCategory: false, HideSeries: false, ShowPercent: false, Template: null });
         // The sort follows its chip: it goes with it, and its key follows the chip's aggregation or grain
-        var sorted = axisChips.Concat(legendChips).Concat(valueChips).FirstOrDefault(c => c.SortDirection is not null);
+        var sorted = chips.Where(c => c.Key != Shelf.Tooltip).SelectMany(c => c.Value).FirstOrDefault(c => c.SortDirection is not null);
         return new VisualDefinition
         {
             Id = _visualId,
             Title = Title,
             Model = _selectedModel.Metadata.Name,
             Type = type,
-            Axis = [.. axisChips.Select(a => a.ToFieldRef())],
-            Legend = legendChips.FirstOrDefault()?.ToFieldRef(),
-            Values = [.. valueChips.Select(v => v.ToMeasureRef())],
+            Axis = [.. chips[Shelf.Axis].Select(a => a.ToFieldRef())],
+            Legend = chips[Shelf.Legend].FirstOrDefault()?.ToFieldRef(),
+            Values = [.. chips[Shelf.Values].Select(v => v.ToMeasureRef())],
+            X = chips[Shelf.X].FirstOrDefault()?.ToMeasureRef(),
+            Size = chips[Shelf.Size].FirstOrDefault()?.ToMeasureRef(),
             Filters = [.. filters.Select(f => f.ToFilterSpec()).OfType<FilterSpec>(), .. _hiddenFilters],
             Sort = sorted is null ? null : new SortSpec(sorted.Key, sorted.SortDirection == ListSortDirection.Descending),
             Top = _top,
@@ -827,6 +907,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             Gauge = type == VisualType.Gauge ? _gauge : null,
             Tooltip = hasTooltip ? tooltip : null,
             LegendPosition = type.IsCartesian() || type.IsCircular() ? _legendPosition : ChartLegend.Auto,
+            AxisScale = type.IsCartesian() ? _axisScale : AxisScale.Auto,
             Extensions = _extensions,
         };
     }
@@ -859,12 +940,14 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 break;
             case ShelfItem chip when chip.Shelf != shelf:
                 lists[chip.Shelf].Remove(chip);
-                lists[shelf].Add(new ShelfItem(chip.Field, shelf, () => { }) { Grain = chip.Grain, Labels = chip.Labels, Set = chip.Set });
+                // It takes the place of the only field of its shelf
+                if (shelf is Shelf.Legend or Shelf.X or Shelf.Size) lists[shelf].Clear();
+                lists[shelf].Add(Moved(chip, shelf));
                 break;
             default:
                 return null;
         }
-        return Try(Build(SelectedType, lists[Shelf.Axis], lists[Shelf.Legend], lists[Shelf.Values], lists[Shelf.Tooltip], Filters));
+        return Try(Build(SelectedType, lists, Filters));
     }
 
     /// <summary>What the rules say of a chip or a filter removed.</summary>
@@ -873,7 +956,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         if (Rules.Count == 0) return null;
         var lists = Lists();
         if (item is ShelfItem chip) lists[chip.Shelf].Remove(chip);
-        return Try(Build(SelectedType, lists[Shelf.Axis], lists[Shelf.Legend], lists[Shelf.Values], lists[Shelf.Tooltip],
+        return Try(Build(SelectedType, lists,
             item is FilterItem filter ? Filters.Where(f => f != filter) : Filters));
     }
 
@@ -881,7 +964,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         [Shelf.Axis] = [.. Axis],
         [Shelf.Legend] = [.. Legend],
+        [Shelf.X] = [.. X],
         [Shelf.Values] = [.. Values],
+        [Shelf.Size] = [.. Size],
         [Shelf.Tooltip] = [.. TooltipValues],
     };
 
@@ -946,7 +1031,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                     DesignerProperty.Choice("Grain", () => Strings.PropertyGrain, ShelfItem.GrainOptions,
                         () => chip.Grain, v => chip.Grain = v, () => chip.HasGrain),
                     DesignerProperty.Choice("SeriesType", () => Strings.PropertySeriesMark, ShelfItem.SeriesTypeOptions,
-                        () => chip.SeriesType, v => chip.SeriesType = v, () => chip.ShowSeriesOptions, () => Strings.SeriesMarkHint),
+                        () => chip.SeriesType, v => chip.SeriesType = v, () => chip.ShowSeriesType, () => Strings.SeriesMarkHint),
                     DesignerProperty.Toggle("SecondaryAxis", () => Strings.PropertySecondaryAxis,
                         () => chip.SecondaryAxis, v => chip.SecondaryAxis = v, () => chip.ShowSeriesOptions, () => Strings.SecondaryAxisHint),
                     DesignerProperty.Choice("Sort", () => Strings.Sort, ShelfItem.SortOptions,
@@ -956,7 +1041,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 if (chip.HasValueLabels && _selectedModel is { } model)
                     sections.Add(new DesignerPropertySection(DesignerPropertySections.ValueLabels, () => Strings.PropertiesValueLabels,
                         [DesignerProperty.Custom("Labels", () => Strings.PropertiesValueLabels, chip.ValueLabels(model))]));
-                if (chip.IsValue)
+                if (chip is { IsValue: true, Shelf: Shelf.Values })
                 {
                     chip.Format.Target = ValueFormatSettings.TargetOf(SelectedType, Context.VisualTypes);
                     sections.Add(new DesignerPropertySection(DesignerPropertySections.Formatting, () => Strings.PropertiesFormatting,
@@ -979,6 +1064,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 v => Top = v is { } top ? (int)Math.Round(top) : null, () => TopVariable is null, () => Strings.TopHint),
             DesignerProperty.Choice("LegendPosition", () => Strings.PropertyLegendPosition, LegendPositionOptions,
                 () => LegendPosition, v => LegendPosition = v, HasLegend, () => Strings.LegendPositionHint),
+            DesignerProperty.Choice("AxisScale", () => Strings.PropertyAxisScale, AxisScaleOptions,
+                () => AxisScale, v => AxisScale = v, HasAxisScale, () => Strings.AxisScaleHint),
             DesignerProperty.Number("GaugeMinimum", () => Strings.GaugeMinimum, () => GaugeMinimum, v => GaugeMinimum = v, IsGauge, () => Strings.GaugeScaleHint),
             DesignerProperty.Number("GaugeMaximum", () => Strings.GaugeMaximum, () => GaugeMaximum, v => GaugeMaximum = v, IsGauge),
             DesignerProperty.Number("GaugeTarget", () => Strings.GaugeTarget, () => GaugeTarget, v => GaugeTarget = v, IsGauge),
@@ -1029,7 +1116,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         if (e.PropertyName != nameof(ShelfItem.SortDirection) || sender is not ShelfItem { SortDirection: not null } sorted) return;
         var suspended = _suspended;
         _suspended = true;
-        foreach (var chip in Axis.Concat(Legend).Concat(Values).Where(c => c != sorted)) chip.SortDirection = null;
+        foreach (var chip in ShownChips.Where(c => c != sorted)) chip.SortDirection = null;
         _suspended = suspended;
     }
 
@@ -1107,12 +1194,14 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         if (Visual is not { } visual || _selectedModel is not { } model) return;
         bool Exists(MeasureRef v) => model.Metadata.Fields.Any(f => f.Name == v.Measure) || Context.Measures.Find(model.Metadata.Name, v.Measure) is not null;
         // Reloaded when a measure it shows changed: deleted, or defined differently (renamed, redefined, restored...)
-        var shown = visual.Values.Concat(visual.Tooltip?.Values ?? []).ToArray();
-        if (shown.All(Exists) && Values.Concat(TooltipValues).Select(c => c.Field).SequenceEqual(shown.Select(v => Context.GetField(model, v.Measure))))
+        var shown = visual.Measures.Concat(visual.Tooltip?.Values ?? []).ToArray();
+        if (shown.All(Exists) && Values.Concat(X).Concat(Size).Concat(TooltipValues).Select(c => c.Field).SequenceEqual(shown.Select(v => Context.GetField(model, v.Measure))))
             return;
         Reload(visual with
         {
             Values = visual.Values.Where(Exists).ToArray(),
+            X = visual.X is { } x && Exists(x) ? x : null,
+            Size = visual.Size is { } size && Exists(size) ? size : null,
             Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = tooltip.Values.Where(Exists).ToArray() } : null,
         });
     }
@@ -1120,7 +1209,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     // --- Keyboard ---
 
     // The chips in reading order: the wells from top to bottom
-    private IReadOnlyList<object> Chips => [.. Axis, .. Legend, .. Values, .. TooltipValues, .. Filters];
+    private IReadOnlyList<object> Chips => [.. ShownChips, .. TooltipValues, .. Filters];
 
     private IList Items(Shelf shelf) => shelf == Shelf.Filters ? Filters : Collection(shelf);
 
@@ -1275,7 +1364,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         {
             option.UnavailableReason = Context.ResolveRenderer(option.Type) is null ? Strings.NotSupportedByRenderer
                 : option.Type == _selectedType ? null
-                : Try(Build(option.Type, Axis, Legend, Values, TooltipValues, Filters));
+                : Try(Build(option.Type, Lists(), Filters));
             option.IsAvailable = option.UnavailableReason is null;
         }
         CommandManager.InvalidateRequerySuggested();

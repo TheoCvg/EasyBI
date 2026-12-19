@@ -48,7 +48,7 @@ new VisualDefinition
     ![Points](../images/visuals/types/scatter.png#only-light)
     ![Points](../images/visuals/types/scatter-dark.png#only-dark)
 
-    A point per category and series, without a line.
+    A point per category and series, or where two measures say, with a size: see [Scatter charts](scatter.md).
 
 </div>
 
@@ -63,7 +63,7 @@ new VisualDefinition
     ![Lines](../images/visuals/types/line.png#only-light)
     ![Lines](../images/visuals/types/line-dark.png#only-dark)
 
-    Best with a date on the axis: one line per series.
+    Best with a date on the axis, along a [scale of time](axis-scale.md): one line per series.
 
 -   **Areas** · `VisualType.Area`
 
@@ -224,6 +224,7 @@ Texts and images query no model. Users add them to a [dashboard](../dashboard/in
 | `Top` | Keeps the first N categories after sorting. |
 | `Filters` | Filters of this visual only: see [Filters](../guide/filtering.md). |
 | `LegendPosition` | See [Legends](legends.md). |
+| `AxisScale` | See [Dates and numbers on the axis](axis-scale.md). |
 | `Tooltip` | See [Tooltips](tooltips.md). |
 
 Sort, Top N and filters run inside the query, in the database.

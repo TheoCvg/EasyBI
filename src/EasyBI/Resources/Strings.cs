@@ -46,6 +46,10 @@ internal static class Strings
     public static string WellAxis => Get();
     public static string WellLegend => Get();
     public static string WellValues => Get();
+    public static string WellDetail => Get();
+    public static string WellX => Get();
+    public static string WellY => Get();
+    public static string WellSize => Get();
     public static string ValidationWellUnused => Get();
     public static string ValidationWellMissing => Get();
     public static string ValidationWellMinimum => Get();

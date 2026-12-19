@@ -30,6 +30,10 @@ A visual's `type` is the id of its visual type: one of EasyBI's (`Bar`, `Stacked
 `Donut`, `Waterfall`, `Kpi`, `Gauge`, `Table`, `Matrix`, `Text`, `Image`, `Variable`, read whatever their case) or one an application
 declares. A measure's `seriesType` draws its series with another cartesian type than the visual's.
 
+A scatter chart can have a measure on `x` and one for the `size` of its points, written like those of `values`:
+`"x": { "measure": "Amount" }`. `"axisScale"` is `Categories` or `Continuous`, omitted when the chart
+[decides](../visuals/axis-scale.md).
+
 `null` in `values` means a missing value. Besides `In` and `NotIn`, a date filter's `operator` can be `Between`
 (values: from and to as `yyyy-MM-dd`, inclusive, `null` for an open end), `Current`, `Last` or `Previous` (value: the
 number of periods; `grain` is their unit). A number dimension or, in a visual, a measure can be compared:

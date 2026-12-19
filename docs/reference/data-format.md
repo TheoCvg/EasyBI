@@ -143,6 +143,8 @@ A client offers and checks the [visual types](../customization/visual-types.md) 
     "axis": { "isUsed": true, "minFields": 1, "maxFields": 2, "caption": "Groups" },
     "legend": { "isUsed": false, "minFields": 0 },
     "values": { "isUsed": true, "minFields": 1, "maxFields": 1, "caption": "Size" },
+    "x": { "isUsed": false, "minFields": 0 },
+    "size": { "isUsed": false, "minFields": 0 },
     "hasTooltips": true,
     "format": "Chart",
     "options": [ { "key": "labels", "kind": "Toggle", "label": "Show labels", "default": true, "choices": [] } ],
@@ -213,10 +215,14 @@ A visual ready to draw, as a [connector](../customization/connectors.md#the-desc
 }
 ```
 
-- The n-th point of a series stands on the n-th category. A part that does not concern the visual is missing: a table
+- The n-th point of a series is the one of the n-th category. A part that does not concern the visual is missing: a table
   has only its `table`, a KPI its `values`.
 - `categoryValues` holds the values behind the texts, `legendValue` the one behind a series: a click filters on them. No `dataType` goes
   with them: a .NET client reads a date as its text, which filters the same.
+- On a horizontal axis of `kind` `Number` or `Date`, each point has its place, `x`: a number, or milliseconds since
+  1970-01-01 without time zone. An axis of dates has the `grain` its labels name (`Month`...), none for dates with a time.
+  `measureKey` names the measure that places the points of a scatter chart, missing for a dimension.
+  In a scatter chart, `size` tells what the `size` of the points stands for, from its `minimum` to its `maximum`.
 - A **color** is the name of a theme color (`accent`, `success`, `warning`, `error`, `muted`) or `"#RRGGBB"`; between two
   others, in a color scale, it is `{ "color": "error", "toward": "success", "ratio": 0.4 }`.
 

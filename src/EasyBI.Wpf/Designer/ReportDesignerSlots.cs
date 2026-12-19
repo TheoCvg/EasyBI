@@ -30,8 +30,14 @@ public static class ReportDesignerSlots
     /// <summary>The Legend shelf, with its label.</summary>
     public const string LegendShelf = "ReportDesigner.LegendShelf";
 
+    /// <summary>The X shelf (the measure placing the points of a scatter chart), with its label.</summary>
+    public const string XShelf = "ReportDesigner.XShelf";
+
     /// <summary>The Values shelf, with its label.</summary>
     public const string ValuesShelf = "ReportDesigner.ValuesShelf";
+
+    /// <summary>The Size shelf (the measure giving the size of the points), with its label.</summary>
+    public const string SizeShelf = "ReportDesigner.SizeShelf";
 
     /// <summary>The Tooltip shelf (measures shown in a chart's tooltips), with its label.</summary>
     public const string TooltipShelf = "ReportDesigner.TooltipShelf";

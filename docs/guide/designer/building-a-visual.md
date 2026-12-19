@@ -19,7 +19,7 @@ A well that refuses a field says why, in the end user's language:
 
 | Refusal | When |
 |---|---|
-| *Only measures go in Values* | A dimension dropped on the values. |
+| *Only measures go in Values* | A dimension dropped on the values, on X or on the size. |
 | *Only dimensions go in Axis* | A measure dropped on the axis or the legend. |
 | *Region is already in Axis* | The field is already there. |
 | *Category holds a single field* | The type allows one field there (a pie's category). |
@@ -37,7 +37,8 @@ The **wells follow the type**: their names and limits change, and the wells a ty
 
 | Type | Wells |
 |---|---|
-| Bars, stacked bars, points, lines, areas | Axis (up to 3 fields), Legend, Values, Tooltip, Filters |
+| Bars, stacked bars, lines, areas | Axis (up to 3 fields), Legend, Values, Tooltip, Filters |
+| [Points](../../visuals/scatter.md) | Detail (up to 3 fields), Legend, X axis (1), Y axis, Size (1), Tooltip, Filters |
 | Pie, donut | Category (1), Value (1), Tooltip, Filters |
 | Waterfall | Axis (1 to 3), Value (1), Tooltip, Filters |
 | KPI | Values, Filters |
@@ -74,7 +75,7 @@ The properties panel shows the settings of the selected chip, in sections:
 | A measure | Aggregation, [chart type and secondary axis](../../visuals/combined-charts.md), sort; [over time](../../visuals/time-comparisons.md) (added up, compared, favorable direction); [formatting](../../visuals/conditional-formatting.md) |
 | A dimension | Grain (dates), sort, [value labels](../../visuals/value-labels.md) |
 | A filter | Its values, or a period for a date |
-| Nothing (Escape) | Title, sort, Top N, [legend](../../visuals/legends.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
+| Nothing (Escape) | Title, sort, Top N, [legend](../../visuals/legends.md), [horizontal axis](../../visuals/axis-scale.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
 
 </div>
 

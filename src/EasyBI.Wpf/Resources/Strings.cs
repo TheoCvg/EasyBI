@@ -25,6 +25,13 @@ internal static class Strings
     public static string LegendNextPage => Get();
     public static string PropertyLegendPosition => Get();
     public static string LegendPositionHint => Get();
+    public static string WellX => Get();
+    public static string WellSize => Get();
+    public static string PropertyAxisScale => Get();
+    public static string AxisScaleHint => Get();
+    public static string AxisScaleAuto => Get();
+    public static string AxisScaleCategories => Get();
+    public static string AxisScaleContinuous => Get();
     public static string LegendAuto => Get();
     public static string LegendRight => Get();
     public static string LegendBottom => Get();

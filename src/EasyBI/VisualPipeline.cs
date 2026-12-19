@@ -18,9 +18,12 @@ public static class VisualPipeline
     /// <summary>True for the types drawn as slices of a circle (one category per slice): a pie and a donut.</summary>
     public static bool IsCircular(this VisualType type) => type == VisualType.Pie || type == VisualType.Donut;
 
-    /// <summary>The chart type of a measure's series: its own type in a cartesian chart, otherwise the visual's.</summary>
+    /// <summary>
+    /// The chart type of a measure's series: its own type in a cartesian chart, otherwise the visual's. Points placed by a
+    /// measure (<see cref="VisualDefinition.X"/>) have no order to draw a line or bars along: they stay points.
+    /// </summary>
     public static VisualType SeriesType(this VisualDefinition visual, MeasureRef measure) =>
-        visual.Type.IsCartesian() && measure.SeriesType is { } type && type.IsCartesian() ? type : visual.Type;
+        visual.Type.IsCartesian() && visual.X is null && measure.SeriesType is { } type && type.IsCartesian() ? type : visual.Type;
 
     /// <summary>Every type a renderer must support to draw the visual: its own and those of its measures.</summary>
     public static IReadOnlyCollection<VisualType> TypesOf(VisualDefinition visual) =>
@@ -42,13 +45,13 @@ public static class VisualPipeline
         // A chart's tooltips may show other measures: they are queried with it, not drawn
         IEnumerable<MeasureRef> tooltip = hasTooltips ? visual.Tooltip?.Values ?? [] : [];
         // Shown, in a tooltip, or filtered on, and what they use
-        var names = visual.Values.Concat(tooltip).Select(v => v.Measure)
+        var names = visual.Measures.Concat(tooltip).Select(v => v.Measure)
             .Concat(visual.Filters.Where(f => f.Operator.IsComparison()).Select(f => f.Field));
         var used = measures is null ? null : MeasureContext.Needed(names, measures.Where(m => m.Model == visual.Model), metadata);
         return new AnalyticQuery(
             groupBy,
             // Chart types, axes and formats only change the drawing: changing them must not query again
-            visual.Values.Concat(tooltip)
+            visual.Measures.Concat(tooltip)
                 .Select(v => v with { SeriesType = null, SecondaryAxis = false, Format = null })
                 .DistinctBy(v => v.Key)
                 .ToArray(),

@@ -165,7 +165,7 @@ public sealed partial class DesignerContext
     private void OnComparisonsChanged(object? sender, EventArgs e)
     {
         var time = Context.ReportTime;
-        foreach (var chip in Values.Concat(TooltipValues)) chip.TimeCatalog = time;
+        foreach (var chip in Values.Concat(X).Concat(Size).Concat(TooltipValues)) chip.TimeCatalog = time;
         if (ComparisonIds().SequenceEqual(_comparisonIds))
         {
             foreach (var property in Properties.SelectMany(s => s.Properties)) property.Refresh();

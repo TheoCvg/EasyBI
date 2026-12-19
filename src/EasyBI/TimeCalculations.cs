@@ -289,7 +289,7 @@ public static class TimeCalculations
 
     private static int Months(DateGrain grain) => grain switch { DateGrain.Quarter => 3, DateGrain.Month => 1, _ => 12 };
 
-    private static DateTime StartOf(DatePeriod period) => period.Grain switch
+    internal static DateTime StartOf(DatePeriod period) => period.Grain switch
     {
         DateGrain.Quarter => new DateTime(period.Key / 10, (period.Key % 10 - 1) * 3 + 1, 1),
         DateGrain.Month => new DateTime(period.Key / 100, period.Key % 100, 1),
@@ -298,7 +298,7 @@ public static class TimeCalculations
 
     private static DateTime EndOf(DatePeriod period) => StartOf(period).AddMonths(Months(period.Grain));
 
-    private static DatePeriod PeriodOf(DateTime date, DateGrain grain) => new(grain, grain switch
+    internal static DatePeriod PeriodOf(DateTime date, DateGrain grain) => new(grain, grain switch
     {
         DateGrain.Quarter => date.Year * 10 + (date.Month + 2) / 3,
         DateGrain.Month => date.Year * 100 + date.Month,
@@ -310,7 +310,7 @@ public static class TimeCalculations
 
     private static string KeyOf(DatePeriod period) => period.Key.ToString(CultureInfo.InvariantCulture);
 
-    private static DateTime? DateOf(object? value) => value switch
+    internal static DateTime? DateOf(object? value) => value switch
     {
         DatePeriod p => StartOf(p),
         DateTime d => d,

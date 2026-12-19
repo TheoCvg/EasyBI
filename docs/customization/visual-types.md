@@ -129,7 +129,8 @@ that no renderer draws it.
 
 ## What a type cannot do yet
 
-- Have other wells than Axis, Legend and Values (a size and a color, for instance).
+- Have other wells than Axis, Legend, Values, X and Size (`VisualTypeDefinition.X` and `Size` take one measure each; they are
+  unused unless the type declares them).
 - Show its own content without querying a model, like the text and image visuals.
 - Get its data in another shape than the chart and the rows of its query: a renderer needing another shape builds it
   from `visual.Table`.

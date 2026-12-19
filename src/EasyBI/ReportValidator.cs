@@ -33,7 +33,7 @@ public static class ReportValidator
             foreach (var axis in visual.Axis.Append(visual.Legend).OfType<FieldRef>())
                 CheckDimension(model, axis.Field, axis.Grain, where, problems);
             // The report's calculated measures are checked once, below
-            foreach (var value in visual.Values.Where(v => !report.Measures.Any(m => m.Model == visual.Model && m.Name == v.Measure)))
+            foreach (var value in visual.Measures.Where(v => !report.Measures.Any(m => m.Model == visual.Model && m.Name == v.Measure)))
                 CheckField(model, value.Measure, FieldKind.Measure, where, problems);
             string[] calculated = [.. report.Measures.Where(m => m.Model == visual.Model).Select(m => m.Name)];
             foreach (var filter in visual.Filters)
@@ -42,7 +42,7 @@ public static class ReportValidator
             if (visual.Sort is { } sort)
             {
                 var keys = visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(f => f.Key)
-                    .Concat(visual.Values.Select(v => v.Key));
+                    .Concat(visual.Measures.Select(v => v.Key));
                 if (!keys.Contains(sort.Key))
                     problems.Add(Strings.Format(Strings.ReportSortNotDisplayed, where, sort.Key));
             }

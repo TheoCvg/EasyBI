@@ -26,7 +26,7 @@ public sealed class ComparisonContext
     /// <summary>The entries of the report that the measures of <paramref name="visual"/>, shown or in its tooltip, use.</summary>
     public (IReadOnlyList<ReportComparisonPeriod> Periods, IReadOnlyList<ReportComparisonOutput> Outputs) UsedBy(VisualDefinition visual)
     {
-        var times = visual.Values.Concat(visual.Tooltip?.Values ?? []).Select(v => v.Time).OfType<MeasureTime>().Where(t => t.Period is not null).ToArray();
+        var times = visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(v => v.Time).OfType<MeasureTime>().Where(t => t.Period is not null).ToArray();
         return (
             _periods.Where(p => times.Any(t => t.Period == p.Id)).ToArray(),
             _outputs.Where(o => times.Any(t => t.Show == o.Id)).ToArray());
