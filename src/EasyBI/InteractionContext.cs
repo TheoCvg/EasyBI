@@ -31,6 +31,9 @@ public sealed record InteractionContext(VisualDefinition Visual)
     /// <summary>The value of each parameter of the report, in invariant form (see <see cref="ReportVariable.Value"/>).</summary>
     public IReadOnlyDictionary<string, string?> Parameters { get; init; } = new Dictionary<string, string?>();
 
+    /// <summary>Where the user is in the hierarchy of the visual, its filters being among <see cref="Filters"/>; null on its first level.</summary>
+    public DrillPath? Drill { get; init; }
+
     /// <summary>The filters selecting the element: equality on each of its dimensions; none for the visual as a whole.</summary>
     public IReadOnlyList<FilterSpec> ElementFilters => Element?.Filters ?? [];
 

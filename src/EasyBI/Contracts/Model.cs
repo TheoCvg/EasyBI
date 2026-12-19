@@ -45,6 +45,9 @@ public sealed record FieldDescriptor(
 /// <summary>Metadata of a semantic model: what the user is allowed to analyze.</summary>
 public sealed record ModelMetadata(string Name, string Caption, IReadOnlyList<FieldDescriptor> Fields)
 {
+    /// <summary>The hierarchies the model declares; those of its dates go without saying (<see cref="Drilling.HierarchiesOf"/>).</summary>
+    public IReadOnlyList<HierarchyDescriptor> Hierarchies { get; init; } = [];
+
     public FieldDescriptor GetField(string name) =>
         Fields.FirstOrDefault(f => f.Name == name)
         ?? throw new KeyNotFoundException($"Unknown field '{name}' in model '{Name}'.");

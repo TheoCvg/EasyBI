@@ -1,0 +1,148 @@
+namespace EasyBI;
+
+/// <summary>What a visual shows of the hierarchy of its axis, and where the end user can go from there.</summary>
+/// <param name="Hierarchy">The hierarchy.</param>
+/// <param name="First">The index of the first level shown.</param>
+/// <param name="Count">The number of levels shown, from <paramref name="First"/>.</param>
+/// <param name="Path">How the end user came there.</param>
+public sealed record DrillState(HierarchyDescriptor Hierarchy, int First, int Count, DrillPath Path)
+{
+    /// <summary>The place of the hierarchy among the fields of the axis.</summary>
+    internal int AxisIndex { get; init; }
+
+    /// <summary>The columns shown.</summary>
+    public IReadOnlyList<FieldRef> Levels => [.. Hierarchy.Levels.Skip(First).Take(Count)];
+
+    /// <summary>Whether there is a level below, to go to or into.</summary>
+    public bool CanGoDown => First + Count < Hierarchy.Levels.Count;
+
+    /// <summary>Whether the axis has room for one level more.</summary>
+    public bool CanExpand { get; init; }
+
+    public bool CanGoUp => Path.Steps.Count > 0;
+
+    /// <summary>The elements gone into, from the widest.</summary>
+    public IReadOnlyList<SelectedElement> Elements => [.. Path.Steps.Select(s => s.Element).OfType<SelectedElement>()];
+}
+
+/// <summary>
+/// Goes down and up the hierarchy of a visual. Only the axis is explored, by its first field that references a hierarchy
+/// (<see cref="FieldRef.Hierarchy"/>); its other fields stay. Pure functions: an application keeps the
+/// <see cref="DrillPath"/> and queries the visual <see cref="Apply"/> gives.
+/// </summary>
+public static class Drilling
+{
+    /// <summary>The automatic levels of a column of dates.</summary>
+    private static readonly DateGrain[] DateLevels = [DateGrain.Year, DateGrain.Quarter, DateGrain.Month, DateGrain.Day];
+
+    /// <summary>The hierarchies of a model: those it declares, then the one of each other column of dates.</summary>
+    public static IReadOnlyList<HierarchyDescriptor> HierarchiesOf(ModelMetadata metadata) =>
+    [
+        .. metadata.Hierarchies,
+        .. metadata.Columns
+            .Where(f => f.DataType == DataType.Date && metadata.Hierarchies.All(h => h.Name != f.Name))
+            .Select(f => new HierarchyDescriptor(f.Name, f.Caption, [.. DateLevels.Select(g => new FieldRef(f.Name, g))])),
+    ];
+
+    /// <summary>A hierarchy of a model by its name; null when there is none.</summary>
+    public static HierarchyDescriptor? Find(ModelMetadata metadata, string name) => HierarchiesOf(metadata).FirstOrDefault(h => h.Name == name);
+
+    /// <summary>A reference to a hierarchy, opening on its first level.</summary>
+    public static FieldRef Reference(HierarchyDescriptor hierarchy) => hierarchy.Levels[0] with { Hierarchy = hierarchy.Name };
+
+    /// <summary>
+    /// Where a visual is in the hierarchy of its axis, or null when it has none. The moves of <paramref name="path"/> that no
+    /// longer fit (the visual or the model changed since) are left out, with those that follow.
+    /// </summary>
+    /// <param name="visual">The visual as the report defines it.</param>
+    /// <param name="metadata">Its model.</param>
+    /// <param name="path">The moves of the end user; null for none.</param>
+    /// <param name="types">The visual types, which limit the fields of an axis; EasyBI's when null.</param>
+    public static DrillState? StateOf(VisualDefinition visual, ModelMetadata metadata, DrillPath? path = null, VisualTypeCatalog? types = null)
+    {
+        if (visual.Type.IsContent()) return null;
+        var index = visual.Axis.ToList().FindIndex(a => a.Hierarchy is not null && a.Set is null);
+        if (index < 0 || Find(metadata, visual.Axis[index].Hierarchy!) is not { } hierarchy) return null;
+        // The level the report opens on, the first one unless it says otherwise
+        var first = Math.Max(0, hierarchy.Levels.ToList().FindIndex(l => l.Key == visual.Axis[index].Key));
+        var count = 1;
+        var room = (types ?? VisualTypeCatalog.Default).Get(visual.Type).Axis.MaxFields - (visual.Axis.Count - 1);
+        var steps = new List<DrillStep>();
+        foreach (var step in path?.Steps ?? [])
+        {
+            if (first + count >= hierarchy.Levels.Count) break;
+            if (step.Action == DrillAction.Expand)
+            {
+                if (count >= room) break;
+                count++;
+            }
+            else
+            {
+                if (step.Action == DrillAction.Into
+                    && !(step.Element is { } element && element.Fields.Select(f => f.Key).SequenceEqual(hierarchy.Levels.Skip(first).Take(count).Select(l => l.Key))
+                        && element.Values.Count == element.Fields.Count)) break;
+                first += count;
+                count = 1;
+            }
+            steps.Add(step);
+        }
+        return new DrillState(hierarchy, first, count, steps.Count == (path?.Steps.Count ?? 0) ? path ?? DrillPath.Start : new() { Steps = steps })
+        {
+            AxisIndex = index,
+            CanExpand = first + count < hierarchy.Levels.Count && count < room,
+        };
+    }
+
+    /// <summary>
+    /// The visual as it is queried and drawn: the levels shown on its axis, the elements gone into as filters, and its sort on
+    /// the hierarchy following the levels.
+    /// </summary>
+    public static VisualDefinition Apply(VisualDefinition visual, DrillState? state)
+    {
+        if (state is null) return visual;
+        var reference = visual.Axis[state.AxisIndex];
+        // The texts given to the values of a level stay its own
+        var levels = state.Levels.Select(l => l.Key == reference.Key ? reference with { Hierarchy = null } : l).ToArray();
+        var sort = visual.Sort;
+        if (sort is not null && state.Hierarchy.Levels.Any(l => l.Key == sort.Key)
+            && visual.Axis.Where((_, i) => i != state.AxisIndex).Append(visual.Legend).All(f => f?.Key != sort.Key))
+        {
+            // The finest date also orders the wider ones; the cities in order would split the regions
+            var isOneColumn = levels.All(l => l.Field == levels[0].Field);
+            sort = sort with { Key = (isOneColumn ? levels[^1] : levels[0]).Key };
+        }
+        return visual with
+        {
+            Axis = [.. visual.Axis.Take(state.AxisIndex), .. levels, .. visual.Axis.Skip(state.AxisIndex + 1)],
+            Filters = [.. visual.Filters, .. state.Elements.SelectMany(e => e.Filters)],
+            Sort = sort,
+        };
+    }
+
+    /// <summary>
+    /// The element of a click or of a menu, reduced to the levels shown: what <see cref="Into"/> goes into. Null when there is
+    /// no level below, or when the element does not designate the levels (a total, a series of the legend).
+    /// </summary>
+    public static SelectedElement? ElementOf(DrillState state, SelectedElement? element)
+    {
+        if (element is null || !state.CanGoDown) return null;
+        var places = state.Levels.Select(l => element.Fields.ToList().FindIndex(f => f.Key == l.Key)).ToArray();
+        return places.Any(p => p < 0) ? null : new SelectedElement(state.Levels, [.. places.Select(p => element.Values[p])]);
+    }
+
+    /// <summary>The path once gone into an element, or the same path when it cannot be.</summary>
+    public static DrillPath Into(DrillState state, SelectedElement? element) =>
+        ElementOf(state, element) is { } into ? With(state, new DrillStep(DrillAction.Into) { Element = into }) : state.Path;
+
+    /// <summary>The path once at the level below for every element.</summary>
+    public static DrillPath Next(DrillState state) => state.CanGoDown ? With(state, new DrillStep(DrillAction.Next)) : state.Path;
+
+    /// <summary>The path once the level below shows next to the others.</summary>
+    public static DrillPath Expand(DrillState state) => state.CanExpand ? With(state, new DrillStep(DrillAction.Expand)) : state.Path;
+
+    /// <summary>The path without its last move.</summary>
+    public static DrillPath Up(DrillState state) =>
+        state.CanGoUp ? new DrillPath { Steps = [.. state.Path.Steps.Take(state.Path.Steps.Count - 1)] } : state.Path;
+
+    private static DrillPath With(DrillState state, DrillStep step) => new() { Steps = [.. state.Path.Steps, step] };
+}

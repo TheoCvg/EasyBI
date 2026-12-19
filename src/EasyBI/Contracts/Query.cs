@@ -32,9 +32,17 @@ public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = Js
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, string>? Labels { get; init; }
 
+    /// <summary>
+    /// The name of the hierarchy of the model (<see cref="HierarchyDescriptor"/>) that the end user explores from this field, the
+    /// level the visual opens on. Null for the field alone. Only the axis of a visual is explored; a request carries the levels
+    /// shown, without it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Hierarchy { get; init; }
+
     // Labels compare by content: two references to the same field with the same texts are the same field
     public bool Equals(FieldRef? other) =>
-        other is not null && Field == other.Field && Grain == other.Grain && Set == other.Set
+        other is not null && Field == other.Field && Grain == other.Grain && Set == other.Set && Hierarchy == other.Hierarchy
         && (Labels?.Count ?? 0) == (other.Labels?.Count ?? 0)
         && (Labels ?? new Dictionary<string, string>()).All(l => other.Labels!.TryGetValue(l.Key, out var text) && text == l.Value);
 

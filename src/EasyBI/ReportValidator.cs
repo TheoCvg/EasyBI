@@ -31,7 +31,11 @@ public static class ReportValidator
                 continue;
             }
             foreach (var axis in visual.Axis.Append(visual.Legend).OfType<FieldRef>())
+            {
                 CheckColumn(model, axis.Field, axis.Grain, where, problems);
+                if (axis.Hierarchy is { } hierarchy && Drilling.Find(model, hierarchy) is null)
+                    problems.Add(Strings.Format(Strings.ReportUnknownHierarchy, where, hierarchy));
+            }
             // The report's calculated measures are checked once, below
             foreach (var value in visual.Measures.Where(v => !report.Measures.Any(m => m.Model == visual.Model && m.Name == v.Measure)))
                 FindField(model, value.Measure, where, problems);

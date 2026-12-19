@@ -59,6 +59,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     private readonly List<FieldDescriptor> _declared = [];
     private readonly List<FieldDescriptor> _discovered = [];
     private readonly Dictionary<string, LambdaExpression> _selectors = [];
+    private readonly List<HierarchyDescriptor> _hierarchies = [];
     private ResourceManager? _resources;
     private LocalizedMetadata? _metadata;
 
@@ -89,7 +90,10 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
             var metadata = new ModelMetadata(
                 _name,
                 Translate(_caption, culture),
-                Fields.Select(f => f with { Caption = Translate(f.Caption, culture) }).ToArray());
+                Fields.Select(f => f with { Caption = Translate(f.Caption, culture) }).ToArray())
+            {
+                Hierarchies = [.. _hierarchies.Select(h => h with { Caption = Translate(h.Caption, culture) })],
+            };
             _metadata = new LocalizedMetadata(culture, metadata);
             return metadata;
         }
@@ -140,6 +144,39 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     }
 
     /// <summary>
+    /// Declares a hierarchy, from the widest column to the finest (region, city, shop): users go down it level by level on the
+    /// axis of a visual. Dates have one by year, quarter, month and day without declaring it.
+    /// </summary>
+    /// <param name="caption">What users read.</param>
+    /// <param name="name">Its name in reports.</param>
+    /// <param name="levels">At least two columns of the model, declared or discovered.</param>
+    /// <exception cref="ArgumentException">A level is not a column of the model, or is there twice.</exception>
+    public QueryableSemanticModel<T> Hierarchy(string caption, string name, params Expression<Func<T, object?>>[] levels) =>
+        Hierarchy(caption, name, [.. levels.Select(level => new FieldRef(ColumnOf(level) ?? throw new ArgumentException($"'{level}' is not a property.", nameof(levels))))]);
+
+    /// <summary>
+    /// Declares a hierarchy whose levels are given by the names of the columns, with a granularity for dates (year, then month).
+    /// Under the name of a column of dates, it replaces the one the column has by itself.
+    /// </summary>
+    /// <inheritdoc cref="Hierarchy(string, string, Expression{Func{T, object}}[])"/>
+    public QueryableSemanticModel<T> Hierarchy(string caption, string name, params FieldRef[] levels)
+    {
+        if (_hierarchies.Any(h => h.Name == name)) throw new InvalidOperationException($"Hierarchy '{name}' is already declared.");
+        if (levels.Length < 2) throw new ArgumentException($"The hierarchy '{name}' needs at least two levels.", nameof(levels));
+        foreach (var level in levels)
+        {
+            if (Fields.FirstOrDefault(f => f.Name == level.Field) is not { Kind: FieldKind.Column } column)
+                throw new ArgumentException($"'{level.Field}' is not a column of '{_name}'.", nameof(levels));
+            if (level.Grain != DateGrain.None && column.DataType != DataType.Date)
+                throw new ArgumentException($"'{level.Field}' is not a date.", nameof(levels));
+        }
+        if (levels.Select(l => l.Key).Distinct().Count() < levels.Length) throw new ArgumentException($"The hierarchy '{name}' has a level twice.", nameof(levels));
+        _hierarchies.Add(new HierarchyDescriptor(name, caption, levels));
+        _metadata = null;
+        return this;
+    }
+
+    /// <summary>
     /// Removes discovered columns from the model: users do not see them, and no report nor request can read them. The
     /// expressions of the model itself still can.
     /// </summary>
@@ -149,8 +186,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     {
         foreach (var column in columns)
         {
-            // A number or a date is boxed to be returned as an object
-            var path = PathOf(column.Body is UnaryExpression { NodeType: ExpressionType.Convert } boxed ? Expression.Lambda(boxed.Operand, column.Parameters) : column);
+            var path = ColumnOf(column);
             if (path is null || _discovered.All(f => f.Name != path))
                 throw new ArgumentException($"'{path ?? column.ToString()}' is not a discovered column of '{_name}'.", nameof(columns));
             RemoveDiscovered(path);
@@ -278,6 +314,8 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         // The formula would compute something else, or itself when it reads a measure that reads it
         if (_declared.FirstOrDefault(f => f.Formula is { } formula && MeasureFormula.References(formula).Contains(name)) is { } reader)
             throw new InvalidOperationException($"The formula of '{reader.Name}' reads the column '{name}': declare or hide the column before the formula.");
+        if (_declared.All(f => f.Name != name) && _hierarchies.FirstOrDefault(h => h.Levels.Any(l => l.Field == name)) is { } hierarchy)
+            throw new InvalidOperationException($"The hierarchy '{hierarchy.Name}' uses the column '{name}': declare or hide the column before the hierarchy.");
         _discovered.RemoveAll(f => f.Name == name);
         _selectors.Remove(name);
         _metadata = null;
@@ -287,6 +325,10 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         _resources?.GetString(caption, culture) ?? caption;
 
     private sealed record LocalizedMetadata(CultureInfo Culture, ModelMetadata Metadata);
+
+    // The path of a column returned as an object: a number or a date is boxed
+    private static string? ColumnOf(Expression<Func<T, object?>> column) =>
+        PathOf(column.Body is UnaryExpression { NodeType: ExpressionType.Convert } boxed ? Expression.Lambda(boxed.Operand, column.Parameters) : column);
 
     // "Product.Category" for s => s.Product.Category; null for what is not a path of properties
     private static string? PathOf(LambdaExpression selector)
