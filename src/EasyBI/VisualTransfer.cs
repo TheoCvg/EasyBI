@@ -16,24 +16,34 @@ public static class VisualTransfer
 
     /// <summary>
     /// The visuals and the calculated measures they use, with those these use (see <see cref="MeasureContext.UsedBy"/>),
-    /// the <paramref name="variables"/> the visuals and these measures use, and the <paramref name="comparisons"/> the
+    /// the <paramref name="variables"/> the visuals and these measures use, with the measures these use, and the <paramref name="comparisons"/> the
     /// visuals use, as report JSON.
     /// </summary>
     public static string Copy(IEnumerable<VisualDefinition> visuals, MeasureContext measures, Func<string, ModelMetadata?>? metadata = null,
         VariableContext? variables = null, ComparisonContext? comparisons = null)
     {
         var copied = visuals.ToArray();
-        var used = copied.SelectMany(v => measures.UsedBy(v, metadata?.Invoke(v.Model))).Distinct().ToArray();
+        var used = copied.SelectMany(v => measures.UsedBy(v, metadata?.Invoke(v.Model))).Distinct().ToList();
+        var usedVariables = variables is null ? [] : UsedVariables(copied, used, variables);
+        // The measures of the variables, which may use other variables, and so on
+        while (usedVariables.SelectMany(v => MeasuresOf(v, measures, metadata)).Except(used).ToArray() is { Length: > 0 } others)
+        {
+            used.AddRange(others);
+            usedVariables = UsedVariables(copied, used, variables!);
+        }
         var times = comparisons is null ? [] : copied.Select(comparisons.UsedBy).ToArray();
         return ReportSerializer.Serialize(new ReportDefinition
         {
             Visuals = copied,
             Measures = used,
-            Variables = variables is null ? [] : UsedVariables(copied, used, variables),
+            Variables = usedVariables,
             ComparisonPeriods = times.SelectMany(t => t.Periods).Distinct().ToArray(),
             ComparisonOutputs = times.SelectMany(t => t.Outputs).Distinct().ToArray(),
         });
     }
+
+    private static IEnumerable<CalculatedMeasure> MeasuresOf(ReportVariable variable, MeasureContext measures, Func<string, ModelMetadata?>? metadata) =>
+        MeasureContext.Needed(MeasureFormula.MeasuresOfVariable(variable.Formula), measures.For(variable.Model), metadata?.Invoke(variable.Model));
 
     // With the variables their formulas use, and so on
     private static ReportVariable[] UsedVariables(IEnumerable<VisualDefinition> visuals, IEnumerable<CalculatedMeasure> measures, VariableContext variables)
@@ -59,7 +69,8 @@ public static class VisualTransfer
     /// renamed ones. A redefinition that only renames a column (<c>[Amount]</c>) is followed where the visuals leave the
     /// aggregation to the model; where they choose one, they read the target's column, as a measure has none to choose. Without
     /// <paramref name="metadata"/>, a comparison on the name of a field is taken for a filter on the rows.
-    /// The copied variables the target does not have are added to <paramref name="variables"/>; where it has
+    /// The copied variables the target does not have are added to <paramref name="variables"/>,
+    /// their formulas following the renamed measures; where it has
     /// one of the same name, the visuals use it. The copied periods of comparison and presentations the target does not
     /// have are added to <paramref name="comparisons"/> (their ids are unique: one the target has is the same entry).
     /// Content that is not copied visuals gives nothing.
@@ -82,11 +93,7 @@ public static class VisualTransfer
             return [];
         }
 
-        if (variables is not null)
-        {
-            foreach (var variable in copied.Variables.Where(v => variables.Find(v.Name) is null))
-                variables.Set(variable);
-        }
+        var addedVariables = variables is null ? [] : copied.Variables.Where(v => variables.Find(v.Name) is null).ToArray();
         if (comparisons is not null)
         {
             foreach (var period in copied.ComparisonPeriods.Where(p => comparisons.Periods.All(e => e.Id != p.Id)))
@@ -99,7 +106,8 @@ public static class VisualTransfer
         var renamed = new Dictionary<(string Model, string Name), string>();
         var captions = new HashSet<(string Model, string Name)>();
         var added = new List<CalculatedMeasure>();
-        foreach (var measure in copied.Measures.Where(m => hasModel(m.Model)))
+        var unused = OnlyOfVariables(copied, copied.Variables.Except(addedVariables), addedVariables, metadata);
+        foreach (var measure in copied.Measures.Where(m => hasModel(m.Model) && !unused.Contains(m)))
         {
             var existing = measures.Find(measure.Model, measure.Name) ?? measures.Measures.FirstOrDefault(m => m.Name == measure.Name);
             if (existing == measure) continue;
@@ -128,11 +136,31 @@ public static class VisualTransfer
                 used => used != own && !captions.Contains((measure.Model, used)) && renamed.TryGetValue((measure.Model, used), out var name) ? name : used);
             measures.Set(measure with { Formula = formula });
         }
+        foreach (var variable in addedVariables)
+        {
+            variables!.Set(variable with
+            {
+                Formula = MeasureFormula.RenameVariableMeasures(variable.Formula,
+                    used => !captions.Contains((variable.Model, used)) && renamed.TryGetValue((variable.Model, used), out var name) ? name : used),
+            });
+        }
 
         return copied.Visuals
             .Where(v => v.Type.IsContent() || hasModel(v.Model))
             .Select(v => new PastedVisual(v.Id, Rename(v, renamed, captions, metadata?.Invoke(v.Model)) with { Id = Guid.NewGuid().ToString("N") }))
             .ToArray();
+    }
+
+    // The measures copied for variables that the target has already, which keep their own
+    private static HashSet<CalculatedMeasure> OnlyOfVariables(ReportDefinition copied, IEnumerable<ReportVariable> kept, IEnumerable<ReportVariable> added,
+        Func<string, ModelMetadata?>? metadata)
+    {
+        var measures = new MeasureContext();
+        measures.Load(copied.Measures);
+        var unused = new HashSet<CalculatedMeasure>(kept.SelectMany(v => MeasuresOf(v, measures, metadata)));
+        unused.ExceptWith(added.SelectMany(v => MeasuresOf(v, measures, metadata)));
+        unused.ExceptWith(copied.Visuals.SelectMany(v => measures.UsedBy(v, metadata?.Invoke(v.Model))));
+        return unused;
     }
 
     private static bool LeavesAggregation(VisualDefinition visual, string column, ModelMetadata? metadata) =>

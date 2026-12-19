@@ -10,6 +10,21 @@ public static partial class MeasureFormula
 
     internal static VariableDefinition? ReadVariable(string formula) => ParseVariable(formula, out var parsed) is null ? parsed!.Definition : null;
 
+    /// <summary>The names a variable's formula reads for a group or the whole data, where a measure may stand; not those it reads row by row.</summary>
+    internal static IReadOnlyList<string> MeasuresOfVariable(string formula) =>
+        ParseVariable(formula, out var parsed) is null ? Values(parsed!).Select(v => v.Text).Where(n => !IsVariable(n)).Distinct().ToArray() : [];
+
+    /// <summary>A variable's formula with the measures it reads replaced, as <see cref="RenameMeasures"/> does for a measure's.</summary>
+    internal static string RenameVariableMeasures(string formula, Func<string, string> rename)
+    {
+        if (ParseVariable(formula, out var parsed) is not null) return formula;
+        var values = new HashSet<int>(Values(parsed!).Select(v => v.Start));
+        return Rewrite(formula, (name, start) => values.Contains(start) ? rename(name) : name);
+    }
+
+    private static IEnumerable<FieldNode> Values(ParsedVariable variable) =>
+        variable.Conditions.Select(c => c.Condition).Concat(new[] { variable.Order, variable.Computed }.OfType<Node>()).SelectMany(Values);
+
     private static Fault? ParseVariable(string formula, out ParsedVariable? parsed)
     {
         parsed = null;

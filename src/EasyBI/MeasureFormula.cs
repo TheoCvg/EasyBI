@@ -113,6 +113,12 @@ public static partial class MeasureFormula
         return Rewrite(formula, (name, start) => values.Contains(start) ? rename(name) : name);
     }
 
+    /// <summary>The names a formula reads for the group, where a measure may stand; every name when it is not valid.</summary>
+    internal static IReadOnlyList<string> MeasuresOf(string formula) =>
+        Parse(formula, out var tree) is null && tree is not null
+            ? Values(tree).Select(v => v.Text).Where(n => !IsVariable(n)).Distinct().ToArray()
+            : References(formula);
+
     // The references read for the group, not those read for its rows
     private static IEnumerable<FieldNode> Values(Node node) => node switch
     {

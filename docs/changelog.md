@@ -101,6 +101,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 - A calculated measure that a visual only uses in a filter or in its tooltips is copied, and renamed if needed, with the visual; a
   variable used by its formula refreshes the visual.
+- The calculated measures used by the formula of a copied variable (the five best customers by a calculated rate) are copied with it, and
+  the variable follows them when they are renamed.
 - A renamed column that a visual aggregates its own way (an average) was summed once the visual was pasted into another report: the
   visual now reads the column of that report with its aggregation, and takes the name it has there.
 - A pasted calculated measure whose formula reads a column row by row (`MAX([Amount])`) no longer fails when the copied report

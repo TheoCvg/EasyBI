@@ -171,6 +171,66 @@ public class VisualTransferTests
         Assert.Equal(13d, Convert.ToDouble(Assert.Single(result.Rows)[1]));
     }
 
+    private static VariableContext Variables(params ReportVariable[] variables)
+    {
+        var context = new VariableContext();
+        context.Load(variables);
+        return context;
+    }
+
+    [Fact]
+    public void The_measures_of_a_variable_come_with_it_and_it_follows_their_new_names()
+    {
+        // The set reads the rate, whose formula reads a parameter; the computed value reads another measure, and the rows of Amount
+        var scaled = Rate with { Formula = "[Margin] / [Amount] * [@Scale]" };
+        var cost = new CalculatedMeasure { Name = "calc_cost", Caption = "Cost", Model = "sales", Formula = "[Amount] - [Margin]" };
+        var best = new ReportVariable { Name = "Best", Model = "sales", Formula = "SELECT TOP 5 [Region] WHERE [calc_rate] > [@Floor] ORDER BY [calc_rate] DESC" };
+        var floor = new ReportVariable { Name = "Floor", Model = "sales", Formula = "[calc_cost] + MAX([Amount])" };
+        var scale = new ReportVariable { Name = "Scale", Model = "sales", Formula = "2" };
+        var visual = Chart("a") with { Axis = [new("Region") { Set = "Best" }] };
+        var json = VisualTransfer.Copy([visual], Measures(scaled, cost), variables: Variables(best, floor, scale));
+
+        var (measures, variables) = (Measures(), Variables());
+        VisualTransfer.Paste(json, measures, Sales, variables: variables);
+
+        Assert.Equal([cost, scaled], measures.Measures.OrderBy(m => m.Name));
+        Assert.Equal([best, floor, scale], variables.Variables.OrderBy(v => v.Name));
+
+        // The names are taken: the formulas of the variables follow the new ones
+        (measures, variables) = (Measures(Rate, cost with { Formula = "[Margin]" }), Variables());
+        VisualTransfer.Paste(json, measures, Sales, variables: variables);
+
+        var (newRate, newCost) = (measures.Measures.Single(m => m.Formula == scaled.Formula).Name, measures.Measures.Single(m => m.Formula == cost.Formula).Name);
+        Assert.Equal(best.Formula.Replace("calc_rate", newRate), variables.Find("Best")!.Formula);
+        Assert.Equal(floor.Formula.Replace("calc_cost", newCost), variables.Find("Floor")!.Formula);
+    }
+
+    [Fact]
+    public void A_variable_the_target_has_keeps_its_own_measures()
+    {
+        var best = new ReportVariable { Name = "Best", Model = "sales", Formula = "SELECT TOP 5 [Region] ORDER BY [calc_rate] DESC" };
+        var own = best with { Formula = "SELECT TOP 3 [Region] ORDER BY [Amount] DESC" };
+        var json = VisualTransfer.Copy([Chart("a") with { Axis = [new("Region") { Set = "Best" }] }], Measures(Rate), variables: Variables(best));
+        var (measures, variables) = (Measures(), Variables(own));
+
+        VisualTransfer.Paste(json, measures, Sales, variables: variables);
+
+        Assert.Empty(measures.Measures);
+        Assert.Equal([own], variables.Variables);
+    }
+
+    [Fact]
+    public void A_redefined_column_that_a_formula_reads_row_by_row_is_not_copied()
+    {
+        var smallest = new CalculatedMeasure { Name = "Amount", Caption = "Smallest", Model = "sales", Formula = "MIN([Amount])" };
+        var largest = new CalculatedMeasure { Name = "calc_max", Caption = "Largest", Model = "sales", Formula = "MAX([Amount])" };
+        var target = Measures();
+
+        VisualTransfer.Paste(VisualTransfer.Copy([Chart("a", "calc_max")], Measures(smallest, largest)), target, Sales);
+
+        Assert.Equal([largest], target.Measures);
+    }
+
     [Fact]
     public void A_filter_on_the_rows_adds_no_measure_and_a_sort_on_a_value_of_the_tooltips_follows_it()
     {

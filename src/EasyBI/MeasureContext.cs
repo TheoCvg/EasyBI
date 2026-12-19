@@ -110,11 +110,11 @@ public sealed class MeasureContext
             if (!model && all.FirstOrDefault(m => m.Name == name) is { } measure)
             {
                 needed.Add(measure);
-                foreach (var used in MeasureFormula.References(measure.Formula)) Visit(used, model: used == name);
+                foreach (var used in MeasureFormula.MeasuresOf(measure.Formula)) Visit(used, model: used == name);
             }
             else if (metadata?.Fields.FirstOrDefault(f => f.Name == name)?.Formula is { } formula)
             {
-                foreach (var used in MeasureFormula.References(formula)) Visit(used, model: false);
+                foreach (var used in MeasureFormula.MeasuresOf(formula)) Visit(used, model: false);
             }
         }
         foreach (var name in names) Visit(name, model: false);
