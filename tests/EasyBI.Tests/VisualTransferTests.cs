@@ -222,6 +222,14 @@ public class VisualTransferTests
 
         Assert.Empty(measures.Measures);
         Assert.Equal([own], variables.Variables);
+
+        // Nor without the variables, or without the visual
+        VisualTransfer.Paste(json, measures, Sales);
+        var other = VisualTransfer.Copy([Chart("a", model: "stock") with { TopVariable = "Floor" }, Chart("b")], Measures(scaled, cost), variables: Variables(floor));
+        VisualTransfer.Paste(other, measures, Sales, variables: variables);
+
+        Assert.Empty(measures.Measures);
+        Assert.Equal([own], variables.Variables);
     }
 
     [Fact]

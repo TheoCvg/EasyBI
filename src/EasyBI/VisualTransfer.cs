@@ -87,8 +87,9 @@ public static class VisualTransfer
             return [];
         }
 
-        // A variable the target has keeps its own formula: what only the copied one needs is left out
-        var unused = OnlyOfVariables(copied, name => variables?.Find(name) is not null, metadata);
+        var pasted = copied.Visuals.Where(v => v.Type.IsContent() || hasModel(v.Model)).ToArray();
+        // A variable the target has keeps its own formula, and one it does not take has none
+        var unused = Unused(copied, pasted, name => variables is null || variables.Find(name) is not null, metadata);
         var addedVariables = variables is null ? [] : copied.Variables.Where(v => variables.Find(v.Name) is null && !unused.Variables.Contains(v)).ToArray();
         if (comparisons is not null)
         {
@@ -140,21 +141,22 @@ public static class VisualTransfer
             });
         }
 
-        return copied.Visuals
-            .Where(v => v.Type.IsContent() || hasModel(v.Model))
+        return pasted
             .Select(v => new PastedVisual(v.Id, Rename(v, renamed, captions, metadata?.Invoke(v.Model)) with { Id = Guid.NewGuid().ToString("N") }))
             .ToArray();
     }
 
-    private static (HashSet<CalculatedMeasure> Measures, HashSet<ReportVariable> Variables) OnlyOfVariables(ReportDefinition copied, Func<string, bool> isOwned,
-        Func<string, ModelMetadata?>? metadata)
+    // What was copied only for the visuals left out, or for variables that are not pasted
+    private static (HashSet<CalculatedMeasure> Measures, HashSet<ReportVariable> Variables) Unused(ReportDefinition copied, IReadOnlyList<VisualDefinition> pasted,
+        Func<string, bool> isOwned, Func<string, ModelMetadata?>? metadata)
     {
         var measures = new MeasureContext();
         measures.Load(copied.Measures);
         ReportVariable? Find(string name) => copied.Variables.FirstOrDefault(v => v.Name == name);
-        var unused = Reach(copied.Variables.Select(v => v.Name).Where(isOwned), [], Find, measures, metadata);
-        var used = Reach(copied.Visuals.SelectMany(VariableReferences.UsedBy), copied.Visuals.SelectMany(v => measures.UsedBy(v, metadata?.Invoke(v.Model))),
-            name => isOwned(name) ? null : Find(name), measures, metadata);
+        (HashSet<CalculatedMeasure> Measures, HashSet<ReportVariable> Variables) Of(IEnumerable<VisualDefinition> visuals, IEnumerable<string> names, Func<string, ReportVariable?> find) =>
+            Reach(visuals.SelectMany(VariableReferences.UsedBy).Concat(names), visuals.SelectMany(v => measures.UsedBy(v, metadata?.Invoke(v.Model))), find, measures, metadata);
+        var unused = Of(copied.Visuals.Except(pasted), copied.Variables.Select(v => v.Name).Where(isOwned), Find);
+        var used = Of(pasted, [], name => isOwned(name) ? null : Find(name));
         unused.Measures.ExceptWith(used.Measures);
         unused.Variables.ExceptWith(used.Variables);
         return unused;
