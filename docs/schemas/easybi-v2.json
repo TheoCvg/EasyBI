@@ -63,15 +63,24 @@
   ],
   "$defs": {
     "Aggregation": {
-      "description": "How the values of a column are combined. None: they are not, the column is grouped by even when it holds numbers (a year, an age).",
-      "type": "string",
-      "enum": [
-        "Sum",
-        "Count",
-        "Average",
-        "Min",
-        "Max",
-        "None"
+      "description": "How the values of a column are combined: one of EasyBI's aggregations, or one an application declares (AggregationDefinition), identified by its id. count and distinctCount ignore missing values. none: the values are not combined, the column is grouped by even when it holds numbers (a year, an age).",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "Sum",
+            "Average",
+            "Min",
+            "Max",
+            "Count",
+            "DistinctCount",
+            "None"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
       ]
     },
     "AxisScale": {

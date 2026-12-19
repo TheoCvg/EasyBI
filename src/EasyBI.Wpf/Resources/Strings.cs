@@ -194,10 +194,6 @@ internal static class Strings
     public static string MarkGroupComposition => Get();
     public static string MarkGroupIndicators => Get();
     public static string VisualTypeHint => Get();
-    public static string BadgeAverage => Get();
-    public static string BadgeMin => Get();
-    public static string BadgeMax => Get();
-    public static string BadgeCount => Get();
     public static string Properties => Get();
     public static string ToggleFieldPanel => Get();
     public static string TogglePropertiesPanel => Get();

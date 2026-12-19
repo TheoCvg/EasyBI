@@ -225,7 +225,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
             (Expression<Func<T, int>>)(_ => 1));
 
     public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) =>
-        RunAsync(source => QueryEngine<T>.ExecuteAsync(source, Metadata, _selectors, query, cancellationToken), cancellationToken);
+        RunAsync(source => QueryEngine<T>.ExecuteAsync(source, Metadata, _selectors, Aggregations, query, cancellationToken), cancellationToken);
 
     public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) =>
         RunAsync(source => QueryEngine<T>.DistinctValuesAsync(source, _selectors[Metadata.GetField(request.Field).Name], request, cancellationToken), cancellationToken);
@@ -249,7 +249,7 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
     {
         var dataType = TypeMapping.ToDataType(type);
         if (aggregation is null && dataType == DataType.Number && !ColumnDiscovery.IsIdentifier(property, type)) aggregation = Aggregation.Sum;
-        return aggregation is null or Aggregation.None
+        return aggregation is null || aggregation == Aggregation.None
             ? new FieldDescriptor(name, caption, FieldKind.Dimension, dataType, Format: format)
             : new FieldDescriptor(name, caption, FieldKind.Measure, DataType.Number, aggregation, format) { Favorable = favorable };
     }

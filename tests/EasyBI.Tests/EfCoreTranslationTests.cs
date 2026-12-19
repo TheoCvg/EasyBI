@@ -78,6 +78,25 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task Counts_and_the_aggregations_of_an_application_run_in_the_database()
+    {
+        var model = Model();
+        model.Aggregations = new AggregationCatalog()
+            .Add(new("acme.range", "Range", values => values.Max() - values.Min()))
+            .Add(new("acme.variance", "Variance", values => values.Average(v => v * v) - values.Average() * values.Average()));
+
+        var result = await model.ExecuteAsync(new([], [
+            new("Amount", Aggregation.Count), new("Amount", Aggregation.DistinctCount),
+            new("Amount", new("acme.range")), new("Amount", new("acme.variance"))]));
+
+        Assert.Equal([3, 3, 3d], result.Rows[0].Take(3));
+        Assert.Equal(14d / 9, (double)result.Rows[0][3]!, 10);
+        var dates = SemanticModel.For(() => new Shipments(_connection), c => c.Rows, "m")
+            .Column(s => s.Shipped, aggregation: Aggregation.Count).Column(s => s.Day, aggregation: Aggregation.DistinctCount);
+        Assert.Equal([2, 2], (await dates.ExecuteAsync(new([], [new("Shipped"), new("Day")]))).Rows[0]);
+    }
+
+    [Fact]
     public async Task A_set_chosen_by_conditions_and_an_order_runs_in_the_database()
     {
         var model = Model();

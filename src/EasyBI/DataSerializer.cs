@@ -9,8 +9,8 @@ namespace EasyBI;
 /// Transport-neutral JSON of what travels between an application and a data source it reaches remotely: the
 /// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/>, the
 /// distinct values of a dimension, a visual ready to draw (<see cref="VisualDescription"/>) and what the user points at in
-/// it (<see cref="InteractionContext"/>), the visual types (<see cref="VisualTypeDefinition"/>) and the comparisons over time
-/// (<see cref="TimeCatalog"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
+/// it (<see cref="InteractionContext"/>), the visual types (<see cref="VisualTypeDefinition"/>), the comparisons over time
+/// (<see cref="TimeCatalog"/>) and the aggregations (<see cref="AggregationCatalog"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
 /// Values keep their type through the trip: dates, date periods, numbers, texts and booleans. In a description and in
 /// what the user points at, which have no column to tell it, a date reads as its text, which filters the same.
 /// </summary>
@@ -125,6 +125,31 @@ public static class DataSerializer
     /// <exception cref="JsonException">An entry has no id, or the id of another one.</exception>
     public static TimeCatalog DeserializeTimeCatalog(string json) =>
         JsonSerializer.Deserialize<TimeCatalog>(json, Options) ?? throw new JsonException("Empty time catalog.");
+
+    /// <summary>
+    /// The aggregations an application offers, for a client: what describes them travels, in every language, their code does not.
+    /// </summary>
+    public static string Serialize(AggregationCatalog catalog) => JsonSerializer.Serialize(catalog.Definitions, Options);
+
+    /// <summary>
+    /// Reads a catalog written by <see cref="Serialize(AggregationCatalog)"/>. Its entries are offered
+    /// (<c>EasyBIContext.Aggregations</c>) and computed by the server that sent them. A missing caption reads as the id.
+    /// </summary>
+    /// <exception cref="JsonException">An entry has no id, or the id of another one.</exception>
+    public static AggregationCatalog DeserializeAggregations(string json)
+    {
+        var definitions = JsonSerializer.Deserialize<IReadOnlyList<AggregationDefinition?>>(json, Options) ?? throw new JsonException("Empty aggregations.");
+        try
+        {
+            return AggregationCatalog.From(definitions.Select(d => string.IsNullOrWhiteSpace(d?.Id)
+                ? throw new JsonException("An aggregation has no \"id\".")
+                : d! with { Caption = d.Caption ?? d.Id }).ToArray());
+        }
+        catch (ArgumentException ex)
+        {
+            throw new JsonException(ex.Message, ex);
+        }
+    }
 
     /// <summary>What a filter asks of a dimension (<see cref="ISemanticModel.GetDistinctValuesAsync"/>).</summary>
     public static string Serialize(DistinctValuesRequest request) => JsonSerializer.Serialize(request, Options);

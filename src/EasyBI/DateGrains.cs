@@ -53,17 +53,3 @@ public static class DateGrains
         };
     }
 }
-
-public static class Aggregations
-{
-    /// <summary>Localized name of an aggregation ("Sum", "Somme"...).</summary>
-    public static string Caption(Aggregation aggregation) => aggregation switch
-    {
-        Aggregation.Sum => Strings.AggregationSum,
-        Aggregation.Average => Strings.AggregationAverage,
-        Aggregation.Min => Strings.AggregationMin,
-        Aggregation.Max => Strings.AggregationMax,
-        Aggregation.Count => Strings.AggregationCount,
-        _ => aggregation.ToString(),
-    };
-}

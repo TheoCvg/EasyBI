@@ -49,7 +49,7 @@ internal sealed class JsonSchemaGenerator
         foreach (var type in new[]
                  {
                      typeof(VisualDataRequest), typeof(VisualData), typeof(ModelMetadata), typeof(DistinctValuesRequest), typeof(DistinctValues),
-                     typeof(VisualDescription), typeof(DataSelection), typeof(InteractionContext), typeof(VisualTypeDefinition), typeof(TimeCatalog),
+                     typeof(VisualDescription), typeof(DataSelection), typeof(InteractionContext), typeof(VisualTypeDefinition), typeof(TimeCatalog), typeof(AggregationDefinition),
                  })
             generator.Reference(type);
         return generator.Document("easybi-data.json", "EasyBI data exchange", new JsonObject
@@ -119,6 +119,8 @@ internal sealed class JsonSchemaGenerator
         if (type == typeof(VisualType))
             return AnyOf(Enumeration(typeof(VisualType).GetProperties(BindingFlags.Public | BindingFlags.Static)
                 .Where(p => p.PropertyType == typeof(VisualType)).Select(p => ((VisualType)p.GetValue(null)!).Id)), new() { ["type"] = "string", ["minLength"] = 1 });
+        if (type == typeof(Aggregation))
+            return AnyOf(Enumeration(Aggregation.BuiltIn.Select(a => a.Id)), new() { ["type"] = "string", ["minLength"] = 1 });
         if (type == typeof(LocalizedText))
             return AnyOf(new() { ["type"] = "string" }, Object(new() { ["default"] = new JsonObject { ["type"] = "string" } }, ["default"], new() { ["type"] = "string" }));
         if (type == typeof(ColorRef))

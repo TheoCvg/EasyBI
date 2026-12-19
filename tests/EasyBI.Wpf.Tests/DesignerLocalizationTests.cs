@@ -55,7 +55,7 @@ public class DesignerLocalizationTests
             Assert.Contains(nameof(VisualTypeOption.Label), notified);
             Assert.Equal("Ventes", designer.Models.Single().Label);
             Assert.Equal("Région", designer.Axis.Single().Caption);
-            Assert.Equal("Somme", ShelfItem.AggregationOptions[0].Label);
+            Assert.Equal("Somme", designer.Values.Single().AggregationOptions[0].Label);
             Assert.Equal(visualId, designer.Visual!.Id);
             Assert.Equal("T", designer.Visual.Title);
         }

@@ -15,6 +15,7 @@ them as plain JSON, so that the server can be written in .NET or in any other la
 | Distinct values | `Serialize(DistinctValues)` | `DeserializeValues(json, dataType)` |
 | Visual types | `Serialize(context.VisualTypes.Definitions)` | `DeserializeVisualTypes(json)` |
 | Comparisons over time | `Serialize(TimeCatalog)` | `DeserializeTimeCatalog(json)` |
+| Aggregations | `Serialize(AggregationCatalog)` | `DeserializeAggregations(json)` |
 | A visual ready to draw | `Serialize(VisualDescription)` | `DeserializeDescription(json)` |
 | What the user points at | `Serialize(InteractionContext)` | `DeserializeInteraction(json)` |
 
@@ -130,7 +131,7 @@ tells whether there were more than the limit:
 
 Every contract of this page has its definition in a [JSON schema](../schemas/easybi-data.json), made from the C# contracts:
 `#/$defs/VisualDataRequest`, `VisualData`, `ModelMetadata`, `DistinctValuesRequest`, `DistinctValues`, `VisualDescription`,
-`DataSelection`, `InteractionContext`, `VisualTypeDefinition` and `TimeCatalog`. A client in another language generates
+`DataSelection`, `InteractionContext`, `VisualTypeDefinition`, `TimeCatalog` and `AggregationDefinition`. A client in another language generates
 its types from it.
 
 ## Compatibility

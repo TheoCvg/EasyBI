@@ -9,6 +9,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Added
 
+- **Distinct count, and aggregations of the application**: a column can be aggregated by its number of distinct values, and
+  an application adds its own aggregations to an `AggregationCatalog`, computed inside the query
+  (`AggregationDefinition.Compute`). A count shows as a number (`N0`), not in the format of the column. See
+  [Aggregations](guide/semantic-model.md#aggregations).
 - **Columns discovered from the class**: every property holding a value is a column of the model without declaring it.
   `Column` gives it a caption, a format and an aggregation, or adds one that the class does not have (`s => s.Product.Category`,
   an expression); `Hide` removes columns and `HideOtherColumns` those the code has not declared. Identifiers (`Id`,
@@ -102,6 +106,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Breaking changes
 
+- `Aggregation` is an id instead of an enum, so that applications add theirs: `Aggregation.Sum` reads the same, a `switch`
+  on it does not compile any more. `Aggregations.Caption` becomes `AggregationCatalog.Caption`, and
+  `ShelfItem.AggregationOptions` belongs to the chip. `Aggregation.Count` of a column ignores its missing values.
 - **A model offers every column of its class**, not only those declared: hide the others with `Hide`, or end the model with
   `HideOtherColumns()` to keep exactly the fields of before. How a model is declared changes:
 

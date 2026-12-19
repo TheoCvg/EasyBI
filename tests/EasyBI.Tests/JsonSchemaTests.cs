@@ -231,6 +231,8 @@ public class JsonSchemaTests
         Assert.Empty(DataErrors(nameof(DistinctValuesRequest), DataSerializer.Serialize(new DistinctValuesRequest("Region") { Search = "n" })));
         Assert.Empty(DataErrors(nameof(DistinctValues), DataSerializer.Serialize(await Model.GetDistinctValuesAsync(new DistinctValuesRequest("Region")))));
         Assert.Empty(DataErrors(nameof(TimeCatalog), DataSerializer.Serialize(new TimeCatalog())));
+        foreach (var aggregation in new AggregationCatalog().Definitions)
+            Assert.Empty(DataErrors(nameof(AggregationDefinition), JsonSerializer.Serialize(aggregation, DataSerializer.Options)));
         foreach (var type in (JsonArray)JsonNode.Parse(DataSerializer.Serialize(new VisualTypeCatalog().Definitions.ToArray()))!)
             Assert.Empty(DataErrors(nameof(VisualTypeDefinition), type!.ToJsonString()));
         // A missing caption reads as the id

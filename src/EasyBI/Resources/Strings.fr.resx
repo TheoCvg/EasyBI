@@ -42,6 +42,24 @@
   <data name="AggregationCount" xml:space="preserve">
     <value>Nombre</value>
   </data>
+  <data name="AggregationAverageBadge" xml:space="preserve">
+    <value>moy</value>
+  </data>
+  <data name="AggregationMinBadge" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="AggregationMaxBadge" xml:space="preserve">
+    <value>max</value>
+  </data>
+  <data name="AggregationCountBadge" xml:space="preserve">
+    <value>nb</value>
+  </data>
+  <data name="AggregationDistinctCount" xml:space="preserve">
+    <value>Nombre distinct</value>
+  </data>
+  <data name="AggregationDistinctCountBadge" xml:space="preserve">
+    <value>distincts</value>
+  </data>
   <data name="Blank" xml:space="preserve">
     <value>(vide)</value>
   </data>

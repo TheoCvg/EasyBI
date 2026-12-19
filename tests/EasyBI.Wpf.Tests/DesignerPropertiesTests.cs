@@ -23,6 +23,24 @@ public class DesignerPropertiesTests
     private static string[] Keys(DesignerPropertySection section) => section.Properties.Where(p => p.IsAvailable).Select(p => p.Key).ToArray();
 
     [Fact]
+    public void The_aggregations_offered_are_those_of_the_catalog()
+    {
+        var context = EasyBIContext.Create().AddModel(SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales"));
+        context.Aggregations = new AggregationCatalog().Add(new("acme.range", "Range", values => values.Max() - values.Min()));
+        context.Aggregations.Remove(Aggregation.Min);
+        var designer = new DesignerContext(context);
+        designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Values = [new("Amount"), new("Amount", new("other.unknown"))] });
+
+        Assert.Equal(["Sum", "Average", "Max", "Count", "Distinct count", "Range"], designer.Values[0].AggregationOptions.Select(o => o.Label));
+        designer.Values[0].Aggregation = new("acme.range");
+        Assert.Equal("acme.range", designer.Visual!.Values[0].Aggregation!.Id);
+        Assert.Equal(["Range"], designer.Values[0].Badges);
+        // An aggregation the application does not have any more stays readable, and the visual keeps it
+        Assert.Equal("other.unknown", designer.Values[1].AggregationOptions.Last().Label);
+        Assert.Equal("other.unknown", designer.Visual.Values[1].Aggregation!.Id);
+    }
+
+    [Fact]
     public void Without_a_selection_the_panel_shows_the_visual()
     {
         var designer = Designer();

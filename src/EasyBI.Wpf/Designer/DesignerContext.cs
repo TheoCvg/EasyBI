@@ -1026,7 +1026,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             case ShelfItem chip:
                 sections.Add(new DesignerPropertySection(DesignerPropertySections.Field, () => chip.Caption,
                 [
-                    DesignerProperty.Choice("Aggregation", () => Strings.PropertyAggregation, ShelfItem.AggregationOptions,
+                    DesignerProperty.Choice("Aggregation", () => Strings.PropertyAggregation, chip.AggregationOptions,
                         () => chip.Aggregation, v => chip.Aggregation = v, () => chip.HasAggregation),
                     DesignerProperty.Choice("Grain", () => Strings.PropertyGrain, ShelfItem.GrainOptions,
                         () => chip.Grain, v => chip.Grain = v, () => chip.HasGrain),
@@ -1106,6 +1106,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             chip.PropertyChanged += OnChipPropertyChanged;
             chip.Selecting = item => SelectedItem = item;
             chip.TimeCatalog = Context.ReportTime;
+            chip.Aggregations = Context.Aggregations;
         }
         foreach (var chip in e.OldItems?.OfType<ShelfItem>() ?? []) chip.PropertyChanged -= OnChipPropertyChanged;
     }

@@ -52,7 +52,7 @@ public class LocalizationTests
         using (TestCulture.Use("fr-FR"))
         {
             Assert.Equal("Trimestre", DateGrains.Caption(DateGrain.Quarter));
-            Assert.Equal("Somme", Aggregations.Caption(Aggregation.Sum));
+            Assert.Equal("Somme", new AggregationCatalog().Caption(Aggregation.Sum));
             Assert.Equal("2024 T1", ValueFormatter.Display(new DatePeriod(DateGrain.Quarter, 20241)));
             Assert.Equal("(vide)", ValueFormatter.Display(null));
             Assert.Equal("Oui", ValueFormatter.Display(true));
