@@ -23,6 +23,11 @@ public sealed record DrillState(HierarchyDescriptor Hierarchy, int First, int Co
 
     /// <summary>The elements gone into, from the widest.</summary>
     public IReadOnlyList<SelectedElement> Elements => [.. Path.Steps.Select(s => s.Element).OfType<SelectedElement>()];
+
+    /// <summary>What the user went into, as they read it in the current language: "North › Lille", "2024 Q1". Empty on the first level.</summary>
+    public string Description => SelectedElement.Scope(Elements, []) is { } scope
+        ? string.Join(" › ", scope.Fields.Select((f, i) => f.Display(scope.Values[i])))
+        : "";
 }
 
 /// <summary>
@@ -63,10 +68,12 @@ public static class Drilling
         if (visual.Type.IsContent()) return null;
         var index = visual.Axis.ToList().FindIndex(a => a.Hierarchy is not null && a.Set is null);
         if (index < 0 || Find(metadata, visual.Axis[index].Hierarchy!) is not { } hierarchy) return null;
+        var well = (types ?? VisualTypeCatalog.Default).Get(visual.Type).Axis;
+        if (!well.IsUsed) return null;
         // The level the report opens on, the first one unless it says otherwise
         var first = Math.Max(0, hierarchy.Levels.ToList().FindIndex(l => l.Key == visual.Axis[index].Key));
         var count = 1;
-        var room = (types ?? VisualTypeCatalog.Default).Get(visual.Type).Axis.MaxFields - (visual.Axis.Count - 1);
+        var room = (well.MaxFields ?? int.MaxValue) - (visual.Axis.Count - 1);
         var steps = new List<DrillStep>();
         foreach (var step in path?.Steps ?? [])
         {
@@ -113,10 +120,13 @@ public static class Drilling
         }
         return visual with
         {
-            Axis = [.. visual.Axis.Take(state.AxisIndex), .. levels, .. visual.Axis.Skip(state.AxisIndex + 1)],
+            // A column of the axis that is also a level shown is there once
+            Axis = [.. Others(visual.Axis.Take(state.AxisIndex)), .. levels, .. Others(visual.Axis.Skip(state.AxisIndex + 1))],
             Filters = [.. visual.Filters, .. state.Elements.SelectMany(e => e.Filters)],
             Sort = sort,
         };
+
+        IEnumerable<FieldRef> Others(IEnumerable<FieldRef> fields) => fields.Where(f => levels.All(l => l.Key != f.Key));
     }
 
     /// <summary>
@@ -127,7 +137,7 @@ public static class Drilling
     {
         if (element is null || !state.CanGoDown) return null;
         var places = state.Levels.Select(l => element.Fields.ToList().FindIndex(f => f.Key == l.Key)).ToArray();
-        return places.Any(p => p < 0) ? null : new SelectedElement(state.Levels, [.. places.Select(p => element.Values[p])]);
+        return places.Any(p => p < 0) ? null : new SelectedElement([.. places.Select(p => element.Fields[p])], [.. places.Select(p => element.Values[p])]);
     }
 
     /// <summary>The path once gone into an element, or the same path when it cannot be.</summary>

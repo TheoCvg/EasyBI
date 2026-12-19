@@ -1,7 +1,7 @@
 # Acting on what the user points at
 
-A right click on a visual, or on one of its elements (a bar, a slice, a row, a cell), opens its menu. EasyBI leaves
-the menu empty: your application adds entries that act on the data the user points at, such as opening another report
+A right click on a visual, or on one of its elements (a bar, a slice, a row, a cell), opens its menu. EasyBI only
+puts there the moves in the [hierarchy](../visuals/hierarchies.md) of the visual, when it has one: your application adds entries that act on the data the user points at, such as opening another report
 on the same filters, showing the rows behind a bar or exporting them. Without entries, no menu opens.
 
 !!! tip
@@ -34,6 +34,7 @@ context.VisualMenuOpening += (_, e) =>
 | `ElementFilters` | The filters selecting the element |
 | `DataFilters` | `Filters` then `ElementFilters`: the data of the element |
 | `Parameters` | The value of each parameter of the report |
+| `Drill` | Where the user is in the hierarchy of the visual, whose filters are among `Filters`; null on its first level |
 
 `VisualView.InteractionFor(selection)` gives it for any element of a visual, without a menu (null: the visual as a
 whole). Outside WPF, `InteractionContext.Create(visual, request, selection, filters, variables)` builds it from what

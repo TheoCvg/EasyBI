@@ -33,6 +33,18 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
 }
 
 /// <summary>
+/// A hierarchy of a semantic model in a <see cref="FieldList"/>: dropped on the axis of a visual, it opens on its first level
+/// and the user goes down from there (see <see cref="Drilling"/>).
+/// </summary>
+public sealed record ModelHierarchy(ISemanticModel Model, HierarchyDescriptor Hierarchy)
+{
+    public string Caption => Hierarchy.Caption;
+
+    /// <summary>Its levels, from the widest: "Region › City".</summary>
+    public string Summary => string.Join(" › ", Hierarchy.Levels.Select(l => DateGrains.Caption(Model.Metadata.GetField(l.Field).Caption, l.Grain)));
+}
+
+/// <summary>
 /// A variable of the report in a <see cref="FieldList"/>, with a <paramref name="Summary"/> of what it holds: what a
 /// field list drags for a set of values, which the designer takes like a column to group by.
 /// </summary>
@@ -56,7 +68,7 @@ public static class FieldVisuals
 {
     /// <summary>
     /// A visual showing a field: a KPI for a measure or an aggregated column; for another column, the model's first value by
-    /// that column (a line by month for a date, bars otherwise), or a table of its values when the model has none.
+    /// that column (a line for a date, opening on its years, bars otherwise), or a table of its values when the model has none.
     /// </summary>
     public static VisualDefinition Create(ISemanticModel model, FieldDescriptor field)
     {
@@ -64,7 +76,7 @@ public static class FieldVisuals
         if (field.IsAggregated)
             return visual with { Title = field.Caption, Type = VisualType.Kpi, Values = [new MeasureRef(field.Name)] };
 
-        var axis = AxisOf(field);
+        var axis = LevelsOf(model, field);
         if (model.Metadata.Fields.FirstOrDefault(f => f.IsAggregated) is not { } measure)
             return visual with { Title = field.Caption, Type = VisualType.Table, Axis = [axis] };
         return visual with
@@ -74,6 +86,26 @@ public static class FieldVisuals
             Axis = [axis],
             Values = [new MeasureRef(measure.Name)],
         };
+    }
+
+    /// <summary>The model's first value by a hierarchy, opening on its first level, or a table of it when the model has none.</summary>
+    public static VisualDefinition Create(ISemanticModel model, HierarchyDescriptor hierarchy)
+    {
+        var column = model.Metadata.GetField(hierarchy.Levels[0].Field);
+        return Create(model, column with { Caption = hierarchy.Caption, DefaultAggregation = null }) with { Axis = [Drilling.Reference(hierarchy)] };
+    }
+
+    /// <summary>
+    /// The visual with a hierarchy added to its axis, or null when it does not take it: another model, no room, or an axis
+    /// that has one already (only one is explored). Dropped on a KPI, it breaks it down.
+    /// </summary>
+    public static VisualDefinition? AddHierarchy(VisualDefinition visual, ISemanticModel model, HierarchyDescriptor hierarchy, VisualTypeCatalog? types = null)
+    {
+        if (visual.Type.IsContent() || visual.Model != model.Metadata.Name || visual.Axis.Any(a => a.Hierarchy is not null)) return null;
+        var definition = (types ?? VisualTypeCatalog.Default).Get(visual.Type);
+        var reference = Drilling.Reference(hierarchy);
+        if (visual.Axis.Any(a => a.Field == reference.Field)) return null;
+        return WithAxis(visual, definition with { Legend = VisualWell.Unused }, reference) is { } grouped ? TellApart(grouped, model) : null;
     }
 
     /// <summary>
@@ -94,7 +126,9 @@ public static class FieldVisuals
         }
 
         if (visual.Axis.Any(a => a.Field == field.Name) || visual.Legend?.Field == field.Name) return null;
-        return WithAxis(visual, definition, AxisOf(field)) is { } grouped ? TellApart(grouped, model) : null;
+        // A date on the axis is explored from its years, unless another hierarchy already is; by month elsewhere
+        var axis = visual.Axis.Any(a => a.Hierarchy is not null) ? AxisOf(field) : LevelsOf(model, field);
+        return WithAxis(visual, definition, axis, AxisOf(field)) is { } grouped ? TellApart(grouped, model) : null;
     }
 
     /// <summary>A visual showing a variable: a parameter's control, a computed value or a set's values.</summary>
@@ -140,15 +174,20 @@ public static class FieldVisuals
         };
     }
 
-    private static VisualDefinition? WithAxis(VisualDefinition visual, VisualTypeDefinition definition, FieldRef axis)
+    // On the axis, or as the legend (the same field unless another is given)
+    private static VisualDefinition? WithAxis(VisualDefinition visual, VisualTypeDefinition definition, FieldRef axis, FieldRef? legend = null)
     {
         if (visual.Type == VisualType.Kpi || visual.Type == VisualType.Gauge) return visual with { Type = VisualType.Bar, Axis = [axis], Gauge = null };
         if (definition.Axis.IsUsed && visual.Axis.Count == 0) return visual with { Axis = [axis] };
-        if (definition.Legend.IsUsed && visual.Legend is null) return visual with { Legend = axis };
+        if (definition.Legend.IsUsed && visual.Legend is null) return visual with { Legend = legend ?? axis };
         return HasRoom(definition.Axis, visual.Axis.Count) ? visual with { Axis = [.. visual.Axis, axis] } : null;
     }
 
     private static bool HasRoom(VisualWell well, int count) => well.IsUsed && count < (well.MaxFields ?? int.MaxValue);
+
+    // A date comes with its hierarchy: years, then quarters, months and days
+    private static FieldRef LevelsOf(ISemanticModel model, FieldDescriptor field) =>
+        field.DataType == DataType.Date && Drilling.Find(model.Metadata, field.Name) is { } hierarchy ? Drilling.Reference(hierarchy) : AxisOf(field);
 
     // Dates are read by month unless the user picks another granularity
     private static FieldRef AxisOf(FieldDescriptor field) => new(field.Name, field.DataType == DataType.Date ? DateGrain.Month : DateGrain.None);

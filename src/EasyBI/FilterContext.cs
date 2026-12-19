@@ -14,6 +14,20 @@ public sealed record SelectedElement(IReadOnlyList<FieldRef> Fields, IReadOnlyLi
     /// <summary>True when both designate the same element (same dimensions, same values).</summary>
     public bool SameAs(SelectedElement other) => Fields.SequenceEqual(other.Fields) && Keys.SequenceEqual(other.Keys);
 
+    /// <summary>
+    /// What restricts the data around an element: the elements gone into to reach it, from the widest, without what
+    /// <paramref name="then"/> or a later one already says (a quarter says its year). Null for nothing.
+    /// </summary>
+    internal static SelectedElement? Scope(IReadOnlyList<SelectedElement> path, IReadOnlyList<FieldRef> then)
+    {
+        var all = path.SelectMany(e => e.Fields.Select((f, i) => (Field: f, Value: e.Values[i]))).ToList();
+        var kept = all.Where((p, i) => !all.Skip(i + 1).Select(l => l.Field).Concat(then).Any(l => Says(l, p.Field))).ToList();
+        return kept.Count == 0 ? null : new([.. kept.Select(p => p.Field)], [.. kept.Select(p => p.Value)]);
+
+        static bool Says(FieldRef finer, FieldRef wider) =>
+            finer.Field == wider.Field && finer.Set is null && (finer.Grain == DateGrain.None || finer.Grain >= wider.Grain && wider.Grain != DateGrain.None);
+    }
+
     internal string Describe(ModelMetadata metadata) =>
         string.Join(", ", Fields.Select((f, i) => $"{Caption(metadata, f)} = {f.Display(Values[i])}"));
 
@@ -27,11 +41,16 @@ public sealed record SelectedElement(IReadOnlyList<FieldRef> Fields, IReadOnlyLi
 /// </summary>
 public sealed record CrossFilter(string SourceVisualId, string Model, IReadOnlyList<SelectedElement> Elements)
 {
+    /// <summary>What the user had gone into when they picked the elements (a city of the North, not its namesake elsewhere); null for nothing.</summary>
+    public SelectedElement? Within { get; init; }
+
     /// <summary>
     /// Filters added to the other visuals: equality filters for one element, a list of values when the elements only
     /// differ on one dimension, otherwise one <see cref="FilterOperator.AnyOf"/> filter.
     /// </summary>
-    public IReadOnlyList<FilterSpec> Filters
+    public IReadOnlyList<FilterSpec> Filters => [.. Within?.Filters ?? [], .. ElementFilters];
+
+    private IReadOnlyList<FilterSpec> ElementFilters
     {
         get
         {
@@ -43,7 +62,10 @@ public sealed record CrossFilter(string SourceVisualId, string Model, IReadOnlyL
     }
 
     /// <summary>Readable summary in the current language: "Region = North, Channel = Web", "Region = North or South".</summary>
-    public string Describe(ModelMetadata metadata)
+    public string Describe(ModelMetadata metadata) =>
+        Within is null ? DescribeElements(metadata) : $"{Within.Describe(metadata)}, {DescribeElements(metadata)}";
+
+    private string DescribeElements(ModelMetadata metadata)
     {
         if (Elements.Count == 1) return Elements[0].Describe(metadata);
         var or = $" {Strings.SelectionOr} ";
@@ -177,9 +199,14 @@ public sealed class FilterContext
     /// again clears it. With <paramref name="extend"/> (Ctrl+click), the element is added to the selection of its visual,
     /// or removed from it when it was already selected, and the selections of the other visuals are kept.
     /// </summary>
-    public void Select(VisualDescription visual, DataSelection selection, bool extend = false)
+    /// <param name="visual">What the visual shows.</param>
+    /// <param name="selection">The element clicked.</param>
+    /// <param name="extend">Whether the element joins the current selections.</param>
+    /// <param name="drill">Where the user is in the hierarchy of the visual: the elements gone into restrict the selection too.</param>
+    public void Select(VisualDescription visual, DataSelection selection, bool extend = false, DrillState? drill = null)
     {
         if (SelectionFilters.Element(visual, selection) is not { } element) return;
+        var within = drill is null ? null : SelectedElement.Scope(drill.Elements, element.Fields);
         var index = _selections.FindIndex(s => s.SourceVisualId == visual.Id);
         if (extend && index >= 0)
         {
@@ -191,13 +218,13 @@ public sealed class FilterContext
         }
         else if (extend)
         {
-            _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]));
+            _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = within });
         }
         else
         {
             var same = _selections is [{ Elements: [var only] } previous] && previous.SourceVisualId == visual.Id && only.SameAs(element);
             _selections.Clear();
-            if (!same) _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]));
+            if (!same) _selections.Add(new CrossFilter(visual.Id, visual.Model, [element]) { Within = within });
         }
         OnChanged();
     }

@@ -18,6 +18,8 @@ How the labels adapt:
 - Sorted on a measure, the categories are no longer grouped: they keep joined labels (*2024 / Nord*).
 - Tooltips always show the whole category.
 
+To let users go from one field to the next instead of showing them all, see [Hierarchies](hierarchies.md).
+
 ??? info "For connector authors"
     `X.Levels` (`CategoryLevels`) of the description gives the short labels and the groups of each outer field
     (`CategoryGroup`: label, first category, count, center). LiveCharts2 draws the groups on extra X axes, OxyPlot on

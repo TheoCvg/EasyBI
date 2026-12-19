@@ -113,7 +113,59 @@ public class HierarchyTests
 
         Assert.False(State(ByDate(VisualType.Pie)).CanExpand);
         Assert.True(State(ByDate(VisualType.Pie)).CanGoDown);
+        Assert.Null(Drilling.StateOf(ByDate(VisualType.Kpi), Model().Metadata));
+
+        // A table has no limit of its own
+        path = DrillPath.Start;
+        for (var i = 0; i < 3; i++) path = Drilling.Expand(State(ByDate(VisualType.Table), path));
+        Assert.Equal(4, State(ByDate(VisualType.Table), path).Count);
     }
+
+    [Fact]
+    public void A_column_of_the_axis_that_becomes_a_level_shown_is_there_once()
+    {
+        var visual = ByPlace() with { Axis = [new("City"), new("Region") { Hierarchy = "Geo" }] };
+
+        Assert.Equal(["City", "Region"], Drilling.Apply(visual, State(visual)).Axis.Select(a => a.Key));
+        Assert.Equal(["Region", "City"], Drilling.Apply(visual, State(visual, Drilling.Expand(State(visual)))).Axis.Select(a => a.Key));
+    }
+
+    [Fact]
+    public async Task An_element_picked_in_a_detail_is_the_one_of_what_was_gone_into()
+    {
+        var path = Drilling.Into(State(ByPlace()), Element(new("Region"), "North"));
+        var state = State(ByPlace(), path);
+        var shown = await VisualPipeline.DescribeAsync(Model(), Drilling.Apply(ByPlace() with { Id = "places" }, state));
+        var filters = new FilterContext();
+
+        filters.Select(shown, new CategorySelection(1), drill: state);
+
+        var selection = Assert.Single(filters.Selections);
+        Assert.Equal(["Region", "City"], selection.Filters.Select(f => f.Field));
+        Assert.Equal("Region = North, City = Lille", selection.Describe(Model().Metadata));
+        // The same element again: no longer picked
+        filters.Select(shown, new CategorySelection(1), drill: state);
+        Assert.Empty(filters.Selections);
+    }
+
+    [Fact]
+    public void What_was_gone_into_reads_without_the_dates_that_the_last_one_tells()
+    {
+        var path = Drilling.Into(State(ByDate()), Year(2024));
+        Assert.Equal("2024", State(ByDate(), path).Description);
+        path = Drilling.Into(State(ByDate(), path), Element(new("Date", DateGrain.Quarter), new DatePeriod(DateGrain.Quarter, 20242)));
+        var state = State(ByDate(), path);
+
+        Assert.Equal(new FieldRef("Date", DateGrain.Quarter).Display(new DatePeriod(DateGrain.Quarter, 20242)), state.Description);
+        // A month says them both; a region says nothing of them
+        Assert.Null(SelectedElement.Scope(state.Elements, [new("Date", DateGrain.Month)]));
+        Assert.Equal("Date.Quarter", Assert.Single(SelectedElement.Scope(state.Elements, [new("Region")])!.Fields).Key);
+        Assert.Equal("", State(ByDate()).Description);
+    }
+
+    [Fact]
+    public void The_query_asks_for_the_level_not_for_the_hierarchy() =>
+        Assert.Equal([new FieldRef("Date", DateGrain.Year)], ByDate().ToQuery().GroupBy);
 
     [Fact]
     public void Moves_that_no_longer_fit_the_visual_are_forgotten()

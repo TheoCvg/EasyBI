@@ -41,7 +41,8 @@ public static class VisualPipeline
     /// <summary>The query of a visual, with the measures of its tooltips when it <paramref name="hasTooltips"/>.</summary>
     public static AnalyticQuery ToQuery(this VisualDefinition visual, IEnumerable<CalculatedMeasure>? measures, ModelMetadata? metadata, bool hasTooltips)
     {
-        var groupBy = visual.Legend is null ? visual.Axis : [.. visual.Axis, visual.Legend];
+        // The levels are asked for, not the hierarchy they come from
+        FieldRef[] groupBy = [.. visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(g => g.Hierarchy is null ? g : g with { Hierarchy = null })];
         // A chart's tooltips may show other measures: they are queried with it, not drawn
         IEnumerable<MeasureRef> tooltip = hasTooltips ? visual.Tooltip?.Values ?? [] : [];
         // Shown, in a tooltip, grouped by (a column may be renamed) or filtered on, and what they use

@@ -128,6 +128,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         AddFieldCommand = new RelayCommand<object?>(item =>
         {
             if (Unwrap(item) is FieldDescriptor field) AddToDefaultShelf(field);
+            else if (item is ModelHierarchy && CanDrop(item, Shelf.Axis)) Drop(item, Shelf.Axis);
         });
         // Weak: a designer (a dialog's) may be shorter-lived than the shared context
         WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.Changed), OnContextChanged);
@@ -296,7 +297,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// </summary>
     public event EventHandler<DesignerPropertiesEventArgs>? PropertiesBuilding;
 
-    /// <summary>Adds a field (or a <see cref="ModelField"/> of the selected model) to its default shelf (see <see cref="AddToDefaultShelf"/>); bound to a double-click.</summary>
+    /// <summary>Adds a field (or a <see cref="ModelField"/> of the selected model) to its default shelf (see <see cref="AddToDefaultShelf"/>), a <see cref="ModelHierarchy"/> to the axis; bound to a double-click.</summary>
     public ICommand AddFieldCommand { get; }
 
     /// <summary>What the user can drop on the shelves: the columns and the measures of the selected model, as the report redefines them.</summary>
@@ -549,6 +550,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             _ => false,
         },
         FilterItem filter => shelf == Shelf.Filters && Filters.Contains(filter),
+        // Explored on the axis, one at a time
+        HierarchyDescriptor hierarchy => shelf == Shelf.Axis && Axis.Count < Limit(shelf)
+            && Axis.All(a => a.Hierarchy is null && a.Field.Name != hierarchy.Levels[0].Field),
         // A set: like its column, once per well
         VariableItem set => SetField(set) is not null && shelf switch
         {
@@ -581,7 +585,10 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 Insert(Collection(shelf), index, new ShelfItem(SetField(set)!, shelf, Rebuild) { Set = set.Variable.Name });
                 break;
             case FieldDescriptor field:
-                Insert(Collection(shelf), index, NewChip(field, shelf, Rebuild));
+                Insert(Collection(shelf), index, DroppedChip(field, shelf, Rebuild));
+                break;
+            case HierarchyDescriptor hierarchy:
+                Insert(Collection(shelf), index, NewChip(hierarchy, Rebuild));
                 break;
             case ShelfItem chip when chip.Shelf == shelf:
                 Move(Collection(shelf), chip, index);
@@ -599,10 +606,31 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     private ShelfItem NewChip(FieldDescriptor field, Shelf shelf, Action changed)
     {
-        var chip = new ShelfItem(field, shelf, changed);
+        var chip = new ShelfItem(field, shelf, changed) { Hierarchies = HierarchiesOf(_selectedModel!) };
         chip.LoadAggregation(DefaultAggregationOf(_selectedModel!, field.Name));
         return chip;
     }
+
+    // A date on the axis brings its hierarchy, unless the axis already has one to explore
+    private ShelfItem DroppedChip(FieldDescriptor field, Shelf shelf, Action changed) =>
+        shelf == Shelf.Axis && field.DataType == DataType.Date && Axis.All(a => a.Hierarchy is null)
+        && Drilling.Find(_selectedModel!.Metadata, field.Name) is { } hierarchy && hierarchy.Levels[0].Field == field.Name
+            ? NewChip(hierarchy, changed)
+            : NewChip(field, shelf, changed);
+
+    private ShelfItem NewChip(HierarchyDescriptor hierarchy, Action changed)
+    {
+        // Not a change yet: the visual changes once the chip is on its shelf
+        var suspended = _suspended;
+        _suspended = true;
+        var chip = NewChip(ColumnOf(_selectedModel!, hierarchy.Levels[0].Field), Shelf.Axis, changed);
+        chip.Grain = hierarchy.Levels[0].Grain;
+        chip.LoadHierarchy(hierarchy.Name);
+        _suspended = suspended;
+        return chip;
+    }
+
+    private static IReadOnlyList<HierarchyDescriptor> HierarchiesOf(ISemanticModel model) => Drilling.HierarchiesOf(model.Metadata);
 
     // The model's, even when the report computes the column from a formula: it names the value if the visual also groups by the column
     private static Aggregation DefaultAggregationOf(ISemanticModel model, string field) =>
@@ -640,7 +668,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     DragDropEffects IDropHandler.DragOver(DropInfo drop) =>
         drop.Key is Shelf shelf && drop.Item is { } item && CanDrop(item, shelf)
-            ? Unwrap(item) is FieldDescriptor or VariableItem ? DragDropEffects.Copy : DragDropEffects.Move
+            ? Unwrap(item) is FieldDescriptor or HierarchyDescriptor or VariableItem ? DragDropEffects.Copy : DragDropEffects.Move
             : DragDropEffects.None;
 
     // The set a filter keeps or leaves out (a set dropped on Filters): "one of" or "none of" its values
@@ -674,9 +702,16 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         if (!ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes)) return Strings.Format(Strings.DropNotUsed, WellOf(shelf).Label);
         if (item is ModelField field && field.Model != _selectedModel)
             return Strings.Format(Strings.DropOtherModel, field.Caption, field.Model.Metadata.Caption);
+        if (item is ModelHierarchy other && other.Model != _selectedModel)
+            return Strings.Format(Strings.DropOtherModel, other.Caption, other.Model.Metadata.Caption);
         return Unwrap(item) switch
         {
             FieldDescriptor descriptor => FieldRefusal(descriptor, shelf),
+            HierarchyDescriptor hierarchy when shelf != Shelf.Axis => Strings.Format(Strings.DropHierarchyOnAxis, hierarchy.Caption, ShelfName(Shelf.Axis)),
+            HierarchyDescriptor when Axis.Any(a => a.Hierarchy is not null) => Strings.Format(Strings.DropSingleHierarchy, ShelfName(shelf)),
+            HierarchyDescriptor hierarchy when Axis.FirstOrDefault(a => a.Field.Name == hierarchy.Levels[0].Field) is { } level =>
+                Strings.Format(Strings.DropAlreadyThere, level.Caption, ShelfName(shelf)),
+            HierarchyDescriptor => WellFull(shelf),
             ShelfItem { Set: not null } set when IsValueShelf(shelf) => Strings.Format(Strings.DropSetGroups, set.Caption, ShelfName(shelf)),
             ShelfItem chip when Collection(chip.Shelf).Contains(chip) => FieldRefusal(chip.Field, shelf)
                 ?? (shelf == Shelf.Filters ? Strings.Format(Strings.DropFilterFromList, chip.Caption) : null),
@@ -718,7 +753,12 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private string ShelfName(Shelf shelf) => WellOf(shelf).Label;
 
     /// <summary>The field of a <see cref="ModelField"/> of the selected model; other models' fields are refused (null).</summary>
-    private object? Unwrap(object? item) => item is ModelField field ? field.Model == _selectedModel ? field.Field : null : item;
+    private object? Unwrap(object? item) => item switch
+    {
+        ModelField field => field.Model == _selectedModel ? field.Field : null,
+        ModelHierarchy hierarchy => hierarchy.Model == _selectedModel ? hierarchy.Hierarchy : null,
+        _ => item,
+    };
 
     private ObservableCollection<ShelfItem> Collection(Shelf shelf) => shelf switch
     {
@@ -826,7 +866,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         var keys = new Dictionary<ShelfItem, string>();
         foreach (var (a, shelf) in visual.Axis.Select(a => (a, Shelf.Axis)).Concat(visual.Legend is { } legend ? [(legend, Shelf.Legend)] : []))
         {
-            var chip = new ShelfItem(ColumnOf(model, a.Field), shelf, Rebuild) { Grain = a.Grain, Labels = a.Labels, Set = a.Set };
+            var chip = new ShelfItem(ColumnOf(model, a.Field), shelf, Rebuild) { Hierarchies = HierarchiesOf(model), Grain = a.Grain, Labels = a.Labels, Set = a.Set };
+            chip.LoadHierarchy(a.Hierarchy);
             Collection(shelf).Add(chip);
             keys[chip] = a.Key;
         }
@@ -981,7 +1022,10 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         switch (Unwrap(item))
         {
             case FieldDescriptor field:
-                lists[shelf].Add(NewChip(field, shelf, () => { }));
+                lists[shelf].Add(DroppedChip(field, shelf, () => { }));
+                break;
+            case HierarchyDescriptor hierarchy:
+                lists[shelf].Add(NewChip(hierarchy, () => { }));
                 break;
             case VariableItem set:
                 lists[shelf].Add(new ShelfItem(SetField(set)!, shelf, () => { }) { Set = set.Variable.Name });
@@ -1077,6 +1121,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 [
                     DesignerProperty.Choice("Aggregation", () => Strings.PropertyAggregation, chip.AggregationOptions,
                         () => chip.Aggregation, v => chip.Aggregation = v, () => chip.HasAggregation),
+                    DesignerProperty.Choice("Hierarchy", () => Strings.PropertyHierarchy, chip.HierarchyOptions,
+                        () => chip.Hierarchy, v => chip.Hierarchy = v, () => chip.HasHierarchies, () => Strings.HierarchyHint),
                     DesignerProperty.Choice("Grain", () => Strings.PropertyGrain, ShelfItem.GrainOptions,
                         () => chip.Grain, v => chip.Grain = v, () => chip.HasGrain),
                     DesignerProperty.Choice("SeriesType", () => Strings.PropertySeriesMark, ShelfItem.SeriesTypeOptions,

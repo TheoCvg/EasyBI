@@ -63,6 +63,7 @@ public sealed class ShelfItem : ObservableObject
     private bool _showSeriesOptions;
     private bool _showSeriesType;
     private string? _set;
+    private string? _hierarchy;
 
     public ShelfItem(FieldDescriptor field, Shelf shelf, Action changed)
     {
@@ -96,6 +97,7 @@ public sealed class ShelfItem : ObservableObject
         {
             var badges = new List<string>();
             if (HasAggregation) badges.Add(Aggregations.Describe(Aggregation)?.Badge?.ToString() ?? Aggregations.Caption(Aggregation));
+            if (Hierarchy is not null) badges.Add(Strings.HierarchyBadge);
             if (HasGrain) badges.Add(DateGrains.Caption(Grain));
             if (IsValue && Time is { } time) badges.Add(TimeCatalog.Badge(time));
             if (ShowSeriesType && SeriesType is not null) badges.Add(SeriesTypeOption.Label);
@@ -110,8 +112,8 @@ public sealed class ShelfItem : ObservableObject
 
     public Shelf Shelf { get; }
 
-    /// <summary>The field's caption, or the name of the set grouping it.</summary>
-    public string Caption => Set ?? Field.Caption;
+    /// <summary>The field's caption, the one of the hierarchy it opens, or the name of the set grouping it.</summary>
+    public string Caption => Set ?? Hierarchies.FirstOrDefault(h => h.Name == Hierarchy)?.Caption ?? Field.Caption;
 
     /// <summary>The visual groups by the field (Axis or Legend shelf); on the other shelves, it is a value.</summary>
     public bool IsGroup => Shelf is Shelf.Axis or Shelf.Legend;
@@ -273,8 +275,58 @@ public sealed class ShelfItem : ObservableObject
     public DateGrain Grain
     {
         get => _grain;
-        set { if (SetProperty(ref _grain, value)) _changed(); }
+        set
+        {
+            if (!SetProperty(ref _grain, value)) return;
+            // Not a level of the hierarchy: the date alone
+            if (Hierarchies.FirstOrDefault(h => h.Name == _hierarchy) is { } hierarchy && !IsLevelOf(hierarchy)) LoadHierarchy(null);
+            _changed();
+        }
     }
+
+    /// <summary>
+    /// The name of the hierarchy the end user explores from this field (Axis shelf), which is the first level shown; null for the
+    /// field alone (see <see cref="FieldRef.Hierarchy"/>).
+    /// </summary>
+    public string? Hierarchy
+    {
+        get => _hierarchy;
+        set
+        {
+            if (_hierarchy == value) return;
+            // Opens on this field's level, or on its first one in the hierarchy
+            if (Hierarchies.FirstOrDefault(h => h.Name == value) is { } hierarchy && !IsLevelOf(hierarchy)
+                && hierarchy.Levels.FirstOrDefault(l => l.Field == Field.Name) is { } level)
+                SetProperty(ref _grain, level.Grain, nameof(Grain));
+            LoadHierarchy(value);
+            _changed();
+        }
+    }
+
+    /// <summary>None, then the hierarchies with this field among their levels, and the visual's own when the model does not have it.</summary>
+    public IReadOnlyList<Option<string?>> HierarchyOptions
+    {
+        get
+        {
+            var options = Hierarchies.Where(h => h.Levels.Any(l => l.Field == Field.Name)).Select(h => (h.Name, h.Caption)).ToList();
+            if (_hierarchy is { } own && options.All(o => o.Name != own)) options.Add((own, own));
+            return [new(null, () => Strings.HierarchyNone), .. options.Select(o => new Option<string?>(o.Name, () => o.Caption))];
+        }
+    }
+
+    /// <summary>Whether the field can open a hierarchy: a column of the axis which is one of its levels.</summary>
+    public bool HasHierarchies => Shelf == Shelf.Axis && Set is null && HierarchyOptions.Count > 1;
+
+    /// <summary>The hierarchies of the model.</summary>
+    internal IReadOnlyList<HierarchyDescriptor> Hierarchies { get; init; } = [];
+
+    /// <summary>Starts from a hierarchy, without changing the visual.</summary>
+    internal void LoadHierarchy(string? name)
+    {
+        if (SetProperty(ref _hierarchy, name, nameof(Hierarchy))) OnPropertyChanged(nameof(Caption));
+    }
+
+    private bool IsLevelOf(HierarchyDescriptor hierarchy) => hierarchy.Levels.Any(l => l.Field == Field.Name && l.Grain == _grain);
 
     public Aggregation Aggregation
     {
@@ -322,7 +374,7 @@ public sealed class ShelfItem : ObservableObject
         internal set => SetProperty(ref _showSeriesOptions, value);
     }
 
-    public FieldRef ToFieldRef() => new(Field.Name, Grain) { Labels = _labels, Set = _set };
+    public FieldRef ToFieldRef() => new(Field.Name, Grain) { Labels = _labels, Set = _set, Hierarchy = _hierarchy };
 
     /// <summary>
     /// A set of the report grouping the values of this dimension in two, the set's and the others (see

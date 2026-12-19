@@ -50,13 +50,15 @@ public sealed record InteractionContext(VisualDefinition Visual)
     /// <param name="variables">The variables of the report.</param>
     /// <param name="queried">The visual as queried, page filters and variables applied, whose filters are the context's; null
     /// for those of <paramref name="visual"/> and <paramref name="filters"/>.</param>
+    /// <param name="drill">Where the user is in the hierarchy of the visual, already applied to <paramref name="queried"/>; null for none.</param>
     public static InteractionContext Create(
         VisualDefinition visual,
         VisualDescription? drawn,
         DataSelection? selection,
         FilterContext? filters = null,
         VariableContext? variables = null,
-        VisualDefinition? queried = null) =>
+        VisualDefinition? queried = null,
+        DrillState? drill = null) =>
         new(visual)
         {
             Selection = selection,
@@ -64,6 +66,7 @@ public sealed record InteractionContext(VisualDefinition Visual)
             Measure = MeasureOf(visual, drawn, selection),
             Filters = (queried ?? filters?.Apply(visual) ?? visual).Filters,
             Parameters = ParametersOf(variables),
+            Drill = drill is { CanGoUp: true } ? drill.Path : null,
         };
 
     /// <summary>The value of each parameter of <paramref name="variables"/>, in invariant form.</summary>

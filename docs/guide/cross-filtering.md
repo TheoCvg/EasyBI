@@ -21,7 +21,8 @@ It works as soon as the visuals share a `FilterContext`, as for [global filters]
 | Click the ✕ of the filter bar's summary | Clears every selection. |
 
 An element filters on the dimensions it shows: its category (every axis field), and its series for a chart with a
-legend. A clicked period (a quarter, a month) filters on that period.
+legend. A clicked period (a quarter, a month) filters on that period. Once the user went into an element of a
+[hierarchy](../visuals/hierarchies.md), it filters too.
 
 !!! info "A visual is not filtered by its own selection"
     It keeps showing everything, dims what is left out, and shows a summary of its selection.
