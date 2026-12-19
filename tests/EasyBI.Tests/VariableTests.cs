@@ -44,8 +44,10 @@ public class VariableTests
     private static async Task<ResultSet> Query(ISemanticModel model, VariableContext variables, VisualDefinition visual,
         IEnumerable<CalculatedMeasure>? measures = null)
     {
-        var resolved = await variables.ResolveAsync(visual, Source(model));
-        var data = await model.GetDataAsync(resolved.ToDataRequest(model.Metadata, await variables.ResolveAsync(measures ?? [], Source(model))));
+        var all = measures?.ToArray() ?? [];
+        var source = Source(model) with { Measures = all };
+        var resolved = await variables.ResolveAsync(visual, source);
+        var data = await model.GetDataAsync(resolved.ToDataRequest(model.Metadata, await variables.ResolveAsync(all, source)));
         return data.Result;
     }
 
@@ -274,6 +276,54 @@ public class VariableTests
         Assert.Equal(["Nord", "Sud"], await Members("SELECT [Region] WHERE [Amount] > [@Average] * 1.2", average));
         var result = await Query(Model(), Variables(average), ByRegion(new MeasureRef("calc_gap")), [measure]);
         Assert.Equal(246d, (double)result.Rows.Single(r => (string)r[0]! == "Nord")[1]!, 6);
+    }
+
+    [Theory]
+    // Through a measure, in a computed value, its groups and a set; through a variable (a report written by hand)
+    [InlineData("[calc_gap] * 2")]
+    [InlineData("MAX([calc_gap] BY [Region])")]
+    [InlineData("SELECT [Region] ORDER BY [calc_gap]")]
+    [InlineData("[@Other] + 1")]
+    public async Task A_variable_that_needs_itself_is_refused(string formula)
+    {
+        // A set has no value to read: the measure reads a value computed from the set's own measure
+        var isSet = formula.StartsWith("SELECT");
+        var variables = isSet
+            ? Variables(Variable("Loop", formula), Variable("Other", "[calc_gap] + 1"))
+            : Variables(Variable("Loop", formula), Variable("Other", "[@Loop] + 1"));
+        var gap = new CalculatedMeasure { Name = "calc_gap", Model = "m", Formula = isSet ? "[Amount] - [@Other]" : "[Amount] - [@Loop]" };
+        var source = Source(Model()) with { Measures = [gap] };
+
+        var failure = await Assert.ThrowsAsync<VisualQueryException>(async () =>
+        {
+            if (isSet) await variables.MembersAsync("Loop", source);
+            else await variables.ValueAsync("Loop", source);
+        });
+
+        Assert.Contains("A variable cannot use itself: [@", failure.Message);
+    }
+
+    [Fact]
+    public async Task A_measure_that_fails_does_not_break_the_variables_that_do_not_use_it()
+    {
+        var broken = new CalculatedMeasure { Name = "calc_broken", Model = "m", Formula = "[Amount] - [@Loop]" };
+        var variables = Variables(Variable("Loop", "[@Loop] + 1"), Variable("Average", "AVERAGE([Amount])"), TopRegions());
+        var source = Source(Model()) with { Measures = [broken] };
+
+        Assert.Equal("154", await variables.ValueAsync("Average", source));
+        Assert.Equal(["Nord", "Sud"], await variables.MembersAsync("TopRegions", source));
+    }
+
+    [Fact]
+    public async Task A_report_filter_may_compare_with_a_value_computed_without_it()
+    {
+        var above = new FilterSpec("Amount", FilterOperator.GreaterThan, ["[@Average]"]);
+        var variables = Variables(Variable("Average", "AVERAGE([Amount])"), TopRegions("5"));
+        var source = Source(Model(), above);
+
+        Assert.Equal("154", await variables.ValueAsync("Average", source));
+        // Two rows are above the average: 300 in the North, 200 in the South
+        Assert.Equal(["Nord", "Sud"], await variables.MembersAsync("TopRegions", source));
     }
 
     [Fact]
