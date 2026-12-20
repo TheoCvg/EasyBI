@@ -51,7 +51,7 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
 
     private IReadOnlyList<ReportColumn> Own => [.. columns().Where(c => c.Model == model.Metadata.Name)];
 
-    private AnalyticQuery With(AnalyticQuery query) => query with { Columns = Own is { Count: > 0 } own ? own : null };
+    private AnalyticQuery With(AnalyticQuery query) => query with { Columns = ColumnContext.UsedBy(model.Metadata.Name, query, Own) is { Count: > 0 } used ? used : null };
 
     public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) => model.ExecuteAsync(With(query), cancellationToken);
 

@@ -116,12 +116,27 @@ public sealed class EfCoreTranslationTests : IDisposable
         Assert.Equal("False 6; Fragile 1", await By("IsFragile", Groups(null, "Fragile", "true")));
         Assert.Equal("Many 4; Others 3", await By("Amount", Groups("Others", "Many", "4")));
         // Some databases would write them with a few digits
-        await Assert.ThrowsAsync<NotSupportedException>(() => By("Amount", Groups(null, "Many", "4")));
+        await Assert.ThrowsAsync<VisualQueryException>(() => By("Amount", Groups(null, "Many", "4")));
         Assert.Equal("0 2; 0.7 1; 2.3 4", await By("Weight", null, 0.1m));
         Assert.Equal("-10 4; 0 2; 10 1", await By("Parcels", null, 10));
         Assert.Equal("- 6; 10 1", await By("Carrier.Age", null, 10));
         Assert.Equal("0 2; 12.5 1; 30 4", await By("Price", null, 2.5m));
         Assert.Equal("0.9 1; 1.8 2; 3.9 4", await By("Amount", null, 0.3m));
+    }
+
+    [Fact]
+    public async Task Bins_are_gathered_in_groups_in_the_database()
+    {
+        var columns = new ColumnContext();
+        columns.Set(new() { Name = "bins", Model = "m", Field = "Price", Bins = new(10) });
+        columns.Set(new() { Name = "sizes", Model = "m", Field = "bins", Groups = new() { Groups = [new("Small", ["0", "10"])] } });
+        // One that the database cannot compute only matters to what uses it
+        columns.Set(new() { Name = "refused", Model = "m", Field = "Amount", Groups = new() { Groups = [new("x", ["1"])] } });
+        var model = (QuerySemanticModel)columns.Apply(Model());
+
+        var result = await model.ExecuteAsync(new([new("sizes")], [new("Amount")], [new("bins", FilterOperator.In, ["0", "10", "30"])]));
+        Assert.Equal("30 4; Small 3", string.Join("; ", result.Rows.Select(r => $"{r[0]} {r[1]}")));
+        await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteAsync(new([new("refused")], [new("Amount")])));
     }
 
     [Fact]

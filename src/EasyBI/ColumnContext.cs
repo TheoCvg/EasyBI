@@ -93,13 +93,23 @@ public sealed class ColumnContext
 
     internal static IReadOnlyList<ReportColumn> UsedBy(VisualDefinition visual, IEnumerable<CalculatedMeasure>? measures, IReadOnlyList<ReportColumn> columns)
     {
+        return UsedBy(visual.Model, visual.Axis.Append(visual.Legend).OfType<FieldRef>(), visual.Measures.Concat(visual.Tooltip?.Values ?? []), visual.Filters, measures, columns);
+    }
+
+    /// <summary>The columns that a query of <paramref name="model"/> uses: another one, which cannot be computed, does not make it fail.</summary>
+    internal static IReadOnlyList<ReportColumn> UsedBy(string model, AnalyticQuery query, IReadOnlyList<ReportColumn> columns) =>
+        UsedBy(model, query.GroupBy, query.Measures, query.Filters ?? [], query.Calculations, columns);
+
+    private static IReadOnlyList<ReportColumn> UsedBy(string model, IEnumerable<FieldRef> groups, IEnumerable<MeasureRef> values, IEnumerable<FilterSpec> filters,
+        IEnumerable<CalculatedMeasure>? measures, IReadOnlyList<ReportColumn> columns)
+    {
         if (columns.Count == 0) return [];
-        return Needed(visual.Model,
+        return Needed(model,
         [
-            .. visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(f => f.Field),
-            .. visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(m => m.Measure),
-            .. visual.Filters.SelectMany(FieldsOf),
-            .. (measures ?? []).SelectMany(m => MeasureFormula.References(m.Formula).Select(f => RelatedSemanticModel.NameIn(visual.Model, m.Model, f))),
+            .. groups.Select(f => f.Field),
+            .. values.Select(m => m.Measure),
+            .. filters.SelectMany(FieldsOf),
+            .. (measures ?? []).SelectMany(m => MeasureFormula.References(m.Formula).Select(f => RelatedSemanticModel.NameIn(model, m.Model, f))),
         ], columns);
     }
 
@@ -111,7 +121,8 @@ public sealed class ColumnContext
         while (pending.Count > 0)
         {
             var name = pending.Dequeue();
-            if (columns.FirstOrDefault(c => NameIn(model, c, c.Name) == name) is { } column && needed.Add(column)) pending.Enqueue(NameIn(model, column, column.Field));
+            // Of two with the same name, which one can be computed is the model's business
+            foreach (var column in columns.Where(c => NameIn(model, c, c.Name) == name && needed.Add(c))) pending.Enqueue(NameIn(model, column, column.Field));
         }
         return [.. columns.Where(needed.Contains)];
     }

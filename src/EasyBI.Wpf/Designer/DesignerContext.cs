@@ -871,7 +871,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             SelectedModel = model;
             model = Context.WithRelated(model);
             ClearCore();
-            Fill(WithKnownFields(visual, model), model);
+            var known = WithKnownFields(visual, model);
+            HasLostFields = !ReferenceEquals(known, visual);
+            Fill(known, model);
         }
         finally
         {
@@ -880,12 +882,19 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         }
     }
 
-    // The visual without the fields deleted since it was made, for the user to repair it
+    /// <summary>Whether the visual loaded had fields that no longer exist: <see cref="Visual"/> is without them.</summary>
+    internal bool HasLostFields { get; private set; }
+
+    // The visual without the fields deleted since it was made, for the user to repair it; the same one when it has them all
     private VisualDefinition WithKnownFields(VisualDefinition visual, ISemanticModel model)
     {
         var fields = new HashSet<string>(Context.FieldsOf(model).Select(f => f.Name));
         bool HasField(string name) => fields.Contains(name);
         bool Exists(MeasureRef v) => HasField(v.Measure);
+        if (visual.Axis.Append(visual.Legend).OfType<FieldRef>().All(f => HasField(f.Field))
+            && visual.Values.Append(visual.X).Append(visual.Size).Concat(visual.Tooltip?.Values ?? []).OfType<MeasureRef>().All(Exists)
+            && visual.Filters.All(f => f.Operator == FilterOperator.AnyOf || HasField(f.Field)))
+            return visual;
         return visual with
         {
             Axis = visual.Axis.Where(a => HasField(a.Field)).ToArray(),

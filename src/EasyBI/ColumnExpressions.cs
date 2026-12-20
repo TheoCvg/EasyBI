@@ -12,6 +12,7 @@ internal static class ColumnExpressions
         IReadOnlyList<ReportColumn> columns, bool inMemory)
     {
         var all = selectors.ToDictionary(s => s.Key, s => s.Value);
+        var whole = new HashSet<string>();
         var pending = columns.Where(c => c.Model == metadata.Name && !all.ContainsKey(c.Name) && metadata.Fields.Any(f => f.Name == c.Name)).ToList();
         // Each has a source (see ColumnContext.Apply), maybe another one of them
         while (pending.FirstOrDefault(c => all.ContainsKey(c.Field)) is { } column)
@@ -20,7 +21,8 @@ internal static class ColumnExpressions
             // Of two with the same name, the one that the metadata has
             if (all.ContainsKey(column.Name) || !ColumnContext.IsMadeFrom(column, metadata.GetField(column.Field))) continue;
             var source = all[column.Field];
-            all[column.Name] = Expression.Lambda(column.Bins is { } bins ? Bin(source.Body, bins, inMemory) : Group(source.Body, column, inMemory), source.Parameters);
+            all[column.Name] = Expression.Lambda(column.Bins is { } bins ? Bin(source.Body, bins, inMemory) : Group(source.Body, column, inMemory, whole.Contains(column.Field)), source.Parameters);
+            if (column.Bins is { } cut && cut.Width == decimal.Truncate(cut.Width)) whole.Add(column.Name);
         }
         return all;
     }
@@ -36,21 +38,23 @@ internal static class ColumnExpressions
     }
 
     // value in (France, Belgium) ? "French-speaking" : value in (...) ? ... : value
-    private static Expression Group(Expression value, ReportColumn column, bool inMemory) =>
+    private static Expression Group(Expression value, ReportColumn column, bool inMemory, bool isWhole) =>
         column.Groups!.Groups.Reverse().Aggregate(
-            column.Groups.Others is { } others ? Expression.Constant(others) : Text(value, column, inMemory),
+            column.Groups.Others is { } others ? Expression.Constant(others) : Text(value, column, inMemory, isWhole),
             (otherwise, group) => Expression.Condition(
                 Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), [value.Type], Expression.Constant(Values(group.Values, value.Type)), value),
                 Expression.Constant(group.Name), otherwise));
 
-    private static Expression Text(Expression value, ReportColumn column, bool inMemory)
+    private static Expression Text(Expression value, ReportColumn column, bool inMemory, bool isWhole)
     {
         if (value.Type == typeof(string)) return value;
         // As filters write it, whatever the culture of the thread
         if (inMemory) return Expression.Call(typeof(InvariantValue), nameof(InvariantValue.Format), null, Expression.Convert(value, typeof(object)));
         var type = Nullable.GetUnderlyingType(value.Type) ?? value.Type;
+        // The bounds of bins, which the database computes as such numbers
+        if (isWhole) return Present(value, v => Expression.Call(Expression.Convert(v, typeof(long)), typeof(long).GetMethod(nameof(ToString), Type.EmptyTypes)!));
         // SQL Server writes them with 6 digits: 1234567 and 1234568 would be one value
-        if (type == typeof(double) || type == typeof(float)) throw new NotSupportedException(Strings.Format(Strings.ReportColumnKeepsNumbers, column.Caption));
+        if (type == typeof(double) || type == typeof(float)) throw new VisualQueryException(Strings.Format(Strings.ReportColumnKeepsNumbers, column.Caption));
         // Providers do not all write the names of an enum, which the database may hold as numbers
         if (type.IsEnum)
             return Present(value, v => Enum.GetValues(type).Cast<object>().Distinct().Aggregate((Expression)Expression.Constant(null, typeof(string)),

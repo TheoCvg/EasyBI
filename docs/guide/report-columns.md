@@ -7,7 +7,7 @@ In the field list, the **⊞** button of a column opens the editor:
 
 - **Groups**: pick a group on the left, check its values on the right. A value is in one group. The others stay as they are, or are
   gathered under a name (*Others*). Numbers that stay as they are become texts: they sort as texts. A database needs the others gathered for
-  the numbers that a model holds as `double` or `float`, and a message says so.
+  the numbers that a model holds as `double` or `float` and for bins of a decimal width: the visual says so.
 - **Bins**, for numbers: the width. They start from 0, and each one is named by its lower bound: 0, 100, 200... The editor suggests a
   width from the values.
 

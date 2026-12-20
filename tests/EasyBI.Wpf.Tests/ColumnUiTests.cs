@@ -310,6 +310,11 @@ public class ColumnUiTests
             Assert.Equal(["Country"], other.Visual!.Axis.Select(a => a.Field));
             Assert.Empty(other.Filters);
             Assert.False(other.CanUndo);
+
+            // Confirmed as it is shown
+            var window = new VisualEditorWindow(context, visual);
+            Assert.Equal(["Country"], window.Edited!.Axis.Select(a => a.Field));
+            window.Close();
         }
     });
 
