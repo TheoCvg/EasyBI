@@ -2865,6 +2865,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   <code>[Quantity] * [Unit price]</code>, <code>IF([Revenue] &gt; 1000; "Large"; "Small")</code>, <code>[First name] &amp; " " &amp; [Last name]</code>. It gives a number, a text, a date or a yes/no
   value, and goes anywhere a column of the model goes. Saved in the report (<code>ReportColumn.Formula</code> and <code>Format</code>, optional), checked by <code>ColumnFormula</code>,
   edited by <code>CalculatedMeasureEditor.ForColumn</code>. <code>FilterSpec.Fits</code> tells whether a filter still suits a column whose formula changed. See <a href="../guide/report-columns/#calculated-columns">Calculated columns</a>.</li>
+<li><strong>Columns from a related model</strong>: the revenue of each customer, the country of the customer of each sale, with <strong>+ From another model</strong> in the
+  field list. They ignore the filters of the page, and go anywhere a column goes: bins of revenue, formulas, filters, visuals of the sales.
+  Saved in the report (<code>ReportColumn.From</code>, optional); requests carry the values (<code>ReportColumn.Values</code>), so a server
+  that hands its requests to its own models needs no change. <code>RelationContext.SideOf</code> tells which way two models are related,
+  <code>ColumnContext.Source</code> where the models are, <code>ColumnContext.ProblemOf</code> why a column cannot be computed and <code>ColumnContext.Behind</code> what it comes from;
+  in WPF, <code>FieldList.AddRelatedColumnCommand</code> opens the <code>RelatedColumnWindow</code>. See <a href="../guide/report-columns/#columns-from-another-model">Columns from another model</a>.</li>
 <li><strong>Formulas</strong> of measures have <code>ISBLANK(value)</code> and join texts with <code>&amp;</code>; <code>IF</code> gives texts and dates too, where a formula reads them
   (<code>DISTINCTCOUNT(IF([Channel] = "Web"; [Customer]))</code>). A value of a list that the column does not have (<code>[Status] = "Unknown"</code>) matches no row instead of failing.</li>
 <li><strong>Filters on thousands of values</strong> are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column

@@ -930,6 +930,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#columns-from-another-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Columns from another model
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2213,6 +2224,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#columns-from-another-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Columns from another model
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2332,7 +2354,7 @@
 
 <h1 id="columns-of-the-report">Columns of the report<a class="headerlink" href="#columns-of-the-report" title="Permanent link">&para;</a></h1>
 <p>Users make columns from those of a model, without asking the developer: France, Belgium and Switzerland gathered as
-<em>French-speaking</em>, amounts cut in bins of 100, a price multiplied by a quantity.</p>
+<em>French-speaking</em>, amounts cut in bins of 100, a price multiplied by a quantity, the revenue of each customer.</p>
 <h2 id="groups-and-bins">Groups and bins<a class="headerlink" href="#groups-and-bins" title="Permanent link">&para;</a></h2>
 <p>In the field list, the <strong>⊞</strong> button of a column opens the editor:</p>
 <ul>
@@ -2388,11 +2410,54 @@ format and a formula computed <strong>on each row</strong>, from its columns, th
 <ul>
 <li>It has no <code>SUM</code>, <code>COUNT</code>... nor measures, which compute one value for several rows: write a calculated measure for these. The
   <a href="../variables/">variables</a> of the report are not read either.</li>
-<li>It reads the columns of its own model, at least one, not those of the related ones.</li>
+<li>It reads the columns of its own model, at least one. Those of a related model are first <a href="#columns-from-another-model">taken from it</a>.</li>
 <li>Numbers of a <code>decimal</code> column stay exact: 99.99 × 3 is 299.97.</li>
 <li><code>&amp;</code> only joins texts, and both results of <code>IF</code> are of the same kind.</li>
 </ul>
 <p>Like the others, it is computed inside the query, in SQL with EF Core, whatever the filters of the page.</p>
+<h2 id="columns-from-another-model">Columns from another model<a class="headerlink" href="#columns-from-another-model" title="Permanent link">&para;</a></h2>
+<p>When the model is <a href="../relations/">related</a> to others, <strong>+ From another model</strong> takes a column from them:</p>
+<table>
+<thead>
+<tr>
+<th>Relation</th>
+<th>Column</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Several rows there for each one here</td>
+<td>A measure, or a column put together by a sum, an average, a count...</td>
+<td>The revenue of each customer, from the sales</td>
+</tr>
+<tr>
+<td>One row there for each one here</td>
+<td>The column as it is</td>
+<td>The country of the customer, on the sales</td>
+</tr>
+</tbody>
+</table>
+<p>It is then a column like the others: cut the revenue in bins for the <em>number of customers by revenue</em>, write
+<code>IF([Revenue] &gt; 1000; "Large"; "Small")</code>, filter on it, or use it in a visual of the sales.</p>
+<ul>
+<li>It <strong>ignores the filters of the page</strong>, as in Power BI: a customer keeps its revenue, whatever the year shown. So it cannot use a measure
+  that reads variables, which follow them.</li>
+<li>A row without any related one has no value: <code>IF(ISBLANK([Revenue]); 0; [Revenue])</code> counts it as 0.</li>
+<li>It goes through several relations (the revenue of a country, through its customers), but not when several paths lead to the model.</li>
+<li>Its numbers are floating-point ones, even from a <code>decimal</code> column: the exact arithmetic of <a href="#calculated-columns">calculated columns</a> stops there.</li>
+<li>A model that does not run queries here (one of a server) can receive the totals of one that does, such as the revenue of its customers. It cannot
+  be asked for its own.</li>
+<li>The related model is asked once, with one value for each row, until <a href="../semantic-model/#when-the-data-changes"><code>RefreshData</code></a>.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">In a database</p>
+<p>The values come from another model, maybe another database: they are sent with the query. Bins, groups, filters, and formulas that only read
+such columns send the identifiers of each result: fine for thousands of rows, more than some databases accept for tens of thousands. To group by or add up the values themselves, or to mix them with columns of the database in
+a formula, the query takes 200 different values at most, and says so beyond. With thousands of customers, a column of the model
+(<code>c =&gt; c.Sales.Sum(s =&gt; s.Amount)</code>) leaves it all to SQL.</p>
+<p>Models related by a date with a time zone (<code>DateTimeOffset</code>) give no such column in a database: relate them by a date without one.</p>
+</div>
 <h2 id="in-code">In code<a class="headerlink" href="#in-code" title="Permanent link">&para;</a></h2>
 <p>A report holds its columns (<code>ReportDefinition.Columns</code>), so one can be prepared for the users:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ReportDefinition</span>
@@ -2406,9 +2471,10 @@ format and a formula computed <strong>on each row</strong>, from its columns, th
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">        </span><span class="p">},</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">        </span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"ages"</span><span class="p">,</span><span class="w"> </span><span class="n">Caption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Ages"</span><span class="p">,</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">Field</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Age"</span><span class="p">,</span><span class="w"> </span><span class="n">Bins</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="p">},</span>
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">        </span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"fullName"</span><span class="p">,</span><span class="w"> </span><span class="n">Caption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Full name"</span><span class="p">,</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">Formula</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"[FirstName] &amp; \" \" &amp; [LastName]"</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="p">],</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="n">Visuals</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">Axis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"ages"</span><span class="p">)],</span><span class="w"> </span><span class="n">Legend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="s">"language"</span><span class="p">),</span><span class="w"> </span><span class="n">Values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"Count"</span><span class="p">)]</span><span class="w"> </span><span class="p">}],</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">};</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">        </span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"revenue"</span><span class="p">,</span><span class="w"> </span><span class="n">Caption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Revenue"</span><span class="p">,</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">From</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="s">"sales"</span><span class="p">,</span><span class="w"> </span><span class="s">"Amount"</span><span class="p">,</span><span class="w"> </span><span class="n">DataType</span><span class="p">.</span><span class="n">Number</span><span class="p">,</span><span class="w"> </span><span class="n">Aggregation</span><span class="p">.</span><span class="n">Sum</span><span class="p">)</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="p">],</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">    </span><span class="n">Visuals</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">Axis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"ages"</span><span class="p">)],</span><span class="w"> </span><span class="n">Legend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="s">"language"</span><span class="p">),</span><span class="w"> </span><span class="n">Values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"Count"</span><span class="p">)]</span><span class="w"> </span><span class="p">}],</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">};</span>
 </code></pre></div>
 <p><code>Name</code> is what visuals and filters use. The model must not have a column of that name. The values of a group are written as in the
 <a href="../filtering/">filters</a>, in invariant form: <code>"2024"</code>, <code>"true"</code>, <code>null</code> for the missing value.</p>
@@ -2421,6 +2487,8 @@ that use them.</p>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">columns</span><span class="p">.</span><span class="n">Load</span><span class="p">(</span><span class="n">report</span><span class="p">.</span><span class="n">Columns</span><span class="p">);</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">ISemanticModel</span><span class="w"> </span><span class="n">model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">columns</span><span class="p">.</span><span class="n">Apply</span><span class="p">(</span><span class="n">sales</span><span class="p">);</span><span class="w">       </span><span class="c1">// its metadata and its data, with the columns of the report</span>
 </code></pre></div>
+<p>Those from another model need to know where the models are: <code>columns.Source = () =&gt; new SetSource(name =&gt; ...) { Relations = relations, Measures = measures };</code>.
+The request then carries their values (<code>ReportColumn.Values</code>), so the server of a model needs to know nothing of the others.</p>
 <p>They are computed inside the query, so a database does the work. A visual carries the definitions it needs
 (<code>VisualDataRequest.Columns</code>, <code>DistinctValuesRequest.Columns</code>): a server that hands its requests to its own models computes them without
 anything else to do.</p>

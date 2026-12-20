@@ -2428,7 +2428,8 @@ related model can also be dropped on a visual of a dashboard.</p>
 </table>
 <p>Each model runs its own query, and EasyBI puts the results together. So it refuses, with a message, what it cannot compute that way rather
 than show a wrong number: a distinct count or a measure in C# (<code>g =&gt; ...</code>) by a column of another model. A model that does not run
-queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model.</p>
+queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model, to which
+<a href="../report-columns/#columns-from-another-model">columns of the report</a> can bring those of the others.</p>
 <p>Compared with another period, a value moves the dates of its own model: the page filter <em>Signed up in 2024</em> keeps the same customers a year
 earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.</p>
 <p>A calendar has one row for each day. A period it keeps is compared on the days it has in the other one: the working days of April 2024, if it only has those.
