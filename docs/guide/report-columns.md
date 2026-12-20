@@ -1,7 +1,7 @@
 # Columns of the report
 
 Users make columns from those of a model, without asking the developer: France, Belgium and Switzerland gathered as
-*French-speaking*, amounts cut in bins of 100, a price multiplied by a quantity.
+*French-speaking*, amounts cut in bins of 100, a price multiplied by a quantity, the revenue of each customer.
 
 ## Groups and bins
 
@@ -38,11 +38,40 @@ The language is the one of the [calculated measures](calculated-measures.md#the-
 
 - It has no `SUM`, `COUNT`... nor measures, which compute one value for several rows: write a calculated measure for these. The
   [variables](variables.md) of the report are not read either.
-- It reads the columns of its own model, at least one, not those of the related ones.
+- It reads the columns of its own model, at least one. Those of a related model are first [taken from it](#columns-from-another-model).
 - Numbers of a `decimal` column stay exact: 99.99 × 3 is 299.97.
 - `&` only joins texts, and both results of `IF` are of the same kind.
 
 Like the others, it is computed inside the query, in SQL with EF Core, whatever the filters of the page.
+
+## Columns from another model
+
+When the model is [related](relations.md) to others, **+ From another model** takes a column from them:
+
+| Relation | Column | Example |
+|---|---|---|
+| Several rows there for each one here | A measure, or a column put together by a sum, an average, a count... | The revenue of each customer, from the sales |
+| One row there for each one here | The column as it is | The country of the customer, on the sales |
+
+It is then a column like the others: cut the revenue in bins for the *number of customers by revenue*, write
+`IF([Revenue] > 1000; "Large"; "Small")`, filter on it, or use it in a visual of the sales.
+
+- It **ignores the filters of the page**, as in Power BI: a customer keeps its revenue, whatever the year shown. So it cannot use a measure
+  that reads variables, which follow them.
+- A row without any related one has no value: `IF(ISBLANK([Revenue]); 0; [Revenue])` counts it as 0.
+- It goes through several relations (the revenue of a country, through its customers), but not when several paths lead to the model.
+- Its numbers are floating-point ones, even from a `decimal` column: the exact arithmetic of [calculated columns](#calculated-columns) stops there.
+- A model that does not run queries here (one of a server) can receive the totals of one that does, such as the revenue of its customers. It cannot
+  be asked for its own.
+- The related model is asked once, with one value for each row, until [`RefreshData`](semantic-model.md#when-the-data-changes).
+
+!!! warning "In a database"
+    The values come from another model, maybe another database: they are sent with the query. Bins, groups, filters, and formulas that only read
+    such columns send the identifiers of each result: fine for thousands of rows, more than some databases accept for tens of thousands. To group by or add up the values themselves, or to mix them with columns of the database in
+    a formula, the query takes 200 different values at most, and says so beyond. With thousands of customers, a column of the model
+    (`c => c.Sales.Sum(s => s.Amount)`) leaves it all to SQL.
+
+    Models related by a date with a time zone (`DateTimeOffset`) give no such column in a database: relate them by a date without one.
 
 ## In code
 
@@ -60,6 +89,7 @@ var report = new ReportDefinition
         },
         new() { Name = "ages", Caption = "Ages", Model = "customers", Field = "Age", Bins = new(10) },
         new() { Name = "fullName", Caption = "Full name", Model = "customers", Formula = "[FirstName] & \" \" & [LastName]" },
+        new() { Name = "revenue", Caption = "Revenue", Model = "customers", From = new("sales", "Amount", DataType.Number, Aggregation.Sum) },
     ],
     Visuals = [new() { Model = "customers", Axis = [new("ages")], Legend = new("language"), Values = [new("Count")] }],
 };
@@ -79,6 +109,9 @@ that use them.
     columns.Load(report.Columns);
     ISemanticModel model = columns.Apply(sales);       // its metadata and its data, with the columns of the report
     ```
+
+    Those from another model need to know where the models are: `columns.Source = () => new SetSource(name => ...) { Relations = relations, Measures = measures };`.
+    The request then carries their values (`ReportColumn.Values`), so the server of a model needs to know nothing of the others.
 
     They are computed inside the query, so a database does the work. A visual carries the definitions it needs
     (`VisualDataRequest.Columns`, `DistinctValuesRequest.Columns`): a server that hands its requests to its own models computes them without

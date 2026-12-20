@@ -11,7 +11,7 @@ internal static class ColumnExpressions
     public static IReadOnlyDictionary<string, LambdaExpression> Extend(IReadOnlyDictionary<string, LambdaExpression> selectors, ModelMetadata metadata,
         IReadOnlyList<ReportColumn> columns, bool inMemory)
     {
-        var all = selectors.ToDictionary(s => s.Key, s => s.Value);
+        var all = new ColumnSelectors(selectors);
         var whole = new HashSet<string>();
         var pending = columns.Where(c => c.Model == metadata.Name && !all.ContainsKey(c.Name) && metadata.Fields.Any(f => f.Name == c.Name)).ToList();
         // Each has its sources (see ColumnContext.Apply), maybe another one of them
@@ -20,6 +20,29 @@ internal static class ColumnExpressions
             pending.Remove(column);
             // Of two with the same name, the one that the metadata has
             if (all.ContainsKey(column.Name) || ColumnContext.TypeOf(column, metadata) is null) continue;
+            if (column.From is { } from)
+            {
+                if (column.Values is null) throw new VisualQueryException(Strings.Format(Strings.RelatedColumnUnavailable, column.Caption));
+                if (!inMemory && (Nullable.GetUnderlyingType(all[column.Values.Key].ReturnType) ?? all[column.Values.Key].ReturnType) == typeof(DateTimeOffset))
+                    throw new VisualQueryException(Strings.Format(Strings.RelatedColumnTimeZone, column.Caption));
+                var values = ColumnLookup.Read(column.Values, from.Type, all[column.Values.Key]);
+                if (inMemory)
+                    all[column.Name] = Expression.Lambda(Expression.Call(Expression.Constant(values), nameof(ColumnLookup.Find), [values.Type], Expression.Convert(values.Keys.Body, typeof(object))), values.Keys.Parameters);
+                else all.Add(column.Name, column.Caption, values);
+                continue;
+            }
+            // Made from such columns only, its values are known too
+            var known = inMemory ? [] : ColumnContext.SourcesOf(column).Distinct().ToDictionary(s => s, all.LookupOf);
+            if (known.Count > 0 && known.Values.All(v => v is not null) && known.Values.Select(v => v!.Key).Distinct().Count() == 1)
+            {
+                all.Add(column.Name, column.Caption, ColumnLookup.Make(known.ToDictionary(k => k.Key, k => k.Value!), selector =>
+                {
+                    if (column.Formula is { } text) return ColumnFormula.Build(text, selector, inMemory: true);
+                    var one = selector(column.Field);
+                    return Expression.Lambda(column.Bins is { } cuts ? Bin(one.Body, cuts, inMemory: true) : Group(one.Body, column, inMemory: true, isWhole: false), one.Parameters);
+                }));
+                continue;
+            }
             if (column.Formula is { } formula)
             {
                 var computed = ColumnFormula.Build(formula, name => all[name], inMemory);

@@ -16,6 +16,12 @@ public sealed class ColumnContext
 
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// Where the columns computed from a related model (<see cref="ReportColumn.From"/>) find their values: the models, their relations and
+    /// the calculated measures of the report. Null when there is none. An <c>EasyBIContext</c> gives its own.
+    /// </summary>
+    public Func<SetSource>? Source { get; set; }
+
     public IReadOnlyList<ReportColumn> Columns => _columns;
 
     /// <summary>A new name for a column of the report, which no model uses.</summary>
@@ -27,7 +33,7 @@ public sealed class ColumnContext
     /// </summary>
     public ISemanticModel Apply(ISemanticModel model)
     {
-        var extended = _models.GetValue(model, m => Extend(m, () => _columns));
+        var extended = _models.GetValue(model, m => Extend(m, () => _columns, () => Source?.Invoke()));
         // One that already has them stays as it is
         if (!ReferenceEquals(extended, model)) _models.GetValue(extended, m => m);
         return extended;
@@ -38,7 +44,7 @@ public sealed class ColumnContext
 
     /// <summary>
     /// The metadata of a model with those of <paramref name="columns"/> made from its columns, each after the one it is made from, those computed by
-    /// a formula after all the columns. Those that cannot be computed are left out (see <see cref="IsUsable"/>).
+    /// a formula or from a related model after all the columns. Those that cannot be computed are left out (see <see cref="IsUsable"/>).
     /// </summary>
     public static ModelMetadata Apply(ModelMetadata metadata, IEnumerable<ReportColumn> columns)
     {
@@ -54,12 +60,12 @@ public sealed class ColumnContext
                 var name = NameIn(metadata.Name, column, column.Name);
                 if (fields.Any(f => f.Name == name) || TypeOf(column, RelatedSemanticModel.PartOf(metadata with { Fields = fields }, column.Model)) is not { } type) continue;
                 var source = NameIn(metadata.Name, column, column.Field);
-                var index = column.Formula is null
+                var index = column.Formula is null && column.From is null
                     ? fields.FindIndex(f => f.Name == source)
                     : fields.FindLastIndex(f => f.Kind == FieldKind.Column && (f.Model ?? metadata.Name) == column.Model);
                 // Numbers computed are added up, like those of the model; the bound of a bin is a name
                 var made = new FieldDescriptor(name, column.Caption.Length > 0 ? column.Caption : column.Name, FieldKind.Column, type,
-                    column.Formula is not null && type == DataType.Number ? Aggregation.Sum : null, column.Format)
+                    (column.Formula ?? column.From?.Field) is not null && type == DataType.Number ? Aggregation.Sum : null, column.Format)
                 {
                     Model = fields[index].Model,
                 };
@@ -86,6 +92,10 @@ public sealed class ColumnContext
     /// <summary>What a column holds, made from those of its model; null when they cannot make it.</summary>
     internal static DataType? TypeOf(ReportColumn column, ModelMetadata model)
     {
+        // Whether the related model still has it is known where the models are (see ProblemOf)
+        if (column.From is { } from)
+            return column is { Field: "", Groups: null, Bins: null, Formula: null } && from.Model != model.Name && model.Fields.Any(f => f.Kind == FieldKind.Column)
+                && (column.Values is null || model.Fields.Any(f => f.Name == column.Values.Key)) ? from.Type : null;
         if (column.Formula is { } formula)
             return column is { Field: "", Groups: null, Bins: null } ? ColumnFormula.TypeOf(formula, model) : null;
         if (model.Fields.FirstOrDefault(f => f.Name == column.Field) is not { Kind: FieldKind.Column } source) return null;
@@ -98,8 +108,25 @@ public sealed class ColumnContext
         };
     }
 
-    /// <summary>The names of the columns of its model that a column is made from: one, or those its formula reads.</summary>
-    public static IReadOnlyList<string> SourcesOf(ReportColumn column) => column.Formula is { } formula ? MeasureFormula.References(formula) : [column.Field];
+    /// <summary>
+    /// The names of the columns of its model that a column is made from: one, or those its formula reads. One that comes from a related model has
+    /// none.
+    /// </summary>
+    public static IReadOnlyList<string> SourcesOf(ReportColumn column) =>
+        column.From is not null ? [] : column.Formula is { } formula ? MeasureFormula.References(formula) : [column.Field];
+
+    /// <summary>
+    /// Why a column cannot be computed from its related model (<see cref="ReportColumn.From"/>), worded for the end user: no relation, a field
+    /// that left it, a loop. Null when it can, and for another column (see <see cref="IsUsable"/>).
+    /// </summary>
+    public string? ProblemOf(ReportColumn column) => Source?.Invoke() is { } source ? RelatedColumns.ProblemOf(column, source, _columns) : null;
+
+    /// <summary>
+    /// The columns and the measures of the report that <paramref name="columns"/> are computed from, in every model: when one of them changes, so
+    /// do their values.
+    /// </summary>
+    public (IReadOnlyList<ReportColumn> Columns, IReadOnlyList<CalculatedMeasure> Measures) Behind(IEnumerable<ReportColumn> columns, MeasureContext measures,
+        Func<string, ModelMetadata?>? metadata = null) => RelatedColumns.Behind(columns, _columns, measures.Measures, metadata);
 
     /// <summary>The columns of the report that a visual uses, with those they are made from.</summary>
     /// <param name="visual">The visual, with the filters of its page.</param>
@@ -144,7 +171,7 @@ public sealed class ColumnContext
     }
 
     /// <summary>The columns of the report made from a column of a model, the direct ones.</summary>
-    public IReadOnlyList<ReportColumn> MadeFrom(string model, string field) => [.. _columns.Where(c => c.Model == model && SourcesOf(c).Contains(field))];
+    public IReadOnlyList<ReportColumn> MadeFrom(string model, string field) => [.. _columns.Where(c => c.From is { } from ? (from.Model, from.Field) == (model, field) : c.Model == model && SourcesOf(c).Contains(field))];
 
     public ReportColumn? Find(string model, string name) => _columns.FirstOrDefault(c => c.Model == model && c.Name == name);
 
@@ -176,11 +203,11 @@ public sealed class ColumnContext
         filter.Operator == FilterOperator.AnyOf ? (filter.Alternatives ?? []).SelectMany(g => g).SelectMany(FieldsOf) : [filter.Field];
 
     /// <summary>A model with columns of a report, which may change.</summary>
-    internal static ISemanticModel Extend(ISemanticModel model, Func<IReadOnlyList<ReportColumn>> columns) => model switch
+    internal static ISemanticModel Extend(ISemanticModel model, Func<IReadOnlyList<ReportColumn>> columns, Func<SetSource?>? source = null) => model switch
     {
         // Each of its models has its own
-        RelatedSemanticModel related => related.With(m => Extend(m, columns)),
-        QuerySemanticModel queried => new ColumnSemanticModel(queried, columns),
-        _ => new ColumnDataModel(model, columns),
+        RelatedSemanticModel related => related.With(m => Extend(m, columns, source)),
+        QuerySemanticModel queried => new ColumnSemanticModel(queried, columns, source),
+        _ => new ColumnDataModel(model, columns, source),
     };
 }

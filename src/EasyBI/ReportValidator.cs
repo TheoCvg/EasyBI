@@ -88,6 +88,13 @@ public static class ReportValidator
                 problems.Add(Strings.Format(Strings.ReportUnknownModel, where, column.Model));
             else if (declared[column.Model].Fields.Any(f => f.Name == column.Name) || report.Columns.First(c => (c.Model, c.Name) == (column.Model, column.Name)) != column)
                 problems.Add(Strings.Format(Strings.ReportColumnName, where, column.Name));
+            else if (column is { From: { } from, Field: "", Formula: null, Groups: null, Bins: null })
+            {
+                // The models related to this one are those whose fields it has
+                if (!RelatedSemanticModel.OthersIn(seen[column.Model]).Contains(from.Model) || !byName.TryGetValue(from.Model, out var related))
+                    problems.Add(Strings.Format(Strings.ReportUnknownModel, where, from.Model));
+                else if (report.Measures.All(m => (m.Model, m.Name) != (from.Model, from.Field))) FindField(related, from.Field, where, problems);
+            }
             else if (column is { Formula: { } formula, Field: "", Groups: null, Bins: null })
             {
                 if (ColumnFormula.Validate(formula, model) is { } invalid) problems.Add(Strings.Format(Strings.ReportInvalidFormula, where, invalid));

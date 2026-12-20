@@ -24,6 +24,7 @@ public sealed class EfCoreTranslationTests : IDisposable
         public Status Status { get; set; }
         public Status? Former { get; set; }
         public bool IsFragile { get; set; }
+        public DateTimeOffset? Booked { get; set; }
         public float Weight { get; set; }
     }
 
@@ -159,6 +160,92 @@ public sealed class EfCoreTranslationTests : IDisposable
         columns.Set(new() { Name = "made", Model = "m", Formula = "IF(ISBLANK([Shipped]); \"2020-12-31\"; [Shipped])" });
         var result = await ((QuerySemanticModel)columns.Apply(Model())).ExecuteAsync(new([new("made", DateGrain.Year)], [new("Amount")]));
         Assert.Equal([2d, 1d, 4d], result.Rows.Select(r => r[1]));
+    }
+
+    private sealed record Event(int Parcels, double Cost, string Kind);
+
+    // The cost of the events of each shipment, by its number of parcels
+    private QuerySemanticModel WithCosts(IEnumerable<Event> events, params ReportColumn[] columns)
+    {
+        var relations = new RelationContext();
+        relations.Add(new("events", "Parcels", "m", "Parcels"));
+        var models = new QuerySemanticModel[] { Model(), SemanticModel.For(events, "events") }.ToDictionary(m => m.Metadata.Name);
+        var context = new ColumnContext { Source = () => new SetSource(name => models[name]) { Relations = relations } };
+        context.Load([new() { Name = "cost", Caption = "Cost", Model = "m", From = new("events", "Cost", DataType.Number) }, .. columns]);
+        return (QuerySemanticModel)context.Apply(models["m"]);
+    }
+
+    [Theory]
+    [InlineData("cost", "- 4; 15 1; 250 2")]
+    [InlineData("bins", "- 4; 0 1; 200 2")]
+    [InlineData("sizes", "High 2; Low 5")]
+    [InlineData("formula", "Dear 2; None 4; Small 1")]
+    [InlineData("mixed", "- 4; 30 2; 180 1")]
+    public async Task The_columns_of_a_related_model_are_used_in_the_database(string field, string expected)
+    {
+        var model = WithCosts([new(12, 10, "a"), new(12, 5, "b"), new(0, 250, "a"), new(99, 1, "a")],
+            new ReportColumn { Name = "bins", Caption = "Bins", Model = "m", Field = "cost", Bins = new(100) },
+            new() { Name = "sizes", Caption = "Sizes", Model = "m", Field = "bins", Groups = new() { Groups = [new("High", ["200"])], Others = "Low" } },
+            new() { Name = "formula", Caption = "Formula", Model = "m", Formula = "IF(ISBLANK([cost]); \"None\"; IF([cost] > 100; \"Dear\"; \"Small\"))" },
+            // With a column of the database too: 15 * 12, (250 * 0) + 30
+            new() { Name = "mixed", Caption = "Mixed", Model = "m", Formula = "[cost] * [Parcels] + IF([Parcels] = 0; 30; 0)" });
+
+        var result = await model.ExecuteAsync(new([new(field)], [new("Amount")]));
+        Assert.Equal(expected, string.Join("; ", result.Rows.Select(r => $"{InvariantValue.Format(r[0]) ?? "-"} {r[1]}")));
+        foreach (var row in result.Rows)
+        {
+            Assert.Equal(row[1], (await model.ExecuteAsync(new([], [new("Amount")], [new(field, FilterOperator.In, [InvariantValue.Format(row[0])])]))).Rows[0][0]);
+            Assert.Equal(7d - (double)row[1]!, (await model.ExecuteAsync(new([], [new("Amount")], [new(field, FilterOperator.NotIn, [InvariantValue.Format(row[0])])]))).Rows[0][0]);
+        }
+    }
+
+    [Fact]
+    public async Task A_related_column_with_many_values_is_cut_or_filtered_in_the_database()
+    {
+        // As a request brings them
+        string[] keys = [.. Enumerable.Range(0, 5000).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+        ReportColumn[] columns =
+        [
+            new() { Name = "cost", Caption = "Cost", Model = "m", From = new("events", "Cost", DataType.Number), Values = new("Parcels", keys, [.. keys.Select(k => k + "0")]) },
+            new() { Name = "bins", Caption = "Bins", Model = "m", Field = "cost", Bins = new(1000) },
+        ];
+        Task<ResultSet> Ask(FieldRef[] groups, params FilterSpec[] filters) => Model().ExecuteAsync(new(groups, [new("Amount")], filters) { Columns = columns });
+
+        Assert.Equal("- 4; 0 3", string.Join("; ", (await Ask([new("bins")])).Rows.Select(r => $"{r[0] ?? "-"} {r[1]}")));
+        Assert.Equal(1d, (await Ask([], new FilterSpec("cost", FilterOperator.GreaterThan, ["20"]))).Rows[0][0]);
+        Assert.Equal(3d, (await Ask([], new FilterSpec("cost", FilterOperator.NotIn, [null]))).Rows[0][0]);
+        var refused = await Assert.ThrowsAsync<VisualQueryException>(() => Ask([new("cost")]));
+        Assert.Contains("too many different values", refused.Message);
+    }
+
+    [Fact]
+    public async Task The_values_of_a_related_column_are_listed_however_many_they_are()
+    {
+        string[] keys = [.. Enumerable.Range(0, 5000).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+        ReportColumn[] columns = [new() { Name = "label", Caption = "Label", Model = "m", From = new("events", "Label", DataType.Text), Values = new("Parcels", keys, [.. keys.Select(k => "Cost " + k)]) }];
+        Task<DistinctValues> List(string? search = null, int limit = 100) => Model().GetDistinctValuesAsync(new("label") { Search = search, Limit = limit, Columns = columns });
+
+        // Those that the rows have
+        var all = await List();
+        Assert.Equal([null, "Cost 0", "Cost 12"], all.Values);
+        Assert.False(all.IsTruncated);
+        Assert.Equal(["Cost 12"], (await List("COST 1")).Values);
+        var first = await List(limit: 1);
+        Assert.True(first.IsTruncated);
+        Assert.Single(first.Values);
+
+        // By a key that the database cannot sort
+        columns = [columns[0] with { Values = new("Price", ["12.5", "30"], ["Cheap", "Dear"]) }];
+        Assert.Equal([null, "Cheap", "Dear"], (await List()).Values);
+    }
+
+    [Fact]
+    public async Task Dates_with_a_time_zone_do_not_relate_a_column_in_the_database()
+    {
+        ReportColumn[] columns = [new() { Name = "season", Caption = "Season", Model = "m", From = new("calendar", "Season", DataType.Text), Values = new("Booked", ["2024-01-01"], ["Winter"]) }];
+        var refused = await Assert.ThrowsAsync<VisualQueryException>(() => Model().ExecuteAsync(new([new("season")], []) { Columns = columns }));
+        Assert.Contains("time zone", refused.Message);
+        await Assert.ThrowsAsync<VisualQueryException>(() => Model().GetDistinctValuesAsync(new("season") { Columns = columns }));
     }
 
     [Fact]

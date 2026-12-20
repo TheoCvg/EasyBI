@@ -29,6 +29,8 @@ public sealed class RelationContext
         if (_relations.Any(r => r.Model == relation.Model && r.To == relation.To || r.Model == relation.To && r.To == relation.Model))
             throw new ArgumentException($"'{relation.Model}' and '{relation.To}' are already related.", nameof(relation));
         _relations = [.. _relations, relation];
+        // Another path may lead from a model to the other
+        Refresh();
     }
 
     /// <summary>Forgets the keys already asked for: the data of a model changed.</summary>
@@ -36,6 +38,27 @@ public sealed class RelationContext
     {
         lock (_gate) _keys.Clear();
     }
+
+    /// <summary>
+    /// How many rows of <paramref name="other"/> a row of <paramref name="model"/> has, directly or through others: one customer for a sale, several
+    /// sales for a customer. Null when no relation says so.
+    /// </summary>
+    public RelationSide? SideOf(string model, string other) =>
+        PathOf(model, other, [model]) is not null ? RelationSide.One : PathOf(other, model, [other]) is not null ? RelationSide.Many : null;
+
+    /// <summary>The column of <paramref name="model"/> that its rows are known by in <paramref name="other"/>, and whether they have one row there.</summary>
+    internal (string Field, bool IsOne)? KeyOf(string model, string other) =>
+        PathOf(model, other, [model]) is { } up ? (up[0].Field, true) : PathOf(other, model, [other]) is { } down ? (down[down.Count - 1].ToField, false) : null;
+
+    /// <summary>The models on the way between two related ones, themselves included.</summary>
+    internal IReadOnlyList<string> Between(string model, string other) =>
+        (PathOf(model, other, [model]) ?? PathOf(other, model, [other]) ?? []).SelectMany(r => new[] { r.Model, r.To }).Distinct().ToArray();
+
+    // The relations from a model to one that has a single row for each of its own, the shortest way
+    private IReadOnlyList<ModelRelation>? PathOf(string from, string to, IReadOnlyList<string> seen) =>
+        _relations.Where(r => r.Model == from && !seen.Contains(r.To))
+            .Select(r => r.To == to ? [r] : PathOf(r.To, to, [.. seen, r.To]) is { } next ? (IReadOnlyList<ModelRelation>)[r, .. next] : null)
+            .OfType<IReadOnlyList<ModelRelation>>().OrderBy(p => p.Count).FirstOrDefault();
 
     /// <summary>Whether the filters of <paramref name="from"/> reach <paramref name="model"/>, directly or through others.</summary>
     public bool Reaches(string from, string model) => Reaches(from, model, [model]);
@@ -177,10 +200,15 @@ public sealed class RelationContext
         return counts.Distinct().Count() <= 1;
     }
 
-    private async Task<IReadOnlyList<object>> AskAsync(ISemanticModel model, VisualDefinition visual, Func<ResultSet, IReadOnlyList<object>> read, CancellationToken cancellationToken)
-    {
+    private Task<IReadOnlyList<object>> AskAsync(ISemanticModel model, VisualDefinition visual, Func<ResultSet, IReadOnlyList<object>> read, CancellationToken cancellationToken) =>
         // The periods relative to today are not the same tomorrow
-        var key = (ColumnSemanticModel.SourceOf(model), JsonSerializer.Serialize(new { visual, DateTime.Today, Columns = ColumnSemanticModel.KeyOf(model) }, ReportSerializer.Options));
+        OnceAsync(model, JsonSerializer.Serialize(new { visual, DateTime.Today, Columns = ColumnSemanticModel.KeyOf(model) }, ReportSerializer.Options),
+            async () => read((await model.GetDataAsync(visual.ToDataRequest(model.Metadata)).ConfigureAwait(false)).Result), cancellationToken);
+
+    /// <summary>What a model answers to a request, asked once until <see cref="Refresh"/>.</summary>
+    internal async Task<IReadOnlyList<object>> OnceAsync(ISemanticModel model, string request, Func<Task<IReadOnlyList<object>>> ask, CancellationToken cancellationToken)
+    {
+        var key = (ColumnSemanticModel.SourceOf(model), request);
         Task<IReadOnlyList<object>> task;
         lock (_gate)
         {
@@ -188,12 +216,12 @@ public sealed class RelationContext
             {
                 if (_keys.Count >= CacheSize) _keys.Clear();
                 // Shared by every visual of the page: none of them cancels it for the others
-                _keys[key] = task = GetAsync();
+                _keys[key] = task = ask();
             }
         }
         return await VariableContext.WithCancellation(task, cancellationToken).ConfigureAwait(false);
-
-        async Task<IReadOnlyList<object>> GetAsync() =>
-            read((await model.GetDataAsync(visual.ToDataRequest(model.Metadata)).ConfigureAwait(false)).Result);
     }
 }
+
+/// <summary>How many rows of a related model a row has (see <see cref="RelationContext.SideOf"/>).</summary>
+public enum RelationSide { One, Many }

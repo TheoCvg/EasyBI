@@ -155,6 +155,35 @@
         }
       }
     },
+    "ColumnValues": {
+      "description": "The values of a column by the key of each row, in invariant form. A row whose key is not there has none.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The column of the model that holds the keys: the identifier of the customers."
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The value of each key."
+        }
+      },
+      "required": [
+        "key",
+        "keys",
+        "values"
+      ]
+    },
     "DataBar": {
       "description": "Data bars: positive values to the right in color, negative ones in negativeColor.",
       "type": "object",
@@ -166,6 +195,15 @@
           "type": "string"
         }
       }
+    },
+    "DataType": {
+      "type": "string",
+      "enum": [
+        "Text",
+        "Number",
+        "Date",
+        "Boolean"
+      ]
     },
     "DateGrain": {
       "description": "Granularity applied to a column of dates.",
@@ -464,8 +502,35 @@
         "width"
       ]
     },
+    "RelatedValue": {
+      "description": "The value that each row takes from a related model: the sales of each customer added up (Aggregation), or the country of the customer of each sale.",
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "description": "The related model."
+        },
+        "field": {
+          "type": "string",
+          "description": "Its column, or its measure when it has several rows for each one here."
+        },
+        "type": {
+          "$ref": "#/$defs/DataType",
+          "description": "What the column holds: numbers when several rows are aggregated, what the field holds otherwise."
+        },
+        "aggregation": {
+          "$ref": "#/$defs/Aggregation",
+          "description": "How the values of a column are aggregated when there are several; null for the one of the field."
+        }
+      },
+      "required": [
+        "model",
+        "field",
+        "type"
+      ]
+    },
     "ReportColumn": {
-      "description": "A column the end user makes from others and saves in the report: the values of one gathered in groups, its numbers cut in bins, or a formula over the columns of each row. It is used like a column of its model, by its name: to group by, to filter on, as a level of a hierarchy. See ColumnContext.",
+      "description": "A column the end user makes from others and saves in the report: the values of one gathered in groups, its numbers cut in bins, a formula over the columns of each row, or a value from a related model (the revenue of each customer). It is used like a column of its model, by its name: to group by, to filter on, as a level of a hierarchy. See ColumnContext.",
       "type": "object",
       "properties": {
         "name": {
@@ -479,7 +544,7 @@
         },
         "field": {
           "type": "string",
-          "description": "The column whose values are gathered or cut: one of the model, or another one of the report. Empty with a formula."
+          "description": "The column whose values are gathered or cut: one of the model, or another one of the report. Empty with a formula or a value from another model."
         },
         "groups": {
           "$ref": "#/$defs/ValueGroups",
@@ -493,9 +558,17 @@
           "type": "string",
           "description": "What computes its value on each row, with the names of the columns: [Price] * [Quantity] (see ColumnFormula); null for a column made otherwise."
         },
+        "from": {
+          "$ref": "#/$defs/RelatedValue",
+          "description": "What it takes from a related model, whatever the filters of the page; null for a column made otherwise."
+        },
+        "values": {
+          "$ref": "#/$defs/ColumnValues",
+          "description": "The values of a column from a related model: what a query carries, since its model does not know the others. Null in a report."
+        },
         "format": {
           "type": "string",
-          "description": ".NET format of the numbers of a formula once aggregated (\"N0\"); null for the one of any number."
+          "description": ".NET format of the numbers of a formula or from another model once aggregated (\"N0\"); null for the one of any number."
         }
       }
     },

@@ -5,6 +5,7 @@
 
     <Style TargetType="bi:FieldList">
         <Style.Resources>
+            <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
             <Style x:Key="SectionHeader" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="11" />
                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -16,7 +17,7 @@
                      Values can be edited from their buttons, shown on hover: the measures of the report can be deleted, and the
                      values of the model it redefines restored -->
                 <DockPanel ToolTip="{Binding Hint}">
-                    <!-- Any column but a date can be grouped; those made in the report (⊞, ƒx) are changed and deleted from here -->
+                    <!-- Any column but a date can be grouped; those made in the report (⊞, ƒx, ⇄) are changed and deleted from here -->
                     <StackPanel x:Name="ColumnActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
                         <Button x:Name="Group" Content="⊞" ToolTip="{bi:Localize NewColumn}" Command="{x:Static bi:FieldList.AddColumnCommand}"
                                 Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand" Visibility="Collapsed"
@@ -71,6 +72,9 @@
                         <Setter TargetName="Glyph" Property="Text" Value="ƒx" />
                         <Setter TargetName="Glyph" Property="FontStyle" Value="Italic" />
                         <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsRelatedColumn}" Value="True">
+                        <Setter TargetName="Glyph" Property="Text" Value="⇄" />
                     </DataTrigger>
                     <DataTrigger Binding="{Binding IsBroken}" Value="True">
                         <Setter TargetName="FieldCaption" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
@@ -129,8 +133,14 @@
                         <bi:SlotHost Slot="{x:Static bi:FieldListSlots.Columns}" Orientation="Vertical">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="{bi:Localize ColumnsHeader}" Style="{StaticResource SectionHeader}" />
-                                <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Content="{bi:Localize NewCalculatedColumnButton}"
-                                        Command="{x:Static bi:FieldList.AddCalculatedColumnCommand}" Margin="0,4,0,0" Padding="8,3" FontSize="12" />
+                                <WrapPanel DockPanel.Dock="Bottom">
+                                    <Button Content="{bi:Localize NewCalculatedColumnButton}"
+                                            Command="{x:Static bi:FieldList.AddCalculatedColumnCommand}" Margin="0,4,6,0" Padding="8,3" FontSize="12" />
+                                    <!-- Only for a model related to another one -->
+                                    <Button Content="{bi:Localize NewRelatedColumnButton}"
+                                            Command="{x:Static bi:FieldList.AddRelatedColumnCommand}" Margin="0,4,0,0" Padding="8,3" FontSize="12"
+                                            Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource VisibleWhenTrue}}" />
+                                </WrapPanel>
                                 <ListBox x:Name="ColumnList" ItemsSource="{TemplateBinding Columns}" ItemTemplate="{StaticResource FieldTemplate}" BorderThickness="0" Background="Transparent"
                                          Foreground="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"

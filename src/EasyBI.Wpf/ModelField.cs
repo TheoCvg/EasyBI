@@ -14,7 +14,7 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
     /// <summary>The caption of its model, when it is listed with the fields of another one (<see cref="FieldList.ShowRelated"/>).</summary>
     public string? Origin { get; init; }
 
-    /// <summary>The definition of a column that the end user made in the report (groups, bins, a formula); null for a column of the model.</summary>
+    /// <summary>The definition of a column that the end user made in the report (groups, bins, a formula, a value of a related model); null for a column of the model.</summary>
     public ReportColumn? Column { get; init; }
 
     /// <summary>Made in the report: the user can change and delete it.</summary>
@@ -23,11 +23,17 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
     /// <summary>A column of the report computed by a formula on each row.</summary>
     public bool IsCalculatedColumn => Column?.Formula is not null;
 
+    /// <summary>A column of the report taken from a related model.</summary>
+    public bool IsRelatedColumn => Column?.From is not null;
+
     /// <summary>A column of the report that its model cannot compute (it was made from a column that left it): the user can change or delete it.</summary>
     public bool IsBroken { get; init; }
 
     /// <summary>What is wrong with it; null when nothing is.</summary>
-    public string? Hint => IsBroken ? Strings.Format(Strings.ColumnBroken, Caption) : null;
+    public string? Hint => IsBroken ? Problem ?? Strings.Format(Strings.ColumnBroken, Caption) : null;
+
+    /// <summary>Why it cannot be computed, when it is known.</summary>
+    internal string? Problem { get; init; }
 
     /// <summary>Whether the user can make another column from it: groups of its values, or bins.</summary>
     public bool CanGroup => Field is { Kind: FieldKind.Column, DataType: not DataType.Date } && !IsBroken;

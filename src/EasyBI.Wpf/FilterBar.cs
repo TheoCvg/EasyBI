@@ -47,6 +47,7 @@ public class FilterBar : Control
     private EasyBIContext? _followed;
     // The columns of the report that the slicers were made with
     private IReadOnlyList<ReportColumn>? _columns;
+    private IReadOnlyList<CalculatedMeasure>? _measures;
 
     static FilterBar() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(FilterBar), new FrameworkPropertyMetadata(typeof(FilterBar)));
@@ -68,7 +69,7 @@ public class FilterBar : Control
             if (FilterContext is { } filters) filters.Changed += OnFiltersUpdated;
             Follow(Context);
             // Changed while the bar was away (another tab)
-            FollowColumns();
+            FollowFields();
             Sync();
         };
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
@@ -115,34 +116,51 @@ public class FilterBar : Control
 
     private void Follow(EasyBIContext? context)
     {
-        if (_followed is not null) _followed.Columns.Changed -= OnColumnsChanged;
+        if (_followed is not null)
+        {
+            _followed.Columns.Changed -= OnFieldsChanged;
+            _followed.Measures.Changed -= OnFieldsChanged;
+        }
         _followed = context;
-        if (_followed is not null) _followed.Columns.Changed += OnColumnsChanged;
+        if (_followed is not null)
+        {
+            _followed.Columns.Changed += OnFieldsChanged;
+            _followed.Measures.Changed += OnFieldsChanged;
+        }
     }
 
-    // A column of the report has other values, or is gone: its filter goes with it, which nobody could remove any more
-    private void OnColumnsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(FollowColumns);
+    private void OnFieldsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(FollowFields);
 
-    private void FollowColumns()
+    // A column of the report has other values, or is gone: its filter goes with it, which nobody could remove any more. One taken from a related
+    // model also has other values when the measure it comes from changes
+    private void FollowFields()
     {
-        if (Context is not { } context || ReferenceEquals(_columns, context.Columns.Columns)) return;
-        var (known, current) = (_columns ?? [], context.Columns.Columns);
-        _columns = current;
+        if (Context is not { } context) return;
+        var (known, columns, measures) = (_columns ?? [], context.Columns.Columns, context.Measures.Measures);
+        var (areOthers, areCalculated) = (!ReferenceEquals(_columns, columns), !ReferenceEquals(_measures, measures));
+        (_columns, _measures) = (columns, measures);
+        if (!areOthers && !areCalculated) return;
         foreach (var slicer in _slicers.ToArray())
         {
             var name = slicer.Filter.Field.Name;
-            if (!known.Concat(current).Any(c => c.Model == slicer.Model && c.Name == name) || Find(context, slicer.Model) is not { } model) continue;
-            // In its place, an empty one too, with the filter as it is now: the slicer only knows the operator it was made with
-            var filter = FilterContext?.Filters.FirstOrDefault(f => f.Model == slicer.Model && f.Filter.Field == name)?.Filter;
-            if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is not { } field) Remove(slicer);
-            else if (filter?.Fits(field.DataType) == true)
-                _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, filter.Values, filter.Operator, filter.Grain);
-            else
-            {
-                // Its formula gives something else: a range of numbers says nothing of texts, and every visual would fail
-                _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, null, DefaultOperator(field));
-                if (filter is not null) FilterContext?.RemoveFilter(slicer.Model, name);
-            }
+            if (known.Concat(columns).FirstOrDefault(c => c.Model == slicer.Model && c.Name == name) is not { } column || Find(context, slicer.Model) is not { } model) continue;
+            if (areOthers || context.Columns.Behind([column], context.Measures, m => context.FindModel(m)?.Metadata).Measures.Count > 0) Follow(slicer, model);
+        }
+    }
+
+    private void Follow(Slicer slicer, ISemanticModel model)
+    {
+        var name = slicer.Filter.Field.Name;
+        // In its place, an empty one too, with the filter as it is now: the slicer only knows the operator it was made with
+        var filter = FilterContext?.Filters.FirstOrDefault(f => f.Model == slicer.Model && f.Filter.Field == name)?.Filter;
+        if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is not { } field) Remove(slicer);
+        else if (filter?.Fits(field.DataType) == true)
+            _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, filter.Values, filter.Operator, filter.Grain);
+        else
+        {
+            // Its formula gives something else: a range of numbers says nothing of texts, and every visual would fail
+            _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, null, DefaultOperator(field));
+            if (filter is not null) FilterContext?.RemoveFilter(slicer.Model, name);
         }
     }
 

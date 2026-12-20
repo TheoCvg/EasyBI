@@ -70,7 +70,8 @@ Each value follows the relations of its own model, as in Power BI:
 
 Each model runs its own query, and EasyBI puts the results together. So it refuses, with a message, what it cannot compute that way rather
 than show a wrong number: a distinct count or a measure in C# (`g => ...`) by a column of another model. A model that does not run
-queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model.
+queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model, to which
+[columns of the report](report-columns.md#columns-from-another-model) can bring those of the others.
 
 Compared with another period, a value moves the dates of its own model: the page filter *Signed up in 2024* keeps the same customers a year
 earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.

@@ -21,6 +21,8 @@ public sealed class EasyBIContext
     private IVisualRenderer? _activeRenderer;
     private BiTheme _theme = BiTheme.Default;
 
+    public EasyBIContext() => Columns.Source = () => SetSource(null);
+
     public static EasyBIContext Create() => new();
 
     /// <summary>Raised when the active renderer or the theme changes: visuals redraw.</summary>
@@ -134,7 +136,7 @@ public sealed class EasyBIContext
     public HierarchyContext Hierarchies { get; } = new();
 
     /// <summary>
-    /// The columns the end user made in the open report, from those of the models (<see cref="ReportColumn"/>: groups, bins, formulas): field lists,
+    /// The columns the end user made in the open report, from those of the models (<see cref="ReportColumn"/>: groups, bins, formulas, values of a related model): field lists,
     /// filters and the designer offer them like those of the models, and visuals compute them. A <see cref="Dashboard.DashboardView"/> loads
     /// and saves them with its document.
     /// </summary>

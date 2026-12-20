@@ -143,6 +143,13 @@ internal static class QueryEngine<T>
         IQueryable<T> source, LambdaExpression selector, DistinctValuesRequest request, CancellationToken cancellationToken) =>
         (Task<DistinctValues>)Invoke(nameof(DistinctAsync), [selector.ReturnType], source, selector, request, cancellationToken);
 
+    /// <summary>Every different value of a column, in no order: a database may hold some that it cannot sort.</summary>
+    public static Task<IReadOnlyList<object?>> EveryValueAsync(IQueryable<T> source, LambdaExpression selector, CancellationToken cancellationToken) =>
+        (Task<IReadOnlyList<object?>>)Invoke(nameof(EveryAsync), [selector.ReturnType], source, selector, cancellationToken);
+
+    private static async Task<IReadOnlyList<object?>> EveryAsync<TValue>(IQueryable<T> source, Expression<Func<T, TValue>> selector, CancellationToken cancellationToken) =>
+        [.. (await ToListAsync(Cancellable(source, cancellationToken).Select(selector).Distinct(), cancellationToken).ConfigureAwait(false)).Select(v => (object?)v)];
+
     private static async Task<DistinctValues> DistinctAsync<TValue>(
         IQueryable<T> source, Expression<Func<T, TValue>> selector, DistinctValuesRequest request, CancellationToken cancellationToken)
     {
@@ -270,6 +277,8 @@ internal static class QueryEngine<T>
         if (filter.Aggregation is not null)
             throw new InvalidOperationException($"A filter on the aggregated values of '{filter.Field}' compares them with numbers, for the groups of a visual.");
         var field = RequireColumn(metadata.GetField(filter.Field));
+        if (selectors is ColumnSelectors columns && columns.LookupOf(field.Name) is { } lookup)
+            return OnKeys(metadata, lookup, Rebind(lookup.Keys, parameter), filter);
         if (filter.Operator.IsPeriod())
             return InPeriod(field, Rebind(selectors[field.Name], parameter), filter);
         if (filter.Operator.IsComparison())
@@ -282,13 +291,26 @@ internal static class QueryEngine<T>
         var selector = ApplyGrain(field, Rebind(selectors[field.Name], parameter), filter.Grain);
         var valueType = selector.Type;
         // The values of a related model may be of a wider type
-        var values = ColumnExpressions.Values(filter.Values, valueType);
-
-        Expression body = Expression.Call(
-            typeof(Enumerable), nameof(Enumerable.Contains), [valueType],
-            // SQLite would not find a TimeSpan in a parameter: EF Core writes it there otherwise than in the table
-            values.Count < LongList<object>.Threshold || (Nullable.GetUnderlyingType(valueType) ?? valueType) == typeof(TimeSpan) ? Expression.Constant(values) : Parameter(values, valueType), selector);
+        var body = Contains(ColumnExpressions.Values(filter.Values, valueType), selector);
         return filter.Operator == FilterOperator.NotIn ? Expression.Not(body) : body;
+    }
+
+    private static Expression Contains(IList values, Expression value) => Expression.Call(
+        typeof(Enumerable), nameof(Enumerable.Contains), [value.Type],
+        // SQLite would not find a TimeSpan in a parameter: EF Core writes it there otherwise than in the table
+        values.Count < LongList<object>.Threshold || (Nullable.GetUnderlyingType(value.Type) ?? value.Type) == typeof(TimeSpan) ? Expression.Constant(values) : Parameter(values, value.Type), value);
+
+    // A filter on values known by the key of each row: the keys of those that match, or not those of the others when the rows without one match
+    private static Expression OnKeys(ModelMetadata metadata, ColumnLookup lookup, Expression key, FilterSpec filter)
+    {
+        var value = Expression.Parameter(lookup.Type, "value");
+        var boxed = Expression.Parameter(typeof(object), "boxed");
+        var matching = Expression.Lambda(Predicate(metadata, new Dictionary<string, LambdaExpression> { [filter.Field] = Expression.Lambda(value, value) }, filter, value), value);
+        var matches = Expression.Lambda<Func<object?, bool>>(Expression.Invoke(matching, Expression.Convert(boxed, lookup.Type)), boxed).Compile();
+        var blank = matches(lookup.Blank);
+        var keys = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(key.Type))!;
+        foreach (var one in lookup.Values.Where(v => matches(v.Value) != blank)) keys.Add(one.Key);
+        return blank ? Expression.Not(Contains(keys, key)) : Contains(keys, key);
     }
 
     private static Expression Parameter(IList values, Type valueType)
