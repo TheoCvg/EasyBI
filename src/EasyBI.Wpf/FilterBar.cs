@@ -134,11 +134,20 @@ public class FilterBar : Control
             if (!known.Concat(current).Any(c => c.Model == slicer.Model && c.Name == name) || Find(context, slicer.Model) is not { } model) continue;
             // In its place, an empty one too
             var filter = slicer.Filter.ToFilterSpec();
-            if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is { } field)
+            if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is not { } field) Remove(slicer);
+            else if (Fits(slicer.Filter.Operator, filter?.Grain ?? DateGrain.None, field))
                 _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, filter?.Values, slicer.Filter.Operator, filter?.Grain ?? DateGrain.None);
-            else Remove(slicer);
+            else
+            {
+                // Its formula gives something else: a range of numbers says nothing of texts, and every visual would fail
+                _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, null, DefaultOperator(field));
+                FilterContext?.RemoveFilter(slicer.Model, name);
+            }
         }
     }
+
+    private static bool Fits(FilterOperator @operator, DateGrain grain, FieldDescriptor field) =>
+        (field.DataType == DataType.Date || (!@operator.IsPeriod() && grain == DateGrain.None)) && (field.DataType == DataType.Number || !@operator.IsComparison());
 
     // A model of the context, with the columns of the report
     private static ISemanticModel? Find(EasyBIContext context, string name) =>

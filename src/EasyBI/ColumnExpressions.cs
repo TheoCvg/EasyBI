@@ -22,7 +22,7 @@ internal static class ColumnExpressions
             if (all.ContainsKey(column.Name) || ColumnContext.TypeOf(column, metadata) is null) continue;
             if (column.Formula is { } formula)
             {
-                var computed = ColumnFormula.Build(formula, name => all[name]);
+                var computed = ColumnFormula.Build(formula, name => all[name], inMemory);
                 // 240, not the 240.0 that 480 * 0.5 gives: divided by such a one, a decimal loses the zeros that end it
                 all[column.Name] = inMemory && computed.ReturnType == typeof(decimal?)
                     ? Expression.Lambda(Expression.Divide(computed.Body, Expression.Constant(1.0000000000000000000000000000m, typeof(decimal?))), computed.Parameters)
@@ -56,22 +56,22 @@ internal static class ColumnExpressions
 
     private static Expression Text(Expression value, ReportColumn column, bool inMemory, bool isWhole)
     {
-        if (value.Type == typeof(string)) return value;
-        // As filters write it, whatever the culture of the thread
-        if (inMemory) return Expression.Call(typeof(InvariantValue), nameof(InvariantValue.Format), null, Expression.Convert(value, typeof(object)));
+        if (inMemory || value.Type == typeof(string)) return TextOf(value, inMemory);
         var type = Nullable.GetUnderlyingType(value.Type) ?? value.Type;
         // The bounds of bins, which the database computes as such numbers
         if (isWhole) return Present(value, v => Expression.Call(Expression.Convert(v, typeof(long)), typeof(long).GetMethod(nameof(ToString), Type.EmptyTypes)!));
         // SQL Server writes them with 6 digits: 1234567 and 1234568 would be one value
         if (type == typeof(double) || type == typeof(float)) throw new VisualQueryException(Strings.Format(Strings.ReportColumnKeepsNumbers, column.Caption));
-        return TextOf(value);
+        return TextOf(value, inMemory);
     }
 
-    /// <summary>A value as a text, which a database can write too: the same as <see cref="InvariantValue.Format"/> for all but numbers.</summary>
-    internal static Expression TextOf(Expression value)
+    /// <summary>A value as the text that filters have (<see cref="InvariantValue.Format"/>); numbers are only so in memory.</summary>
+    internal static Expression TextOf(Expression value, bool inMemory)
     {
         var type = Nullable.GetUnderlyingType(value.Type) ?? value.Type;
         if (type == typeof(string)) return value;
+        // Whatever the culture of the thread
+        if (inMemory) return Expression.Call(typeof(InvariantValue), nameof(InvariantValue.Format), null, Expression.Convert(value, typeof(object)));
         // Providers do not all write the names of an enum, which the database may hold as numbers
         if (type.IsEnum)
             return Present(value, v => Enum.GetValues(type).Cast<object>().Distinct().Aggregate((Expression)Expression.Constant(null, typeof(string)),

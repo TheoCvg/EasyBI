@@ -473,6 +473,40 @@ public class ColumnUiTests
         });
     });
 
+    [Theory]
+    [InlineData("[Amount] * 2", FilterOperator.Range, "100", "IF([Amount] > 50; \"Large\"; \"Small\")", false)]
+    [InlineData("[Amount] * 2", FilterOperator.Range, "100", "[Amount] * 3", true)]
+    [InlineData("[Amount] * 2", FilterOperator.Range, "100", "[Date]", false)]
+    [InlineData("[Date]", FilterOperator.Between, "2024-02-01", "[Country]", false)]
+    public void A_filter_that_the_new_formula_of_a_column_does_not_fit_is_emptied(string before, FilterOperator @operator, string value, string after, bool isKept) => Sta.Run(() =>
+    {
+        var context = Context(Net with { Formula = before });
+        var filters = new FilterContext();
+        filters.Load([new("sales", new("net", @operator, [value, null]))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        Shown(bar, () =>
+        {
+            Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0].ToReportFilter() is not null);
+            var slicer = bar.Slicers[0];
+            context.Columns.Set(Net with { Formula = after });
+            Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0] != slicer);
+            Pump();
+            Assert.Equal(isKept ? 1 : 0, filters.Filters.Count);
+            Assert.Equal(isKept, Assert.Single(bar.Slicers).ToReportFilter() is not null);
+        });
+    });
+
+    [Fact]
+    public void A_computed_date_dropped_on_a_dashboard_opens_on_its_years() => Sta.Run(() =>
+    {
+        var context = Context(Net with { Formula = "IF([Amount] > 50; [Date])" });
+        var behavior = new Dashboard.Behaviors.FieldDropBehavior();
+        Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(new DashboardView { Context = context }).Add(behavior);
+        var dropped = behavior.CreateVisual(new FieldList { Context = context }.Columns.Single(f => f.Caption == "Net"))!;
+        Assert.Equal(("net", DateGrain.Year), (dropped.Axis[0].Field, dropped.Axis[0].Grain));
+        Assert.NotNull(dropped.Axis[0].Hierarchy);
+    });
+
     [Fact]
     public void Columns_are_saved_with_the_dashboard_and_copied_with_its_visuals() => Sta.Run(() =>
     {

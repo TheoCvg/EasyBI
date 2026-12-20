@@ -29,5 +29,5 @@ public static class ColumnFormula
     public static DataType? TypeOf(string formula, ModelMetadata metadata) =>
         MeasureFormula.CheckColumn(formula, metadata, byCaption: false, out _, out var type) is null ? type : null;
 
-    internal static LambdaExpression Build(string formula, Func<string, LambdaExpression> selector) => MeasureFormula.BuildColumn(formula, selector);
+    internal static LambdaExpression Build(string formula, Func<string, LambdaExpression> selector, bool inMemory) => MeasureFormula.BuildColumn(formula, selector, inMemory);
 }

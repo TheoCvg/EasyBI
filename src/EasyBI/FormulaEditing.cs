@@ -196,7 +196,7 @@ public static class FormulaEditing
                 if (before.Length > 1 && before[^2].Kind == FormulaTokenKind.Field)
                 {
                     var field = text.Substring(before[^2].Start, before[^2].Length);
-                    return new(FormulaSlot.ComparedValue, inCondition, field.TrimStart('[').TrimEnd(']').Replace("]]", "]").Trim(),
+                    return new(FormulaSlot.ComparedValue, inCondition, MeasureFormula.FieldText(field),
                         start, length, prefix, IsField: completion?.IsField == true);
                 }
             }

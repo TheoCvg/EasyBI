@@ -30,11 +30,11 @@ public static partial class MeasureFormula
     }
 
     /// <summary>The checked formula of a column as an expression over a row.</summary>
-    internal static LambdaExpression BuildColumn(string formula, Func<string, LambdaExpression> selector)
+    internal static LambdaExpression BuildColumn(string formula, Func<string, LambdaExpression> selector, bool inMemory)
     {
         if (Parse(formula, out var tree) is { } fault) throw new InvalidOperationException(fault.Message);
         var row = selector(References(tree!).First().Text).Parameters[0];
-        var builder = new Builder(row, row.Type, _ => throw new InvalidOperationException("A column has no measure."), selector, exact: true);
+        var builder = new Builder(row, row.Type, _ => throw new InvalidOperationException("A column has no measure."), selector, inMemory, exact: true);
         return Expression.Lambda(builder.Row(tree!, row), row);
     }
 }

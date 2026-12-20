@@ -199,13 +199,20 @@ public static partial class MeasureFormula
         Expression rows,
         Type rowType,
         Func<string, Expression> measure,
-        Func<string, LambdaExpression> selector) =>
+        Func<string, LambdaExpression> selector,
+        bool inMemory) =>
         Parse(formula, out var tree) is { } fault
             ? throw new InvalidOperationException(fault.Message)
-            : new Builder(rows, rowType, measure, selector).Group(tree!);
+            : new Builder(rows, rowType, measure, selector, inMemory).Group(tree!);
 
     // "[Région]" → "Région" ("]]" stands for "]")
-    private static string FieldText(string token) => token.TrimStart('[').TrimEnd(']').Replace("]]", "]").Trim();
+    internal static string FieldText(string token)
+    {
+        var text = token.StartsWith("[", StringComparison.Ordinal) ? token.Substring(1) : token;
+        // Those of the name are doubled: one is left when the field is closed
+        if ((text.Length - text.TrimEnd(']').Length) % 2 == 1) text = text.Substring(0, text.Length - 1);
+        return text.Replace("]]", "]").Trim();
+    }
 
     /// <summary>
     /// What a formula can refer to: the model's fields, as the report redefines its measures, and the report's own
@@ -535,7 +542,7 @@ public static partial class MeasureFormula
     // --- Building: the checked formula as an expression of the query
 
     // exact: numbers of decimals stay so, as the values of a column that visuals group by (99.99 * 3 is 299.97); the measures are doubles
-    private sealed class Builder(Expression rows, Type rowType, Func<string, Expression> measure, Func<string, LambdaExpression> selector, bool exact = false)
+    private sealed class Builder(Expression rows, Type rowType, Func<string, Expression> measure, Func<string, LambdaExpression> selector, bool inMemory, bool exact = false)
     {
         private static readonly ConstantExpression Empty = Expression.Constant(null, typeof(double?));
 
@@ -578,7 +585,7 @@ public static partial class MeasureFormula
                         ? Expression.Constant(false)
                         : Expression.Equal(value, Expression.Constant(null, value.Type));
                 case BinaryNode { Operator: "&" } joined:
-                    return Expression.Add(ColumnExpressions.TextOf(build(joined.Left)), ColumnExpressions.TextOf(build(joined.Right)), JoinTexts);
+                    return Expression.Add(TextOf(build(joined.Left)), TextOf(build(joined.Right)), JoinTexts);
                 case BinaryNode { Operator: "AND" or "OR" } logical:
                     var (first, second) = (Condition(build(logical.Left)), Condition(build(logical.Right)));
                     return logical.Operator == "AND" ? Expression.AndAlso(first, second) : Expression.OrElse(first, second);
@@ -589,8 +596,7 @@ public static partial class MeasureFormula
                         "+" => Expression.Add(left, right),
                         "-" => Expression.Subtract(left, right),
                         "*" => Expression.Multiply(left, right),
-                        _ => Expression.Condition(
-                            Expression.Equal(right, Zero(right.Type)), Expression.Constant(null, right.Type), Expression.Divide(left, right)),
+                        _ => Divide(left, right),
                     };
                 case BinaryNode comparison:
                     return Compare(comparison.Operator, build(comparison.Left), build(comparison.Right));
@@ -643,7 +649,9 @@ public static partial class MeasureFormula
         private static Expression Number(Expression value) =>
             value.Type == typeof(double?) ? value : Expression.Convert(value, typeof(double?));
 
-        private static ConstantExpression Zero(Type type) => Expression.Constant(type == typeof(decimal?) ? 0m : 0d, type);
+        // Missing when divided by zero
+        private static ConditionalExpression Divide(Expression left, Expression right) => Expression.Condition(
+            Expression.Equal(right, Expression.Constant(right.Type == typeof(decimal?) ? 0m : 0d, right.Type)), Expression.Constant(null, right.Type), Expression.Divide(left, right));
 
         private Expression Exact(Expression value) =>
             exact && Nullable.GetUnderlyingType(value.Type) is var type && (type ?? value.Type) == typeof(decimal)
@@ -664,6 +672,8 @@ public static partial class MeasureFormula
         {
             switch (value)
             {
+                case ConstantExpression { Value: null }:
+                    return Expression.Constant(null, typeof(decimal?));
                 // As it is written: 0.1, not the double next to it
                 case ConstantExpression { Value: double number }:
                     return Math.Abs(number) < 1e28 ? Expression.Constant((decimal)number, typeof(decimal?)) : null;
@@ -674,6 +684,10 @@ public static partial class MeasureFormula
                     return Expression.Convert(convert.Operand, typeof(decimal?));
                 case BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply } computed:
                     return AsDecimal(computed.Left) is { } left && AsDecimal(computed.Right) is { } right ? Expression.MakeBinary(computed.NodeType, left, right) : null;
+                case ConditionalExpression { IfFalse: BinaryExpression { NodeType: ExpressionType.Divide } division }:
+                    return AsDecimal(division.Left) is { } divided && AsDecimal(division.Right) is { } divisor ? Divide(divided, divisor) : null;
+                case ConditionalExpression choice:
+                    return AsDecimal(choice.IfTrue) is { } then && AsDecimal(choice.IfFalse) is { } otherwise ? Expression.Condition(choice.Test, then, otherwise) : null;
                 default:
                     return TypeMapping.IsInteger(value.Type) ? Expression.Convert(value, typeof(decimal?)) : null;
             }
@@ -690,9 +704,11 @@ public static partial class MeasureFormula
             if (IsNumber(then.Type) && IsNumber(otherwise.Type)) return Numbers(then, otherwise);
             // A text that IF gives is not one of those of an enum
             return IsText(then.Type) && IsText(otherwise.Type) && then.Type != otherwise.Type
-                ? (ColumnExpressions.TextOf(then), ColumnExpressions.TextOf(otherwise))
+                ? (TextOf(then), TextOf(otherwise))
                 : Align(then, otherwise);
         }
+
+        private Expression TextOf(Expression value) => ColumnExpressions.TextOf(value, inMemory);
 
         private static bool IsText(Type type) => TypeMapping.ToDataType(type) == DataType.Text;
 
@@ -719,12 +735,10 @@ public static partial class MeasureFormula
 
         // A text written in the formula takes the type of the value it is compared with (a date, an enum...), and a
         // value compared with a nullable one becomes nullable
-        private static (Expression, Expression) Align(Expression left, Expression right)
+        private (Expression, Expression) Align(Expression left, Expression right)
         {
-            if (left is ConstantExpression { Value: string leftText } && right.Type != typeof(string) && InvariantValue.TryParse(leftText, right.Type, out var leftValue))
-                left = Expression.Constant(leftValue, right.Type);
-            if (right is ConstantExpression { Value: string rightText } && left.Type != typeof(string) && InvariantValue.TryParse(rightText, left.Type, out var rightValue))
-                right = Expression.Constant(rightValue, left.Type);
+            if (left.Type == typeof(string) && right.Type != typeof(string)) left = Read(left, right.Type) ?? left;
+            else if (right.Type == typeof(string) && left.Type != typeof(string)) right = Read(right, left.Type) ?? right;
             if (left.Type != right.Type)
             {
                 if (Nullable.GetUnderlyingType(right.Type) == left.Type) left = Expression.Convert(left, right.Type);
@@ -732,8 +746,26 @@ public static partial class MeasureFormula
             }
             if (left.Type == right.Type) return (left, right);
             // An enum next to a column of texts, or to a text that is none of its values
-            if (IsText(left.Type) && IsText(right.Type)) return (ColumnExpressions.TextOf(left), ColumnExpressions.TextOf(right));
+            if (IsText(left.Type) && IsText(right.Type)) return (TextOf(left), TextOf(right));
             throw new VisualQueryException(Strings.FormulaDatesDiffer);
+        }
+
+        // The texts written in the formula as values of a type, those that IF chooses from too; null when one is not
+        private static Expression? Read(Expression text, Type type)
+        {
+            switch (text)
+            {
+                case ConstantExpression { Value: string written }:
+                    return InvariantValue.TryParse(written, type, out var value) ? Expression.Constant(value, type) : null;
+                case ConstantExpression { Value: null }:
+                    return Expression.Constant(null, type);
+                case ConditionalExpression choice:
+                    // Either may be missing
+                    var optional = type.IsValueType && Nullable.GetUnderlyingType(type) is null ? typeof(Nullable<>).MakeGenericType(type) : type;
+                    return Read(choice.IfTrue, optional) is { } then && Read(choice.IfFalse, optional) is { } otherwise ? Expression.Condition(choice.Test, then, otherwise) : null;
+                default:
+                    return null;
+            }
         }
 
         private static bool IsNumber(Type type)

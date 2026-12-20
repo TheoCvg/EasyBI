@@ -8,6 +8,9 @@ public class ColumnFormulaTests
 {
     private enum Size { Small, Large }
 
+    [Flags]
+    private enum Access { None, Read, Write }
+
     private sealed record Sale(int Id, string? Country, string City, decimal Price, int Quantity, double? Weight, bool Online, Size Size, Size? Former, DateTime Ordered, DateTime? Shipped, DateOnly Day);
 
     private static readonly Sale[] Sales =
@@ -52,6 +55,10 @@ public class ColumnFormulaTests
     [InlineData("[Price] * [Weight]", "49.995; -; 500")]
     [InlineData("([Quantity] + 1) / 2", "2; 0.5; 1.5")]
     [InlineData("IF([Quantity] = 0; 0; [Price])", "99.99; 0; 250")]
+    [InlineData("[Price] * IF([Online]; 0.9; 1)", "89.991; 10; 225")]
+    [InlineData("[Price] * IF([Online]; 0.1)", "9.999; -; 25")]
+    [InlineData("[Price] * ([Quantity] / 10)", "29.997; 0; 50")]
+    [InlineData("[Price] * (3 / [Quantity])", "99.99; -; 375")]
     // Texts
     [InlineData("IF([Price] * [Quantity] > 100; \"Large\"; \"Small\")", "Large; Small; Large")]
     [InlineData("[City] & \" - \" & [Country]", "Lyon - FR; Gand - BE; Bonn - ")]
@@ -64,6 +71,8 @@ public class ColumnFormulaTests
     [InlineData("[Former] = [Size]", "False; False; True")]
     [InlineData("[Size] = \"Medium\"", "False; False; False")]
     [InlineData("[Size] = [City]", "False; False; False")]
+    [InlineData("[Size] = IF([Online]; \"Small\"; \"Large\")", "True; True; True")]
+    [InlineData("[Size] = IF([Online]; \"Small\"; \"Huge\")", "True; False; True")]
     [InlineData("NOT [Online] OR ISBLANK([Country])", "False; True; True")]
     [InlineData("ISBLANK([Price])", "False; False; False")]
     [InlineData("[City] & \"!\" = \"Lyon!\"", "True; False; False")]
@@ -120,6 +129,35 @@ public class ColumnFormulaTests
         Assert.Null(ColumnFormula.Check(" [unit price] * [Quantity]", metadata, out var stored, out var type));
         Assert.Equal((" [Price] * [Quantity]", DataType.Number), (stored, type));
         Assert.Equal(" [Unit price] * [Quantity]", MeasureFormula.ToDisplay(stored!, metadata));
+    }
+
+    [Fact]
+    public async Task Names_with_brackets_and_combined_values_are_read()
+    {
+        var rows = new[] { new { Price = 2m, Access = Access.Read | Access.Write }, new { Price = 3m, Access = Access.Read } };
+        var columns = new ColumnContext();
+        columns.Load([Computed("[Cost [€]]] * 2", "double"), Computed("\"!\" & [Access]", "access")]);
+        var model = (QuerySemanticModel)columns.Apply(SemanticModel.For(rows, "sales").Column(r => r.Price, name: "Cost [€]"));
+
+        Assert.Equal(["Cost [€]"], MeasureFormula.References("[Cost [€]]] * 2"));
+        Assert.Equal("!Read 6; !Read, Write 4", Text(await model.ExecuteAsync(new([new("access")], [new("double")]))));
+    }
+
+    [Fact]
+    public async Task Dates_of_variables_are_chosen_by_a_condition()
+    {
+        var variables = new VariableContext();
+        variables.Load([new() { Name = "Start", Model = "sales", Formula = "\"2024-02-01\"" }, new() { Name = "Web", Model = "sales", Formula = "\"2025-01-01\"" }]);
+        async Task<object?> Measure(string formula)
+        {
+            Assert.Null(MeasureFormula.Validate(formula, Model().Metadata, variables: variables.Variables));
+            var measures = await variables.ResolveAsync([new() { Name = "m", Model = "sales", Formula = formula }], new SetSource(_ => Model()));
+            return (await Model().ExecuteAsync(new([], [new("m")], Calculations: measures))).Rows[0][0];
+        }
+
+        Assert.Equal(2d, await Measure("COUNT([Ordered] >= IF([Online]; [@Web]; [@Start]))"));
+        Assert.Equal(1d, await Measure("COUNT([Ordered] >= IF([Online]; [@Web]))"));
+        Assert.Equal(2d, await Measure("COUNT([Day] >= IF([Online]; [@Web]; [@Start]))"));
     }
 
     [Fact]

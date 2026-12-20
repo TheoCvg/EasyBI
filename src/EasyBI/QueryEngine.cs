@@ -93,7 +93,7 @@ internal static class QueryEngine<T>
         for (var i = 0; i < keyBodies.Count; i++)
             cells.Add(Expression.Property(key, $"K{i + 1}"));
 
-        var values = new GroupValues(group, metadata, selectors, aggregations, query.Calculations ?? []);
+        var values = new GroupValues(group, metadata, selectors, aggregations, query.Calculations ?? [], source is EnumerableQuery);
         foreach (var measureRef in query.Measures)
         {
             var calculation = query.Calculations?.FirstOrDefault(c => c.Name == measureRef.Measure);
@@ -376,7 +376,8 @@ internal static class QueryEngine<T>
         ModelMetadata metadata,
         IReadOnlyDictionary<string, LambdaExpression> selectors,
         AggregationCatalog aggregations,
-        IReadOnlyList<CalculatedMeasure> calculations)
+        IReadOnlyList<CalculatedMeasure> calculations,
+        bool inMemory)
     {
         // The measures being computed, to read a measure's own name as the model's one and to stop a loop
         private readonly List<string> _computing = [];
@@ -412,7 +413,7 @@ internal static class QueryEngine<T>
             _computing.Add(name);
             try
             {
-                return MeasureFormula.Build(formula, group, typeof(T), Measure, row => selectors[metadata.GetField(row).Name]);
+                return MeasureFormula.Build(formula, group, typeof(T), Measure, row => selectors[metadata.GetField(row).Name], inMemory);
             }
             finally
             {
