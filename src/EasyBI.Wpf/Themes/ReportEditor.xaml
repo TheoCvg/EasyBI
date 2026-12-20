@@ -462,10 +462,11 @@
                         <ContentPresenter Content="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}" />
                     </DockPanel>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="dashboard:DashboardView.IsReadOnly" Value="True">
+                        <!-- Set on the editor or on its page: inherited downwards only -->
+                        <DataTrigger Binding="{Binding Dashboard.(dashboard:DashboardView.IsReadOnly), RelativeSource={RelativeSource TemplatedParent}}" Value="True">
                             <Setter TargetName="Toolbar" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Panes" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

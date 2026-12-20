@@ -1495,11 +1495,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 Filters.Add(new(f.IsOnGroups ? Context.GetField(model, f.Field.Name) : ColumnOf(model, f.Field.Name), model, Rebuild,
                     aggregation: f.Aggregation, aggregations: Context.Aggregations));
         }
-        var json = Json(Visual);
-        var isOther = json != _currentJson;
+        // Not an edit of the user's: what shows the visual (a page) keeps it as it is until the user changes it
         _current = Visual;
-        _currentJson = json;
-        if (isOther) Edited?.Invoke(this, EventArgs.Empty);
+        _currentJson = Json(Visual);
     }
 
     private static string? Json(VisualDefinition? visual) => visual is null ? null : JsonSerializer.Serialize(visual, ReportSerializer.Options);

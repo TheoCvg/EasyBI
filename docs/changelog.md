@@ -13,7 +13,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   changed in place: its type, its fields and its look in **Visualizations**, its filters, those of the page and those of all the pages in
   **Filters**, the fields to drag in **Data**. Each change is a step of the history of the page. The panes (`FiltersPane`,
   `VisualizationsPane`, `DataPane`, around a `DesignerContext`) are controls of their own, and `EditorPane` folds a pane of the application
-  like them. See [The report editor](guide/editor.md).
+  like them. The properties of the selected field show under the wells, those of the visual in the Format tab: a section added
+  through `DesignerContext.PropertiesBuilding` about the selected field sets `Scope = DesignerPropertyScope.Field`. See [The report editor](guide/editor.md).
 - **Filters of a page** changed by the user: `FilterContext.SetPageFilter` and `RemovePageFilter`, saved in the page by the dashboard that shows it
   (`PageFiltersEdited`). `FilterList` lists the filters of the report or of the page, as the filter bar and the Filters pane show them.
 - **Pages**: a report has pages (`ReportDefinition.Pages`), each with its title, its visuals, its filters and its layout; measures, columns,
@@ -167,6 +168,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Changed
 
+- `ReportDesigner`: choosing another model for a visual without fields keeps its title and settings, as one change.
 - A filter editor is 250 pixels wide at least through its style (`MinWidth`), no longer through its parts: a narrower one fits in a pane.
 - **Category labels** stand upright when that shows more of them than at 45°, and are shortened with an ellipsis
   (« Very long categ… ») rather than skipped when a chart is too low for their whole text; tooltips keep the whole
@@ -182,7 +184,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 ### Breaking changes
 
 - `DesignerRuleBehavior` attaches to a `ReportEditor` as to a `ReportDesigner`: its `AssociatedObject` is a `Control`, which implements
-  `IDesignerRules`.
+  `IDesignerRules`. `ReportDesigner.OnPreviewKeyDown` is gone: handle `PreviewKeyDown` to add shortcuts.
 - **A date put on an axis by the user opens on its years**, with its hierarchy, instead of showing its months (in the designer, and for a date dropped
   on a dashboard). Existing reports do not change. The menu of a visual with a hierarchy has entries before
   `EasyBIContext.VisualMenuOpening` is raised, which the application can remove.

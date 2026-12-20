@@ -86,5 +86,16 @@ A pane of the application goes beside them in an `EditorPane`, which gives it a 
 </bi:ReportEditor>
 ```
 
+A section added to the properties with `DesignerContext.PropertiesBuilding` shows in the **Format** tab. One about the selected field
+goes under the wells, with its own:
+
+```csharp
+designer.PropertiesBuilding += (_, e) =>
+{
+    if (e.Selection is ShelfItem chip)
+        e.Sections.Add(new DesignerPropertySection("notes", () => "Notes", [/* ... */]) { Scope = DesignerPropertyScope.Field });
+};
+```
+
 The slots of each pane are in `FiltersPaneSlots`, `VisualizationsPaneSlots` and `DataPaneSlots`; their content takes the
 `DesignerContext` as data context. See [Slots](../customization/slots.md).

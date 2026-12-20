@@ -239,13 +239,14 @@ public class ReportEditor : Control, IDesignerRules
         _syncing = true;
         try
         {
+            // Known before the visual loads: the panes tell a visual from a new one as it shows
+            state.HasVisual = visual is not null;
             if (visual is null) state.Start(VisualType.Bar);
             else if (item == _item) state.Show(visual);
             else state.Load(visual);
             // A visual of a model the application does not have cannot be changed: it is left as it is
             _item = item?.Visual is not null && visual is null ? null : item;
             _known = json;
-            state.HasVisual = visual is not null;
         }
         finally
         {
@@ -271,7 +272,8 @@ public class ReportEditor : Control, IDesignerRules
     /// <summary>Shows the visual of the panes on the page: in the item it comes from, or in a new one.</summary>
     private void Put()
     {
-        if (_syncing || !CanEdit || State is not { Visual: { } visual } state) return;
+        // An item the page no longer shows (another report or page opened) is not changed any more
+        if (_syncing || !CanEdit || State is not { Visual: { } visual } state || _item is { } shown && shown.Parent != Dashboard.Panel) return;
         _syncing = true;
         try
         {
@@ -298,7 +300,8 @@ public class ReportEditor : Control, IDesignerRules
         // Weak: the filters may be shared by the application
         if (old is not null) WeakEventManager<FilterContext, EventArgs>.RemoveHandler(old, nameof(FilterContext.Changed), OnFiltersChanged);
         if (filters is null) return;
-        if (Dashboard.Report is { Filters.Count: > 0 }) ApplyFilters();
+        // The report's filters, whatever the context held: the same whether it comes before or after the report
+        ApplyFilters();
         WeakEventManager<FilterContext, EventArgs>.AddHandler(filters, nameof(FilterContext.Changed), OnFiltersChanged);
     }
 

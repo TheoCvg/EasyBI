@@ -39,9 +39,9 @@ public class DataPane : DesignerPane
         var isOther = state.Visual?.Id != _visualId;
         _visualId = state.Visual?.Id;
         if (state.SelectedModel == SelectedModel) return;
-        // Another visual of the same model: the list comes back to it
-        if (state.HasFields && isOther) SetCurrentValue(SelectedModelProperty, state.SelectedModel);
-        // None, or one without fields: it takes those of the model listed (once the change under way is complete)
+        // Another visual: the list comes back to its model (selecting one does not change it)
+        if (isOther && (state.HasFields || state.HasVisual)) SetCurrentValue(SelectedModelProperty, state.SelectedModel);
+        // None yet, or one whose fields were all removed: it takes those of the model listed (once the change under way is complete)
         else if (!state.HasFields) Dispatcher.InvokeAsync(UseListedModel, DispatcherPriority.Send);
     }
 

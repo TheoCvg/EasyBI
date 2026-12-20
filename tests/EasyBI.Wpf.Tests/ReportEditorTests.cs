@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using EasyBI.Wpf.Dashboard;
@@ -350,6 +351,100 @@ public class ReportEditorTests
 
         strip.IsChecked = true;
         Assert.True(pane.IsOpen);
+    });
+
+    [Fact]
+    public void Measures_that_change_leave_the_selected_visual_of_the_page_as_it_is() => Sta.Run(() =>
+    {
+        var (editor, history) = Editor(Report(Sales with { Values = [new("Amount"), new("Double")] }));
+        editor.Context!.Measures.Set(new CalculatedMeasure { Name = "Double", Caption = "Double", Model = "sales", Formula = "[Amount] * 2" });
+        editor.Dashboard.Select(Item(editor, "sales"));
+        var changes = 0;
+        editor.Dashboard.Changed += (_, _) => changes++;
+
+        // Another report opened without the measure
+        editor.Context.Measures.Load([]);
+
+        Assert.Equal((0, false), (changes, history.CanUndo));
+        Assert.Equal(2, Saved(editor).Single().Values.Count);
+    });
+
+    [Fact]
+    public void Selecting_a_visual_without_fields_lists_its_model_without_changing_it() => Sta.Run(() =>
+    {
+        var empty = new VisualDefinition { Id = "empty", Model = "sales", Title = "To do" };
+        var (editor, history) = Editor(Report(Sales, empty));
+        var pane = new DataPane { State = editor.State };
+        // The fields of the budgets listed while the sales visual is selected
+        editor.Dashboard.Select(Item(editor, "sales"));
+        pane.SelectedModel = editor.Context!.Models[1];
+
+        editor.Dashboard.Select(Item(editor, "empty"));
+        Pump();
+
+        Assert.Same(editor.Context.Models[0], pane.SelectedModel);
+        Assert.Equal("sales", Saved(editor)[1].Model);
+        Assert.False(history.CanUndo);
+    });
+
+    [Fact]
+    public void The_filters_of_the_report_replace_those_of_a_context_given_after_it() => Sta.Run(() =>
+    {
+        var (editor, history) = Editor(Report(Sales));
+        var filters = new FilterContext();
+        filters.SetFilter("sales", new FilterSpec("Region", FilterOperator.In, ["Nord"]));
+
+        editor.FilterContext = filters;
+        filters.LoadPage(new ReportPage { Id = "other" });
+
+        Assert.Empty(filters.Filters);
+        Assert.Empty(editor.Report!.Filters);
+        Assert.False(history.CanUndo);
+    });
+
+    [Fact]
+    public void Without_filters_given_the_editor_makes_its_own_once_loaded() => Sta.Run(() =>
+    {
+        var north = new FilterSpec("Region", FilterOperator.In, ["Nord"]);
+        var editor = new ReportEditor { Context = Context(), Report = Report(Sales) with { Filters = [new("sales", north)] } };
+
+        editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+
+        Assert.Equal([north], editor.FilterContext!.FiltersOn("sales"));
+        editor.FilterContext.RemoveFilter("sales", "Region");
+        Assert.Empty(editor.Report!.Filters);
+    });
+
+    [Fact]
+    public void Read_only_the_page_filters_apply_without_changing_the_report() => Sta.Run(() =>
+    {
+        var (editor, history) = Editor(Report(Sales));
+        editor.Dashboard.IsReadOnly = true;
+        Layout(editor);
+
+        editor.FilterContext!.SetPageFilter("sales", new FilterSpec("Region", FilterOperator.In, ["Nord"]));
+
+        Assert.Single(editor.FilterContext.PageFilters);
+        Assert.Empty(editor.Report!.Pages[0].Filters);
+        Assert.False(history.CanUndo);
+        // The panes hide, set on the page as on the editor
+        Assert.All(Descendants(editor).OfType<DesignerPane>(), pane => Assert.False(pane.IsVisible));
+    });
+
+    [Fact]
+    public void Undo_in_a_pane_undoes_the_last_change_of_the_page() => Sta.Run(() =>
+    {
+        var (editor, history) = Editor(Report(Sales));
+        Layout(editor);
+        editor.Dashboard.Select(Item(editor, "sales"));
+        editor.State!.Title = "Revenue";
+        var pane = Descendants(editor).OfType<VisualizationsPane>().Single();
+
+        Assert.True(ApplicationCommands.Undo.CanExecute(null, pane));
+        ApplicationCommands.Undo.Execute(null, pane);
+
+        Assert.Equal("Sales", Saved(editor).Single().Title);
+        Assert.Equal("Sales", editor.State.Title);
     });
 
     private static void Layout(FrameworkElement element)

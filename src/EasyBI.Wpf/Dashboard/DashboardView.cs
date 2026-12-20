@@ -358,7 +358,8 @@ public class DashboardView : Control
     private void OnPageFiltersEdited(object? sender, EventArgs e)
     {
         // Two dashboards may share their filters: those of the page of the other one are not this page's
-        if (sender is not FilterContext filters || filters.PageId != _page.Id) return;
+        // Read-only, the user filters what shows without changing the report
+        if (sender is not FilterContext filters || filters.PageId != _page.Id || IsReadOnly) return;
         _page = _page with { Filters = filters.PageFilters };
         _report = _report with { Pages = [.. _report.Pages.Select(p => p.Id == _page.Id ? p with { Filters = _page.Filters } : p)] };
         Commit();
