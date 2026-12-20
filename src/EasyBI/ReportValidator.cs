@@ -13,7 +13,7 @@ public static class ReportValidator
     {
         var declared = models.ToDictionary(m => m.Name);
         var seen = declared.ToDictionary(m => m.Key, m => ColumnContext.Apply(m.Value, report.Columns));
-        // A formula, a hierarchy or a filter of the page only has fields of its own model
+        // The formula of a column, a hierarchy or a filter of the page only has fields of its own model
         var byName = seen.ToDictionary(m => m.Key, m => RelatedSemanticModel.PartOf(m.Value, m.Key));
         var problems = new List<string>();
 
@@ -75,7 +75,7 @@ public static class ReportValidator
         foreach (var measure in report.Measures)
         {
             var where = Strings.Format(Strings.ReportCalculatedMeasure, measure.Caption.Length > 0 ? measure.Caption : measure.Name);
-            if (!byName.TryGetValue(measure.Model, out var model))
+            if (!seen.TryGetValue(measure.Model, out var model))
                 problems.Add(Strings.Format(Strings.ReportUnknownModel, where, measure.Model));
             else if (MeasureFormula.Validate(measure.Formula, model, report.Measures, measure.Name, report.Variables) is { } problem)
                 problems.Add(Strings.Format(Strings.ReportInvalidFormula, where, problem));

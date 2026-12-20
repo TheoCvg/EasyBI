@@ -116,6 +116,7 @@ internal static class Strings
     public static string FormulaColumnReadsNothing => Get();
     public static string FormulaDatesDiffer => Get();
     public static string FormulaCycle => Get();
+    public static string FormulaSeveralModels => Get();
     public static string FormulaThisMeasure => Get();
     public static string FormulaAmbiguous => Get();
     public static string ReportCalculatedMeasure => Get();

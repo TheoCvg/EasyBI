@@ -229,7 +229,8 @@ public sealed record ReportDefinition
 /// numbers (with a decimal point). A measure on its own is aggregated as the model declares it; aggregation functions
 /// (SUM, AVERAGE, MIN, MAX, COUNT, DISTINCTCOUNT) read measures and dimensions row by row, optionally on the rows
 /// matching a condition. The formula is computed for each group; a division by zero gives an empty value. Visuals
-/// reference it by <see cref="Name"/>, like a field of the model. See <c>MeasureFormula</c>.
+/// reference it by <see cref="Name"/>, like a field of the model. The fields of a related model have its name in front:
+/// <c>[Amount] / [budgets.Amount]</c>. See <c>MeasureFormula</c>.
 /// <para>
 /// A measure named like a measure of its model redefines it in the report: its formula replaces the model's (where the
 /// measure's own name still means the model's definition), and an empty <see cref="Caption"/> keeps the model's caption.

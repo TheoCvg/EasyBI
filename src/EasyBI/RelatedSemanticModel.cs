@@ -51,6 +51,21 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     /// <summary>The name that a visual of a model gives to a field, a measure or a hierarchy of <paramref name="model"/>.</summary>
     internal static string NameIn(string visualModel, string model, string name) => visualModel == model ? name : NameOf(model, name);
 
+    /// <summary>
+    /// The model of a name that a formula of <paramref name="model"/> reads, and its name there: the field of another one has that model in front
+    /// (<c>budgets.Amount</c>), unless <paramref name="isOwn"/> knows it as it is.
+    /// </summary>
+    internal static (string Model, string Name) Locate(string model, string name, IEnumerable<string> models, Func<string, bool> isOwn) =>
+        name.Contains('.') && !isOwn(name)
+        && models.Where(m => m != model && name.StartsWith(NameOf(m, ""), StringComparison.Ordinal)).OrderByDescending(m => m.Length).FirstOrDefault() is { } owner
+            ? (owner, name.Substring(owner.Length + 1))
+            : (model, name);
+
+    /// <summary>The names that <paramref name="name"/>, read by a formula of <paramref name="model"/>, may have in a visual: without the fields of the models, it may be the one of another one of them.</summary>
+    internal static IEnumerable<string> NamesIn(string visualModel, string model, string name, IEnumerable<string> models) =>
+        models.Where(m => m != model && name.StartsWith(NameOf(m, ""), StringComparison.Ordinal)).Select(m => NameIn(visualModel, m, name.Substring(m.Length + 1)))
+            .Prepend(NameIn(visualModel, model, name));
+
     /// <summary>The other models whose fields <paramref name="metadata"/> has.</summary>
     internal static IReadOnlyList<string> OthersIn(ModelMetadata? metadata) =>
         metadata is null ? [] : [.. metadata.Fields.Select(f => f.Model).OfType<string>().Distinct()];
@@ -129,7 +144,7 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     {
         if (request.Columns.Count > 0)
             return With(m => ColumnContext.Extend(m, () => request.Columns)).GetDataAsync(request with { Columns = [] }, cancellationToken);
-        if (UsedBy(request.Visual).All(m => m == Own)) return model.GetDataAsync(request, cancellationToken);
+        if (UsedBy(request.Visual).All(m => m == Own) && MixedIn(request.Measures.Select(m => m with { Name = NameIn(Own, m.Model, m.Name) }).ToArray()) is null) return model.GetDataAsync(request, cancellationToken);
         CheckKeys(request.Visual);
         return base.GetDataAsync(request, cancellationToken);
     }
@@ -171,7 +186,7 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         var metadata = Metadata;
         var onGroups = (query.Filters ?? []).Where(f => NumericFilters.IsOnGroups(f, metadata, query.Calculations)).ToArray();
         var filters = (query.Filters ?? []).Except(onGroups).ToArray();
-        if (query.GroupBy.All(g => IsOwn(g.Field)) && query.Measures.All(m => IsOwn(m.Measure)) && onGroups.All(f => IsOwn(f.Field)))
+        if (query.GroupBy.All(g => IsOwn(g.Field)) && query.Measures.All(m => IsOwn(m.Measure)) && onGroups.All(f => IsOwn(f.Field)) && !UsesMixed(query))
         {
             // Filtered only: its source still sorts and limits the groups
             var own = given?[Own] ?? await FiltersForAsync(Own, filters, cancellationToken).ConfigureAwait(false);
@@ -225,7 +240,12 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     internal override Task<MeasureParts> ExecutePartsAsync(AnalyticQuery query, IReadOnlyList<LocalFilters> filters, CancellationToken cancellationToken) =>
         UsesOthers(query) ? RunAsync(query, Given(filters), inParts: true, cancellationToken) : model.ExecutePartsAsync(query, filters, cancellationToken);
 
-    internal override string ModelOf(string field) => Split(field).Model;
+    internal override IReadOnlyCollection<string> ModelsOf(MeasureRef measure, AnalyticQuery query)
+    {
+        query = query with { Measures = [measure] };
+        if (MixedIn(query.Calculations) is { } mixed) query = mixed.Separate(query).Query;
+        return query.Measures.Select(m => Split(m.Measure).Model).ToHashSet();
+    }
 
     /// <summary>
     /// The filters that each model gets through the relations, then with their dates moved: the sales of the customers of 2024, compared
@@ -234,6 +254,8 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     internal override async Task<IReadOnlyList<LocalFilters>> FiltersAsync(AnalyticQuery query, DateMove move, CancellationToken cancellationToken)
     {
         if (!UsesOthers(query)) return await model.FiltersAsync(query, move, cancellationToken).ConfigureAwait(false);
+        // Each model that a measure reads has its own
+        if (MixedIn(query.Calculations) is { } mixed) query = mixed.Separate(query).Query;
         var metadata = Metadata;
         var filters = query.Filters ?? [];
         var axis = TimeCalculations.DateField(metadata, query.GroupBy);
@@ -358,11 +380,28 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
 
     // --- The results of the models put together
 
+    /// <summary>The groups of a query with the parts of its measures; those of one that mixes models are the parts of each value it reads.</summary>
+    private async Task<MeasureParts> RunAsync(AnalyticQuery query, IReadOnlyDictionary<string, IReadOnlyList<FilterSpec>>? given, bool inParts,
+        CancellationToken cancellationToken)
+    {
+        if (MixedIn(query.Calculations) is not { } mixed) return await RunEachAsync(query, given, inParts, cancellationToken).ConfigureAwait(false);
+        var (separate, mixes) = mixed.Separate(query);
+        var parts = await RunEachAsync(separate, given, inParts, cancellationToken).ConfigureAwait(false);
+        var measures = mixes.Select(mix => mix.Values.Any(i => parts.Measures[i] is null) ? null
+            : mix.Formula is { } formula ? AccumulatedValue.Of([.. mix.Values.Select(i => parts.Measures[i]!)], MeasureFormula.OverValues(formula)) : parts.Measures[mix.Values[0]]).ToArray();
+        if (measures.Contains(null)) return new([], measures);
+        // Where the parts of each value start
+        var groups = query.GroupBy.Count;
+        var starts = parts.Measures.Select((_, i) => groups + parts.Measures.Take(i).Sum(m => m!.PartCount)).ToArray();
+        int[] cells = [.. Enumerable.Range(0, groups), .. mixes.SelectMany(m => m.Values).SelectMany(i => Enumerable.Range(starts[i], parts.Measures[i]!.PartCount))];
+        return new([.. parts.Rows.Select(row => cells.Select(c => row[c]).ToArray())], measures);
+    }
+
     /// <summary>
     /// The groups of a query with the parts of its measures, each from its model. Unless the caller combines the groups further
     /// (<paramref name="inParts"/>), a model that has every column of the groups gives its values as they are: a distinct count too.
     /// </summary>
-    private async Task<MeasureParts> RunAsync(AnalyticQuery query, IReadOnlyDictionary<string, IReadOnlyList<FilterSpec>>? given, bool inParts,
+    private async Task<MeasureParts> RunEachAsync(AnalyticQuery query, IReadOnlyDictionary<string, IReadOnlyList<FilterSpec>>? given, bool inParts,
         CancellationToken cancellationToken)
     {
         var owners = query.Measures.Select(m => Split(m.Measure).Model).ToArray();
@@ -760,7 +799,13 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     private bool IsOwn(string field) => Split(field).Model == Own;
 
     private bool UsesOthers(AnalyticQuery query) =>
-        query.GroupBy.Any(g => !IsOwn(g.Field)) || query.Measures.Any(m => !IsOwn(m.Measure)) || (query.Filters ?? []).SelectMany(OwnersOf).Any(m => m != Own);
+        query.GroupBy.Any(g => !IsOwn(g.Field)) || query.Measures.Any(m => !IsOwn(m.Measure)) || (query.Filters ?? []).SelectMany(OwnersOf).Any(m => m != Own) || UsesMixed(query);
+
+    // The measures that read several models; null when none does
+    private MixedMeasures? MixedIn(IReadOnlyList<CalculatedMeasure>? calculations) => MixedMeasures.Of(Own, calculations, () => Sources.Select(s => s.Metadata));
+
+    private bool UsesMixed(AnalyticQuery query) =>
+        MixedIn(query.Calculations) is { } mixed && query.Measures.Select(m => m.Measure).Concat((query.Filters ?? []).Select(f => f.Field)).Any(mixed.IsMixed);
 
     /// <summary>The model of a field and its name there. A field that the model has itself is its own, whatever its name.</summary>
     private (string Model, string Field) Split(string name)

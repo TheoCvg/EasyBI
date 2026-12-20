@@ -404,7 +404,7 @@ public sealed class VariableContext
         var filters = new List<FilterSpec>();
         // The measures that a filter on the groups compares: one on the rows reads the column, whatever the report makes of its name
         IReadOnlyList<CalculatedMeasure> MeasuresOf(FilterSpec filter) =>
-            NumericFilters.IsOnGroups(filter, metadata, reportMeasures) ? MeasureContext.Needed([filter.Field], reportMeasures, metadata) : [];
+            NumericFilters.IsOnGroups(filter, metadata, reportMeasures) ? [.. MeasureContext.Needed(variable.Model, [filter.Field], source.Measures, metadata)] : [];
         foreach (var filter in source.Filters(variable.Model).Where(f => CanFilter(f, source)
                      && !MeasuresOf(f).SelectMany(m => MeasureFormula.Variables(m.Formula)).Any(n => Needs(n, source))))
             filters.Add(await ResolveValuesAsync(filter, source, cancellationToken).ConfigureAwait(false));
@@ -412,8 +412,8 @@ public sealed class VariableContext
             filters.AddRange(await relations.FiltersAsync(variable.Model, source.Filters, source, this, cancellationToken).ConfigureAwait(false));
 
         // Only the measures it uses: another one may read this variable, or one that fails
-        var usedMeasures = MeasureContext.Needed(
-            MeasureFormula.MeasuresOfVariable(variable.Formula).Concat(filters.SelectMany(MeasuresOf).Select(m => m.Name)), reportMeasures, metadata);
+        CalculatedMeasure[] usedMeasures = [.. MeasureContext.Needed(variable.Model,
+            MeasureFormula.MeasuresOfVariable(variable.Formula).Concat(filters.SelectMany(MeasuresOf).Select(m => RelatedSemanticModel.NameIn(variable.Model, m.Model, m.Name))), source.Measures, metadata)];
         VisualDefinition visual;
         List<CalculatedMeasure> extra = [];
         CalculatedMeasure Measure(string measureName, string formula) =>
@@ -482,7 +482,7 @@ public sealed class VariableContext
             var next = pending.Dequeue();
             if (source.Computing.Contains(next)) return true;
             if (!visited.Add(next) || Find(next) is not { } variable) continue;
-            var measures = MeasureContext.Needed(MeasureFormula.MeasuresOfVariable(variable.Formula), source.Measures.Where(m => m.Model == variable.Model),
+            var measures = MeasureContext.Needed(variable.Model, MeasureFormula.MeasuresOfVariable(variable.Formula), source.Measures,
                 source.Model(variable.Model)?.Metadata);
             foreach (var used in VariableFormula.Variables(variable.Formula).Concat(measures.SelectMany(m => MeasureFormula.Variables(m.Formula))))
                 pending.Enqueue(used);
