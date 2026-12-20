@@ -191,7 +191,7 @@ public class VisualView : ContentControl
 
     /// <summary>Where the user is in the hierarchy of the visual, and where they can go; null without a hierarchy.</summary>
     internal DrillState? Drill =>
-        Context is { } context && Definition is { } visual && context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model) is { } model
+        Context is { } context && Definition is { } visual && context.FindModel(visual.Model) is { } model
             ? Drilling.StateOf(visual, context.MetadataOf(model), DrillPath, context.VisualTypes)
             : null;
 
@@ -241,7 +241,7 @@ public class VisualView : ContentControl
     // The data changed behind the same query: forget the last one so that it runs again
     private void OnDataChanged(object? sender, DataChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
     {
-        if (e.Model is { } changed && Definition?.Model is { } model && changed != model && Context?.Relations.Reaches(changed, model) != true) return;
+        if (e.Model is { } changed && Definition?.Model is { } model && changed != model && (Context is null || !IsFollowed(Context, changed, model))) return;
         _lastQueryKey = null;
         Refresh();
     });
@@ -267,14 +267,18 @@ public class VisualView : ContentControl
     private bool UsesVariables(EasyBIContext context, VisualDefinition visual) =>
         VariableReferences.UsedBy(FilterContext?.Apply(visual) ?? visual).Count > 0
         // Those of the filters that reach it through a relation
-        || FilterContext is { } filters && context.Models.Select(m => m.Metadata.Name).Any(m => context.Relations.Reaches(m, visual.Model)
+        || FilterContext is { } filters && context.Models.Select(m => m.Metadata.Name).Any(m => IsFollowed(context, m, visual.Model)
             && VariableReferences.UsedBy(new VisualDefinition { Filters = filters.FiltersFor(visual, m) }).Count > 0)
         || MeasuresOf(context, visual).Any(m => MeasureFormula.Variables(m.Formula).Count > 0);
 
     // Those of its tooltips only when its type shows them, as the query does
     private static IReadOnlyList<CalculatedMeasure> MeasuresOf(EasyBIContext context, VisualDefinition visual) =>
         context.Measures.UsedBy(Tooltips.Has(visual.Type, context.VisualTypes) ? visual : visual with { Tooltip = null },
-            context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model)?.Metadata);
+            context.FindModel(visual.Model)?.Metadata);
+
+    // A visual follows the models that filter its own, and those it may have fields of
+    private static bool IsFollowed(EasyBIContext context, string model, string visualModel) =>
+        context.Relations.Reaches(model, visualModel) || context.FindModel(visualModel)?.Metadata.Fields.Any(f => f.Model == model) == true;
 
     // Captions and formatted values come with the result: the culture is part of the query key
     private void OnCultureChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Refresh);
@@ -314,8 +318,13 @@ public class VisualView : ContentControl
             if (!visual.Type.IsContent())
             {
                 // The filters of the related models
-                if (FilterContext is { } filters && await context.Relations.FiltersAsync(visual.Model, m => filters.FiltersFor(visual, m), source, context.Variables) is { Count: > 0 } related)
-                    effective = effective with { Filters = [.. effective.Filters, .. related] };
+                if (FilterContext is { } filters)
+                {
+                    if (context.FindModel(visual.Model) is RelatedSemanticModel several)
+                        effective = await several.FilterAsync(effective, m => filters.FiltersFor(visual, m), source, context.Variables);
+                    else if (await context.Relations.FiltersAsync(visual.Model, m => filters.FiltersFor(visual, m), source, context.Variables) is { Count: > 0 } related)
+                        effective = effective with { Filters = [.. effective.Filters, .. related] };
+                }
                 // Only the measures the visual uses: a variable failing elsewhere must not break it
                 var used = MeasuresOf(context, visual);
                 var resolved = (await context.Variables.ResolveAsync(used, source)).ToDictionary(m => (m.Model, m.Name));
@@ -350,7 +359,7 @@ public class VisualView : ContentControl
             effective.Model,
             // A matrix has the data of its totals too
             IsMatrix = effective.Type == VisualType.Matrix,
-            Query = effective.ToQuery(measures, context.Models.FirstOrDefault(m => m.Metadata.Name == effective.Model)?.Metadata, context.VisualTypes),
+            Query = effective.ToQuery(measures, context.FindModel(effective.Model)?.Metadata, context.VisualTypes),
             // A tuple serializes without its fields
             Periods = context.Comparisons.UsedBy(effective).Periods,
             context.Comparisons.UsedBy(effective).Outputs,
@@ -369,7 +378,7 @@ public class VisualView : ContentControl
         _lastQueryKey = queryKey;
         try
         {
-            var model = context.GetModel(visual.Model);
+            var model = context.WithRelated(context.GetModel(visual.Model));
             var data = await model.GetDataAsync(effective.ToDataRequest(model.Metadata, measures, context.VisualTypes, context.Comparisons), cts.Token);
             if (cts.IsCancellationRequested) return;
             _last = data;
@@ -455,7 +464,7 @@ public class VisualView : ContentControl
                     if (_clickDrills && drill is not null && Drilling.ElementOf(drill, SelectionFilters.Element(description, selection)) is { } into)
                         GoTo(Drilling.Into(drill, into));
                     else
-                        filters?.Select(description, selection, ModifierKeysState.Ctrl, drill);
+                        filters?.Select(description, selection, ModifierKeysState.Ctrl, drill, context.FindModel(visual.Model)?.Metadata);
                 },
                 // A right click on an element opens the menu of the visual for it
                 MenuAsked = selection => OpenMenu(selection),
@@ -669,7 +678,7 @@ public class VisualView : ContentControl
             root.Children.Add(header);
         }
         if (FilterContext is { } filters && filters.SelectionOf(visual.Id) is { } selection
-            && Context?.Models.FirstOrDefault(m => m.Metadata.Name == selection.Model) is { } model)
+            && Context?.FindModel(selection.Model) is { } model)
         {
             var chip = SelectionChip(selection.Describe(model.Metadata), () => filters.ClearSelection(visual.Id));
             DockPanel.SetDock(chip, Dock.Top);

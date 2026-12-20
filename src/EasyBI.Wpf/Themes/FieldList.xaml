@@ -28,6 +28,9 @@
                                 Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                     </StackPanel>
                     <TextBlock x:Name="Glyph" Text="Σ" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MeasureBrushKey}}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,7,0" />
+                    <TextBlock Text="{Binding Origin}" DockPanel.Dock="Right" Margin="8,0,4,0" FontSize="11" VerticalAlignment="Center"
+                               MaxWidth="110" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                     <TextBlock Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <DataTemplate.Triggers>
@@ -124,6 +127,9 @@
                                                 </StackPanel>
                                                 <TextBlock Text="◆" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,7,0"
                                                            Foreground="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                                                <TextBlock Text="{Binding Origin}" DockPanel.Dock="Right" Margin="8,0,4,0" FontSize="11" VerticalAlignment="Center"
+                                                           MaxWidth="110" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                                                 <TextBlock x:Name="HierarchyCaption" Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
                                             </DockPanel>
                                             <DataTemplate.Triggers>

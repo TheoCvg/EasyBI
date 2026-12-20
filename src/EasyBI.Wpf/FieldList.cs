@@ -34,6 +34,13 @@ public class FieldList : Control
         nameof(SelectedModel), typeof(ISemanticModel), typeof(FieldList),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((FieldList)d).Refresh()));
 
+    /// <summary>
+    /// Whether the fields of the models related to the <see cref="SelectedModel"/> are listed after its own, with the name of their
+    /// model: what a visual of the model can show. Not by default: the user selects their model.
+    /// </summary>
+    public static readonly DependencyProperty ShowRelatedProperty = DependencyProperty.Register(
+        nameof(ShowRelated), typeof(bool), typeof(FieldList), new PropertyMetadata(false, (d, _) => ((FieldList)d).Refresh()));
+
     /// <summary>Text searched in the field captions (two-way; see <see cref="TextMatch"/>): only the matching fields are listed.</summary>
     public static readonly DependencyProperty SearchProperty = DependencyProperty.Register(
         nameof(Search), typeof(string), typeof(FieldList),
@@ -177,6 +184,13 @@ public class FieldList : Control
         set => SetValue(ActivateCommandProperty, value);
     }
 
+    /// <inheritdoc cref="ShowRelatedProperty"/>
+    public bool ShowRelated
+    {
+        get => (bool)GetValue(ShowRelatedProperty);
+        set => SetValue(ShowRelatedProperty, value);
+    }
+
     /// <summary>The models of the <see cref="Context"/>, to pick the <see cref="SelectedModel"/> from.</summary>
     public IReadOnlyList<Option<ISemanticModel>> ModelOptions => (IReadOnlyList<Option<ISemanticModel>>)GetValue(ModelOptionsProperty);
 
@@ -253,21 +267,23 @@ public class FieldList : Control
         var model = SelectedModel;
         var search = Search;
         var measures = Context?.Measures ?? new MeasureContext();
-        ModelField[] fields = model is null ? [] :
+        ISemanticModel[] models = model is null ? [] : [model, .. ShowRelated && Context is { } shared ? shared.RelatedTo(model) : []];
+        string? OriginOf(ISemanticModel owner) => owner == model ? null : owner.Metadata.Caption;
+        ModelField[] fields =
         [
-            .. measures.FieldsOf(model.Metadata)
-                .Select(f => new ModelField(model, f, f.IsAggregated ? measures.Find(model.Metadata.Name, f.Name) : null))
-                .Where(f => TextMatch.Matches(f.Caption, search)),
+            .. models.SelectMany(m => measures.FieldsOf(m.Metadata)
+                .Select(f => new ModelField(m, f, f.IsAggregated ? measures.Find(m.Metadata.Name, f.Name) : null) { Origin = OriginOf(m) })
+                .Where(f => TextMatch.Matches(f.Caption, search))),
         ];
         SetValue(ColumnsPropertyKey, fields.Where(f => !f.IsMeasure).ToArray());
         // Not what a column of dates already brings
-        ModelHierarchy[] hierarchies = model is null ? [] :
+        ModelHierarchy[] hierarchies =
         [
-            .. model.Metadata.Hierarchies.Where(h => Drilling.OfDate(model.Metadata, h.Name) is null).Select(h => new ModelHierarchy(model, h))
+            .. models.SelectMany(m => m.Metadata.Hierarchies.Where(h => Drilling.OfDate(m.Metadata, h.Name) is null).Select(h => new ModelHierarchy(m, h) { Origin = OriginOf(m) })
                 // Those of the report, even when they no longer fit the model: the user can repair them
-                .Concat((Context?.Hierarchies.Hierarchies ?? []).Where(h => h.Model == model.Metadata.Name)
-                    .Select(h => new ModelHierarchy(model, new(h.Name, h.Caption, h.Levels), h) { IsBroken = !HierarchyContext.IsUsable(h, model.Metadata) }))
-                .Where(h => TextMatch.Matches(h.Caption, search)),
+                .Concat((Context?.Hierarchies.Hierarchies ?? []).Where(h => h.Model == m.Metadata.Name)
+                    .Select(h => new ModelHierarchy(m, new(h.Name, h.Caption, h.Levels), h) { IsBroken = !HierarchyContext.IsUsable(h, m.Metadata), Origin = OriginOf(m) }))
+                .Where(h => TextMatch.Matches(h.Caption, search))),
         ];
         SetValue(HierarchiesPropertyKey, hierarchies);
         SetValue(MeasuresPropertyKey, fields.Where(f => f.IsMeasure).ToArray());

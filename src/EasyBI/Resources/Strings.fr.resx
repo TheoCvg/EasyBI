@@ -609,6 +609,24 @@
   <data name="TimeLetterPeriod" xml:space="preserve">
     <value>P</value>
   </data>
+  <data name="RelatedAmbiguous" xml:space="preserve">
+    <value>Les valeurs de « {0} » ne peuvent pas être affichées par « {1} » : plusieurs chemins de relations mènent d'un modèle à l'autre, chacun avec ses propres valeurs.</value>
+  </data>
+  <data name="RelatedNotCombinable" xml:space="preserve">
+    <value>« {0} » ne peut pas être affiché par les colonnes d'un autre modèle : ses valeurs pour chaque ligne en commun ne donnent pas celle de plusieurs d'entre elles ensemble. Un nombre de valeurs distinctes, par exemple, compterait le même produit pour chaque client.</value>
+  </data>
+  <data name="RelatedNotGrouped" xml:space="preserve">
+    <value>Les valeurs de « {0} » ne peuvent pas être affichées par « {1} » : aucune relation n'en donne une pour chacune de ses lignes.</value>
+  </data>
+  <data name="RelatedNotQueryable" xml:space="preserve">
+    <value>« {0} » ne peut pas être affiché avec un autre modèle : sa source ne répond qu'à des visuels entiers.</value>
+  </data>
+  <data name="RelatedSameKey" xml:space="preserve">
+    <value>« {0} » et « {1} » ne peuvent pas être dans le même visuel : les résultats les nomment tous deux « {2} ». Donnez un autre nom à la colonne ou au modèle.</value>
+  </data>
+  <data name="RelatedNotUnique" xml:space="preserve">
+    <value>« {0} » a plusieurs lignes de valeurs différentes pour {1} = {2} : ce qui lui est lié ne peut pas être affiché par ses colonnes.</value>
+  </data>
   <data name="TimeNotAccumulable" xml:space="preserve">
     <value>« {0} » ne peut pas être cumulé dans le temps : les valeurs de chaque période ne donnent pas celle de l'ensemble. Un nombre de valeurs distinctes, par exemple, compterait le même client chaque mois.</value>
   </data>

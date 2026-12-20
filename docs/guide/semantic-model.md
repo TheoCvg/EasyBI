@@ -208,8 +208,8 @@ EF Core, that is one SQL statement: only the aggregated rows reach the applicati
 
 ## Several models
 
-Add as many models as you need; the designer lets users pick one, and each visual uses a single model. Related on a column they
-have in common, they [filter each other](relations.md).
+Add as many models as you need; the designer lets users pick one. Related on a column they have in common, they
+[filter each other and share their visuals](relations.md): the sales by country of the customer, next to the budget.
 
 ```csharp
 EasyBIContext.Create()

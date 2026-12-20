@@ -42,6 +42,52 @@ A sale without a customer, or of one that the customers do not have, has a blank
 out, *Country is not France* keeps it. The filter bar shows the countries of the customers: unchecking one leaves out those sales too
 (`NotIn` with the missing value). A filter written in code or saved before keeps its meaning until the user changes it.
 
+## Fields of several models in a visual
+
+Once related, the models also meet inside a visual: the sales by the country of their customer, or the sales next to the budget of
+each country.
+
+```csharp
+new VisualDefinition
+{
+    Model = "sales",
+    Axis = [new("customers.Country")],                       // a column of another model: its name in front
+    Values = [new("Amount"), new("budgets.Amount")],
+}
+```
+
+In the designer, the list of fields shows those of the related models after the model's own, with the name of their model. A field of a
+related model can also be dropped on a visual of a dashboard.
+
+Each value follows the relations of its own model, as in Power BI:
+
+| Axis | Value | Result |
+|---|---|---|
+| A column of the customers | Sales | The sales of these customers; a blank row for those without one, or of an unknown one |
+| A column of the customers | None | Every customer, with or without sales |
+| A column of the countries | Sales and budget | Both, side by side, even for a country with a single one of them |
+| A column of the sales (*Product*) | Budget | Refused: the budget says nothing of the products |
+
+Each model runs its own query, and EasyBI puts the results together. So it refuses, with a message, what it cannot compute that way rather
+than show a wrong number: a distinct count or a measure in C# (`g => ...`) by a column of another model. A model that does not run
+queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model.
+
+Compared with another period, a value moves the dates of its own model: the page filter *Signed up in 2024* keeps the same customers a year
+earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.
+
+A calendar has one row for each day. A period it keeps is compared on the days it has in the other one: the working days of April 2024, if it only has those.
+Relate a calendar to the dates themselves (`Relate("sales", "Date", "calendar", "Date")`): through a number such as 20250131, a filter on its years says nothing of
+the dates of the sales, which then have no other period.
+
+A total to date (since the start of the year) starts before the dates kept by the filters, also when a calendar keeps a period such as *Quarter = 2*: all its
+days from the first one to the last, in each year. It keeps the other conditions: with *Day worked = Yes*, it only adds up the days worked. On a date where its model has no row, it
+stays at its last value.
+
+When several paths of relations lead from a model to another (a sale has the country of its customer and the one of its store), a visual
+cannot group the first by the columns of the second: it says so. A filter on these countries keeps the sales that match by every path.
+
+An element picked in such a visual filters each model by its own fields: a bar *France* of the sales also filters the visuals of the customers.
+
 ## How it works
 
 Each model keeps its own source: one may be a database, the other a list in memory or a server. EasyBI asks the filtered
@@ -53,7 +99,8 @@ column itself.
     A filter that keeps 100,000 customers sends their 100,000 identifiers to the model of the sales. When both are in the same
     database, a column of the sales (`s => s.Customer.Country`) is faster: the join stays in SQL.
 
-Two models are related once, on columns holding the same type of values; `Relate` throws otherwise.
+Two models are related once, on columns holding the same type of values; `Relate` throws otherwise. The values must be written the same way on both
+sides, case included: a customer of `fr` has no country when the countries have `FR`, even when their database ignores case.
 
 ??? info "In code"
     `context.Relations` holds the relations (`ModelRelation`, data only). Without WPF, `RelationContext` gives the filters to add to a visual:
@@ -66,5 +113,22 @@ Two models are related once, on columns holding the same type of values; `Relate
     var added = await relations.FiltersAsync("sales", model => filters.FiltersFor(visual, model), source, variables);
     visual = visual with { Filters = [.. visual.Filters, .. added] };
     ```
+
+    `RelatedSemanticModel` is a model with the fields of the related ones, which a visual of several models queries; its `FilterAsync` adds the
+    filters of the page:
+
+    ```csharp
+    ISemanticModel? Find(string name) => models.FirstOrDefault(m => m.Metadata.Name == name);
+    var related = models.OfType<QuerySemanticModel>().ToDictionary(m => m.Metadata.Name, m => new RelatedSemanticModel(m, relations, Find));
+
+    // A filter may have fields of several models: the source gives each with those of the others
+    var source = new SetSource(name => related.TryGetValue(name, out var found) ? found : Find(name));
+    var model = related["sales"];
+    visual = await model.FilterAsync(filters.Apply(visual), m => filters.FiltersFor(visual, m), source, variables);
+    var data = await model.GetDataAsync(visual.ToDataRequest(model.Metadata));
+    ```
+
+    Pass `model.Metadata` to `FilterContext.Select`, so that the elements picked filter the model of each field. `EasyBIContext.WithRelated`
+    gives this model in WPF.
 
     In WPF, the filters of an [`InteractionContext`](../customization/visual-menu.md) include them; elsewhere, give this visual as its `queried` one.

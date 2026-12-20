@@ -61,6 +61,30 @@ public static class InvariantValue
         _ => value.ToString() ?? "",
     };
 
+    /// <summary>
+    /// A text to tell values apart, whatever the type of their column: 1 and 1.0 are the same, a date and the same one at midnight
+    /// as well.
+    /// </summary>
+    internal static string KeyOf(object? value)
+    {
+        return value switch
+        {
+            null => "\u0000",
+            decimal number => number.ToString("0.############################", CultureInfo.InvariantCulture),
+            double or float when Convert.ToDouble(value) is var number && number == Math.Truncate(number) && Math.Abs(number) < 1e15 =>
+                ((long)number).ToString(CultureInfo.InvariantCulture),
+            DateTime date => Day(date),
+            DateTimeOffset date when date.TimeOfDay == TimeSpan.Zero => Day(date.DateTime),
+            _ => Format(value)!,
+        };
+
+        static string Day(DateTime date) =>
+            date.ToString(date.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm:ss.fffffff", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The same, where one day at two places (a <see cref="DateTimeOffset"/>) is two values: in the groups of a model.</summary>
+    internal static string GroupKeyOf(object? value) => value is DateTimeOffset date ? Format(date)! : KeyOf(value);
+
     /// <summary>Reads a value that the column can hold; false for another one (a text in a column of numbers), which no row has.</summary>
     internal static bool TryParse(string? text, Type type, out object? value)
     {

@@ -171,6 +171,12 @@ internal static class Strings
     public static string TimeLetterYear => Get();
     public static string TimeLetterPeriod => Get();
     public static string TimeBadgeAccumulation => Get();
+    public static string RelatedAmbiguous => Get();
+    public static string RelatedNotCombinable => Get();
+    public static string RelatedNotGrouped => Get();
+    public static string RelatedNotQueryable => Get();
+    public static string RelatedNotUnique => Get();
+    public static string RelatedSameKey => Get();
     public static string TimeNotAccumulable => Get();
     public static string TimeOutputCustomColumn => Get();
     public static string ComparisonFormulaValue => Get();
