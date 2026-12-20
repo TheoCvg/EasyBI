@@ -558,6 +558,9 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     /// <summary>A model with one row for each value of its column <paramref name="Key"/>, and where the column looked for is there.</summary>
     private sealed record Step(string Model, string Key, Location Place);
 
+    /// <summary>Whether the values of a model can be shown by a column: it has one for each of its rows, there or through others.</summary>
+    internal bool HasPlace(string model, FieldRef group) => Place(model, group) is not null;
+
     private Location? Place(string from, FieldRef group)
     {
         var (owner, field) = Split(group.Field);

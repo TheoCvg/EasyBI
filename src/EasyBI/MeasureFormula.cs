@@ -153,7 +153,9 @@ public static partial class MeasureFormula
     {
         if (Parse(formula, out var tree) is { } fault) throw new VisualQueryException(fault.Message);
         var values = Expression.Parameter(typeof(double?[]), "values");
-        var body = new Builder(values, typeof(double?), name => Expression.ArrayIndex(values, Expression.Constant(int.Parse(name, CultureInfo.InvariantCulture))),
+        // The variables have their value by now, but those that no longer exist
+        var body = new Builder(values, typeof(double?), name => IsVariable(name) ? throw new VisualQueryException(Strings.Format(Strings.VariableUnknown, name.Substring(1)))
+            : Expression.ArrayIndex(values, Expression.Constant(int.Parse(name, CultureInfo.InvariantCulture))),
             name => throw new InvalidOperationException($"'{name}' is read row by row."), inMemory: true).Group(tree!);
         return Expression.Lambda<Func<double?[], double?>>(Expression.Convert(body, typeof(double?)), values).Compile();
     }

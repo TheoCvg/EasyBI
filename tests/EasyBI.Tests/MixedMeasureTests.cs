@@ -219,6 +219,30 @@ public class MixedMeasureTests
         Assert.Contains("Budget", Problem(Of, without));
     }
 
+    private sealed record Product(string Name, double Stock);
+
+    [Fact]
+    public void A_column_of_a_mixed_measure_needs_one_key_for_each_row_of_every_model()
+    {
+        _measures.Load([Measure("cover", "[Amount] / [products.Stock]")]);
+        var products = SemanticModel.For([new Product("Bike", 3), new Product("Lock", 5)], "products", "Products");
+        var relations = Relations();
+        // The filters of the countries reach the products, which have no country
+        relations.Add(new("sales", "Product", "products", "Name") { BothWays = true });
+        QuerySemanticModel? Find(string name) => Models.Append(products).FirstOrDefault(m => m.Metadata.Name == name);
+        var columns = new ColumnContext { Source = () => new SetSource(n => Find(n) is { } model ? new RelatedSemanticModel(model, relations, Find) : null) { Measures = _measures.Measures, Relations = relations } };
+        Assert.True(relations.Reaches("countries", "products"));
+        Assert.Contains("Products", columns.ProblemOf(new() { Name = "cover", Caption = "Cover", Model = "countries", From = new("sales", "cover", DataType.Number) }));
+    }
+
+    [Fact]
+    public async Task A_variable_that_no_longer_exists_is_named()
+    {
+        _measures.Load([Measure("done", "[Amount] / [budgets.Amount] * [@Gone]")]);
+        var refused = await Assert.ThrowsAsync<VisualQueryException>(() => Ask(By("countries.Code", "done")));
+        Assert.Contains("\"Gone\"", refused.Message);
+    }
+
     private sealed record Ticket(int Id, string Country);
 
     [Fact]

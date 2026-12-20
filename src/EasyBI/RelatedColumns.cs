@@ -48,7 +48,10 @@ internal static class RelatedColumns
             var other = source.Model(name);
             if (other is not QuerySemanticModel) return Strings.Format(Strings.RelatedNotQueryable, other?.Metadata.Caption ?? name);
             if (name == column.Model) continue;
-            if (!source.Relations.Reaches(column.Model, name)) return Strings.Format(Strings.RelatedColumnNoRelation, column.Caption, other.Metadata.Caption, from.Field);
+            // As the query groups it: filters that reach a model both ways do not give one key to each of its rows
+            var key = new FieldRef(RelatedSemanticModel.NameOf(column.Model, source.Relations.KeyOf(column.Model, from.Model)!.Value.Field));
+            var asked = new RelatedSemanticModel((related as RelatedSemanticModel)?.Model ?? (QuerySemanticModel)related, source.Relations, source.Model);
+            if (!asked.HasPlace(name, key)) return Strings.Format(Strings.RelatedColumnNoRelation, column.Caption, other.Metadata.Caption, from.Field);
             if (source.Relations.IsAmbiguous(column.Model, name)) return Strings.Format(Strings.RelatedColumnPaths, column.Caption, other.Metadata.Caption, from.Field);
         }
         // The variables follow the filters of the page, which the column ignores
