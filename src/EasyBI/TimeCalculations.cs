@@ -222,28 +222,66 @@ public static class TimeCalculations
     private const int PickedDays = 7;
 
     /// <summary>
-    /// A filter of a calendar on the date that a model has in common with it, moved. One that keeps periods of the calendar (a year, a
-    /// quarter), all its <paramref name="days"/> from the first one kept to the last, starts with its accumulation as a filter on the
-    /// dates does, with the days that the calendar has and no other. Another one (the days worked) stays a condition on each day.
+    /// A filter of a calendar on the date that a model has in common with it, moved to the <paramref name="days"/> that the calendar has
+    /// in the other period (in order): the working days of April 2024, not those of April 2025 a year earlier. One that keeps periods of
+    /// the calendar (a year, a quarter), all its days from the first one kept to the last, starts with its accumulation as a filter on the
+    /// dates does. Another one (the days worked) stays a condition on each day.
     /// </summary>
     internal static FilterSpec MoveDays(FilterSpec filter, string field, IReadOnlyList<DateTime> days, DateMove move, ModelMetadata metadata)
     {
         var moved = move.Apply(filter, metadata, null, null);
-        if (move.StartOf is not { } start || filter.Field != field || filter.Operator is not (FilterOperator.In or FilterOperator.NotIn)) return moved;
+        if (filter.Field != field || filter.Operator is not (FilterOperator.In or FilterOperator.NotIn) || days.Any(d => d != d.Date)) return moved;
         var listed = filter.Values.OfType<string>().Select(DayOf).ToHashSet();
         var isIn = filter.Operator == FilterOperator.In;
-        var kept = days.Where(d => listed.Contains(d) == isIn).ToList();
-        foreach (var period in days.GroupBy(start))
+        bool IsKept(DateTime day) => listed.Contains(day) == isIn;
+        var kept = days.Where(IsKept).ToList();
+        if (kept.Count == 0) return moved;
+
+        var start = move.StartOf;
+        if (start is not null && days.GroupBy(start).Any(p => p.SkipWhile(d => !IsKept(d)).Reverse().SkipWhile(d => !IsKept(d)).Any(d => !IsKept(d)))) start = null;
+        // "Is not" moves the days it leaves out, so that those the calendar does not have stay
+        if (start is null && (move.Shift is null || !isIn)) return moved;
+
+        var result = new HashSet<DateTime>();
+        if (move.Shift is { } shift)
         {
-            var own = period.Where(d => listed.Contains(d) == isIn).ToList();
-            if (own.Count > 0 && period.Count(d => d >= own.Min() && d <= own.Max()) > own.Count) return moved;
+            // Under way, a period stops at today in the other one too
+            var tomorrow = Tomorrow(move.Today);
+            if (kept.Any(d => d < tomorrow)) kept.RemoveAll(d => d >= tomorrow);
+            var places = days.Select((day, index) => (day, index)).ToDictionary(d => d.day, d => d.index);
+            // The days in a row in the calendar, whatever it leaves out (the week-ends)
+            foreach (var run in kept.Select((day, index) => (day, Run: places[day] - index)).GroupBy(d => d.Run, d => d.day))
+            {
+                var (first, last) = (run.First(), run.Last());
+                var end = shift.Apply(last);
+                if ((last - first).Days >= PickedDays && shift.Apply(last.AddDays(1)).AddDays(-1) is var before && before > end) end = before;
+                result.UnionWith(Between(shift.Apply(first), end, run));
+            }
         }
-        var known = move.Apply(new FilterSpec(field, FilterOperator.In, [.. kept.Select(d => InvariantValue.Format(d))]), metadata, null, null)
-            .Values.OfType<string>().Select(DayOf).ToHashSet();
-        // A running total starts with the first day kept
-        var ranges = known.GroupBy(start).Where(g => g.Key != DateTime.MinValue).Select(g => (Start: g.Key, Last: g.Max())).ToList();
-        var before = days.Where(d => !known.Contains(d) && ranges.Any(r => d >= r.Start && d <= r.Last)).ToList();
-        return before.Count == 0 ? moved : FilterSpec.AnyOf([[moved], [new(field, FilterOperator.In, [.. before.Select(d => InvariantValue.Format(d))])]]);
+        else result.UnionWith(kept);
+
+        if (start is not null)
+            // A running total starts with the first day kept
+            foreach (var period in result.GroupBy(start).Where(g => g.Key != DateTime.MinValue).ToList())
+                result.UnionWith(Between(period.Key, period.Max(), kept.GroupBy(start).SelectMany(g => days.Where(d => d >= g.Key && d <= g.Max()))));
+
+        var values = result.OrderBy(d => d).Select(d => (string?)InvariantValue.Format(d)).ToList();
+        if (!isIn) return FilterSpec.AnyOf([[moved], [new(field, FilterOperator.In, values)]]);
+        if (filter.Values.Contains(null)) values.Add(null);
+        return filter with { Values = values };
+
+        // The days of the calendar between two others. Where it does not go (the year before its first one), nothing tells them: all of them
+        // when it has most days, otherwise those of the current period (the holidays), moved
+        IEnumerable<DateTime> Between(DateTime from, DateTime to, IEnumerable<DateTime> current)
+        {
+            var inside = days.Where(d => d >= from && d <= to);
+            if (move.Shift is not { } by || (from >= days[0] && to <= days[^1])) return inside;
+            bool IsOutside(DateTime day) => day < days[0] || day > days[^1];
+            var outside = days.Count * 2 > (days[^1] - days[0]).Days
+                ? Enumerable.Range(0, (to - from).Days + 1).Select(i => from.AddDays(i))
+                : ShiftDays([.. current.Select(d => InvariantValue.Format(d))], by, null).OfType<string>().Select(DayOf).Where(d => d >= from && d <= to);
+            return inside.Concat(outside.Where(IsOutside));
+        }
     }
 
     /// <summary>The days that every list of days on a field keeps, with its periods; null when there is no list.</summary>

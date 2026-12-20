@@ -75,6 +75,7 @@ queries (a server answering for a whole visual) only shows its own fields. A for
 Compared with another period, a value moves the dates of its own model: the page filter *Signed up in 2024* keeps the same customers a year
 earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.
 
+A calendar has one row for each day. A period it keeps is compared on the days it has in the other one: the working days of April 2024, if it only has those.
 Relate a calendar to the dates themselves (`Relate("sales", "Date", "calendar", "Date")`): through a number such as 20250131, a filter on its years says nothing of
 the dates of the sales, which then have no other period.
 

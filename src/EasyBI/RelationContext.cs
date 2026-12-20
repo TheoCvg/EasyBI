@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace EasyBI;
@@ -155,6 +156,28 @@ public sealed class RelationContext
     {
         var axis = new FieldRef(field);
         var visual = new VisualDefinition { Id = "keys", Model = model.Metadata.Name, Type = VisualType.Table, Axis = [axis], Filters = filters, Sort = new SortSpec(axis.Key) };
+        return await AskAsync(model, visual, result =>
+        {
+            var column = result.IndexOf(axis.Key);
+            // A missing value is not a value in common
+            return [.. result.Rows.Select(r => r[column]).OfType<object>()];
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether a model has one row for each value of a column, as a calendar has for each day; asked once.</summary>
+    internal async Task<bool> IsKeyAsync(ISemanticModel model, string field, CancellationToken cancellationToken)
+    {
+        var visual = new VisualDefinition
+        {
+            Id = "key", Model = model.Metadata.Name, Type = VisualType.Kpi,
+            Values = [new(field, Aggregation.Count), new(field, Aggregation.DistinctCount)],
+        };
+        var counts = await AskAsync(model, visual, result => [.. result.Rows[0].Select(v => (object)Convert.ToDouble(v ?? 0, CultureInfo.InvariantCulture))], cancellationToken).ConfigureAwait(false);
+        return Equals(counts[0], counts[1]);
+    }
+
+    private async Task<IReadOnlyList<object>> AskAsync(ISemanticModel model, VisualDefinition visual, Func<ResultSet, IReadOnlyList<object>> read, CancellationToken cancellationToken)
+    {
         // The periods relative to today are not the same tomorrow
         var key = (model, JsonSerializer.Serialize(new { visual, DateTime.Today }, ReportSerializer.Options));
         Task<IReadOnlyList<object>> task;
@@ -164,17 +187,12 @@ public sealed class RelationContext
             {
                 if (_keys.Count >= CacheSize) _keys.Clear();
                 // Shared by every visual of the page: none of them cancels it for the others
-                _keys[key] = task = AskAsync();
+                _keys[key] = task = GetAsync();
             }
         }
         return await VariableContext.WithCancellation(task, cancellationToken).ConfigureAwait(false);
 
-        async Task<IReadOnlyList<object>> AskAsync()
-        {
-            var data = await model.GetDataAsync(visual.ToDataRequest(model.Metadata)).ConfigureAwait(false);
-            var column = data.Result.IndexOf(axis.Key);
-            // A missing value is not a value in common
-            return [.. data.Result.Rows.Select(r => r[column]).OfType<object>()];
-        }
+        async Task<IReadOnlyList<object>> GetAsync() =>
+            read((await model.GetDataAsync(visual.ToDataRequest(model.Metadata)).ConfigureAwait(false)).Result);
     }
 }

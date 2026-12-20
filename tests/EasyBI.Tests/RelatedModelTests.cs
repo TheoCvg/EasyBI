@@ -578,6 +578,53 @@ public class RelatedModelTests
         Assert.Equal("1 1; 1 2; 1 3", await Months(model, "Date", [In("holidays.IsWorked", "false")]));
     }
 
+    private static readonly MeasureRef ToDateBefore = new("Amount") { Time = MeasureTime.PreviousYear with { Accumulation = MeasureTime.YearToDate.Accumulation } };
+
+    [Fact]
+    public async Task A_period_is_compared_on_the_days_that_the_calendar_has_then()
+    {
+        var days = Enumerable.Range(0, 731).Select(i => new DateTime(2024, 1, 1).AddDays(i)).ToArray();
+        var weekdays = days.Where(d => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)).ToArray();
+        var relations = new RelationContext();
+        relations.Add(new("sales", "Date", "calendar", "Date"));
+        async Task<string> Compared(IEnumerable<DateTime> calendar, ISemanticModel? other = null, params FilterSpec[] filters)
+        {
+            var model = Over(relations, SemanticModel.For(days.Select(d => new Sale(1, "Bike", d, 1m)), "sales"), other ?? Calendar(calendar, _ => true));
+            return Values(await model.ExecuteWithTimeAsync(new([new("Date", DateGrain.Month)], [new("Amount"), Before("Amount"), ToDateBefore], filters), new DateOnly(2025, 12, 31), CancellationToken.None));
+        }
+        FilterSpec second = In("calendar.Quarter", "2"), year = In("calendar.Year", "2025");
+
+        // 22, 23 and 20 working days in 2024, after the 65 of the first quarter
+        Assert.Equal("22 22 87; 22 23 110; 21 20 130", await Compared(weekdays, null, second, year));
+        // A calendar that does not go back to 2024
+        Assert.Equal("30 30 121; 31 31 152; 30 30 182", await Compared(days.Skip(366), null, second));
+        // The holidays of 2025: the same dates in 2024
+        var holidays = new[] { new DateTime(2025, 1, 1), new(2025, 5, 1), new(2025, 5, 8) };
+        Assert.Equal("1 1 1; 2 2 3", await Compared(holidays, null, year));
+        // A calendar on a server, which only answers whole visuals
+        Assert.Equal("30 30 121; 31 31 152; 30 30 182", await Compared([], new Remote(Calendar(days, _ => true)), second, year));
+    }
+
+    private sealed record DayPlan(DateTime Day, string Country, string Type, decimal Amount);
+
+    [Fact]
+    public async Task A_model_with_several_rows_for_a_day_is_no_calendar()
+    {
+        var days = Enumerable.Range(0, 731).Select(i => new DateTime(2024, 1, 1).AddDays(i)).ToArray();
+        var relations = new RelationContext();
+        relations.Add(new("sales", "Date", "plans", "Day") { BothWays = true });
+        var plans = SemanticModel.For(days.SelectMany(d => new[] { new DayPlan(d, "FR", "A", 1m), new(d, "DE", "B", 10m) }), "plans");
+        var sales = SemanticModel.For(days.Select(d => new Sale(1, d.Day == 1 ? "Car" : "Bike", d, 1m)), "sales");
+        AnalyticQuery Of(string measure, string axis, params FilterSpec[] filters) =>
+            new([new(axis, DateGrain.Month)], [new(measure), Before(measure), ToDate with { Measure = measure }], [.. filters, In(axis, "202502") with { Grain = DateGrain.Month }]);
+
+        var ofPlans = Over(relations, plans, sales);
+        Assert.Equal("1 1 2", Values(await ofPlans.ExecuteWithTimeAsync(Of("Amount", "Day", In("Country", "FR"), In("sales.Product", "Car")), new DateOnly(2025, 12, 31), CancellationToken.None)));
+        // No plan has both
+        var ofSales = Over(relations, sales, plans);
+        Assert.Empty((await ofSales.ExecuteWithTimeAsync(Of("Amount", "Date", In("plans.Country", "FR"), In("plans.Type", "B")), new DateOnly(2025, 12, 31), CancellationToken.None)).Rows);
+    }
+
     [Theory]
     [InlineData("calendar.Date")]
     [InlineData("calendar.MonthStart")]
