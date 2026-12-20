@@ -655,7 +655,7 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     /// </summary>
     /// <param name="visual">The visual, with the filters of its own model.</param>
     /// <param name="filters">The filters of each model by its name: those of the page, the selections of the other visuals.</param>
-    /// <param name="source">Where the models are.</param>
+    /// <param name="source">Where the models are, with the measures of the report: the filters of every model that those of the visual read count.</param>
     /// <param name="variables">The variables of the report, which the filters may use.</param>
     /// <param name="cancellationToken">Stops waiting for the values.</param>
     public async Task<VisualDefinition> FilterAsync(VisualDefinition visual, Func<string, IEnumerable<FilterSpec>> filters, SetSource source,

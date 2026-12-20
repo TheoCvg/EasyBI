@@ -294,9 +294,16 @@ public static partial class MeasureFormula
                     : f),
                 .. _measures.Where(m => !metadata.Fields.Any(f => f.Name == m.Name)).Select(m => MeasureContext.ToField(m) with { Model = m.Model == metadata.Name ? null : m.Model }),
             ];
-            // "Margin (budgets)": a caption that another field has too would not tell which one is meant
+            // "Margin (Budget)", or its name when that one is taken too: a caption that another field has would not tell which one is meant
             var shared = fields.GroupBy(f => f.Caption, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).SelectMany(g => g).Where(f => f.Model is not null).ToHashSet();
-            Fields = [.. fields.Select(f => shared.Contains(f) ? f with { Caption = $"{f.Caption} ({(metadata.OtherCaptions.TryGetValue(f.Model!, out var caption) ? caption : f.Model)})" } : f)];
+            var taken = new HashSet<string>(fields.Where(f => !shared.Contains(f)).Select(f => f.Caption), StringComparer.CurrentCultureIgnoreCase);
+            Fields = [.. fields.Select(f => shared.Contains(f) ? f with { Caption = Distinct(f) } : f)];
+
+            string Distinct(FieldDescriptor field)
+            {
+                var caption = $"{field.Caption} ({(metadata.OtherCaptions.TryGetValue(field.Model!, out var model) ? model : field.Model)})";
+                return taken.Add(caption) ? caption : field.Name;
+            }
 
             string Seen(string model, string formula) => model == metadata.Name ? formula : Rename(formula, reference =>
             {

@@ -219,6 +219,39 @@ public class MixedMeasureTests
         Assert.Contains("Budget", Problem(Of, without));
     }
 
+    private sealed record Ticket(int Id, string Country);
+
+    [Fact]
+    public async Task A_column_can_read_another_one_whose_measure_is_of_a_model_it_does_not_reach()
+    {
+        _measures.Load([Measure("calc", "SUM([Amount]) / COUNT()")]);
+        var tickets = SemanticModel.For([new Ticket(1, "FR"), new Ticket(2, "JP"), new Ticket(3, "FR")], "tickets", "Tickets");
+        var relations = Relations();
+        relations.Add(new("tickets", "Country", "countries", "Code"));
+        var columns = new ColumnContext();
+        columns.Source = () => new SetSource(n => Models.Append(tickets).FirstOrDefault(m => m.Metadata.Name == n) is { } model ? columns.Apply(model) : null) { Measures = _measures.Measures, Relations = relations };
+        var basket = new ReportColumn { Name = "basket", Caption = "Basket", Model = "countries", From = new("sales", "calc", DataType.Number) };
+        columns.Load([basket, basket with { Model = "tickets", From = new("countries", "basket", DataType.Number) }]);
+
+        Assert.All(columns.Columns, c => Assert.Null(columns.ProblemOf(c)));
+        // Two tickets of France, where a sale is of 15
+        Assert.Equal("15 2; 80 1", Text(await ((QuerySemanticModel)columns.Apply(tickets)).ExecuteAsync(new([new("basket")], [new("Id", Aggregation.Count)]))));
+    }
+
+    [Fact]
+    public void Captions_taken_twice_still_tell_the_fields_apart()
+    {
+        _measures.Load([Measure("planned", "[Amount] * 2", "budgets") with { Caption = "Amount" }]);
+        var metadata = Of("sales").Metadata;
+        foreach (var formula in new[] { "[budgets.Amount] / 2", "[budgets.planned] / 2" })
+        {
+            var shown = MeasureFormula.ToDisplay(formula, metadata, _measures.Measures, "done");
+            Assert.Equal(formula, MeasureFormula.FromDisplay(shown, metadata, out var error, _measures.Measures, "done"));
+            Assert.Null(error);
+        }
+        Assert.Equal(new ModelMetadata("m", "M", metadata.Fields), new ModelMetadata("m", "M", metadata.Fields) { Hierarchies = new ModelMetadata("m", "M", metadata.Fields).Hierarchies });
+    }
+
     [Fact]
     public void A_renamed_column_of_another_model_stays_a_column()
     {

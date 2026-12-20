@@ -56,7 +56,10 @@ public sealed record ModelMetadata(string Name, string Caption, IReadOnlyList<Fi
     public IReadOnlyList<HierarchyDescriptor> Hierarchies { get; init; } = [];
 
     /// <summary>The captions of the related models whose fields it has, by name.</summary>
-    internal IReadOnlyDictionary<string, string> OtherCaptions { get; init; } = new Dictionary<string, string>();
+    internal IReadOnlyDictionary<string, string> OtherCaptions { get; init; } = NoCaptions;
+
+    // The same one: two descriptions of a model stay equal
+    private static readonly Dictionary<string, string> NoCaptions = [];
 
     public FieldDescriptor GetField(string name) =>
         Fields.FirstOrDefault(f => f.Name == name)
