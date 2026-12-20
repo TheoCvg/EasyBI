@@ -558,6 +558,43 @@ public class RelatedModelTests
         // Two weeks in February and in April are no period of the year
         static bool IsHoliday(DateTime day) => day is { Month: 2 or 4, Day: < 15 };
         Assert.Equal("14 14; 14 28", await Months(Of(days, days, IsHoliday), "calendar.Date", [year, worked]));
+        // The days that the calendar does not have are in none of its periods
+        Assert.Equal("22 86; 22 108; 21 129", await Months(Of(weekdays, days), "Date", [second, year]));
+    }
+
+    [Fact]
+    public async Task Each_calendar_has_its_own_days()
+    {
+        // Holidays on the same dates, one of them a Sunday that the calendar does not have
+        var days = Enumerable.Range(0, 731).Select(i => new DateTime(2024, 1, 1).AddDays(i)).ToArray();
+        var relations = new RelationContext();
+        relations.Add(new("sales", "Date", "calendar", "Date"));
+        relations.Add(new("sales", "Date", "holidays", "Date"));
+        var holidays = SemanticModel.For(new[] { new DateTime(2025, 1, 1), new(2025, 4, 20), new(2025, 5, 1) }.Select(d => new WorkDay(d, d.Year, 1, d, false)), "holidays");
+        var model = Over(relations, SemanticModel.For(days.Select(d => new Sale(1, "Bike", d, 1m)), "sales"),
+            Calendar(days.Where(d => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)), _ => true), holidays);
+
+        Assert.Equal("22 86; 22 108; 21 129", await Months(model, "Date", [In("calendar.Quarter", "2"), In("calendar.Year", "2025")]));
+        Assert.Equal("1 1; 1 2; 1 3", await Months(model, "Date", [In("holidays.IsWorked", "false")]));
+    }
+
+    [Theory]
+    [InlineData("calendar.Date")]
+    [InlineData("calendar.MonthStart")]
+    [InlineData("Date")]
+    public async Task Every_value_follows_the_periods_of_the_calendar(string axis)
+    {
+        var model = WithCalendar();
+        var count = new MeasureRef("calendar.Date", Aggregation.DistinctCount);
+        async Task<string> Of(MeasureRef[] values, params FilterSpec[] filters) =>
+            Values(await model.ExecuteWithTimeAsync(new([new(axis, DateGrain.Month)], values, filters), new DateOnly(2025, 12, 31), CancellationToken.None));
+
+        FilterSpec second = In("calendar.Quarter", "2"), year = In("calendar.Year", "2025");
+        Assert.Equal("30 120; 31 151; 30 181", await Of([new("Amount"), ToDate], second, year));
+        // 29 days in February 2024
+        Assert.Equal("30 121; 31 152; 30 182", await Of([Before("Amount"), ToDate with { Time = MeasureTime.PreviousYear with { Accumulation = MeasureTime.YearToDate.Accumulation } }], second, year));
+        // The calendar is not grouped by the dates of the sales
+        if (axis != "Date") Assert.StartsWith("31 31; 28 29;", await Of([count, Before("", count)], year));
     }
 
     [Theory]

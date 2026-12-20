@@ -224,7 +224,7 @@ public static class TimeCalculations
     /// <summary>
     /// A filter of a calendar on the date that a model has in common with it, moved. One that keeps periods of the calendar (a year, a
     /// quarter), all its <paramref name="days"/> from the first one kept to the last, starts with its accumulation as a filter on the
-    /// dates does. Another one (the days worked) stays a condition on each day.
+    /// dates does, with the days that the calendar has and no other. Another one (the days worked) stays a condition on each day.
     /// </summary>
     internal static FilterSpec MoveDays(FilterSpec filter, string field, IReadOnlyList<DateTime> days, DateMove move, ModelMetadata metadata)
     {
@@ -238,11 +238,12 @@ public static class TimeCalculations
             var own = period.Where(d => listed.Contains(d) == isIn).ToList();
             if (own.Count > 0 && period.Count(d => d >= own.Min() && d <= own.Max()) > own.Count) return moved;
         }
-        if (kept.Count == 0) return moved;
-        var list = move.Apply(new FilterSpec(field, FilterOperator.In, [.. kept.Select(d => InvariantValue.Format(d))]), metadata, null, null);
-        var since = SinceStart(list, field, start, move.Today);
-        // The missing dates and those that the calendar does not have stay as they were
-        return ReferenceEquals(since, list) ? moved : FilterSpec.AnyOf([[moved], [since]]);
+        var known = move.Apply(new FilterSpec(field, FilterOperator.In, [.. kept.Select(d => InvariantValue.Format(d))]), metadata, null, null)
+            .Values.OfType<string>().Select(DayOf).ToHashSet();
+        // A running total starts with the first day kept
+        var ranges = known.GroupBy(start).Where(g => g.Key != DateTime.MinValue).Select(g => (Start: g.Key, Last: g.Max())).ToList();
+        var before = days.Where(d => !known.Contains(d) && ranges.Any(r => d >= r.Start && d <= r.Last)).ToList();
+        return before.Count == 0 ? moved : FilterSpec.AnyOf([[moved], [new(field, FilterOperator.In, [.. before.Select(d => InvariantValue.Format(d))])]]);
     }
 
     /// <summary>The days that every list of days on a field keeps, with its periods; null when there is no list.</summary>

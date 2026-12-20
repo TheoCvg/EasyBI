@@ -233,13 +233,13 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             var near = dates.FirstOrDefault(d => d.Field == axis && !far.ContainsKey(d.Field)).Place?.Column.Field;
             // The dates of the axis move as the user wrote them, whichever model has them: once they are the days of a calendar, nothing
             // tells them from the days worked
+            var common = CommonDate();
             var early = filters.SelectMany(FieldsOf).Distinct().Where(f => far.ContainsKey(f) || IsAxis(f)).ToHashSet();
             var calendar = filters.SelectMany(FieldsOf).Distinct().Where(f => !early.Contains(f) && IsOfCalendar(Split(f).Model)).ToHashSet();
-            var days = calendar.Count == 0 || move.StartOf is null ? [] : await DaysAsync(name, near!, cancellationToken).ConfigureAwait(false);
             // Asked for once: the rows of a matrix repeat their conditions
             var known = new Dictionary<string, IReadOnlyList<FilterSpec>>();
             var after = await MoveAsync(filters, []).ConfigureAwait(false);
-            FilterSpec[] kept = near is not null && TimeCalculations.DaysKept(after, near, move.Today) is { } list ? [list] : [];
+            FilterSpec[] kept = common is not null && TimeCalculations.DaysKept(after, common, move.Today) is { } list ? [list] : [];
             result.Add(new(name, after,
                 [.. kept, .. filters.Where(f => FieldsOf(f).All(early.Contains)).Select(MoveEarly), .. after.Where(f => TimeCalculations.FiltersDates(local, f))]));
 
@@ -253,7 +253,11 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
                     var fields = FieldsOf(filter).ToArray();
                     if (fields.Length > 0 && fields.All(early.Contains)) added.AddRange(await OnceAsync([MoveEarly(filter)], f => f).ConfigureAwait(false));
                     else if (fields.Length > 0 && fields.All(calendar.Contains))
-                        added.AddRange(await OnceAsync([filter], f => TimeCalculations.MoveDays(f, near!, days, move, local)).ConfigureAwait(false));
+                    {
+                        var owner = Split(fields[0]).Model;
+                        var days = move.StartOf is null ? [] : await DaysAsync(name, common!, owner, cancellationToken).ConfigureAwait(false);
+                        added.AddRange(await OnceAsync([filter], f => TimeCalculations.MoveDays(f, common!, days, move, local), isOwn: owner == name).ConfigureAwait(false));
+                    }
                     else if (filter.Operator == FilterOperator.AnyOf && fields.Any(f => early.Contains(f) || calendar.Contains(f))) mixed.Add(filter);
                     else others.Add(filter);
                 }
@@ -280,20 +284,38 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
                 return added;
             }
 
-            async Task<IReadOnlyList<FilterSpec>> OnceAsync(IReadOnlyList<FilterSpec> conditions, Func<FilterSpec, FilterSpec> moved)
+            async Task<IReadOnlyList<FilterSpec>> OnceAsync(IReadOnlyList<FilterSpec> conditions, Func<FilterSpec, FilterSpec> moved, bool isOwn = false)
             {
                 var key = System.Text.Json.JsonSerializer.Serialize(conditions, ReportSerializer.Options);
                 if (!known.TryGetValue(key, out var found))
-                    known[key] = found = [.. (await FiltersForAsync(name, conditions, cancellationToken).ConfigureAwait(false)).Select(moved)];
+                {
+                    var local = await FiltersForAsync(name, conditions, cancellationToken).ConfigureAwait(false);
+                    // The calendar itself: the days of its year 2025, which move where the year would not
+                    if (isOwn) local = [new(common!, FilterOperator.In, [.. (await relations.ValuesAsync(Queryable(name), common!, local, cancellationToken).ConfigureAwait(false)).Select(InvariantValue.Format)])];
+                    known[key] = found = [.. local.Select(moved)];
+                }
                 return found;
             }
 
             FilterSpec MoveEarly(FilterSpec filter) => early.Aggregate(filter, (moved, field) =>
                 move.Apply(moved, metadata, other => other == field, field == axis || IsAxis(field) ? field : null));
 
-            // Whether the model has its dates in common with another one, whose other columns (year, days worked) tell more of them
-            bool IsOfCalendar(string owner) => near is not null && owner != name
-                && relations.Into(name, [name]).Any(l => l.IsOne && l.Field == near && l.Other == owner) && !relations.IsAmbiguous(owner, name);
+            // The date that the model has in common with the calendar of the axis: the axis itself, or the day when the axis is another date of
+            // the calendar (the first day of the month). For the calendar, its own days
+            string? CommonDate()
+            {
+                var links = relations.Into(name, [name]).Where(l => l.IsOne).ToList();
+                if (near is not null && links.Any(l => l.Field == near)) return near;
+                var days = axis is not null && far.ContainsKey(axis)
+                    ? links.Where(l => l.Other == Split(axis).Model).Select(l => l.Field)
+                    : relations.Relations.Where(r => r.To == name).Select(r => r.ToField);
+                return days.FirstOrDefault(f => TimeCalculations.IsDate(local, f));
+            }
+
+            // Whether the other columns of a model (year, days worked) tell more of the dates in common
+            bool IsOfCalendar(string owner) => common is not null && (owner == name
+                ? relations.Relations.Any(r => r.To == name && r.ToField == common)
+                : relations.Into(name, [name]).Any(l => l.IsOne && l.Field == common && l.Other == owner) && !relations.IsAmbiguous(owner, name));
 
             // Whether a field has the dates of the axis: the column in common of the calendar, when the axis is the date of the sales
             bool IsAxis(string field) => near is not null && TimeCalculations.IsDate(metadata, field)
@@ -302,14 +324,11 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         return result;
     }
 
-    // The days of the calendars that a model has its dates in common with
-    private async Task<IReadOnlyList<DateTime>> DaysAsync(string name, string field, CancellationToken cancellationToken)
+    // The days of a calendar that a model has its dates in common with, the model itself maybe
+    private async Task<IReadOnlyList<DateTime>> DaysAsync(string name, string field, string calendar, CancellationToken cancellationToken)
     {
-        var days = new HashSet<DateTime>();
-        foreach (var link in relations.Into(name, [name]).Where(l => l.IsOne && l.Field == field))
-            if ((link.Other == Own ? model : models(link.Other)) is { } calendar)
-                days.UnionWith((await relations.ValuesAsync(calendar, link.OtherField, [], cancellationToken).ConfigureAwait(false)).Select(TimeCalculations.DateOf).OfType<DateTime>());
-        return [.. days];
+        var key = calendar == name ? field : relations.Into(name, [name]).First(l => l.IsOne && l.Field == field && l.Other == calendar).OtherField;
+        return [.. (await relations.ValuesAsync(Queryable(calendar), key, [], cancellationToken).ConfigureAwait(false)).Select(TimeCalculations.DateOf).OfType<DateTime>()];
     }
 
     // --- The results of the models put together
