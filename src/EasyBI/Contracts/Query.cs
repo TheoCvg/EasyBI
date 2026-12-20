@@ -133,12 +133,13 @@ public sealed record FilterSpec(string Field, FilterOperator Operator, IReadOnly
     /// </summary>
     public bool Fits(DataType type)
     {
-        if (Operator == FilterOperator.AnyOf) return true;
+        // The groups of a visual are compared by a number, whatever the column
+        if (Operator == FilterOperator.AnyOf || Aggregation is not null) return true;
         if (Operator.IsPeriod() || Grain != DateGrain.None) return type == DataType.Date;
         if (Operator.IsComparison()) return type == DataType.Number;
         var read = type switch { DataType.Number => typeof(double), DataType.Date => typeof(DateTime), DataType.Boolean => typeof(bool), _ => typeof(string) };
-        // 12.5 would be read as the 5th of December
-        return Values.All(v => v is null || (InvariantValue.TryParse(v, read, out _) && (type != DataType.Date || v.IndexOf('-') == 4)));
+        // A variable is read later; 12.5 would be read as the 5th of December
+        return Values.All(v => v is null || VariableReferences.NameOf(v) is not null || (InvariantValue.TryParse(v, read, out _) && (type != DataType.Date || v.IndexOf('-') == 4)));
     }
 }
 

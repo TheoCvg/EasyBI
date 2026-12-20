@@ -728,7 +728,7 @@ public static partial class MeasureFormula
         {
             if (IsNumber(left.Type) || IsNumber(right.Type)) (left, right) = Numbers(left, right);
             else (left, right) = Align(left, right);
-            if (comparison is "=" or "<>" && left.Type == typeof(decimal?)) (left, right) = (Number(left), Number(right));
+            if (!inMemory && comparison is ("=" or "<>") && left.Type == typeof(decimal?)) (left, right) = (Number(left), Number(right));
             var compared = comparison switch
             {
                 "=" => Expression.Equal(left, right),
@@ -795,7 +795,18 @@ public static partial class MeasureFormula
 
     private sealed class ParameterReplacer(LambdaExpression lambda, ParameterExpression to) : ExpressionVisitor
     {
+        // What is shared stays so: AsDecimal recognizes a division by the divisor that its test shares
+        private readonly Dictionary<Expression, Expression> _visited = [];
+
         public Expression Body => Visit(lambda.Body);
+
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(node))]
+        public override Expression? Visit(Expression? node)
+        {
+            if (node is null) return null;
+            if (!_visited.TryGetValue(node, out var visited)) _visited[node] = visited = base.Visit(node)!;
+            return visited;
+        }
 
         protected override Expression VisitParameter(ParameterExpression node) => node == lambda.Parameters[0] ? to : node;
     }

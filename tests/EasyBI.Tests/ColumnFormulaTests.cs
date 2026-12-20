@@ -139,10 +139,34 @@ public class ColumnFormulaTests
     [InlineData(FilterOperator.In, "2024", DateGrain.Year, "Date")]
     [InlineData(FilterOperator.Between, "2024-02-01", DateGrain.None, "Date")]
     [InlineData(FilterOperator.Range, "100", DateGrain.None, "Number")]
+    [InlineData(FilterOperator.In, "[@Best]", DateGrain.None, "Text, Number, Date, Boolean")]
     public void A_filter_fits_the_columns_whose_values_it_can_read(FilterOperator @operator, string value, DateGrain grain, string expected)
     {
         var filter = new FilterSpec("f", @operator, [value, null], grain);
         Assert.Equal(expected, string.Join(", ", new[] { DataType.Text, DataType.Number, DataType.Date, DataType.Boolean }.Where(filter.Fits)));
+        Assert.True(new FilterSpec("f", FilterOperator.GreaterThan, ["5"]) { Aggregation = Aggregation.DistinctCount }.Fits(DataType.Text));
+    }
+
+    [Theory]
+    [InlineData("[Price] * [share]")]
+    [InlineData("[share] * [Price]")]
+    public async Task A_division_read_from_another_column_stays_exact(string formula)
+    {
+        var rows = new[] { new { Price = 99.99m, Quantity = 6, Parcels = 2 }, new { Price = 99.99m, Quantity = 6, Parcels = 0 } };
+        var columns = new ColumnContext();
+        columns.Load([Computed("[Quantity] / [Parcels]", "share"), Computed(formula), Computed("[computed] = 299.97", "same")]);
+        var model = (QuerySemanticModel)columns.Apply(SemanticModel.For(rows, "sales"));
+        Assert.Equal("0 - False; 2 299.97 True", Text(await model.ExecuteAsync(new([new("Parcels"), new("computed"), new("same")], []))));
+    }
+
+    [Fact]
+    public async Task Exact_numbers_are_compared_with_all_their_digits()
+    {
+        var rows = new[] { new { A = 12345678901234567.1m, B = 12345678901234567.2m }, new { A = 1.5m, B = 1.50m } };
+        var columns = new ColumnContext();
+        columns.Load([Computed("[A] = [B]")]);
+        var model = (QuerySemanticModel)columns.Apply(SemanticModel.For(rows, "sales").Count("Number", "Count"));
+        Assert.Equal("False 1; True 1", Text(await model.ExecuteAsync(new([new("computed")], [new("Count")]))));
     }
 
     [Fact]
