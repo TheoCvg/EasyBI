@@ -131,6 +131,34 @@ public class ColumnFormulaTests
         Assert.Equal(" [Unit price] * [Quantity]", MeasureFormula.ToDisplay(stored!, metadata));
     }
 
+    [Theory]
+    [InlineData(FilterOperator.In, "Large", DateGrain.None, "Text")]
+    [InlineData(FilterOperator.NotIn, "12.5", DateGrain.None, "Text, Number")]
+    [InlineData(FilterOperator.In, "true", DateGrain.None, "Text, Boolean")]
+    [InlineData(FilterOperator.In, "2024-02-01", DateGrain.None, "Text, Date")]
+    [InlineData(FilterOperator.In, "2024", DateGrain.Year, "Date")]
+    [InlineData(FilterOperator.Between, "2024-02-01", DateGrain.None, "Date")]
+    [InlineData(FilterOperator.Range, "100", DateGrain.None, "Number")]
+    public void A_filter_fits_the_columns_whose_values_it_can_read(FilterOperator @operator, string value, DateGrain grain, string expected)
+    {
+        var filter = new FilterSpec("f", @operator, [value, null], grain);
+        Assert.Equal(expected, string.Join(", ", new[] { DataType.Text, DataType.Number, DataType.Date, DataType.Boolean }.Where(filter.Fits)));
+    }
+
+    [Fact]
+    public async Task Columns_of_the_model_keep_their_own_divisions()
+    {
+        var rows = new[] { new { Id = 1, Price = 2m, Total = 7, Quantity = 2 }, new { Id = 2, Price = 2m, Total = 7, Quantity = 0 } };
+        var columns = new ColumnContext();
+        columns.Load([Computed("[Price] * [Whole]", "whole"), Computed("[Price] * [Rate]", "rate"), Computed("[Price] * [Optional]", "optional")]);
+        var model = (QuerySemanticModel)columns.Apply(SemanticModel.For(rows, "sales")
+            .Column(r => r.Quantity == 0 ? 1 : r.Total / r.Quantity, name: "Whole")
+            .Column(r => r.Quantity == 0 ? 0d : (double)r.Total / r.Quantity, name: "Rate")
+            .Column(r => r.Quantity == 0 ? null : (double?)r.Total / r.Quantity, name: "Optional"));
+
+        Assert.Equal("1 6 7 7; 2 2 0 -", Text(await model.ExecuteAsync(new([new("Id"), new("whole"), new("rate"), new("optional")], []))));
+    }
+
     [Fact]
     public async Task Names_with_brackets_and_combined_values_are_read()
     {

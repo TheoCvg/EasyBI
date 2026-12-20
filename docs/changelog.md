@@ -28,7 +28,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **Calculated columns**: users write the formula of a column, computed on each row, with **+ Calculated column** in the field list:
   `[Quantity] * [Unit price]`, `IF([Revenue] > 1000; "Large"; "Small")`, `[First name] & " " & [Last name]`. It gives a number, a text, a date or a yes/no
   value, and goes anywhere a column of the model goes. Saved in the report (`ReportColumn.Formula` and `Format`, optional), checked by `ColumnFormula`,
-  edited by `CalculatedMeasureEditor.ForColumn`. See [Calculated columns](guide/report-columns.md#calculated-columns).
+  edited by `CalculatedMeasureEditor.ForColumn`. `FilterSpec.Fits` tells whether a filter still suits a column whose formula changed. See [Calculated columns](guide/report-columns.md#calculated-columns).
 - **Formulas** of measures have `ISBLANK(value)` and join texts with `&`; `IF` gives texts and dates too, where a formula reads them
   (`DISTINCTCOUNT(IF([Channel] = "Web"; [Customer]))`). A value of a list that the column does not have (`[Status] = "Unknown"`) matches no row instead of failing.
 - **Filters on thousands of values** are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column

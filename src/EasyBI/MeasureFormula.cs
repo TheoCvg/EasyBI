@@ -649,9 +649,9 @@ public static partial class MeasureFormula
         private static Expression Number(Expression value) =>
             value.Type == typeof(double?) ? value : Expression.Convert(value, typeof(double?));
 
-        // Missing when divided by zero
+        // Missing when divided by zero. SQLite holds decimals as texts, where 0 is not 0.0: equal ones are compared as doubles
         private static ConditionalExpression Divide(Expression left, Expression right) => Expression.Condition(
-            Expression.Equal(right, Expression.Constant(right.Type == typeof(decimal?) ? 0m : 0d, right.Type)), Expression.Constant(null, right.Type), Expression.Divide(left, right));
+            Expression.Equal(Number(right), Expression.Constant(0d, typeof(double?))), Expression.Constant(null, right.Type), Expression.Divide(left, right));
 
         private Expression Exact(Expression value) =>
             exact && Nullable.GetUnderlyingType(value.Type) is var type && (type ?? value.Type) == typeof(decimal)
@@ -684,7 +684,13 @@ public static partial class MeasureFormula
                     return Expression.Convert(convert.Operand, typeof(decimal?));
                 case BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply } computed:
                     return AsDecimal(computed.Left) is { } left && AsDecimal(computed.Right) is { } right ? Expression.MakeBinary(computed.NodeType, left, right) : null;
-                case ConditionalExpression { IfFalse: BinaryExpression { NodeType: ExpressionType.Divide } division }:
+                // Those of the formula (see Divide), not the ones that a column of the model is computed with
+                case ConditionalExpression
+                {
+                    Test: BinaryExpression { NodeType: ExpressionType.Equal, Right: ConstantExpression { Value: 0d } } test,
+                    IfTrue: ConstantExpression { Value: null },
+                    IfFalse: BinaryExpression { NodeType: ExpressionType.Divide } division,
+                } when test.Left == division.Right:
                     return AsDecimal(division.Left) is { } divided && AsDecimal(division.Right) is { } divisor ? Divide(divided, divisor) : null;
                 case ConditionalExpression choice:
                     return AsDecimal(choice.IfTrue) is { } then && AsDecimal(choice.IfFalse) is { } otherwise ? Expression.Condition(choice.Test, then, otherwise) : null;
@@ -722,7 +728,8 @@ public static partial class MeasureFormula
         {
             if (IsNumber(left.Type) || IsNumber(right.Type)) (left, right) = Numbers(left, right);
             else (left, right) = Align(left, right);
-            return comparison switch
+            if (comparison is "=" or "<>" && left.Type == typeof(decimal?)) (left, right) = (Number(left), Number(right));
+            var compared = comparison switch
             {
                 "=" => Expression.Equal(left, right),
                 "<>" => Expression.NotEqual(left, right),
@@ -731,7 +738,18 @@ public static partial class MeasureFormula
                 ">" => Expression.GreaterThan(left, right),
                 _ => Expression.GreaterThanOrEqual(left, right),
             };
+            // The value of a column: no for a missing one, where a database would answer neither yes nor no
+            return !exact || comparison is "=" or "<>" ? compared
+                : new[] { right, left }.Where(MayBeMissing).Aggregate(compared, (test, value) =>
+                    Expression.AndAlso(Expression.NotEqual(value, Expression.Constant(null, value.Type)), test));
         }
+
+        private static bool MayBeMissing(Expression value) => value switch
+        {
+            ConstantExpression constant => constant.Value is null,
+            UnaryExpression { NodeType: ExpressionType.Convert } convert => MayBeMissing(convert.Operand),
+            _ => Nullable.GetUnderlyingType(value.Type) is not null,
+        };
 
         // A text written in the formula takes the type of the value it is compared with (a date, an enum...), and a
         // value compared with a nullable one becomes nullable

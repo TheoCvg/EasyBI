@@ -478,6 +478,10 @@ public class ColumnUiTests
     [InlineData("[Amount] * 2", FilterOperator.Range, "100", "[Amount] * 3", true)]
     [InlineData("[Amount] * 2", FilterOperator.Range, "100", "[Date]", false)]
     [InlineData("[Date]", FilterOperator.Between, "2024-02-01", "[Country]", false)]
+    [InlineData("[Date]", FilterOperator.Between, "2024-02-01", "IF([Amount] > 0; [Date])", true)]
+    [InlineData("[Country]", FilterOperator.In, "France", "[Date]", false)]
+    [InlineData("[Country]", FilterOperator.In, "France", "[Amount] * 2", false)]
+    [InlineData("[Country]", FilterOperator.In, "France", "IF([Amount] > 0; [Country])", true)]
     public void A_filter_that_the_new_formula_of_a_column_does_not_fit_is_emptied(string before, FilterOperator @operator, string value, string after, bool isKept) => Sta.Run(() =>
     {
         var context = Context(Net with { Formula = before });
@@ -493,6 +497,32 @@ public class ColumnUiTests
             Pump();
             Assert.Equal(isKept ? 1 : 0, filters.Filters.Count);
             Assert.Equal(isKept, Assert.Single(bar.Slicers).ToReportFilter() is not null);
+        });
+    });
+
+    [Theory]
+    [InlineData("[Country]", false)]
+    [InlineData("IF([Amount] > 0; [Date])", true)]
+    public void A_filter_changed_in_the_bar_follows_the_new_formula_of_a_column(string after, bool isKept) => Sta.Run(() =>
+    {
+        var context = Context(Net with { Formula = "[Date]" });
+        var filters = new FilterContext();
+        filters.Load([new("sales", new("net", FilterOperator.Last, ["1"], DateGrain.Year))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        Shown(bar, () =>
+        {
+            Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0].ToReportFilter() is not null);
+            var slicer = bar.Slicers[0];
+            slicer.Filter.PeriodKind = slicer.Filter.PeriodKinds.Single(k => k.Value == FilterOperator.Between);
+            slicer.Filter.From = new DateTime(2024, 2, 1);
+            var chosen = Assert.Single(filters.Filters).Filter;
+            Assert.Equal(FilterOperator.Between, chosen.Operator);
+
+            context.Columns.Set(Net with { Formula = after });
+            Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0] != slicer);
+            Pump();
+            Assert.Equal(isKept ? 1 : 0, filters.Filters.Count);
+            Assert.Equal(isKept ? FilterOperator.Between : null, Assert.Single(bar.Slicers).ToReportFilter()?.Filter.Operator);
         });
     });
 

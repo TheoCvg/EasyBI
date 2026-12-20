@@ -127,6 +127,12 @@ public sealed class EfCoreTranslationTests : IDisposable
     [Theory]
     [InlineData("[Amount] * [Parcels] / 2", "-6 4; 0 2; 6 1")]
     [InlineData("[Amount] / [Parcels]", "- 2; -1.3333333333333333 4; 0.08333333333333333 1")]
+    // Decimals, which SQLite does not sort, divided by zero on two rows
+    [InlineData("ISBLANK([Price] / [Parcels])", "False 5; True 2")]
+    [InlineData("[Price] * (3 / [Parcels]) < 0", "False 3; True 4")]
+    [InlineData("NOT [Price] / [Parcels] >= 0", "False 1; True 6")]
+    [InlineData("[Price] * 2 = 60", "False 3; True 4")]
+    [InlineData("[Price] / 10 + [Parcels] <> 0", "False 6; True 1")]
     [InlineData("IF([Price] * 2 >= 25; \"Large\"; \"Small\")", "Large 5; Small 2")]
     [InlineData("IF(ISBLANK([Country]); \"Unknown\"; [Country] & \" \" & [Status])", "DE Lost 4; FR Sent 1; Unknown 2")]
     [InlineData("IF([IsFragile]; [Former]; \"Solid\")", "Ready 1; Solid 6")]
