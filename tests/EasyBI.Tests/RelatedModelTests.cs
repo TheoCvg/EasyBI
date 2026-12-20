@@ -393,8 +393,10 @@ public class RelatedModelTests
 
         Assert.Empty(ReportValidator.Validate(report, Models.Select(m => Of(m.Metadata.Name).Metadata)));
         Assert.NotEmpty(ReportValidator.Validate(report, Models.Select(m => m.Metadata)));
-        // A formula has the fields of its own model
+        // A formula has the fields of the related models too
         report = report with { Measures = [report.Measures[0] with { Formula = "[sales.Amount] / 2" }] };
+        Assert.Empty(ReportValidator.Validate(report, Models.Select(m => Of(m.Metadata.Name).Metadata)));
+        report = report with { Measures = [report.Measures[0] with { Formula = "[sales.Gone] / 2" }] };
         Assert.Single(ReportValidator.Validate(report, Models.Select(m => Of(m.Metadata.Name).Metadata)));
     }
 

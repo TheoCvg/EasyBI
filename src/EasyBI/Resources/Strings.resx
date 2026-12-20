@@ -717,4 +717,7 @@
   <data name="RelatedColumnTimeZone" xml:space="preserve">
     <value>“{0}” comes from a model related by dates with a time zone, which a database cannot look up: relate the models by a date without one.</value>
   </data>
+  <data name="FormulaSeveralModels" xml:space="preserve">
+    <value>{0} reads the rows of several models: aggregate those of each one apart, such as SUM([Amount]) - SUM([Amount (Budget)]).</value>
+  </data>
 </root>

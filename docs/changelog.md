@@ -29,6 +29,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `[Quantity] * [Unit price]`, `IF([Revenue] > 1000; "Large"; "Small")`, `[First name] & " " & [Last name]`. It gives a number, a text, a date or a yes/no
   value, and goes anywhere a column of the model goes. Saved in the report (`ReportColumn.Formula` and `Format`, optional), checked by `ColumnFormula`,
   edited by `CalculatedMeasureEditor.ForColumn`. `FilterSpec.Fits` tells whether a filter still suits a column whose formula changed. See [Calculated columns](guide/report-columns.md#calculated-columns).
+- **Measures over several models**: the formula of a calculated measure reads the fields of the related models, for the sales over their budget
+  (`[Amount] / [budgets.Amount]` in the report). Each model computes its values, and the formula is computed again for each total, period and
+  accumulation. `MeasureFormula.FieldsOf` gives what a formula can read. See [Measures over several models](guide/relations.md#measures-over-several-models).
 - **Columns from a related model**: the revenue of each customer, the country of the customer of each sale, with **+ From another model** in the
   field list. They ignore the filters of the page, and go anywhere a column goes: bins of revenue, formulas, filters, visuals of the sales.
   Saved in the report (`ReportColumn.From`, optional); requests carry the values (`ReportColumn.Values`), so a server

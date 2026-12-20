@@ -692,6 +692,38 @@ public class ColumnUiTests
         });
     });
 
+    [Fact]
+    public async Task The_user_writes_a_measure_over_two_related_models()
+    {
+        var context = Related();
+        context.Measures.Set(new() { Name = "calc_count", Caption = "Amount", Model = "customers", Formula = "COUNT()" });
+        var editor = new CalculatedMeasureEditor(context, context.Models[0]);
+        Assert.Contains("[Age]", editor.InsertableColumns);
+        // A caption that the sales have too tells its model
+        Assert.Contains("[Amount (Customers)]", editor.Insertable);
+
+        editor.Caption = "Per customer";
+        editor.Formula = "SUM([Amount] * [Age])";
+        Assert.Contains("several models", editor.Error);
+        editor.Formula = "[Amount] / [Amount (Customers)] + SUM([Age])";
+        await editor.PreviewTask;
+        // 665 / 3 + 143
+        Assert.Equal((null, "364.67"), (editor.Error, editor.Preview));
+        Assert.True(editor.Save());
+        var saved = context.Measures.Measures[1];
+        Assert.Equal(("sales", "[Amount] / [customers.calc_count] + SUM([customers.Age])"), (saved.Model, saved.Formula));
+
+        // Read again with the captions
+        Assert.Equal("[Amount] / [Amount (Customers)] + SUM([Age])", new CalculatedMeasureEditor(context, context.Models[0], saved).Formula);
+        // A variable and a column only read their own model
+        Assert.DoesNotContain("[Age]", CalculatedMeasureEditor.ForVariable(context, context.Models[0]).InsertableColumns);
+        Assert.DoesNotContain("[Age]", CalculatedMeasureEditor.ForColumn(context, context.Models[0]).InsertableColumns);
+
+        // Deleting what it reads says so
+        Assert.Equal([saved], context.Measures.Using("customers", "calc_count"));
+        Assert.Empty(context.Validate(new() { Measures = context.Measures.Measures }));
+    }
+
     private sealed class Server(QuerySemanticModel model) : ISemanticModel
     {
         public ModelMetadata Metadata => model.Metadata;

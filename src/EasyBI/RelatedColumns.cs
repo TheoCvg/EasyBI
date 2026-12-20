@@ -39,6 +39,21 @@ internal static class RelatedColumns
         if (side == RelationSide.One && (field.Kind == FieldKind.Measure || from.Aggregation is not null)) return Problem(Strings.RelatedColumnOneValue);
         if (side == RelationSide.One ? from.Type != field.DataType : from.Type != DataType.Number) return Problem(Strings.RelatedColumnNoField);
         var (columns, measures) = Behind([column], [.. all.Where(c => (c.Model, c.Name) != (column.Model, column.Name)), column], source.Measures, m => source.Model(m)?.Metadata);
+        // The measures of several models: each of them must have a value for each key. Those behind the columns it reads have keys of their own
+        string[] names = [from.Model, .. RelatedSemanticModel.OthersIn(related.Metadata)];
+        var read = MeasureContext.Needed(from.Model, [from.Field], source.Measures, related.Metadata);
+        foreach (var name in read.SelectMany(m => MeasureFormula.References(m.Formula).Select(r => RelatedSemanticModel.Locate(m.Model, r, names,
+                     n => source.Model(m.Model)?.Metadata.Fields.Any(f => f.Name == n && f.Model is null) == true).Model)).Distinct().Where(n => n != from.Model))
+        {
+            var other = source.Model(name);
+            if (other is not QuerySemanticModel) return Strings.Format(Strings.RelatedNotQueryable, other?.Metadata.Caption ?? name);
+            if (name == column.Model) continue;
+            // As the query groups it: filters that reach a model both ways do not give one key to each of its rows
+            var key = new FieldRef(RelatedSemanticModel.NameOf(column.Model, source.Relations.KeyOf(column.Model, from.Model)!.Value.Field));
+            var asked = new RelatedSemanticModel((related as RelatedSemanticModel)?.Model ?? (QuerySemanticModel)related, source.Relations, source.Model);
+            if (!asked.HasPlace(name, key)) return Strings.Format(Strings.RelatedColumnNoRelation, column.Caption, other.Metadata.Caption, from.Field);
+            if (source.Relations.IsAmbiguous(column.Model, name)) return Strings.Format(Strings.RelatedColumnPaths, column.Caption, other.Metadata.Caption, from.Field);
+        }
         // The variables follow the filters of the page, which the column ignores
         if (measures.Any(m => MeasureFormula.Variables(m.Formula).Count > 0)) return Problem(Strings.RelatedColumnVariable);
         return columns.Any(c => (c.Model, c.Name) == (column.Model, column.Name)) ? Problem(Strings.RelatedColumnLoop) : null;
@@ -59,15 +74,15 @@ internal static class RelatedColumns
             {
                 Read(from.Model, [from.Field]);
                 var model = metadata?.Invoke(from.Model);
-                foreach (var measure in MeasureContext.Needed(from.Model, [from.Field], known.Where(m => m.Model == from.Model), model))
-                    if (used.Add(measure)) Read(from.Model, MeasureFormula.References(measure.Formula));
+                foreach (var measure in MeasureContext.Needed(from.Model, [from.Field], known, model))
+                    if (used.Add(measure)) Read(measure.Model, MeasureFormula.References(measure.Formula));
             }
         }
         return ([.. all.Where(found.Contains)], [.. known.Where(used.Contains)]);
 
         void Read(string model, IEnumerable<string> names)
         {
-            foreach (var column in all.Where(c => c.Model == model && names.Contains(c.Name)))
+            foreach (var column in all.Where(c => names.Contains(RelatedSemanticModel.NameIn(model, c.Model, c.Name))))
                 if (found.Add(column)) pending.Enqueue(column);
         }
     }
@@ -83,7 +98,7 @@ internal static class RelatedColumns
         var (_, measures) = Behind([column], all, source.Measures, m => source.Model(m)?.Metadata);
         var query = isOne
             ? new AnalyticQuery([new(key), new(RelatedSemanticModel.NameOf(from.Model, from.Field))], [])
-            : new AnalyticQuery([new(RelatedSemanticModel.NameOf(column.Model, key))], [new(from.Field, from.Aggregation)], Calculations: measures.Count > 0 ? [.. measures] : null);
+            : new AnalyticQuery([new(RelatedSemanticModel.NameOf(column.Model, key))], [new(from.Field, from.Aggregation)], Calculations: measures.Count > 0 ? [.. measures.Select(m => m with { Name = RelatedSemanticModel.NameIn(from.Model, m.Model, m.Name) })] : null);
 
         var identity = JsonSerializer.Serialize(new { column.Model, from, key, measures, DateTime.Today, Columns = all }, ReportSerializer.Options);
         var found = await relations.OnceAsync(asked.Model, identity, async () =>

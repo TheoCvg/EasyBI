@@ -83,6 +83,11 @@ with their usage and description, in the user's language.
 
 In SQL, formulas become `CASE WHEN`, `COUNT(DISTINCT ...)`... in the same query as the other measures.
 
+## Measures over several models
+
+When the model is [related](relations.md) to others, a formula reads their fields too: `[Revenue] / [Revenue (Budget)]`. See
+[Measures over several models](relations.md#measures-over-several-models).
+
 ## Measures using measures
 
 A formula can use the report's other calculated measures: with `[Cost] = [Revenue] - [Margin]`, the cost rate is

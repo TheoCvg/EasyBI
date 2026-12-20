@@ -68,8 +68,8 @@ public abstract class QuerySemanticModel : ISemanticModel
 
     // --- Through time: the filters that the rows of each measure go through, their dates moved
 
-    /// <summary>The name of the model a field of this one comes from.</summary>
-    internal virtual string ModelOf(string field) => Metadata.Name;
+    /// <summary>The names of the models that a measure of the query reads.</summary>
+    internal virtual IReadOnlyCollection<string> ModelsOf(MeasureRef measure, AnalyticQuery query) => [Metadata.Name];
 
     /// <summary>The filters on the rows that each model of the measures gets from those of the query, with their dates moved.</summary>
     internal virtual Task<IReadOnlyList<LocalFilters>> FiltersAsync(AnalyticQuery query, DateMove move, CancellationToken cancellationToken)

@@ -16,11 +16,23 @@ internal sealed class AccumulatedValue(IReadOnlyList<PartKind> kinds, Func<objec
     {
     }
 
-    public int PartCount => kinds.Count;
+    private readonly IReadOnlyList<PartKind> _kinds = kinds;
+
+    public int PartCount => _kinds.Count;
+
+    /// <summary>A value computed from others, whose parts follow each other.</summary>
+    public static AccumulatedValue Of(IReadOnlyList<AccumulatedValue> values, Func<double?[], double?> compute) =>
+        new([.. values.SelectMany(v => v._kinds)], parts =>
+        {
+            var read = new double?[values.Count];
+            for (var (i, start) = (0, 0); i < read.Length; start += values[i++].PartCount)
+                read[i] = values[i].Read([.. parts.Skip(start).Take(values[i].PartCount)]);
+            return compute(read);
+        });
 
     /// <summary>The parts of one more group added to those of the groups before it (null before the first one).</summary>
     public object?[] Add(object?[]? before, IEnumerable<object?> parts) =>
-        parts.Select((part, i) => Combine(kinds[i], before?[i], Wide(part))).ToArray();
+        parts.Select((part, i) => Combine(_kinds[i], before?[i], Wide(part))).ToArray();
 
     /// <summary>The value the parts make; null when it needs one that no group had, as in SQL.</summary>
     public double? Read(object?[] parts)

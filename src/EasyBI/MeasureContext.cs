@@ -102,18 +102,37 @@ public sealed class MeasureContext
     /// </summary>
     internal static IEnumerable<CalculatedMeasure> Needed(string model, IEnumerable<string> names, IEnumerable<CalculatedMeasure> measures, ModelMetadata? metadata)
     {
-        var asked = names.ToArray();
-        return measures.GroupBy(m => m.Model).SelectMany(g =>
+        var all = measures.ToArray();
+        string[] models = [.. all.Select(m => m.Model).Concat(RelatedSemanticModel.OthersIn(metadata)).Append(model).Distinct()];
+        var fields = metadata is null ? [] : models.ToDictionary(m => m, m => RelatedSemanticModel.PartOf(metadata, m).Fields);
+        CalculatedMeasure? Find((string Model, string Name) measure) => all.FirstOrDefault(m => (m.Model, m.Name) == measure);
+        FieldDescriptor? Declared((string Model, string Name) measure) => fields.TryGetValue(measure.Model, out var known) ? known.FirstOrDefault(f => f.Name == measure.Name) : null;
+        (string Model, string Name) Locate(string from, string name) =>
+            RelatedSemanticModel.Locate(from, name, models, n => Find((from, n)) is not null || Declared((from, n)) is not null);
+
+        var needed = new HashSet<CalculatedMeasure>();
+        var visited = new HashSet<((string, string), bool)>();
+        // isDeclared: the model's measure is meant (a redefinition reads it under its own name)
+        void Visit((string Model, string Name) name, bool isDeclared)
         {
-            var prefix = g.Key == model ? "" : RelatedSemanticModel.NameOf(g.Key, "");
-            return Needed(asked.Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).Select(n => n.Substring(prefix.Length)), g,
-                metadata is null ? null : RelatedSemanticModel.PartOf(metadata, g.Key));
-        });
+            if (!visited.Add((name, isDeclared))) return;
+            if (!isDeclared && Find(name) is { } measure)
+            {
+                needed.Add(measure);
+                foreach (var used in MeasureFormula.MeasuresOf(measure.Formula).Select(u => Locate(name.Model, u))) Visit(used, isDeclared: used == name);
+            }
+            else if (Declared(name)?.Formula is { } formula)
+            {
+                foreach (var used in MeasureFormula.MeasuresOf(formula)) Visit((name.Model, used), isDeclared: false);
+            }
+        }
+        foreach (var name in names.ToArray()) Visit(Locate(model, name), isDeclared: false);
+        return all.Where(needed.Contains);
     }
 
-    /// <summary>The report's measures of a model whose formula uses the measure <paramref name="name"/>.</summary>
+    /// <summary>The report's measures whose formula uses the measure <paramref name="name"/> of a model, those of the related models too.</summary>
     public IReadOnlyList<CalculatedMeasure> Using(string model, string name) =>
-        For(model).Where(m => m.Name != name && MeasureFormula.References(m.Formula).Contains(name)).ToArray();
+        _measures.Where(m => (m.Model, m.Name) != (model, name) && MeasureFormula.References(m.Formula).Contains(RelatedSemanticModel.NameIn(m.Model, model, name))).ToArray();
 
     /// <summary>
     /// The calculated measures among <paramref name="measures"/> (those of one model) that the measures named

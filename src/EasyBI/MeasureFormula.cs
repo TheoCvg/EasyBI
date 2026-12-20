@@ -119,6 +119,57 @@ public static partial class MeasureFormula
             ? Values(tree).Select(v => v.Text).Where(n => !IsVariable(n)).Distinct().ToArray()
             : References(formula);
 
+    /// <summary>
+    /// The formula with each value it reads for the group replaced: a measure, given by its name, or an aggregation of the rows, given by its text
+    /// alone. The formula is valid.
+    /// </summary>
+    internal static string ReplaceValues(string formula, Func<string?, string, string> replace)
+    {
+        if (Parse(formula, out var tree) is { } fault) throw new VisualQueryException(fault.Message);
+        var text = new StringBuilder();
+        var position = 0;
+        foreach (var value in Read(tree!).OrderBy(v => v.Start))
+        {
+            text.Append(formula, position, value.Start - position)
+                .Append(replace((value as FieldNode)?.Text, formula.Substring(value.Start, value.End - value.Start)));
+            position = value.End;
+        }
+        return text.Append(formula, position, formula.Length - position).ToString();
+
+        static IEnumerable<Node> Read(Node node) => node switch
+        {
+            FieldNode reference => IsVariable(reference.Text) ? [] : [reference],
+            NegateNode negate => Read(negate.Operand),
+            NotNode not => Read(not.Operand),
+            BinaryNode binary => Read(binary.Left).Concat(Read(binary.Right)),
+            CallNode { Function.IsAggregation: true } call => [call],
+            CallNode call => call.Arguments.SelectMany(Read),
+            _ => [],
+        };
+    }
+
+    /// <summary>A formula over values given by their place (<c>[0] / [1]</c>), computed as the one of a group is.</summary>
+    internal static Func<double?[], double?> OverValues(string formula)
+    {
+        if (Parse(formula, out var tree) is { } fault) throw new VisualQueryException(fault.Message);
+        var values = Expression.Parameter(typeof(double?[]), "values");
+        // The variables have their value by now, but those that no longer exist
+        var body = new Builder(values, typeof(double?), name => IsVariable(name) ? throw new VisualQueryException(Strings.Format(Strings.VariableUnknown, name.Substring(1)))
+            : Expression.ArrayIndex(values, Expression.Constant(int.Parse(name, CultureInfo.InvariantCulture))),
+            name => throw new InvalidOperationException($"'{name}' is read row by row."), inMemory: true).Group(tree!);
+        return Expression.Lambda<Func<double?[], double?>>(Expression.Convert(body, typeof(double?)), values).Compile();
+    }
+
+    /// <summary>
+    /// What a formula of a measure can refer to: the fields of its model, as the <paramref name="measures"/> of the report redefine them, and these
+    /// measures, then those of the related models when <paramref name="metadata"/> has their fields (<see cref="RelatedSemanticModel.Metadata"/>).
+    /// </summary>
+    /// <param name="metadata">The model.</param>
+    /// <param name="measures">The calculated measures of the report.</param>
+    /// <param name="name">The name of the measure the formula defines, left aside.</param>
+    public static IReadOnlyList<FieldDescriptor> FieldsOf(ModelMetadata metadata, IEnumerable<CalculatedMeasure>? measures = null, string? name = null) =>
+        new Scope(metadata, measures, name).Fields;
+
     // The references read for the group, not those read for its rows
     private static IEnumerable<FieldNode> Values(Node node) => node switch
     {
@@ -231,15 +282,40 @@ public static partial class MeasureFormula
             _metadata = metadata;
             _name = name;
             _variables = variables?.ToArray() ?? [];
-            _measures = (measures ?? []).Where(m => m.Model == metadata.Name && m.Name != name).ToArray();
-            Fields =
+            // Those of the related models are named as their fields are, in their formulas too
+            var others = RelatedSemanticModel.OthersIn(metadata);
+            string[] models = [metadata.Name, .. others];
+            _measures = (measures ?? []).Where(m => m.Model == metadata.Name ? m.Name != name : others.Contains(m.Model))
+                .Select(m => m.Model == metadata.Name || m.Name.StartsWith(RelatedSemanticModel.NameOf(m.Model, ""), StringComparison.Ordinal) ? m
+                    : m with { Name = RelatedSemanticModel.NameOf(m.Model, m.Name) }).ToArray();
+            _seen = Seen;
+            FieldDescriptor[] fields =
             [
                 .. metadata.Fields.Select(f => f.IsAggregated && _measures.FirstOrDefault(m => m.Name == f.Name) is { } redefined
                     ? MeasureContext.ToField(redefined, f)
                     : f),
-                .. _measures.Where(m => !metadata.Fields.Any(f => f.Name == m.Name)).Select(MeasureContext.ToField),
+                .. _measures.Where(m => !metadata.Fields.Any(f => f.Name == m.Name)).Select(m => MeasureContext.ToField(m) with { Model = m.Model == metadata.Name ? null : m.Model }),
             ];
+            // "Margin (Budget)", or its name when that one is taken too: a caption that another field has would not tell which one is meant
+            var shared = fields.GroupBy(f => f.Caption, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).SelectMany(g => g).Where(f => f.Model is not null).ToHashSet();
+            var taken = new HashSet<string>(fields.Where(f => !shared.Contains(f)).Select(f => f.Caption), StringComparer.CurrentCultureIgnoreCase);
+            Fields = [.. fields.Select(f => shared.Contains(f) ? f with { Caption = Distinct(f) } : f)];
+
+            string Distinct(FieldDescriptor field)
+            {
+                var caption = $"{field.Caption} ({(metadata.OtherCaptions.TryGetValue(field.Model!, out var model) ? model : field.Model)})";
+                return taken.Add(caption) ? caption : field.Name;
+            }
+
+            string Seen(string model, string formula) => model == metadata.Name ? formula : Rename(formula, reference =>
+            {
+                var (owner, read) = RelatedSemanticModel.Locate(model, reference, models, n => metadata.Fields.Any(f => f.Name == RelatedSemanticModel.NameOf(model, n)));
+                return RelatedSemanticModel.NameIn(metadata.Name, owner, read);
+            });
         }
+
+        // A formula of one of the models, with the names that this one gives
+        private readonly Func<string, string, string> _seen;
 
         public IReadOnlyList<FieldDescriptor> Fields { get; }
 
@@ -286,7 +362,8 @@ public static partial class MeasureFormula
         {
             if (path.Contains(current))
                 return IsModelField(current) ? null : [.. path.SkipWhile(p => p != current), current];
-            var formula = _measures.FirstOrDefault(m => m.Name == current)?.Formula ?? _metadata.Fields.FirstOrDefault(f => f.Name == current)?.Formula;
+            var formula = _measures.FirstOrDefault(m => m.Name == current) is { } measure ? _seen(measure.Model, measure.Formula)
+                : _metadata.Fields.FirstOrDefault(f => f.Name == current) is { Formula: { } declared } field ? _seen(field.Model ?? _metadata.Name, declared) : null;
             if (formula is null) return null;
             path.Add(current);
             foreach (var next in MeasureFormula.References(formula))
@@ -477,6 +554,9 @@ public static partial class MeasureFormula
             }
             if (call.Arguments.Skip(hasValue ? 1 : 0).FirstOrDefault() is { } condition)
                 Require(condition, Kind(condition, function.Name), ValueKind.Boolean);
+            // The rows are those of one model
+            if (_fault is null && References(call).Where(r => !IsVariable(r.Text)).Select(r => resolve(r.Text, out _)?.Model).Distinct().Count() > 1)
+                return Fail(Strings.Format(Strings.FormulaSeveralModels, Text(call)), call);
             return ValueKind.Number;
         }
 

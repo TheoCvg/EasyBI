@@ -70,11 +70,33 @@ Each value follows the relations of its own model, as in Power BI:
 
 Each model runs its own query, and EasyBI puts the results together. So it refuses, with a message, what it cannot compute that way rather
 than show a wrong number: a distinct count or a measure in C# (`g => ...`) by a column of another model. A model that does not run
-queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model, to which
-[columns of the report](report-columns.md#columns-from-another-model) can bring those of the others.
+queries (a server answering for a whole visual) only shows its own fields.
 
 Compared with another period, a value moves the dates of its own model: the page filter *Signed up in 2024* keeps the same customers a year
 earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.
+
+### Measures over several models
+
+A [calculated measure](calculated-measures.md) reads the fields of the related models as well, which the formula editor offers with those of the
+model: what was done over what was planned.
+
+```
+[Amount] / [Amount (Budget)]
+SUM([Amount]; [Channel] = "Web") - SUM([Amount (Budget)])
+```
+
+In the report, the fields of another model have its name in front: `[Amount] / [budgets.Amount]`.
+
+- Each value is computed by its own model, with the filters that reach it, then the formula puts them together: for each group, and again for each total. The
+  rate of Europe is its sales over its budget, not a sum of rates.
+- An aggregation reads the rows of one model: `SUM([Amount] * [Amount (Budget)])` is refused. To multiply row by row, first
+  [take a column from the other model](report-columns.md#columns-from-another-model).
+- The rules of the table above apply to each value: a measure that reads the budget cannot be shown by product.
+- A country without a budget has no rate, nor a difference: write `IF(ISBLANK([Amount (Budget)]); 0; [Amount (Budget)])` to count it as 0.
+- Compared with another period, the values that a date reaches move, and the others stay: relate both models to a calendar to move both.
+- The formulas of columns and variables only read their own model. A variable can use a measure that reads several.
+
+### Dates
 
 A calendar has one row for each day. A period it keeps is compared on the days it has in the other one: the working days of April 2024, if it only has those.
 Relate a calendar to the dates themselves (`Relate("sales", "Date", "calendar", "Date")`): through a number such as 20250131, a filter on its years says nothing of

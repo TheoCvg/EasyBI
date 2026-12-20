@@ -151,7 +151,7 @@ public sealed class ColumnContext
             .. groups.Select(f => f.Field),
             .. values.Select(m => m.Measure),
             .. filters.SelectMany(FieldsOf),
-            .. (measures ?? []).SelectMany(m => MeasureFormula.References(m.Formula).Select(f => RelatedSemanticModel.NameIn(model, m.Model, f))),
+            .. (measures ?? []).SelectMany(m => MeasureFormula.References(m.Formula).SelectMany(f => RelatedSemanticModel.NamesIn(model, m.Model, f, columns.Select(c => c.Model).Distinct()))),
         ], columns);
     }
 

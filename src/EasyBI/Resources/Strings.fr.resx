@@ -717,4 +717,7 @@
   <data name="RelatedColumnTimeZone" xml:space="preserve">
     <value>« {0} » vient d’un modèle relié par des dates avec fuseau horaire, qu’une base de données ne peut pas rapprocher : reliez les modèles par une date sans fuseau.</value>
   </data>
+  <data name="FormulaSeveralModels" xml:space="preserve">
+    <value>{0} lit les lignes de plusieurs modèles : agrégez celles de chacun à part, par exemple SUM([Montant]) - SUM([Montant (Budget)]).</value>
+  </data>
 </root>

@@ -69,7 +69,7 @@ public static class VisualTransfer
         {
             if (find(pending.Dequeue()) is not { } variable || !foundVariables.Add(variable)) continue;
             foreach (var name in VariableFormula.Variables(variable.Formula)) pending.Enqueue(name);
-            var needed = MeasureContext.Needed(MeasureFormula.MeasuresOfVariable(variable.Formula), measures.For(variable.Model), metadata?.Invoke(variable.Model));
+            var needed = MeasureContext.Needed(variable.Model, MeasureFormula.MeasuresOfVariable(variable.Formula), measures.Measures, metadata?.Invoke(variable.Model));
             foreach (var measure in needed.Where(foundMeasures.Add))
                 foreach (var name in MeasureFormula.Variables(measure.Formula)) pending.Enqueue(name);
         }
@@ -182,8 +182,13 @@ public static class VisualTransfer
             // Under its own name, a redefinition read the model's measure: it still does once renamed
             var own = renamed.FirstOrDefault(r => r.Key.Model == measure.Model && r.Value == measure.Name).Key.Name ?? measure.Name;
             // A new name for a column changes nothing to what the formula reads
-            var formula = MeasureFormula.RenameMeasures(measure.Formula,
-                used => used != own && !captions.Contains((measure.Model, used)) && renamed.TryGetValue((measure.Model, used), out var name) ? name : used);
+            var formula = MeasureFormula.RenameMeasures(measure.Formula, used =>
+            {
+                // Maybe one of a related model
+                var read = RelatedSemanticModel.Locate(measure.Model, used, copied.Measures.Select(m => m.Model).Distinct(),
+                    n => copied.Measures.Any(m => (m.Model, m.Name) == (measure.Model, n)) || metadata?.Invoke(measure.Model)?.Fields.Any(f => f.Name == n && f.Model is null) == true);
+                return read != (measure.Model, own) && !captions.Contains(read) && renamed.TryGetValue(read, out var name) ? RelatedSemanticModel.NameIn(measure.Model, read.Model, name) : used;
+            });
             measures.Set(measure with { Formula = formula });
         }
         // The measure they come from

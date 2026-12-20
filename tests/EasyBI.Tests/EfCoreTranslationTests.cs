@@ -455,5 +455,33 @@ public sealed class EfCoreTranslationTests : IDisposable
         Assert.Equal([null, 7d, 1d], Assert.Single(byNumber.Rows));
     }
 
+    private sealed record Area(string Code, string Zone);
+
+    [Fact]
+    public async Task A_measure_over_several_models_is_computed_in_the_database()
+    {
+        var areas = new[] { new Area("FR", "West"), new Area("DE", "East") };
+        var models = new QuerySemanticModel[]
+        {
+            Model(), SemanticModel.For(() => new Shipments(_connection), c => c.Rows, "plans").Column(s => s.Amount).Column(s => s.Parcels), SemanticModel.For(areas, "areas"),
+        };
+        var relations = new RelationContext();
+        relations.Add(new("m", "Country", "areas", "Code"));
+        relations.Add(new("plans", "Country", "areas", "Code"));
+        var model = new RelatedSemanticModel(models[0], relations, name => models.FirstOrDefault(m => m.Metadata.Name == name));
+        CalculatedMeasure[] measures = [new() { Name = "rate", Caption = "Rate", Model = "m", Formula = "SUM([Amount] * [Parcels]) / SUM([plans.Amount]; [plans.Parcels] <> 0) + [plans.Amount]" }];
+        async Task<string> Ask(VisualDefinition visual)
+        {
+            var filtered = await model.FilterAsync(visual, m => m == "areas" ? [new("Zone", FilterOperator.In, ["West", "East"])] : [], new SetSource(_ => null) { Measures = measures });
+            var rows = (await model.GetDataAsync(filtered.ToDataRequest(model.Metadata, measures))).Result.Rows;
+            return string.Join("; ", rows.Select(r => string.Join(" ", r.Select(InvariantValue.Format))));
+        }
+
+        // 1 * 12 / 1 + 1, 4 * -3 / 4 + 4
+        Assert.Equal("DE 1; FR 13", await Ask(new() { Model = "m", Type = VisualType.Bar, Axis = [new("areas.Code")], Values = [new("rate")] }));
+        // (12 - 12) / 5 + 5, without the shipment of no country
+        Assert.Equal("5", await Ask(new() { Model = "m", Type = VisualType.Kpi, Values = [new("rate")] }));
+    }
+
     private sealed record Company(int Number, string Kind);
 }

@@ -93,7 +93,8 @@ public static class TimeCalculations
         // The measures of several models do not follow the same dates: a budget of the year says nothing of the days of the sales
         var followed = await model.FiltersAsync(rowQuery, new(today), cancellationToken).ConfigureAwait(false);
         TimeComparisonContext ContextOf(MeasureRef measure) => Context(metadata, query.GroupBy, DatesOf(measure), today) with { Time = measure.Time! };
-        IReadOnlyList<FilterSpec> DatesOf(MeasureRef measure) => followed.First(f => f.Model == model.ModelOf(measure.Measure)).Dates;
+        // One that reads several models moves with the dates of any of them
+        IReadOnlyList<FilterSpec> DatesOf(MeasureRef measure) => model.ModelsOf(measure, query) is var read ? [.. followed.Where(f => read.Contains(f.Model)).SelectMany(f => f.Dates)] : [];
         var shifts = new Dictionary<MeasureRef, TimeShift?>();
         var compared = new Dictionary<TimeShift, ResultSet>();
         foreach (var measure in query.Measures.Where(m => m.Time?.Period is not null))

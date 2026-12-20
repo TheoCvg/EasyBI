@@ -88,7 +88,8 @@ public sealed class CalculatedMeasureEditor : ObservableObject
             columns = new();
             columns.Load(context.Columns.Columns.Where(c => (c.Model, c.Name) != (column.Model, column.Name)));
         }
-        Model = model = columns.Apply(model);
+        // A measure may read the fields of the related models too
+        Model = model = isVariable || column is not null ? columns.Apply(model) : context.WithRelated(model);
         IsVariable = isVariable;
         _variable = variable;
         _column = column;
@@ -109,18 +110,16 @@ public sealed class CalculatedMeasureEditor : ObservableObject
         _format = FormatOptions.FirstOrDefault(o => o.Value == initialFormat) ?? FormatOptions[0];
         _caption = isVariable ? _name : column is not null ? column.Caption : measure is null ? "" : measure.Caption.Length > 0 ? measure.Caption : _declared?.Caption ?? "";
         // A variable may use every measure of the report
-        _others = IsColumn ? [] : context.Measures.For(model.Metadata.Name).Where(m => isVariable || m.Name != _name).ToArray();
+        _others = IsColumn ? [] : context.Measures.Measures.Where(m => isVariable || (m.Model, m.Name) != (model.Metadata.Name, _name)).ToArray();
         _formula = isVariable ? variable is null ? "" : MeasureFormula.ToDisplay(variable.Formula, model.Metadata, _others)
             : column?.Formula is { } computed ? MeasureFormula.ToDisplay(computed, model.Metadata)
             : measure is null ? "" : MeasureFormula.ToDisplay(measure.Formula, model.Metadata, _others, _name);
         // Formulas use the model's fields and the report's other measures; under its own name, a redefinition reads the
         // model's measure
-        var fields = model.Metadata.Fields
-            .Select(f => f.IsAggregated && _others.FirstOrDefault(m => m.Name == f.Name) is { } redefined ? MeasureContext.ToField(redefined, f) : f)
-            .ToArray();
-        var measures = fields.Where(f => f.Kind == FieldKind.Measure && !IsColumn).Select(FormulaItem.For)
-            .Concat(_others.Where(m => !model.Metadata.Fields.Any(f => f.Name == m.Name))
-                .Select(m => FormulaItem.For(MeasureContext.ToField(m)) with { IsReportMeasure = true, Description = Strings.FormulaReportMeasureHelp, Example = null }))
+        var fields = MeasureFormula.FieldsOf(model.Metadata, _others, isVariable ? null : _name);
+        bool IsDeclared(FieldDescriptor field) => model.Metadata.Fields.Any(f => f.Name == field.Name);
+        var measures = fields.Where(f => f.Kind == FieldKind.Measure && !IsColumn)
+            .Select(f => IsDeclared(f) ? FormulaItem.For(f) : FormulaItem.For(f) with { IsReportMeasure = true, Description = Strings.FormulaReportMeasureHelp, Example = null })
             .ToArray();
         var read = fields.Where(f => f.Kind == FieldKind.Column).Select(FormulaItem.For)
             .Select(c => IsColumn ? c with { Description = Strings.FormulaRowColumnHelp, Example = null } : c).ToArray();
@@ -650,7 +649,7 @@ public sealed class CalculatedMeasureEditor : ObservableObject
 
     // Another measure of the model already shows this caption: the field list and the formulas could not tell them apart
     private bool IsTaken(string caption) =>
-        _context.FieldsOf(Model).Any(f => f.Name != _name && string.Equals(f.Caption, caption, StringComparison.CurrentCultureIgnoreCase));
+        _context.FieldsOf(Model).Any(f => f.Model is null && f.Name != _name && string.Equals(f.Caption, caption, StringComparison.CurrentCultureIgnoreCase));
 
     private async Task ComputePreviewsAsync()
     {
@@ -669,7 +668,9 @@ public sealed class CalculatedMeasureEditor : ObservableObject
                     {
                         // Its total, as a KPI would show it, with the measures it uses
                         var kpi = new VisualDefinition { Model = Model.Metadata.Name, Type = VisualType.Kpi, Values = [new(measure.Name)] };
-                        var used = MeasureContext.Needed([measure.Name], [.. _others, measure], Model.Metadata);
+                        var all = new MeasureContext();
+                        all.Load([.. _others, measure]);
+                        var used = all.UsedBy(kpi, Model.Metadata);
                         var measures = await _context.Variables.ResolveAsync(used, _context.SetSource(null));
                         var data = await Model.GetDataAsync(kpi.ToDataRequest(Model.Metadata, measures));
                         total = data.Result.Rows.FirstOrDefault()?[0];

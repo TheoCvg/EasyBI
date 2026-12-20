@@ -55,6 +55,12 @@ public sealed record ModelMetadata(string Name, string Caption, IReadOnlyList<Fi
     /// <summary>The hierarchies the model declares; those of its dates go without saying (<see cref="Drilling.HierarchiesOf"/>).</summary>
     public IReadOnlyList<HierarchyDescriptor> Hierarchies { get; init; } = [];
 
+    /// <summary>The captions of the related models whose fields it has, by name.</summary>
+    internal IReadOnlyDictionary<string, string> OtherCaptions { get; init; } = NoCaptions;
+
+    // The same one: two descriptions of a model stay equal
+    private static readonly Dictionary<string, string> NoCaptions = [];
+
     public FieldDescriptor GetField(string name) =>
         Fields.FirstOrDefault(f => f.Name == name)
         ?? throw new KeyNotFoundException($"Unknown field '{name}' in model '{Name}'.");
