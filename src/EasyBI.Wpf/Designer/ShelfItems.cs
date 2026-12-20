@@ -479,6 +479,7 @@ public sealed class FilterItem : ObservableObject
     private readonly Action _changed;
     private readonly ISemanticModel _model;
     private bool _isSelected;
+    private bool _isExpanded;
     private ICommand? _selectCommand;
     private HashSet<string?>? _pendingSelection;
     private bool _isLoading;
@@ -633,6 +634,13 @@ public sealed class FilterItem : ObservableObject
     {
         get => _isSelected;
         internal set => SetProperty(ref _isSelected, value);
+    }
+
+    /// <summary>Whether its card shows its editor in a <see cref="Editor.FiltersPane"/>: a filter just added does, for the user to fill it in.</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => SetProperty(ref _isExpanded, value);
     }
 
     /// <summary>Selects the filter in its designer (a click on it), whose properties panel then shows its editor.</summary>

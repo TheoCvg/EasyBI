@@ -15,6 +15,7 @@ nav = [
   { "Getting started" = "getting-started.md" },
   { "Guide" = [
     { "Semantic model" = "guide/semantic-model.md" },
+    { "The report editor" = "guide/editor.md" },
     { "The designer" = [
       "guide/designer/index.md",
       { "Building a visual" = "guide/designer/building-a-visual.md" },

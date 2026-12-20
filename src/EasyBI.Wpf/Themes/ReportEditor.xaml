@@ -1,0 +1,474 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:bi="clr-namespace:EasyBI.Wpf"
+                    xmlns:local="clr-namespace:EasyBI.Wpf.Editor"
+                    xmlns:designer="clr-namespace:EasyBI.Wpf.Designer"
+                    xmlns:dashboard="clr-namespace:EasyBI.Wpf.Dashboard"
+                    xmlns:dnd="clr-namespace:EasyBI.Wpf.DragAndDrop">
+
+    <!-- The frame of a pane: its title and its content, or a strip with its title once folded -->
+    <Style TargetType="local:EditorPane">
+        <Style.Resources>
+            <!-- Flat: the only control of a header, or a whole strip -->
+            <Style x:Key="PaneToggle" TargetType="ToggleButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Bg" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bg" Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.HoverBrushKey}}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Style.Resources>
+        <Setter Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.SurfaceAltBrushKey}}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}" />
+        <Setter Property="BorderThickness" Value="1,0,0,0" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:EditorPane">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                        <Grid>
+                            <DockPanel x:Name="Opened" Width="{TemplateBinding OpenWidth}">
+                                <DockPanel DockPanel.Dock="Top" Margin="12,8,6,6">
+                                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource PaneToggle}" Content="»" Padding="8,2" ToolTip="{bi:Localize PaneCollapse}"
+                                                  IsChecked="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center" TextElement.FontWeight="SemiBold" />
+                                </DockPanel>
+                                <ContentPresenter Margin="12,0,12,12" />
+                            </DockPanel>
+                            <ToggleButton x:Name="Folded" Style="{StaticResource PaneToggle}" Padding="6,10" VerticalContentAlignment="Top" Visibility="Collapsed"
+                                          ToolTip="{bi:Localize PaneExpand}"
+                                          IsChecked="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <StackPanel>
+                                    <TextBlock Text="«" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                                    <ContentPresenter Content="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" TextElement.FontWeight="SemiBold">
+                                        <ContentPresenter.LayoutTransform>
+                                            <RotateTransform Angle="90" />
+                                        </ContentPresenter.LayoutTransform>
+                                    </ContentPresenter>
+                                </StackPanel>
+                            </ToggleButton>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsOpen" Value="False">
+                            <Setter TargetName="Opened" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Folded" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The visual: its type, its fields, its look -->
+    <Style TargetType="local:VisualizationsPane">
+        <Style.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.MergedDictionaries>
+                    <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/DesignerParts.xaml" />
+                </ResourceDictionary.MergedDictionaries>
+
+                <!-- A well: its name for the visual type above its chips, one per line -->
+                <ItemsPanelTemplate x:Key="StackItems">
+                    <StackPanel />
+                </ItemsPanelTemplate>
+                <Style x:Key="PaneShelf" TargetType="ItemsControl" BasedOn="{StaticResource Shelf}">
+                    <Setter Property="ItemsPanel" Value="{StaticResource StackItems}" />
+                    <Setter Property="dnd:DropTarget.Orientation" Value="Vertical" />
+                </Style>
+                <DataTemplate x:Key="PaneWellTemplate" DataType="{x:Type designer:ShelfWell}">
+                    <StackPanel x:Name="Well" Margin="0,4">
+                        <TextBlock Text="{Binding Label}" Style="{StaticResource ShelfLabel}" FontSize="11" TextWrapping="Wrap" />
+                        <TextBlock x:Name="Unused" Text="{bi:Localize WellUnused}" FontSize="10" TextWrapping="Wrap" Visibility="Collapsed"
+                                   Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                        <Grid>
+                            <ItemsControl x:Name="Items" Style="{StaticResource PaneShelf}" ItemTemplateSelector="{StaticResource WellItems}" />
+                            <TextBlock x:Name="Hint" Text="{Binding Hint}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       FontStyle="Italic" FontSize="11" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                        </Grid>
+                    </StackPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding HasItems}" Value="True">
+                            <Setter TargetName="Hint" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsUsed}" Value="False">
+                            <Setter TargetName="Well" Property="Opacity" Value="0.6" />
+                            <Setter TargetName="Unused" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsDropAllowed}" Value="True">
+                            <Setter TargetName="Items" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsDropAllowed}" Value="False">
+                            <Setter TargetName="Items" Property="Opacity" Value="0.45" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+
+                <!-- Each tab shows the sections of what it changes -->
+                <Style x:Key="FieldSections" TargetType="ContentPresenter">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Scope}" Value="{x:Static designer:DesignerPropertyScope.Field}">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+                <Style x:Key="VisualSections" TargetType="ContentPresenter">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Scope}" Value="{x:Static designer:DesignerPropertyScope.Visual}">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ResourceDictionary>
+        </Style.Resources>
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+        <Setter Property="OpenWidth" Value="270" />
+        <!-- Focusable for the keyboard shortcuts of the chips; nothing drawn around it when it has the focus -->
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:VisualizationsPane">
+                    <local:EditorPane Header="{bi:Localize PaneVisualizations}" OpenWidth="{TemplateBinding OpenWidth}"
+                                      IsOpen="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}">
+                        <DockPanel>
+                            <!-- The visual types, a click each -->
+                            <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.VisualTypes}" DockPanel.Dock="Top" Orientation="Vertical">
+                                <ItemsControl ItemsSource="{Binding TypeOptions}" ItemsPanel="{StaticResource WrapItems}" Focusable="False" Margin="-2,0,-2,8">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type designer:VisualTypeOption}">
+                                            <Button x:Name="Type" Command="{Binding ChooseCommand}" IsEnabled="{Binding IsAvailable}" ToolTip="{Binding Label}"
+                                                    AutomationProperties.Name="{Binding Label}" MinWidth="0" Margin="2" Padding="5" Cursor="Hand" ToolTipService.ShowOnDisabled="True">
+                                                <designer:VisualTypeIcon Type="{Binding Type}" />
+                                            </Button>
+                                            <DataTemplate.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsSelected}" Value="True" />
+                                                        <Condition Binding="{Binding State.HasVisual, RelativeSource={RelativeSource AncestorType=local:VisualizationsPane}}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter TargetName="Type" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                                                    <Setter TargetName="Type" Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentSoftBrushKey}}" />
+                                                </MultiDataTrigger>
+                                                <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                    <Setter TargetName="Type" Property="ToolTip" Value="{Binding UnavailableReason}" />
+                                                    <Setter TargetName="Type" Property="Opacity" Value="0.4" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </bi:SlotHost>
+
+                            <TextBlock x:Name="NoVisual" DockPanel.Dock="Top" Text="{bi:Localize PaneNoVisual}" TextWrapping="Wrap" FontStyle="Italic" Margin="0,0,0,8"
+                                       Visibility="Collapsed" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                            <!-- Why the last change was refused (DesignerContext.Rules) -->
+                            <TextBlock x:Name="Refusal" DockPanel.Dock="Top" Text="{Binding Refusal}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Foreground="{DynamicResource {x:Static bi:EasyBITheme.WarningBrushKey}}" />
+
+                            <TabControl SelectedValuePath="Tag" SelectedValue="{Binding SelectedTab, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                        Background="Transparent" BorderThickness="0" Padding="0">
+                                <TabItem Header="{bi:Localize PaneBuild}" Tag="{x:Static local:VisualizationsTab.Build}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                        <StackPanel Margin="0,6,0,0">
+                                            <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.Wells}" Orientation="Vertical">
+                                                <StackPanel>
+                                                    <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.AxisWell}" Orientation="Vertical"
+                                                                 Visibility="{Binding AxisWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                                        <ContentControl Content="{Binding AxisWell}" ContentTemplate="{StaticResource PaneWellTemplate}" Focusable="False" />
+                                                    </bi:SlotHost>
+                                                    <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.LegendWell}" Orientation="Vertical"
+                                                                 Visibility="{Binding LegendWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                                        <ContentControl Content="{Binding LegendWell}" ContentTemplate="{StaticResource PaneWellTemplate}" Focusable="False" />
+                                                    </bi:SlotHost>
+                                                    <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.XWell}" Orientation="Vertical"
+                                                                 Visibility="{Binding XWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                                        <ContentControl Content="{Binding XWell}" ContentTemplate="{StaticResource PaneWellTemplate}" Focusable="False" />
+                                                    </bi:SlotHost>
+                                                    <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.ValuesWell}" Orientation="Vertical"
+                                                                 Visibility="{Binding ValuesWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                                        <ContentControl Content="{Binding ValuesWell}" ContentTemplate="{StaticResource PaneWellTemplate}" Focusable="False" />
+                                                    </bi:SlotHost>
+                                                    <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.SizeWell}" Orientation="Vertical"
+                                                                 Visibility="{Binding SizeWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                                        <ContentControl Content="{Binding SizeWell}" ContentTemplate="{StaticResource PaneWellTemplate}" Focusable="False" />
+                                                    </bi:SlotHost>
+                                                    <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.TooltipWell}" Orientation="Vertical"
+                                                                 Visibility="{Binding TooltipWell.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                                                        <ContentControl Content="{Binding TooltipWell}" ContentTemplate="{StaticResource PaneWellTemplate}" Focusable="False" />
+                                                    </bi:SlotHost>
+                                                </StackPanel>
+                                            </bi:SlotHost>
+                                            <!-- The settings of the selected field -->
+                                            <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.Field}" Orientation="Vertical">
+                                                <ItemsControl ItemsSource="{Binding Properties}" ItemTemplate="{StaticResource SectionTemplate}" ItemContainerStyle="{StaticResource FieldSections}"
+                                                              Focusable="False" Margin="0,10,0,0" />
+                                            </bi:SlotHost>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </TabItem>
+                                <TabItem Header="{bi:Localize PaneFormat}" Tag="{x:Static local:VisualizationsTab.Format}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                        <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.Format}" Orientation="Vertical" Margin="0,10,0,0"
+                                                     Visibility="{Binding HasVisual, Converter={StaticResource BoolToVisibility}}">
+                                            <ItemsControl ItemsSource="{Binding Properties}" ItemTemplate="{StaticResource SectionTemplate}" ItemContainerStyle="{StaticResource VisualSections}"
+                                                          Focusable="False" />
+                                        </bi:SlotHost>
+                                    </ScrollViewer>
+                                </TabItem>
+                            </TabControl>
+                        </DockPanel>
+                    </local:EditorPane>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding State.HasVisual, RelativeSource={RelativeSource Self}}" Value="False">
+                            <Setter TargetName="NoVisual" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State.Refusal, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+                            <Setter TargetName="Refusal" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The filters, of the visual, of the page and of the report -->
+    <Style TargetType="local:FiltersPane">
+        <Style.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.MergedDictionaries>
+                    <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/DesignerParts.xaml" />
+                </ResourceDictionary.MergedDictionaries>
+
+                <!-- A filter (the content): what it is on and what it keeps, then its editor once unfolded -->
+                <Style x:Key="CardHeader" TargetType="ToggleButton">
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <DockPanel Background="Transparent">
+                                    <TextBlock x:Name="Arrow" Text="▸" Width="14" VerticalAlignment="Top" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                    <ContentPresenter />
+                                </DockPanel>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter TargetName="Arrow" Property="Text" Value="▾" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+                <Style x:Key="FilterCard" TargetType="HeaderedContentControl">
+                    <Setter Property="Focusable" Value="False" />
+                    <Setter Property="Margin" Value="3" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="HeaderedContentControl">
+                                <Border x:Name="Card" Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}"
+                                        BorderThickness="1" CornerRadius="4" Padding="6">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource ChipButton}" VerticalAlignment="Top" ToolTip="{bi:Localize RemoveFilter}"
+                                                    Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}" />
+                                            <ToggleButton Style="{StaticResource CardHeader}" IsChecked="{Binding Content.IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=HeaderedContentControl}}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Content.Summary, RelativeSource={RelativeSource AncestorType=HeaderedContentControl}}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                                </StackPanel>
+                                            </ToggleButton>
+                                        </DockPanel>
+                                        <designer:FilterEditor DataContext="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" MinWidth="0" Margin="0,8,0,0"
+                                                               Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Content.IsSelected, RelativeSource={RelativeSource Self}}" Value="True">
+                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                                    </DataTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+                <DataTemplate x:Key="VisualFilterTemplate" DataType="{x:Type designer:FilterItem}">
+                    <HeaderedContentControl Style="{StaticResource FilterCard}" Header="{Binding Caption}" Content="{Binding}" />
+                </DataTemplate>
+                <DataTemplate x:Key="SlicerTemplate" DataType="{x:Type bi:Slicer}">
+                    <HeaderedContentControl Style="{StaticResource FilterCard}" Header="{Binding Caption}" Content="{Binding Filter}" />
+                </DataTemplate>
+
+                <!-- The filters of a level, where fields are dropped -->
+                <Style x:Key="FilterZone" TargetType="ItemsControl">
+                    <Setter Property="Focusable" Value="False" />
+                    <Setter Property="dnd:DropTarget.Orientation" Value="Vertical" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <Border x:Name="Bd" Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceAltBrushKey}}" BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="3">
+                                    <StackPanel>
+                                        <ItemsPresenter />
+                                        <TextBlock Text="{bi:Localize FilterDropHint}" FontStyle="Italic" FontSize="11" Margin="6" TextWrapping="Wrap" IsHitTestVisible="False"
+                                                   Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                    </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="dnd:DropTarget.IsDragOver" Value="True">
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+                <!-- Those of the visual show from the start of a drag whether they take what is dragged, like the wells -->
+                <Style x:Key="VisualFilterZone" TargetType="ItemsControl" BasedOn="{StaticResource FilterZone}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding FiltersWell.IsDropAllowed}" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding FiltersWell.IsDropAllowed}" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+                <DataTemplate x:Key="LevelTemplate" DataType="{x:Type bi:FilterList}">
+                    <StackPanel>
+                        <ItemsControl Style="{StaticResource FilterZone}" ItemsSource="{Binding Slicers}" ItemTemplate="{StaticResource SlicerTemplate}" dnd:DropTarget.Handler="{Binding}" />
+                        <Button Content="{bi:Localize AddFilter}" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,2" Cursor="Hand" IsEnabled="{Binding CanAdd}"
+                                Command="{Binding AddCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ResourceDictionary>
+        </Style.Resources>
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+        <Setter Property="OpenWidth" Value="260" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:FiltersPane">
+                    <local:EditorPane Header="{bi:Localize Filters}" OpenWidth="{TemplateBinding OpenWidth}"
+                                      IsOpen="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel>
+                                <bi:SlotHost Slot="{x:Static local:FiltersPaneSlots.VisualFilters}" Orientation="Vertical">
+                                    <StackPanel>
+                                        <TextBlock Text="{bi:Localize FiltersOnVisual}" Style="{StaticResource SectionHeader}" Margin="0,4,0,6" />
+                                        <TextBlock x:Name="NoVisual" Text="{bi:Localize PaneNoVisualFilters}" TextWrapping="Wrap" FontStyle="Italic" FontSize="11" Visibility="Collapsed"
+                                                   Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                        <ItemsControl x:Name="VisualFilters" Style="{StaticResource VisualFilterZone}" ItemsSource="{Binding Filters}" ItemTemplate="{StaticResource VisualFilterTemplate}"
+                                                      dnd:DropTarget.Handler="{Binding}" dnd:DropTarget.Key="{x:Static designer:Shelf.Filters}" />
+                                    </StackPanel>
+                                </bi:SlotHost>
+                                <bi:SlotHost Slot="{x:Static local:FiltersPaneSlots.PageFilters}" Orientation="Vertical">
+                                    <StackPanel>
+                                        <TextBlock Text="{bi:Localize FiltersOnPage}" Style="{StaticResource SectionHeader}" />
+                                        <ContentControl Content="{Binding PageFilters, RelativeSource={RelativeSource TemplatedParent}}" ContentTemplate="{StaticResource LevelTemplate}" Focusable="False" />
+                                    </StackPanel>
+                                </bi:SlotHost>
+                                <bi:SlotHost Slot="{x:Static local:FiltersPaneSlots.ReportFilters}" Orientation="Vertical">
+                                    <StackPanel>
+                                        <TextBlock Text="{bi:Localize FiltersOnAllPages}" Style="{StaticResource SectionHeader}" />
+                                        <ContentControl Content="{Binding ReportFilters, RelativeSource={RelativeSource TemplatedParent}}" ContentTemplate="{StaticResource LevelTemplate}" Focusable="False" />
+                                    </StackPanel>
+                                </bi:SlotHost>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </local:EditorPane>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding State.HasVisual, RelativeSource={RelativeSource Self}}" Value="False">
+                            <Setter TargetName="NoVisual" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="VisualFilters" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The fields of the models -->
+    <Style TargetType="local:DataPane">
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+        <Setter Property="OpenWidth" Value="240" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:DataPane">
+                    <local:EditorPane Header="{bi:Localize PaneData}" OpenWidth="{TemplateBinding OpenWidth}"
+                                      IsOpen="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}">
+                        <bi:SlotHost Slot="{x:Static local:DataPaneSlots.Fields}" Orientation="Vertical">
+                            <!-- Fields are dragged onto the wells, the filters or the page; a double-click puts one on its default well -->
+                            <bi:FieldList Context="{Binding Context}" SelectedModel="{Binding SelectedModel, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" ShowRelated="True"
+                                          ActivateCommand="{Binding AddFieldCommand}" ToolTip="{bi:Localize FieldListHint}" />
+                        </bi:SlotHost>
+                    </local:EditorPane>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The page and, beside it, the panes; a read-only page has none to show -->
+    <Style TargetType="local:ReportEditor">
+        <Setter Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.BackgroundBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:ReportEditor">
+                    <DockPanel DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}" Background="{TemplateBinding Background}">
+                        <bi:SlotHost x:Name="Toolbar" Slot="{x:Static local:ReportEditorSlots.Toolbar}" DockPanel.Dock="Top">
+                            <StackPanel Orientation="Horizontal" Margin="12,8">
+                                <Button Content="{bi:Localize NewVisual}" Command="{x:Static local:ReportEditor.NewVisualCommand}" Padding="10,4" Margin="0,0,10,0" Cursor="Hand" />
+                                <Button Content="↶" Command="{x:Static ApplicationCommands.Undo}" ToolTip="{bi:Localize DesignerUndo}" Padding="8,4" Margin="0,0,4,0" Cursor="Hand" />
+                                <Button Content="↷" Command="{x:Static ApplicationCommands.Redo}" ToolTip="{bi:Localize DesignerRedo}" Padding="8,4" Cursor="Hand" />
+                            </StackPanel>
+                        </bi:SlotHost>
+                        <bi:SlotHost x:Name="Panes" Slot="{x:Static local:ReportEditorSlots.Panes}" DockPanel.Dock="Right">
+                            <StackPanel Orientation="Horizontal">
+                                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.FiltersPane}">
+                                    <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                </bi:SlotHost>
+                                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.VisualizationsPane}">
+                                    <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                </bi:SlotHost>
+                                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.DataPane}">
+                                    <local:DataPane State="{Binding}" IsOpen="{Binding IsDataPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                </bi:SlotHost>
+                            </StackPanel>
+                        </bi:SlotHost>
+                        <ContentPresenter Content="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}" />
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="dashboard:DashboardView.IsReadOnly" Value="True">
+                            <Setter TargetName="Toolbar" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Panes" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

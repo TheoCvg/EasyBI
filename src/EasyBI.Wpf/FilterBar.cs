@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using EasyBI.Wpf.Designer;
 using EasyBI.Wpf.Resources;
 
 namespace EasyBI.Wpf;
@@ -43,41 +42,23 @@ public class FilterBar : Control
     /// <summary>Clears the current selection (cross-filter).</summary>
     public static RoutedCommand ClearSelectionCommand { get; } = new(nameof(ClearSelectionCommand), typeof(FilterBar));
 
-    private readonly ObservableCollection<Slicer> _slicers = [];
-    private EasyBIContext? _followed;
-    // The columns of the report that the slicers were made with
-    private IReadOnlyList<ReportColumn>? _columns;
-    private IReadOnlyList<CalculatedMeasure>? _measures;
+    private readonly FilterList _filters = new(FilterLevel.Report);
 
     static FilterBar() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(FilterBar), new FrameworkPropertyMetadata(typeof(FilterBar)));
 
     public FilterBar()
     {
-        Slicers = new ReadOnlyObservableCollection<Slicer>(_slicers);
         CommandBindings.Add(new CommandBinding(AddFilterCommand,
-            (_, e) => OpenAddMenu(e.OriginalSource as UIElement ?? this),
-            (_, e) => e.CanExecute = FilterContext is not null && Context is not null));
+            (_, e) => _filters.OpenAddMenu(e.OriginalSource as UIElement ?? this),
+            (_, e) => e.CanExecute = _filters.CanAdd));
         CommandBindings.Add(new CommandBinding(RemoveFilterCommand,
-            (_, e) => { if (SlicerOf(e) is { } slicer) Remove(slicer); },
+            (_, e) => { if (SlicerOf(e) is { } slicer) _filters.Remove(slicer); },
             (_, e) => e.CanExecute = SlicerOf(e) is not null));
         CommandBindings.Add(new CommandBinding(ClearSelectionCommand,
             (_, _) => FilterContext?.ClearSelection(),
             (_, e) => e.CanExecute = FilterContext?.Selections.Count > 0));
-        Loaded += (_, _) =>
-        {
-            if (FilterContext is { } filters) filters.Changed += OnFiltersUpdated;
-            Follow(Context);
-            // Changed while the bar was away (another tab)
-            FollowFields();
-            Sync();
-        };
-        PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
-        Unloaded += (_, _) =>
-        {
-            if (FilterContext is { } filters) filters.Changed -= OnFiltersUpdated;
-            Follow(null);
-        };
+        PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, (_, _) => Dispatcher.InvokeAsync(Describe), string.Empty);
     }
 
     public EasyBIContext? Context
@@ -93,199 +74,40 @@ public class FilterBar : Control
     }
 
     /// <summary>The global filters shown, an empty one included until it is removed.</summary>
-    public ReadOnlyObservableCollection<Slicer> Slicers { get; }
+    public ReadOnlyObservableCollection<Slicer> Slicers => _filters.Slicers;
 
     /// <summary>The current selection (cross-filter) in words, or null when nothing is selected.</summary>
     public string? SelectionDescription => (string?)GetValue(SelectionDescriptionProperty);
 
     private void OnFilterContextChanged(FilterContext? old, FilterContext? current)
     {
-        if (IsLoaded)
-        {
-            if (old is not null) old.Changed -= OnFiltersUpdated;
-            if (current is not null) current.Changed += OnFiltersUpdated;
-        }
-        Sync();
+        // Weak: the bar may be shorter-lived than the filters
+        if (old is not null) WeakEventManager<FilterContext, EventArgs>.RemoveHandler(old, nameof(FilterContext.Changed), OnFiltersUpdated);
+        if (current is not null) WeakEventManager<FilterContext, EventArgs>.AddHandler(current, nameof(FilterContext.Changed), OnFiltersUpdated);
+        _filters.FilterContext = current;
+        Describe();
     }
 
     private void OnContextChanged()
     {
-        if (IsLoaded) Follow(Context);
-        Sync();
+        _filters.Context = Context;
+        Describe();
     }
 
-    private void Follow(EasyBIContext? context)
+    private void OnFiltersUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Describe);
+
+    private void Describe()
     {
-        if (_followed is not null)
-        {
-            _followed.Columns.Changed -= OnFieldsChanged;
-            _followed.Measures.Changed -= OnFieldsChanged;
-        }
-        _followed = context;
-        if (_followed is not null)
-        {
-            _followed.Columns.Changed += OnFieldsChanged;
-            _followed.Measures.Changed += OnFieldsChanged;
-        }
-    }
-
-    private void OnFieldsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(FollowFields);
-
-    // A column of the report has other values, or is gone: its filter goes with it, which nobody could remove any more. One taken from a related
-    // model also has other values when the measure it comes from changes
-    private void FollowFields()
-    {
-        if (Context is not { } context) return;
-        var (known, columns, measures) = (_columns ?? [], context.Columns.Columns, context.Measures.Measures);
-        var (areOthers, areCalculated) = (!ReferenceEquals(_columns, columns), !ReferenceEquals(_measures, measures));
-        (_columns, _measures) = (columns, measures);
-        if (!areOthers && !areCalculated) return;
-        foreach (var slicer in _slicers.ToArray())
-        {
-            var name = slicer.Filter.Field.Name;
-            if (known.Concat(columns).FirstOrDefault(c => c.Model == slicer.Model && c.Name == name) is not { } column || Find(context, slicer.Model) is not { } model) continue;
-            if (areOthers || context.Columns.Behind([column], context.Measures, m => context.FindModel(m)?.Metadata).Measures.Count > 0) Follow(slicer, model);
-        }
-    }
-
-    private void Follow(Slicer slicer, ISemanticModel model)
-    {
-        var name = slicer.Filter.Field.Name;
-        // In its place, an empty one too, with the filter as it is now: the slicer only knows the operator it was made with
-        var filter = FilterContext?.Filters.FirstOrDefault(f => f.Model == slicer.Model && f.Filter.Field == name)?.Filter;
-        if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is not { } field) Remove(slicer);
-        else if (filter?.Fits(field.DataType) == true)
-            _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, filter.Values, filter.Operator, filter.Grain);
-        else
-        {
-            // Its formula gives something else: a range of numbers says nothing of texts, and every visual would fail
-            _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, null, DefaultOperator(field));
-            if (filter is not null) FilterContext?.RemoveFilter(slicer.Model, name);
-        }
-    }
-
-    // A model of the context, with the columns of the report
-    private static ISemanticModel? Find(EasyBIContext context, string name) =>
-        context.Models.FirstOrDefault(m => m.Metadata.Name == name) is { } model ? context.Columns.Apply(model) : null;
-
-    private void OnFiltersUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Sync);
-
-    // Slicer captions and value labels are built once: rebuild them in the new language
-    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
-    {
-        _slicers.Clear();
-        Sync();
-    });
-
-    /// <summary>
-    /// Brings the display in line with the <see cref="FilterContext"/>. Slicers are only rebuilt when
-    /// the filters changed elsewhere (a report was opened): an empty slicer stays visible.
-    /// </summary>
-    private void Sync()
-    {
-        var filters = FilterContext;
         SetValue(SelectionDescriptionPropertyKey,
-            filters is not { Selections.Count: > 0 } ? null
+            FilterContext is not { Selections.Count: > 0 } filters ? null
             : filters.DescribeSelections(model => Context?.FindModel(model)?.Metadata) is { Length: > 0 } description
                 ? Strings.Format(Strings.Selection, description)
                 : "");
         CommandManager.InvalidateRequerySuggested();
-
-        if (filters is null || Context is not { } context)
-        {
-            _slicers.Clear();
-            return;
-        }
-
-        var shown = _slicers.Select(s => s.ToReportFilter()).OfType<ReportFilter>().ToList();
-        if (shown.Count == filters.Filters.Count && shown.Zip(filters.Filters).All(p => Same(p.First, p.Second)))
-            return;
-
-        _slicers.Clear();
-        foreach (var filter in filters.Filters)
-        {
-            if (Find(context, filter.Model) is not { } model
-                || model.Metadata.Fields.FirstOrDefault(f => f.Name == filter.Filter.Field) is not { } field)
-                continue;
-            _slicers.Add(CreateSlicer(model, field, filter.Filter.Values, filter.Filter.Operator, filter.Filter.Grain));
-        }
-    }
-
-    private Slicer CreateSlicer(ISemanticModel model, FieldDescriptor field, IEnumerable<string?>? values, FilterOperator @operator, DateGrain grain = DateGrain.None)
-    {
-        Slicer? slicer = null;
-        var caption = Context!.Models.Count > 1 ? $"{model.Metadata.Caption} › {field.Caption}" : field.Caption;
-        slicer = new Slicer(model.Metadata.Name, caption,
-            new FilterItem(field, model, () => Apply(slicer!), values, @operator, grain)
-            {
-                FiltersOthers = Context?.Relations.Relations.Any(r => r.To == model.Metadata.Name) == true,
-            });
-        return slicer;
-    }
-
-    private void Apply(Slicer slicer)
-    {
-        var filters = FilterContext;
-        if (filters is null) return;
-        if (slicer.ToReportFilter() is { } filter) filters.SetFilter(filter.Model, filter.Filter);
-        else filters.RemoveFilter(slicer.Model, slicer.Filter.Field.Name);
-    }
-
-    private void OpenAddMenu(UIElement target)
-    {
-        if (Context is not { } context) return;
-        var menu = new ContextMenu { PlacementTarget = target };
-        foreach (var model in context.Models.Select(context.Columns.Apply))
-        {
-            var fields = model.Metadata.Columns
-                .Where(f => !_slicers.Any(s => s.Model == model.Metadata.Name && s.Filter.Field == f));
-            var parent = context.Models.Count > 1 ? new MenuItem { Header = model.Metadata.Caption } : null;
-            foreach (var field in fields)
-            {
-                var item = new MenuItem { Header = field.Caption };
-                item.Click += (_, _) => _slicers.Add(CreateSlicer(model, field, null, DefaultOperator(field)));
-                if (parent is not null) parent.Items.Add(item);
-                else menu.Items.Add(item);
-            }
-            if (parent is { HasItems: true }) menu.Items.Add(parent);
-        }
-        if (menu.Items.Count == 0)
-            menu.Items.Add(new MenuItem { Header = Strings.NoColumnAvailable, IsEnabled = false });
-        menu.IsOpen = true;
-    }
-
-    // Amounts are many and all different: a range says more than their list
-    private static FilterOperator DefaultOperator(FieldDescriptor field) =>
-        field is { IsAggregated: true, DataType: DataType.Number } ? FilterOperator.Range : FilterOperator.In;
-
-    private void Remove(Slicer slicer)
-    {
-        _slicers.Remove(slicer);
-        FilterContext?.RemoveFilter(slicer.Model, slicer.Filter.Field.Name);
     }
 
     private static Slicer? SlicerOf(RoutedEventArgs e) =>
         (e as ExecutedRoutedEventArgs)?.Parameter as Slicer
         ?? (e as CanExecuteRoutedEventArgs)?.Parameter as Slicer
         ?? (e.OriginalSource as FrameworkElement)?.DataContext as Slicer;
-
-    private static bool Same(ReportFilter a, ReportFilter b) =>
-        a.Model == b.Model && a.Filter.Field == b.Filter.Field && a.Filter.Operator == b.Filter.Operator
-        && a.Filter.Grain == b.Filter.Grain
-        // The order of a list of values says nothing, the one of a minimum and a maximum does
-        && (a.Filter.Operator is FilterOperator.In or FilterOperator.NotIn
-            ? new HashSet<string?>(a.Filter.Values).SetEquals(b.Filter.Values)
-            : a.Filter.Values.SequenceEqual(b.Filter.Values));
-}
-
-/// <summary>A global filter of the bar: a field of a model and its checked values.</summary>
-public sealed class Slicer(string model, string caption, FilterItem filter)
-{
-    public string Model { get; } = model;
-
-    public string Caption { get; } = caption;
-
-    public FilterItem Filter { get; } = filter;
-
-    public ReportFilter? ToReportFilter() => Filter.ToFilterSpec() is { } spec ? new ReportFilter(Model, spec) : null;
 }

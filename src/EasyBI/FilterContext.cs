@@ -142,12 +142,49 @@ public sealed class FilterContext
     /// <summary>The filters of the page shown, added to those of the report (<see cref="ReportPage.Filters"/>).</summary>
     public IReadOnlyList<ReportFilter> PageFilters { get; private set; } = [];
 
-    /// <summary>Replaces the filters of the page: when another one is shown, or when they change.</summary>
-    public void LoadPage(IEnumerable<ReportFilter> filters)
+    /// <summary>The page whose filters apply (<see cref="ReportPage.Id"/>); null without one.</summary>
+    public string? PageId { get; private set; }
+
+    /// <summary>
+    /// Raised when a filter of the page is changed (<see cref="SetPageFilter"/>, <see cref="RemovePageFilter"/>), not when another page is
+    /// shown: whoever shows the page saves them in it, as a dashboard does.
+    /// </summary>
+    public event EventHandler? PageFiltersEdited;
+
+    /// <summary>Applies the filters of a page, in place of those of the previous one; null for none.</summary>
+    public void LoadPage(ReportPage? page)
     {
-        ReportFilter[] loaded = [.. filters];
-        if (loaded.SequenceEqual(PageFilters)) return;
-        PageFilters = loaded;
+        var filters = page?.Filters ?? [];
+        if (page?.Id == PageId && filters.SequenceEqual(PageFilters)) return;
+        PageId = page?.Id;
+        PageFilters = [.. filters];
+        OnChanged();
+    }
+
+    /// <summary>Adds or replaces the filter of the page on this field; one without values is removed, as with <see cref="SetFilter"/>.</summary>
+    public void SetPageFilter(string model, FilterSpec filter)
+    {
+        if (IsRemoval(filter))
+        {
+            RemovePageFilter(model, filter.Field);
+            return;
+        }
+        var index = PageFilters.ToList().FindIndex(f => f.Model == model && f.Filter.Field == filter.Field);
+        if (index >= 0 && SameFilter(PageFilters[index].Filter, filter)) return;
+        var set = new ReportFilter(model, filter);
+        EditPage(index < 0 ? [.. PageFilters, set] : [.. PageFilters.Select((f, i) => i == index ? set : f)]);
+    }
+
+    public void RemovePageFilter(string model, string field)
+    {
+        ReportFilter[] kept = [.. PageFilters.Where(f => f.Model != model || f.Filter.Field != field)];
+        if (kept.Length < PageFilters.Count) EditPage(kept);
+    }
+
+    private void EditPage(ReportFilter[] filters)
+    {
+        PageFilters = filters;
+        PageFiltersEdited?.Invoke(this, EventArgs.Empty);
         OnChanged();
     }
 
@@ -212,7 +249,7 @@ public sealed class FilterContext
     {
         _replaced.Remove((model, filter.Field));
         var index = _filters.FindIndex(f => f.Model == model && f.Filter.Field == filter.Field);
-        if (filter.Values.Count == 0 && filter.Operator != FilterOperator.In)
+        if (IsRemoval(filter))
         {
             if (index >= 0) RemoveFilter(model, filter.Field);
             return;
@@ -335,6 +372,8 @@ public sealed class FilterContext
         var extra = FiltersFor(visual);
         return extra.Count == 0 ? visual : visual with { Filters = [.. visual.Filters, .. extra] };
     }
+
+    private static bool IsRemoval(FilterSpec filter) => filter.Values.Count == 0 && filter.Operator != FilterOperator.In;
 
     private static bool SameFilter(FilterSpec a, FilterSpec b) =>
         a.Field == b.Field && a.Operator == b.Operator && a.Grain == b.Grain && a.Values.SequenceEqual(b.Values);

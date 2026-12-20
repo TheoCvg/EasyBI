@@ -154,6 +154,19 @@ public sealed class DesignerProperty : ObservableObject
     private static string Format(double? number) => number?.ToString(EasyBILocalization.FormatCulture) ?? "";
 }
 
+/// <summary>What the properties of a section change.</summary>
+public enum DesignerPropertyScope
+{
+    /// <summary>The visual: its title, its legend... (the Format tab of a <see cref="Editor.VisualizationsPane"/>).</summary>
+    Visual,
+
+    /// <summary>The selected field (under the wells of a <see cref="Editor.VisualizationsPane"/>).</summary>
+    Field,
+
+    /// <summary>The selected filter (its card, in a <see cref="Editor.FiltersPane"/>).</summary>
+    Filter,
+}
+
 /// <summary>A group of properties of the properties panel, shown under a header that can be folded.</summary>
 public sealed class DesignerPropertySection : ObservableObject
 {
@@ -174,6 +187,9 @@ public sealed class DesignerPropertySection : ObservableObject
     public string Header => _header();
 
     public ObservableCollection<DesignerProperty> Properties { get; }
+
+    /// <summary>What its properties change, which tells where the panes show it; the visual by default.</summary>
+    public DesignerPropertyScope Scope { get; set; }
 
     public bool IsExpanded
     {

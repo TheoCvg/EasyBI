@@ -63,7 +63,7 @@ public partial class MainWindow : Window
         LanguagePicker.ItemsSource = App.Languages;
         LanguagePicker.SelectedItem = App.Languages.FirstOrDefault(l => l.Equals(EasyBILocalization.Culture));
         SetPublishLabel("AddToDashboard");
-
+        Editor.Report = DefaultDashboard();
     }
 
     /// <summary>The path from report to report, and the links of the visuals' menus.</summary>

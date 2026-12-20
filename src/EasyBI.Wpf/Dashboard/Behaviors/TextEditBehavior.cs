@@ -117,7 +117,8 @@ public sealed class TextEditBehavior : DashboardBehavior
         }
     }
 
-    private void End(bool commit)
+    /// <summary>Ends the edit of a text, if there is one.</summary>
+    internal void End(bool commit)
     {
         if (_item is not { } item) return;
         _item = null;

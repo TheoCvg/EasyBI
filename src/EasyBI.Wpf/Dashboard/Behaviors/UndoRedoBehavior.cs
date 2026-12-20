@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
+using Microsoft.Xaml.Behaviors;
 
 namespace EasyBI.Wpf.Dashboard.Behaviors;
 
@@ -48,6 +49,7 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     /// <summary>Undoes the last change.</summary>
     public void Undo()
     {
+        KeepTyping();
         if (!CanUndo) return;
         var (previous, page) = _undo.Last!.Value;
         _undo.RemoveLast();
@@ -58,10 +60,17 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     /// <summary>Redoes the last undone change.</summary>
     public void Redo()
     {
+        KeepTyping();
         if (!CanRedo) return;
         var (next, page) = _redo.Pop();
         _undo.AddLast((View.Capture(), page));
         Restore(next, page);
+    }
+
+    // A text being typed becomes a change before the history moves: undoing then undoes it
+    private void KeepTyping()
+    {
+        foreach (var typing in Interaction.GetBehaviors(View).OfType<TextEditBehavior>()) typing.End(commit: true);
     }
 
     public void Clear()

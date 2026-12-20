@@ -200,6 +200,9 @@ internal static class Strings
     public static string ToggleFieldPanel => Get();
     public static string TogglePropertiesPanel => Get();
     public static string SelectChipHint => Get();
+    public static string FiltersOnPage => Get();
+    public static string FiltersOnAllPages => Get();
+    public static string DropMeasureFiltersVisual => Get();
     public static string PropertyAggregation => Get();
     public static string PropertyGrain => Get();
     public static string NewColumn => Get();

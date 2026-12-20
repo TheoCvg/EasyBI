@@ -1,12 +1,12 @@
+using System.Windows.Controls;
 using EasyBI.Wpf.Resources;
 using Microsoft.Xaml.Behaviors;
 
 namespace EasyBI.Wpf.Designer;
 
 /// <summary>
-/// A rule of a <see cref="ReportDesigner"/>, declared in XAML: while attached, it is one of the designer's
-/// <see cref="ReportDesigner.Rules"/>. Derive from it to write a rule
-/// of the application:
+/// A rule of a <see cref="Editor.ReportEditor"/> or of a <see cref="ReportDesigner"/>, declared in XAML: while attached, it is one of its
+/// <see cref="IDesignerRules.Rules"/>. Derive from it to write a rule of the application:
 /// <code>
 /// public sealed class ThreeMeasuresAtMost : DesignerRuleBehavior
 /// {
@@ -14,7 +14,7 @@ namespace EasyBI.Wpf.Designer;
 /// }
 /// </code>
 /// </summary>
-public abstract class DesignerRuleBehavior : Behavior<ReportDesigner>
+public abstract class DesignerRuleBehavior : Behavior<Control>
 {
     /// <summary>The message shown when the rule refuses a change; null for the rule's own.</summary>
     public string? Message { get; set; }
@@ -25,12 +25,13 @@ public abstract class DesignerRuleBehavior : Behavior<ReportDesigner>
     protected override void OnAttached()
     {
         base.OnAttached();
-        AssociatedObject.Rules.Add(Check);
+        if (AssociatedObject is not IDesignerRules editor) throw new InvalidOperationException($"{AssociatedObject.GetType().Name} has no rules: attach the behavior to a ReportEditor.");
+        editor.Rules.Add(Check);
     }
 
     protected override void OnDetaching()
     {
-        AssociatedObject.Rules.Remove(Check);
+        (AssociatedObject as IDesignerRules)?.Rules.Remove(Check);
         base.OnDetaching();
     }
 }

@@ -80,6 +80,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private VisualDefinition? _visual;
     private string _visualId = NewId();
     private bool _suspended;
+    private bool _hasVisual = true;
 
     private int? _top;
     private string? _topVariable;
@@ -118,6 +119,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         {
             SelectedType = type;
             IsTypeGalleryOpen = false;
+            // Picking the type it already has says nothing to a visual, but may start a new one
+            if (SelectedType == type) TypeChosen?.Invoke(this, EventArgs.Empty);
         };
         SyncSelectedType();
         Models = context.Models.Select(m => new Option<ISemanticModel>(m, () => m.Metadata.Caption)).ToArray();
@@ -172,6 +175,28 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// <see cref="Load"/>, <see cref="Clear"/>, <see cref="Undo"/> and <see cref="Redo"/> do not go through the rules.
     /// </summary>
     public ObservableCollection<Func<VisualChange, string?>> Rules { get; } = [];
+
+    /// <summary>
+    /// Whether there is a visual to change (the default). False while none is selected on the page of a <see cref="Editor.ReportEditor"/>: the panes
+    /// then only offer to start a new one, with a type or a field.
+    /// </summary>
+    public bool HasVisual
+    {
+        get => _hasVisual;
+        set => SetProperty(ref _hasVisual, value);
+    }
+
+    /// <summary>Raised once a change of the visual is complete, unlike the changes of <see cref="Visual"/>, which loading one goes through.</summary>
+    internal event EventHandler? Edited;
+
+    /// <summary>Raised when the user picks a type, even the current one.</summary>
+    internal event EventHandler? TypeChosen;
+
+    /// <summary>Whether changes can be undone here; false when whoever shows the visual has its own history (a page).</summary>
+    internal bool KeepsHistory { get; set; } = true;
+
+    /// <summary>Whether the wells hold something: without it, the visual shows nothing yet.</summary>
+    internal bool HasFields => ShownChips.Any() || TooltipValues.Count > 0 || Filters.Count > 0 || _hiddenFilters.Count > 0;
 
     /// <summary>The message of the last change a rule refused; null once a change is accepted.</summary>
     public string? Refusal
@@ -324,7 +349,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             OnPropertyChanged(nameof(Fields));
             OnPropertyChanged(nameof(Columns));
             OnPropertyChanged(nameof(Measures));
-            Clear();
+            // Without fields, the visual keeps what it is: the user only says where its fields will come from
+            if (_visual is null || HasFields) Clear();
+            else Rebuild();
         }
     }
 
@@ -584,10 +611,10 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         {
             case FieldDescriptor field when shelf == Shelf.Filters:
                 Insert(Filters, index, new FilterItem(field, Model!, Rebuild,
-                    aggregation: field.Kind == FieldKind.Column ? field.DefaultAggregation : null, aggregations: Context.Aggregations));
+                    aggregation: field.Kind == FieldKind.Column ? field.DefaultAggregation : null, aggregations: Context.Aggregations) { IsExpanded = true });
                 break;
             case VariableItem set when shelf == Shelf.Filters:
-                Insert(Filters, index, new FilterItem(SetField(set)!, Model!, Rebuild, set: set.Variable.Name));
+                Insert(Filters, index, new FilterItem(SetField(set)!, Model!, Rebuild, set: set.Variable.Name) { IsExpanded = true });
                 break;
             case VariableItem set:
                 Insert(Collection(shelf), index, new ShelfItem(SetField(set)!, shelf, Rebuild) { Set = set.Variable.Name });
@@ -824,6 +851,15 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         ResetHistory();
     }
 
+    /// <summary>Starts a new visual of a type.</summary>
+    internal void Start(VisualType type)
+    {
+        _selectedType = type;
+        OnPropertyChanged(nameof(SelectedType));
+        SyncSelectedType();
+        Clear();
+    }
+
     private void ClearCore()
     {
         _historyHold++;
@@ -859,6 +895,14 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     public void Load(VisualDefinition visual)
     {
         LoadCore(visual);
+        ResetHistory();
+    }
+
+    /// <summary>Shows the visual as it is now elsewhere (an undo, a field dropped on the page): the selected chip stays selected.</summary>
+    internal void Show(VisualDefinition visual)
+    {
+        if (visual.Id == _visualId) Restore(visual);
+        else LoadCore(visual);
         ResetHistory();
     }
 
@@ -1212,8 +1256,12 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 break;
             case FilterItem filter:
                 sections.Add(new DesignerPropertySection(DesignerPropertySections.Filter, () => filter.Caption,
-                    [DesignerProperty.Custom("Editor", () => filter.Caption, filter)]));
+                    [DesignerProperty.Custom("Editor", () => filter.Caption, filter)]) { Scope = DesignerPropertyScope.Filter });
                 break;
+        }
+        if (selection is ShelfItem)
+        {
+            foreach (var section in sections) section.Scope = DesignerPropertyScope.Field;
         }
         sections.Add(new DesignerPropertySection(DesignerPropertySections.Visual, () => Strings.PropertiesVisual,
         [
@@ -1447,8 +1495,11 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 Filters.Add(new(f.IsOnGroups ? Context.GetField(model, f.Field.Name) : ColumnOf(model, f.Field.Name), model, Rebuild,
                     aggregation: f.Aggregation, aggregations: Context.Aggregations));
         }
+        var json = Json(Visual);
+        var isOther = json != _currentJson;
         _current = Visual;
-        _currentJson = Json(Visual);
+        _currentJson = json;
+        if (isOther) Edited?.Invoke(this, EventArgs.Empty);
     }
 
     private static string? Json(VisualDefinition? visual) => visual is null ? null : JsonSerializer.Serialize(visual, ReportSerializer.Options);
@@ -1459,7 +1510,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         if (_historyHold > 0 || Visual is not { } visual) return;
         var json = Json(visual);
         if (json == _currentJson) return;
-        if (_current is not null)
+        if (_current is not null && KeepsHistory)
         {
             _undo.Add(_current);
             if (_undo.Count > Math.Max(1, MaxHistory)) _undo.RemoveAt(0);
@@ -1469,6 +1520,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _currentJson = json;
         Refusal = null;
         OnHistoryChanged();
+        Edited?.Invoke(this, EventArgs.Empty);
     }
 
     private void ResetHistory()
