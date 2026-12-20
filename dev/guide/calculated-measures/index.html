@@ -1007,6 +1007,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#measures-over-several-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Measures over several models
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#measures-using-measures" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2324,6 +2335,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#measures-over-several-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Measures over several models
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#measures-using-measures" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2590,6 +2612,9 @@ with their usage and description, in the user's language.</p>
   outside. A column with no aggregation of its own (a text, a year) is only used inside.</li>
 </ul>
 <p>In SQL, formulas become <code>CASE WHEN</code>, <code>COUNT(DISTINCT ...)</code>... in the same query as the other measures.</p>
+<h2 id="measures-over-several-models">Measures over several models<a class="headerlink" href="#measures-over-several-models" title="Permanent link">&para;</a></h2>
+<p>When the model is <a href="../relations/">related</a> to others, a formula reads their fields too: <code>[Revenue] / [Revenue (Budget)]</code>. See
+<a href="../relations/#measures-over-several-models">Measures over several models</a>.</p>
 <h2 id="measures-using-measures">Measures using measures<a class="headerlink" href="#measures-using-measures" title="Permanent link">&para;</a></h2>
 <p>A formula can use the report's other calculated measures: with <code>[Cost] = [Revenue] - [Margin]</code>, the cost rate is
 <code>[Cost] / [Revenue]</code>. They are computed per group, so they are used on their own, not inside a function.</p>
