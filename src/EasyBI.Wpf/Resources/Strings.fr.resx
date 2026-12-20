@@ -414,6 +414,33 @@
   <data name="ColumnBroken" xml:space="preserve">
     <value>{0} : cette colonne ne peut plus être calculée à partir de son modèle. Modifiez-la pour la réparer.</value>
   </data>
+  <data name="NewCalculatedColumnButton" xml:space="preserve">
+    <value>+ Colonne calculée</value>
+  </data>
+  <data name="CalculatedColumnTitle" xml:space="preserve">
+    <value>Colonne calculée</value>
+  </data>
+  <data name="ColumnCaptionRequired" xml:space="preserve">
+    <value>Donnez un nom à la colonne.</value>
+  </data>
+  <data name="ColumnFormulaHint" xml:space="preserve">
+    <value>La formule est calculée sur chaque ligne, à partir de ses colonnes : [Quantité] * [Prix], IF([CA] &gt; 1000; "Gros"; "Petit"), [Prénom] &amp; " " &amp; [Nom], IF(ISBLANK([Région]); "Inconnue"; [Région]). Les textes et les dates s'écrivent entre guillemets ("2024-12-31"), les décimales avec un point, les arguments sont séparés par « ; ». Pour un total, écrivez une mesure calculée.</value>
+  </data>
+  <data name="ColumnFormulaPlaceholder" xml:space="preserve">
+    <value>Tapez une formule, comme [Quantité] * [Prix], ou choisissez des éléments à droite</value>
+  </data>
+  <data name="ColumnPreview" xml:space="preserve">
+    <value>Formule valide. Premières valeurs : {0}</value>
+  </data>
+  <data name="FormulaRowColumnHelp" xml:space="preserve">
+    <value>Sa valeur sur chaque ligne.</value>
+  </data>
+  <data name="OperatorJoin" xml:space="preserve">
+    <value>Assembler des textes</value>
+  </data>
+  <data name="OperatorJoinHelp" xml:space="preserve">
+    <value>Mettre des textes bout à bout ; un texte absent n'ajoute rien.</value>
+  </data>
   <data name="ColumnName" xml:space="preserve">
     <value>Nom</value>
   </data>

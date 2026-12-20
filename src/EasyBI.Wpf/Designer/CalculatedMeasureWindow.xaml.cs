@@ -12,7 +12,8 @@ namespace EasyBI.Wpf.Designer;
 /// Built-in dialog of a <see cref="CalculatedMeasureEditor"/>: the formula on the left (colored, its problem underlined,
 /// suggestions of what can be written as it is typed, the function at the caret) with the operator keypad; the
 /// functions, measures and columns to search and insert on the right, each in its tab.
-/// Saves the measure, or the variable (<see cref="CalculatedMeasureEditor.ForVariable"/>), in its context on OK.
+/// Saves the measure, the variable (<see cref="CalculatedMeasureEditor.ForVariable"/>) or the column
+/// (<see cref="CalculatedMeasureEditor.ForColumn"/>) in its context on OK.
 /// </summary>
 internal partial class CalculatedMeasureWindow : Window
 {
@@ -43,6 +44,13 @@ internal partial class CalculatedMeasureWindow : Window
             CaptionLabel.Text = Strings.VariableName;
             FormulaHint.Text = Strings.VariableFormulaHint;
             FormulaPlaceholder.Text = Strings.VariableFormulaPlaceholder;
+        }
+        if (editor.IsColumn)
+        {
+            Title = Strings.CalculatedColumnTitle;
+            CaptionLabel.Text = Strings.ColumnName;
+            FormulaHint.Text = Strings.ColumnFormulaHint;
+            FormulaPlaceholder.Text = Strings.ColumnFormulaPlaceholder;
         }
         ResetButton.Visibility = editor.CanReset ? Visibility.Visible : Visibility.Collapsed;
         if (editor.DeclaredFormula is { } declared) RedefinitionHint.Text = Strings.Format(Strings.MeasureRedefinitionHint, declared);
@@ -77,7 +85,7 @@ internal partial class CalculatedMeasureWindow : Window
         var problem = _editor.Error;
         StatusIcon.Text = problem is null ? "✓" : "!";
         Status.Text = problem ?? (_editor.Preview is { } total
-            ? Strings.Format(_editor.IsVariable ? Strings.VariablePreview : Strings.MeasurePreview, total)
+            ? Strings.Format(_editor.IsColumn ? Strings.ColumnPreview : _editor.IsVariable ? Strings.VariablePreview : Strings.MeasurePreview, total)
             : Strings.FormulaValid);
         var brush = problem is null ? EasyBITheme.SuccessBrushKey : EasyBITheme.ErrorBrushKey;
         StatusIcon.SetResourceReference(TextBlock.ForegroundProperty, brush);
@@ -235,6 +243,14 @@ internal partial class CalculatedMeasureWindow : Window
     {
         var editor = CalculatedMeasureEditor.ForVariable(context, model, variable);
         return new CalculatedMeasureWindow(editor) { Owner = owner }.ShowDialog() == true ? editor.VariableResult : null;
+    }
+
+    /// <summary>Opens the editor of a column computed by a formula (a new one when <paramref name="column"/> is null) and saves it on OK.</summary>
+    /// <returns>The column saved, or null when the user cancelled.</returns>
+    public static ReportColumn? EditColumn(EasyBIContext context, ISemanticModel model, Window? owner, ReportColumn? column = null)
+    {
+        var editor = CalculatedMeasureEditor.ForColumn(context, model, column);
+        return new CalculatedMeasureWindow(editor) { Owner = owner }.ShowDialog() == true ? editor.ColumnResult : null;
     }
 
     private void OnOk(object sender, RoutedEventArgs e)

@@ -77,7 +77,7 @@ public class FormulaEditorTests
     {
         var editor = Editor();
         Assert.Equal(["Functions", "Columns", "Measures"], editor.Tabs.Select(t => t.Header));
-        Assert.Equal(["SUM", "AVERAGE", "MIN", "MAX", "COUNT", "DISTINCTCOUNT", "IF"], editor.Tabs[0].Items.Select(i => i.Caption));
+        Assert.Equal(["SUM", "AVERAGE", "MIN", "MAX", "COUNT", "DISTINCTCOUNT", "IF", "ISBLANK"], editor.Tabs[0].Items.Select(i => i.Caption));
         Assert.Equal(["Région", "En ligne", "Date", "Prix", "Chiffre d'affaires"], editor.Tabs[1].Items.Select(i => i.Caption));
         Assert.Equal(["Panier moyen"], editor.Tabs[2].Items.Select(i => i.Caption));
         Assert.Equal("Sum", editor.Tabs[0].Items[0].Summary);
@@ -141,7 +141,7 @@ public class FormulaEditorTests
         // The value of a sum: measures read on rows and number dimensions, not a ratio
         Assert.Equal(["Chiffre d'affaires", "Prix", "IF"], Suggested(editor, "SUM(|"));
         // A condition: dimensions first
-        Assert.Equal(["Région", "En ligne", "Date", "Prix", "Chiffre d'affaires", "NOT"], Suggested(editor, "SUM([Chiffre d'affaires]; |"));
+        Assert.Equal(["Région", "En ligne", "Date", "Prix", "Chiffre d'affaires", "NOT", "ISBLANK"], Suggested(editor, "SUM([Chiffre d'affaires]; |"));
         Assert.Equal(["Région", "En ligne", "Date", "Prix", "Chiffre d'affaires"], Suggested(editor, "DISTINCTCOUNT(|"));
         // After a value in a condition: AND, OR
         Assert.Equal(["AND"], Suggested(editor, "COUNT([En ligne] a|"));

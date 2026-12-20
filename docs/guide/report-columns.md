@@ -1,7 +1,9 @@
 # Columns of the report
 
 Users make columns from those of a model, without asking the developer: France, Belgium and Switzerland gathered as
-*French-speaking*, amounts cut in bins of 100.
+*French-speaking*, amounts cut in bins of 100, a price multiplied by a quantity.
+
+## Groups and bins
 
 In the field list, the **⊞** button of a column opens the editor:
 
@@ -18,6 +20,30 @@ that was renamed keeps the old name: pick the new one in it.
 
 Dates are not grouped: they already have their years, quarters and months.
 
+## Calculated columns
+
+**+ Calculated column**, under the columns of the field list, opens the [formula editor](calculated-measures.md#created-by-your-users): a name, a
+format and a formula computed **on each row**, from its columns, those of the report included.
+
+| Formula | Gives |
+|---|---|
+| `[Quantity] * [Unit price]` | A number, summed like those of the model, or grouped by |
+| `IF([Revenue] > 1000; "Large"; "Small")` | A text |
+| `[First name] & " " & [Last name]` | Texts joined by `&`; a missing one adds nothing |
+| `IF(ISBLANK([Region]); "Unknown"; [Region])` | Something else for a missing value |
+| `IF(ISBLANK([Shipped]); [Ordered]; [Shipped])` | A date, with its years, quarters and months |
+| `[Shipped] > "2024-12-31"` | Yes or no |
+
+The language is the one of the [calculated measures](calculated-measures.md#the-formula-language), read row by row. What differs:
+
+- It has no `SUM`, `COUNT`... nor measures, which compute one value for several rows: write a calculated measure for these. The
+  [variables](variables.md) of the report are not read either.
+- It reads the columns of its own model, at least one, not those of the related ones.
+- Numbers of a `decimal` column stay exact: 99.99 × 3 is 299.97.
+- `&` only joins texts, and both results of `IF` are of the same kind.
+
+Like the others, it is computed inside the query, in SQL with EF Core, whatever the filters of the page.
+
 ## In code
 
 A report holds its columns (`ReportDefinition.Columns`), so one can be prepared for the users:
@@ -33,6 +59,7 @@ var report = new ReportDefinition
             Groups = new() { Groups = [new("French-speaking", ["FR", "BE", "CH"])], Others = "Others" },
         },
         new() { Name = "ages", Caption = "Ages", Model = "customers", Field = "Age", Bins = new(10) },
+        new() { Name = "fullName", Caption = "Full name", Model = "customers", Formula = "[FirstName] & \" \" & [LastName]" },
     ],
     Visuals = [new() { Model = "customers", Axis = [new("ages")], Legend = new("language"), Values = [new("Count")] }],
 };

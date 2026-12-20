@@ -211,6 +211,117 @@ public class ColumnUiTests
         Assert.Equal("Broken: this column can no longer be computed from its model. Edit it to repair it.", designer.RefusalReason(broken, Shelf.Axis));
     });
 
+    // --- The formula of a column ---
+
+    private static readonly ReportColumn Net = new() { Name = "net", Caption = "Net", Model = "sales", Formula = "[Amount] * 0.5" };
+
+    [Fact]
+    public async Task The_user_writes_the_formula_of_a_column()
+    {
+        var context = Context(Net);
+        var editor = CalculatedMeasureEditor.ForColumn(context, context.Models[0]);
+        Assert.Equal((true, true, false), (editor.IsColumn, editor.IsNew, editor.Save()));
+        Assert.Equal([FormulaItemKind.Function, FormulaItemKind.Column], editor.Tabs.Select(t => t.Kind));
+        Assert.Equal(["IF", "ISBLANK"], editor.Functions.Select(f => f.Name));
+        Assert.Contains(editor.OperatorGroups[0].Items, o => o.Caption == "&");
+
+        editor.Formula = "IF([Net] > 50; \"Large\"; SUM([Amount]))";
+        Assert.Equal("Give the column a name.", editor.Error);
+        editor.Caption = "net";
+        Assert.Contains("already the name of a field", editor.Error);
+        editor.Caption = "Size";
+        Assert.Contains("SUM", editor.Error);
+        Assert.Equal((24, 13), (editor.Problem!.Start, editor.Problem.Length));
+
+        editor.Formula = "IF([Net] > 50; \"Large\"; \"Small\")";
+        editor.Format = editor.FormatOptions[1];
+        await editor.PreviewTask;
+        Assert.Equal((null, "Large, Small"), (editor.Error, editor.Preview));
+        Assert.True(editor.Save());
+        var saved = context.Columns.Columns[1];
+        // The format is the one of a number
+        Assert.Equal(("Size", "sales", "IF([net] > 50; \"Large\"; \"Small\")", null), (saved.Caption, saved.Model, saved.Formula, saved.Format));
+    }
+
+    [Fact]
+    public async Task The_formula_of_a_column_reads_neither_itself_nor_what_is_made_from_it()
+    {
+        var context = Context(Net, new() { Name = "twice", Caption = "Twice", Model = "sales", Formula = "[net] * 2" }, Net with { Name = "other", Caption = "Other" });
+        var editor = CalculatedMeasureEditor.ForColumn(context, context.Models[0], Net);
+        Assert.Equal((false, "Net", "[Amount] * 0.5"), (editor.IsNew, editor.Caption, editor.Formula));
+        Assert.Equal(["[Country]", "[Customer]", "[Amount]", "[Date]", "[Other]"], editor.InsertableColumns);
+
+        editor.Formula = "[Twice] * 2";
+        Assert.Contains("Twice", editor.Error);
+        editor.Formula = "[Amount] / 3";
+        editor.Format = editor.FormatOptions.Single(o => o.Value == "N0");
+        await editor.PreviewTask;
+        Assert.Equal("3, 18, 40, 160", editor.Preview);
+        Assert.True(editor.Save());
+        Assert.Equal(Net with { Formula = "[Amount] / 3", Format = "N0" }, context.Columns.Columns[0]);
+    }
+
+    [Fact]
+    public async Task A_column_whose_name_the_model_took_is_saved_under_another()
+    {
+        var taken = Net with { Name = "Customer" };
+        var context = Context(taken);
+        var editor = CalculatedMeasureEditor.ForColumn(context, context.Models[0], taken);
+        await editor.PreviewTask;
+        Assert.Equal("5, 27.5, 60, 240", editor.Preview);
+        Assert.True(editor.Save());
+        var saved = Assert.Single(context.Columns.Columns);
+        Assert.NotEqual("Customer", saved.Name);
+        Assert.Contains(context.FieldsOf(context.Models[0]), f => f.Name == saved.Name);
+    }
+
+    [Fact]
+    public async Task What_is_suggested_in_the_formula_of_a_column_is_read_on_its_row()
+    {
+        var context = Context();
+        var editor = CalculatedMeasureEditor.ForColumn(context, context.Models[0]);
+        string[] Suggested(string formula)
+        {
+            editor.Formula = formula;
+            editor.Suggest(formula.Length, all: true);
+            return [.. editor.Suggestions.Select(s => s.Caption)];
+        }
+
+        Assert.Equal(["IF", "ISBLANK", "Country", "Customer", "Amount", "Date"], Suggested(""));
+        Assert.Equal(["Country", "Customer", "Amount", "Date"], Suggested("ISBLANK(").OrderBy(c => c == "Country" ? 0 : c == "Customer" ? 1 : c == "Amount" ? 2 : 3));
+        Assert.Contains("ISBLANK", Suggested("IF("));
+        Suggested("IF([Country] = ");
+        await editor.SuggestionsTask;
+        Assert.Contains(editor.Suggestions, s => s.Text == "\"France\"");
+    }
+
+    [Fact]
+    public void A_computed_column_is_a_value_that_visuals_and_measures_use() => Sta.Run(() =>
+    {
+        var context = Context(Net);
+        var list = new FieldList { Context = context };
+        var net = list.Columns.Single(f => f.Caption == "Net");
+        Assert.Equal((true, true, true, false, null), (net.IsReportColumn, net.IsCalculatedColumn, net.IsAggregated, net.IsEditable, net.Definition));
+        Assert.True(FieldList.AddCalculatedColumnCommand.CanExecute(null, list) && FieldList.EditColumnCommand.CanExecute(net, list) && FieldList.AddColumnCommand.CanExecute(net, list));
+        Assert.False(FieldList.EditMeasureCommand.CanExecute(net, list));
+
+        var model = context.Columns.Apply(context.Models[0]);
+        var kpi = FieldVisuals.Create(model, net.Field);
+        Assert.Equal((VisualType.Kpi, "net"), (kpi.Type, kpi.Values[0].Measure));
+        // Grouped by too
+        Assert.Equal(["net", "net.Sum"], FieldVisuals.AddField(kpi with { Type = VisualType.Bar, Axis = [new("net")], Values = [] }, model, net.Field)!.Measures.Select(m => m.Key).Prepend("net"));
+        Assert.Null(new CalculatedMeasureEditor(context, context.Models[0]) { Caption = "Share", Formula = "[Net] / [Amount]" }.Error);
+    });
+
+    [Fact]
+    public void The_window_of_a_formula_tells_that_it_is_the_one_of_a_column() => Sta.Run(() =>
+    {
+        var context = Context();
+        var window = new CalculatedMeasureWindow(CalculatedMeasureEditor.ForColumn(context, context.Models[0]));
+        Assert.Equal(("Calculated column", "Name"), (window.Title, window.CaptionLabel.Text));
+        Assert.StartsWith("The formula is computed on each row", window.FormulaHint.Text);
+    });
+
     [Fact]
     public void The_question_before_a_deletion_names_the_columns_made_from_it()
     {
@@ -360,6 +471,70 @@ public class ColumnUiTests
             Wait(() => bar.Slicers.Count == 1);
             Assert.Equal("Country", Assert.Single(filters.Filters).Filter.Field);
         });
+    });
+
+    [Theory]
+    [InlineData("[Amount] * 2", FilterOperator.Range, "100", "IF([Amount] > 50; \"Large\"; \"Small\")", false)]
+    [InlineData("[Amount] * 2", FilterOperator.Range, "100", "[Amount] * 3", true)]
+    [InlineData("[Amount] * 2", FilterOperator.Range, "100", "[Date]", false)]
+    [InlineData("[Date]", FilterOperator.Between, "2024-02-01", "[Country]", false)]
+    [InlineData("[Date]", FilterOperator.Between, "2024-02-01", "IF([Amount] > 0; [Date])", true)]
+    [InlineData("[Country]", FilterOperator.In, "France", "[Date]", false)]
+    [InlineData("[Country]", FilterOperator.In, "France", "[Amount] * 2", false)]
+    [InlineData("[Country]", FilterOperator.In, "France", "IF([Amount] > 0; [Country])", true)]
+    public void A_filter_that_the_new_formula_of_a_column_does_not_fit_is_emptied(string before, FilterOperator @operator, string value, string after, bool isKept) => Sta.Run(() =>
+    {
+        var context = Context(Net with { Formula = before });
+        var filters = new FilterContext();
+        filters.Load([new("sales", new("net", @operator, [value, null]))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        Shown(bar, () =>
+        {
+            Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0].ToReportFilter() is not null);
+            var slicer = bar.Slicers[0];
+            context.Columns.Set(Net with { Formula = after });
+            Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0] != slicer);
+            Pump();
+            Assert.Equal(isKept ? 1 : 0, filters.Filters.Count);
+            Assert.Equal(isKept, Assert.Single(bar.Slicers).ToReportFilter() is not null);
+        });
+    });
+
+    [Theory]
+    [InlineData("[Country]", false)]
+    [InlineData("IF([Amount] > 0; [Date])", true)]
+    public void A_filter_changed_in_the_bar_follows_the_new_formula_of_a_column(string after, bool isKept) => Sta.Run(() =>
+    {
+        var context = Context(Net with { Formula = "[Date]" });
+        var filters = new FilterContext();
+        filters.Load([new("sales", new("net", FilterOperator.Last, ["1"], DateGrain.Year))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        Shown(bar, () =>
+        {
+            Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0].ToReportFilter() is not null);
+            var slicer = bar.Slicers[0];
+            slicer.Filter.PeriodKind = slicer.Filter.PeriodKinds.Single(k => k.Value == FilterOperator.Between);
+            slicer.Filter.From = new DateTime(2024, 2, 1);
+            var chosen = Assert.Single(filters.Filters).Filter;
+            Assert.Equal(FilterOperator.Between, chosen.Operator);
+
+            context.Columns.Set(Net with { Formula = after });
+            Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0] != slicer);
+            Pump();
+            Assert.Equal(isKept ? 1 : 0, filters.Filters.Count);
+            Assert.Equal(isKept ? FilterOperator.Between : null, Assert.Single(bar.Slicers).ToReportFilter()?.Filter.Operator);
+        });
+    });
+
+    [Fact]
+    public void A_computed_date_dropped_on_a_dashboard_opens_on_its_years() => Sta.Run(() =>
+    {
+        var context = Context(Net with { Formula = "IF([Amount] > 50; [Date])" });
+        var behavior = new Dashboard.Behaviors.FieldDropBehavior();
+        Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(new DashboardView { Context = context }).Add(behavior);
+        var dropped = behavior.CreateVisual(new FieldList { Context = context }.Columns.Single(f => f.Caption == "Net"))!;
+        Assert.Equal(("net", DateGrain.Year), (dropped.Axis[0].Field, dropped.Axis[0].Grain));
+        Assert.NotNull(dropped.Axis[0].Hierarchy);
     });
 
     [Fact]

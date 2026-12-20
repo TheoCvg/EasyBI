@@ -124,6 +124,43 @@ public sealed class EfCoreTranslationTests : IDisposable
         Assert.Equal("0.9 1; 1.8 2; 3.9 4", await By("Amount", null, 0.3m));
     }
 
+    [Theory]
+    [InlineData("[Amount] * [Parcels] / 2", "-6 4; 0 2; 6 1")]
+    [InlineData("[Amount] / [Parcels]", "- 2; -1.3333333333333333 4; 0.08333333333333333 1")]
+    // Decimals, which SQLite does not sort, divided by zero on two rows
+    [InlineData("ISBLANK([Price] / [Parcels])", "False 5; True 2")]
+    [InlineData("[Price] * (3 / [Parcels]) < 0", "False 3; True 4")]
+    [InlineData("NOT [Price] / [Parcels] >= 0", "False 1; True 6")]
+    [InlineData("[Price] * 2 = 60", "False 3; True 4")]
+    [InlineData("[Price] / 10 + [Parcels] <> 0", "False 6; True 1")]
+    [InlineData("IF([Price] * 2 >= 25; \"Large\"; \"Small\")", "Large 5; Small 2")]
+    [InlineData("IF(ISBLANK([Country]); \"Unknown\"; [Country] & \" \" & [Status])", "DE Lost 4; FR Sent 1; Unknown 2")]
+    [InlineData("IF([IsFragile]; [Former]; \"Solid\")", "Ready 1; Solid 6")]
+    [InlineData("[Country] & \"!\"", "! 2; DE! 4; FR! 1")]
+    [InlineData("[Former] = \"Sent\" OR [IsFragile]", "False 2; True 5")]
+    [InlineData("[Weight] > 1", "False 3; True 4")]
+    public async Task The_formulas_of_columns_are_computed_in_the_database(string formula, string expected)
+    {
+        var columns = new ColumnContext();
+        columns.Set(new() { Name = "made", Model = "m", Formula = formula });
+        var model = (QuerySemanticModel)columns.Apply(Model());
+        var result = await model.ExecuteAsync(new([new("made")], [new("Amount")]));
+
+        Assert.Equal(expected, string.Join("; ", result.Rows.Select(r => $"{InvariantValue.Format(r[0]) ?? "-"} {r[1]}")));
+        foreach (var row in result.Rows)
+            Assert.Equal(row[1], (await model.ExecuteAsync(new([], [new("Amount")], [new("made", FilterOperator.In, [InvariantValue.Format(row[0])])]))).Rows[0][0]);
+        Assert.Equal(result.Rows.Select(r => r[0]), (await model.GetDistinctValuesAsync(new("made"))).Values);
+    }
+
+    [Fact]
+    public async Task A_date_chosen_by_a_formula_is_grouped_by_year_in_the_database()
+    {
+        var columns = new ColumnContext();
+        columns.Set(new() { Name = "made", Model = "m", Formula = "IF(ISBLANK([Shipped]); \"2020-12-31\"; [Shipped])" });
+        var result = await ((QuerySemanticModel)columns.Apply(Model())).ExecuteAsync(new([new("made", DateGrain.Year)], [new("Amount")]));
+        Assert.Equal([2d, 1d, 4d], result.Rows.Select(r => r[1]));
+    }
+
     [Fact]
     public async Task Bins_are_gathered_in_groups_in_the_database()
     {

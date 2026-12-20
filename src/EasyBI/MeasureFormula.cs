@@ -10,7 +10,7 @@ namespace EasyBI;
 /// (<c>[Margin] / [Amount]</c>); an aggregation function computes a value from the rows of each group, where
 /// dimensions and measures are read row by row (<c>SUM([Quantity] * [Price])</c>, <c>DISTINCTCOUNT([Customer])</c>),
 /// optionally on the rows matching a condition (<c>SUM([Amount]; [Region] = "North")</c>). The operators are
-/// + - * /, the comparisons = &lt;&gt; &lt; &lt;= &gt; &gt;=, AND, OR and NOT; numbers take a decimal point, texts and
+/// + - * /, &amp; which joins texts, the comparisons = &lt;&gt; &lt; &lt;= &gt; &gt;=, AND, OR and NOT; numbers take a decimal point, texts and
 /// dates go in double quotes (<c>"2024-12-31"</c>), arguments are separated by <c>;</c> or <c>,</c>. A formula is
 /// stored with field names and shown with captions; a <c>]</c> inside brackets is written <c>]]</c>, a <c>"</c>
 /// inside quotes <c>""</c>. A parameter of the report is written <c>[@Name]</c> (<see cref="ReportVariable"/>): its
@@ -22,7 +22,7 @@ public static partial class MeasureFormula
     public static IReadOnlyList<FormulaFunction> Functions { get; } =
     [
         new("SUM", 1, 2), new("AVERAGE", 1, 2), new("MIN", 1, 2), new("MAX", 1, 2),
-        new("COUNT", 0, 1), new("DISTINCTCOUNT", 1, 2), new("IF", 2, 3),
+        new("COUNT", 0, 1), new("DISTINCTCOUNT", 1, 2), new("IF", 2, 3), new("ISBLANK", 1, 1),
     ];
 
     // AVG is accepted for AVERAGE
@@ -126,7 +126,7 @@ public static partial class MeasureFormula
         NegateNode negate => Values(negate.Operand),
         NotNode not => Values(not.Operand),
         BinaryNode binary => Values(binary.Left).Concat(Values(binary.Right)),
-        CallNode call when call.Function.Name == "IF" || call.By is not null => call.Arguments.SelectMany(Values),
+        CallNode call when !call.Function.IsAggregation || call.By is not null => call.Arguments.SelectMany(Values),
         _ => [],
     };
 
@@ -199,13 +199,20 @@ public static partial class MeasureFormula
         Expression rows,
         Type rowType,
         Func<string, Expression> measure,
-        Func<string, LambdaExpression> selector) =>
+        Func<string, LambdaExpression> selector,
+        bool inMemory) =>
         Parse(formula, out var tree) is { } fault
             ? throw new InvalidOperationException(fault.Message)
-            : new Builder(rows, rowType, measure, selector).Group(tree!);
+            : new Builder(rows, rowType, measure, selector, inMemory).Group(tree!);
 
     // "[Région]" → "Région" ("]]" stands for "]")
-    private static string FieldText(string token) => token.TrimStart('[').TrimEnd(']').Replace("]]", "]").Trim();
+    internal static string FieldText(string token)
+    {
+        var text = token.StartsWith("[", StringComparison.Ordinal) ? token.Substring(1) : token;
+        // Those of the name are doubled: one is left when the field is closed
+        if ((text.Length - text.TrimEnd(']').Length) % 2 == 1) text = text.Substring(0, text.Length - 1);
+        return text.Replace("]]", "]").Trim();
+    }
 
     /// <summary>
     /// What a formula can refer to: the model's fields, as the report redefines its measures, and the report's own
@@ -330,9 +337,10 @@ public static partial class MeasureFormula
     /// <summary>
     /// Checks the kinds of values: a formula gives a number, a condition is a comparison, a dimension is only read row
     /// by row inside an aggregation function. With <c>groupsBy</c>, as in a variable's value computed once, an aggregation
-    /// may read its value for each value of a dimension: <c>MAX([Revenue] BY [Customer])</c>.
+    /// may read its value for each value of a dimension: <c>MAX([Revenue] BY [Customer])</c>. With <c>ofColumn</c>, it is the formula of a
+    /// column, read row by row: it only has columns, and gives any kind of value.
     /// </summary>
-    private sealed class Checker(string formula, ModelMetadata metadata, Resolver resolve, Func<string, VariableDefinition?> variable, bool groupsBy = false)
+    private sealed class Checker(string formula, ModelMetadata metadata, Resolver resolve, Func<string, VariableDefinition?> variable, bool groupsBy = false, bool ofColumn = false)
     {
         // The first problem found: once it is, the checking only unwinds
         private Fault? _fault;
@@ -350,6 +358,13 @@ public static partial class MeasureFormula
             return _fault;
         }
 
+        /// <summary>Checks the formula of a column, and tells the <paramref name="kind"/> of its values.</summary>
+        public Fault? CheckColumn(Node node, out ValueKind kind)
+        {
+            kind = Kind(node, "");
+            return _fault;
+        }
+
         // aggregation: the function whose rows are being read, null at the level of the group
         private ValueKind Kind(Node node, string? aggregation)
         {
@@ -362,6 +377,8 @@ public static partial class MeasureFormula
                     return ValueKind.Text;
                 case BooleanNode:
                     return ValueKind.Boolean;
+                case FieldNode reference when ofColumn && IsVariable(reference.Text):
+                    return Fail(Strings.FormulaVariableInColumn, reference);
                 case FieldNode reference when IsVariable(reference.Text):
                     // A variable's value, the same for every row and every group
                     return variable(reference.Text) switch
@@ -386,6 +403,7 @@ public static partial class MeasureFormula
                     field = metadata.Fields.FirstOrDefault(f => f.Name == field.Name) ?? field;
                     if (field.Kind == FieldKind.Measure)
                     {
+                        if (ofColumn) return Fail(Strings.Format(Strings.FormulaMeasureInColumn, Text(node)), node);
                         if (field.IsCalculated) return Fail(Strings.Format(Strings.FormulaNotAggregatable, Text(node), aggregation), node);
                         return ValueKind.Number;
                     }
@@ -410,6 +428,10 @@ public static partial class MeasureFormula
                     Require(arithmetic.Left, Kind(arithmetic.Left, aggregation), ValueKind.Number);
                     Require(arithmetic.Right, Kind(arithmetic.Right, aggregation), ValueKind.Number);
                     return ValueKind.Number;
+                case BinaryNode { Operator: "&" } joined:
+                    Require(joined.Left, Kind(joined.Left, aggregation), ValueKind.Text);
+                    Require(joined.Right, Kind(joined.Right, aggregation), ValueKind.Text);
+                    return ValueKind.Text;
                 case BinaryNode comparison:
                     Compare(comparison, Kind(comparison.Left, aggregation), Kind(comparison.Right, aggregation));
                     return ValueKind.Boolean;
@@ -429,9 +451,20 @@ public static partial class MeasureFormula
             if (function.Name == "IF")
             {
                 Require(call.Arguments[0], Kind(call.Arguments[0], aggregation), ValueKind.Boolean);
-                foreach (var result in call.Arguments.Skip(1)) Require(result, Kind(result, aggregation), ValueKind.Number);
-                return ValueKind.Number;
+                // Any kind of value, the same for both
+                var then = Kind(call.Arguments[1], aggregation);
+                if (call.Arguments.Count < 3) return then;
+                var otherwise = Kind(call.Arguments[2], aggregation);
+                if (then == ValueKind.Date || otherwise == ValueKind.Date) (then, otherwise) = (DateOf(call.Arguments[1], then), DateOf(call.Arguments[2], otherwise));
+                return then == otherwise || _fault is not null ? then
+                    : Fail(Strings.Format(Strings.FormulaResults, Text(call.Arguments[1]), Text(call.Arguments[2])), call.Arguments[2]);
             }
+            if (function.Name == "ISBLANK")
+            {
+                Kind(call.Arguments[0], aggregation);
+                return ValueKind.Boolean;
+            }
+            if (ofColumn) return Fail(Strings.Format(Strings.FormulaAggregationInColumn, function.Name), call);
             if (aggregation is not null) return Fail(Strings.Format(Strings.FormulaNestedAggregation, function.Name, aggregation), call);
 
             // The condition (COUNT's only argument, the others' second) selects the rows
@@ -464,9 +497,7 @@ public static partial class MeasureFormula
 
         private void Compare(BinaryNode comparison, ValueKind left, ValueKind right)
         {
-            // A date is written as a text: "2024-12-31"
-            if (left == ValueKind.Date && comparison.Right is TextNode rightDate) { RequireDate(rightDate); right = ValueKind.Date; }
-            if (right == ValueKind.Date && comparison.Left is TextNode leftDate) { RequireDate(leftDate); left = ValueKind.Date; }
+            if (left == ValueKind.Date || right == ValueKind.Date) (left, right) = (DateOf(comparison.Left, left), DateOf(comparison.Right, right));
             if (_fault is not null) return;
             if (left != right)
                 Fail(Strings.Format(Strings.FormulaMismatch, Text(comparison.Left), Text(comparison.Right)), comparison);
@@ -474,17 +505,26 @@ public static partial class MeasureFormula
                 Fail(Strings.Format(Strings.FormulaEqualityOnly, Text(comparison)), comparison);
         }
 
-        private void RequireDate(TextNode text)
+        // Next to a date, one is written as a text: "2024-12-31"
+        private ValueKind DateOf(Node node, ValueKind kind)
         {
+            if (node is not TextNode text) return kind;
             if (!DateTime.TryParse(text.Value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _))
                 Fail(Strings.Format(Strings.FormulaNotADate, Text(text)), text);
+            return ValueKind.Date;
         }
 
         private void Require(Node node, ValueKind actual, ValueKind expected)
         {
             if (_fault is not null || actual == expected) return;
-            Fail(Strings.Format(
-                expected == ValueKind.Boolean ? Strings.FormulaNotACondition : Strings.FormulaNotANumber, Text(node)), node);
+            // Its results are what does not fit
+            while (node is CallNode { Function.Name: "IF" } call) node = call.Arguments[1];
+            Fail(Strings.Format(expected switch
+            {
+                ValueKind.Boolean => Strings.FormulaNotACondition,
+                ValueKind.Text => Strings.FormulaNotAText,
+                _ => Strings.FormulaNotANumber,
+            }, Text(node)), node);
         }
 
         private string Text(Node node) => formula[node.Start..node.End].Trim();
@@ -501,7 +541,8 @@ public static partial class MeasureFormula
 
     // --- Building: the checked formula as an expression of the query
 
-    private sealed class Builder(Expression rows, Type rowType, Func<string, Expression> measure, Func<string, LambdaExpression> selector)
+    // exact: numbers of decimals stay so, as the values of a column that visuals group by (99.99 * 3 is 299.97); the measures are doubles
+    private sealed class Builder(Expression rows, Type rowType, Func<string, Expression> measure, Func<string, LambdaExpression> selector, bool inMemory, bool exact = false)
     {
         private static readonly ConstantExpression Empty = Expression.Constant(null, typeof(double?));
 
@@ -511,12 +552,12 @@ public static partial class MeasureFormula
             NumberNode number => Expression.Constant(number.Value, typeof(double?)),
             TextNode text => Expression.Constant(text.Value),
             FieldNode reference => Number(measure(reference.Text)),
-            CallNode call when call.Function.Name != "IF" => Aggregate(call),
+            CallNode { Function.IsAggregation: true } call => Aggregate(call),
             _ => Combine(node, Group),
         };
 
         // The value for one row of the group
-        private Expression Row(Node node, ParameterExpression row) => node switch
+        public Expression Row(Node node, ParameterExpression row) => node switch
         {
             NumberNode number => Expression.Constant(number.Value, typeof(double?)),
             TextNode text => Expression.Constant(text.Value),
@@ -525,33 +566,37 @@ public static partial class MeasureFormula
         };
 
         // Operators, comparisons and IF, built the same way for the group and for its rows
-        private static Expression Combine(Node node, Func<Node, Expression> build)
+        private Expression Combine(Node node, Func<Node, Expression> build)
         {
             switch (node)
             {
                 case BooleanNode boolean:
                     return Expression.Constant(boolean.Value);
                 case NegateNode negate:
-                    return Expression.Negate(Number(build(negate.Operand)));
+                    return Expression.Negate(Exact(build(negate.Operand)));
                 case NotNode not:
                     return Expression.Not(Condition(build(not.Operand)));
                 case CallNode { Function.Name: "IF" } call:
-                    return Expression.Condition(
-                        Condition(build(call.Arguments[0])),
-                        Number(build(call.Arguments[1])),
-                        call.Arguments.Count > 2 ? Number(build(call.Arguments[2])) : Empty);
+                    var (then, otherwise) = Results(build(call.Arguments[1]), call.Arguments.Count > 2 ? build(call.Arguments[2]) : null);
+                    return Expression.Condition(Condition(build(call.Arguments[0])), then, otherwise);
+                case CallNode { Function.Name: "ISBLANK" } call:
+                    var value = build(call.Arguments[0]);
+                    return value.Type.IsValueType && Nullable.GetUnderlyingType(value.Type) is null
+                        ? Expression.Constant(false)
+                        : Expression.Equal(value, Expression.Constant(null, value.Type));
+                case BinaryNode { Operator: "&" } joined:
+                    return Expression.Add(TextOf(build(joined.Left)), TextOf(build(joined.Right)), JoinTexts);
                 case BinaryNode { Operator: "AND" or "OR" } logical:
                     var (first, second) = (Condition(build(logical.Left)), Condition(build(logical.Right)));
                     return logical.Operator == "AND" ? Expression.AndAlso(first, second) : Expression.OrElse(first, second);
                 case BinaryNode { Operator: "+" or "-" or "*" or "/" } arithmetic:
-                    var (left, right) = (Number(build(arithmetic.Left)), Number(build(arithmetic.Right)));
+                    var (left, right) = Numbers(build(arithmetic.Left), build(arithmetic.Right));
                     return arithmetic.Operator switch
                     {
                         "+" => Expression.Add(left, right),
                         "-" => Expression.Subtract(left, right),
                         "*" => Expression.Multiply(left, right),
-                        _ => Expression.Condition(
-                            Expression.Equal(right, Expression.Constant(0d, typeof(double?))), Empty, Expression.Divide(left, right)),
+                        _ => Divide(left, right),
                     };
                 case BinaryNode comparison:
                     return Compare(comparison.Operator, build(comparison.Left), build(comparison.Right));
@@ -599,17 +644,92 @@ public static partial class MeasureFormula
             return Expression.Call(typeof(Enumerable), method, [rowType], rows, Expression.Lambda(number, row));
         }
 
+        private static readonly System.Reflection.MethodInfo JoinTexts = typeof(string).GetMethod(nameof(string.Concat), [typeof(string), typeof(string)])!;
+
         private static Expression Number(Expression value) =>
             value.Type == typeof(double?) ? value : Expression.Convert(value, typeof(double?));
+
+        // Missing when divided by zero. SQLite holds decimals as texts, where 0 is not 0.0: equal ones are compared as doubles
+        private static ConditionalExpression Divide(Expression left, Expression right) => Expression.Condition(
+            Expression.Equal(Number(right), Expression.Constant(0d, typeof(double?))), Expression.Constant(null, right.Type), Expression.Divide(left, right));
+
+        private Expression Exact(Expression value) =>
+            exact && Nullable.GetUnderlyingType(value.Type) is var type && (type ?? value.Type) == typeof(decimal)
+                ? type is null ? Expression.Convert(value, typeof(decimal?)) : value
+                : Number(value);
+
+        // Two numbers of the same type: decimals with decimals, whole numbers and the numbers written in the formula, doubles otherwise
+        private (Expression Left, Expression Right) Numbers(Expression left, Expression right)
+        {
+            var (first, second) = (Exact(left), Exact(right));
+            if (first.Type == second.Type) return (first, second);
+            return first.Type == typeof(decimal?)
+                ? AsDecimal(right) is { } other ? (first, other) : (Number(first), second)
+                : AsDecimal(left) is { } one ? (one, second) : (first, Number(second));
+        }
+
+        private static Expression? AsDecimal(Expression value)
+        {
+            switch (value)
+            {
+                case ConstantExpression { Value: null }:
+                    return Expression.Constant(null, typeof(decimal?));
+                // As it is written: 0.1, not the double next to it
+                case ConstantExpression { Value: double number }:
+                    return Math.Abs(number) < 1e28 ? Expression.Constant((decimal)number, typeof(decimal?)) : null;
+                // What was computed from these: 1 + 0.2
+                case UnaryExpression { NodeType: ExpressionType.Negate } negate:
+                    return AsDecimal(negate.Operand) is { } operand ? Expression.Negate(operand) : null;
+                case UnaryExpression { NodeType: ExpressionType.Convert } convert when TypeMapping.IsInteger(convert.Operand.Type):
+                    return Expression.Convert(convert.Operand, typeof(decimal?));
+                case BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply } computed:
+                    return AsDecimal(computed.Left) is { } left && AsDecimal(computed.Right) is { } right ? Expression.MakeBinary(computed.NodeType, left, right) : null;
+                // Those of the formula (see Divide), not the ones that a column of the model is computed with
+                case ConditionalExpression
+                {
+                    Test: BinaryExpression { NodeType: ExpressionType.Equal, Right: ConstantExpression { Value: 0d } } test,
+                    IfTrue: ConstantExpression { Value: null },
+                    IfFalse: BinaryExpression { NodeType: ExpressionType.Divide } division,
+                } when test.Left == division.Right:
+                    return AsDecimal(division.Left) is { } divided && AsDecimal(division.Right) is { } divisor ? Divide(divided, divisor) : null;
+                case ConditionalExpression choice:
+                    return AsDecimal(choice.IfTrue) is { } then && AsDecimal(choice.IfFalse) is { } otherwise ? Expression.Condition(choice.Test, then, otherwise) : null;
+                default:
+                    return TypeMapping.IsInteger(value.Type) ? Expression.Convert(value, typeof(decimal?)) : null;
+            }
+        }
+
+        // What IF gives either way, of the same type; missing without the second one
+        private (Expression Then, Expression Otherwise) Results(Expression then, Expression? otherwise)
+        {
+            if (otherwise is null)
+            {
+                then = IsNumber(then.Type) ? Exact(then) : AsNullable(then);
+                return (then, Expression.Constant(null, then.Type));
+            }
+            if (IsNumber(then.Type) && IsNumber(otherwise.Type)) return Numbers(then, otherwise);
+            // A text that IF gives is not one of those of an enum
+            return IsText(then.Type) && IsText(otherwise.Type) && then.Type != otherwise.Type
+                ? (TextOf(then), TextOf(otherwise))
+                : Align(then, otherwise);
+        }
+
+        private Expression TextOf(Expression value) => ColumnExpressions.TextOf(value, inMemory);
+
+        private static bool IsText(Type type) => TypeMapping.ToDataType(type) == DataType.Text;
+
+        private static Expression AsNullable(Expression value) =>
+            value.Type.IsValueType && Nullable.GetUnderlyingType(value.Type) is null ? Expression.Convert(value, typeof(Nullable<>).MakeGenericType(value.Type)) : value;
 
         private static Expression Condition(Expression value) =>
             value.Type == typeof(bool) ? value : Expression.Equal(value, Expression.Constant(true, value.Type));
 
-        private static Expression Compare(string comparison, Expression left, Expression right)
+        private Expression Compare(string comparison, Expression left, Expression right)
         {
-            if (IsNumber(left.Type) || IsNumber(right.Type)) (left, right) = (Number(left), Number(right));
+            if (IsNumber(left.Type) || IsNumber(right.Type)) (left, right) = Numbers(left, right);
             else (left, right) = Align(left, right);
-            return comparison switch
+            if (!inMemory && comparison is ("=" or "<>") && left.Type == typeof(decimal?)) (left, right) = (Number(left), Number(right));
+            var compared = comparison switch
             {
                 "=" => Expression.Equal(left, right),
                 "<>" => Expression.NotEqual(left, right),
@@ -618,22 +738,52 @@ public static partial class MeasureFormula
                 ">" => Expression.GreaterThan(left, right),
                 _ => Expression.GreaterThanOrEqual(left, right),
             };
+            // The value of a column: no for a missing one, where a database would answer neither yes nor no
+            return !exact || comparison is "=" or "<>" ? compared
+                : new[] { right, left }.Where(MayBeMissing).Aggregate(compared, (test, value) =>
+                    Expression.AndAlso(Expression.NotEqual(value, Expression.Constant(null, value.Type)), test));
         }
+
+        private static bool MayBeMissing(Expression value) => value switch
+        {
+            ConstantExpression constant => constant.Value is null,
+            UnaryExpression { NodeType: ExpressionType.Convert } convert => MayBeMissing(convert.Operand),
+            _ => Nullable.GetUnderlyingType(value.Type) is not null,
+        };
 
         // A text written in the formula takes the type of the value it is compared with (a date, an enum...), and a
         // value compared with a nullable one becomes nullable
-        private static (Expression, Expression) Align(Expression left, Expression right)
+        private (Expression, Expression) Align(Expression left, Expression right)
         {
-            if (left is ConstantExpression { Value: string leftText } && right.Type != typeof(string))
-                left = Expression.Constant(InvariantValue.Parse(leftText, right.Type), right.Type);
-            if (right is ConstantExpression { Value: string rightText } && left.Type != typeof(string))
-                right = Expression.Constant(InvariantValue.Parse(rightText, left.Type), left.Type);
+            if (left.Type == typeof(string) && right.Type != typeof(string)) left = Read(left, right.Type) ?? left;
+            else if (right.Type == typeof(string) && left.Type != typeof(string)) right = Read(right, left.Type) ?? right;
             if (left.Type != right.Type)
             {
                 if (Nullable.GetUnderlyingType(right.Type) == left.Type) left = Expression.Convert(left, right.Type);
                 else if (Nullable.GetUnderlyingType(left.Type) == right.Type) right = Expression.Convert(right, left.Type);
             }
-            return (left, right);
+            if (left.Type == right.Type) return (left, right);
+            // An enum next to a column of texts, or to a text that is none of its values
+            if (IsText(left.Type) && IsText(right.Type)) return (TextOf(left), TextOf(right));
+            throw new VisualQueryException(Strings.FormulaDatesDiffer);
+        }
+
+        // The texts written in the formula as values of a type, those that IF chooses from too; null when one is not
+        private static Expression? Read(Expression text, Type type)
+        {
+            switch (text)
+            {
+                case ConstantExpression { Value: string written }:
+                    return InvariantValue.TryParse(written, type, out var value) ? Expression.Constant(value, type) : null;
+                case ConstantExpression { Value: null }:
+                    return Expression.Constant(null, type);
+                case ConditionalExpression choice:
+                    // Either may be missing
+                    var optional = type.IsValueType && Nullable.GetUnderlyingType(type) is null ? typeof(Nullable<>).MakeGenericType(type) : type;
+                    return Read(choice.IfTrue, optional) is { } then && Read(choice.IfFalse, optional) is { } otherwise ? Expression.Condition(choice.Test, then, otherwise) : null;
+                default:
+                    return null;
+            }
         }
 
         private static bool IsNumber(Type type)
@@ -645,14 +795,26 @@ public static partial class MeasureFormula
 
     private sealed class ParameterReplacer(LambdaExpression lambda, ParameterExpression to) : ExpressionVisitor
     {
+        // What is shared stays so: AsDecimal recognizes a division by the divisor that its test shares
+        private readonly Dictionary<Expression, Expression> _visited = [];
+
         public Expression Body => Visit(lambda.Body);
+
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(node))]
+        public override Expression? Visit(Expression? node)
+        {
+            if (node is null) return null;
+            if (!_visited.TryGetValue(node, out var visited)) _visited[node] = visited = base.Visit(node)!;
+            return visited;
+        }
 
         protected override Expression VisitParameter(ParameterExpression node) => node == lambda.Parameters[0] ? to : node;
     }
 
     // --- Parsing:
     //     condition  := conjunction (OR conjunction)*      conjunction := negation (AND negation)*
-    //     negation   := NOT negation | comparison           comparison  := expression (('=' | '<>' | '<' | '<=' | '>' | '>=') expression)?
+    //     negation   := NOT negation | comparison           comparison  := text (('=' | '<>' | '<' | '<=' | '>' | '>=') text)?
+    //     text       := expression ('&' expression)*
     //     expression := term (('+' | '-') term)*           term        := factor (('*' | '/') factor)*
     //     factor     := number | "text" | TRUE | FALSE | [field] | FUNCTION '(' (condition (';' condition)*)? ')'
     //                 | '(' condition ')' | '-' factor
@@ -714,10 +876,21 @@ public static partial class MeasureFormula
 
         private Node Comparison()
         {
-            var node = Expression();
+            var node = Joined();
             if (Current.Kind != TokenKind.Comparison) return node;
             var op = Next().Text;
-            return new BinaryNode(op, node, Expression(), node.Start, End);
+            return new BinaryNode(op, node, Joined(), node.Start, End);
+        }
+
+        private Node Joined()
+        {
+            var node = Expression();
+            while (Current is { Kind: TokenKind.Operator, Text: "&" })
+            {
+                Next();
+                node = new BinaryNode("&", node, Expression(), node.Start, End);
+            }
+            return node;
         }
 
         private Node Expression()
@@ -901,7 +1074,7 @@ public static partial class MeasureFormula
             {
                 TokenKind? kind = c switch
                 {
-                    '+' or '-' or '*' or '/' => TokenKind.Operator,
+                    '+' or '-' or '*' or '/' or '&' => TokenKind.Operator,
                     '(' => TokenKind.Open,
                     ')' => TokenKind.Close,
                     ';' or ',' => TokenKind.Separator,
@@ -934,7 +1107,7 @@ public static partial class MeasureFormula
 
     private sealed record NotNode(Node Operand, int Start, int End) : Node(Start, End);
 
-    /// <summary>An arithmetic operator, a comparison, AND or OR.</summary>
+    /// <summary>An arithmetic operator, &amp;, a comparison, AND or OR.</summary>
     private sealed record BinaryNode(string Operator, Node Left, Node Right, int Start, int End) : Node(Start, End);
 
     private sealed record CallNode(FormulaFunction Function, IReadOnlyList<Node> Arguments, int Start, int End) : Node(Start, End)
@@ -950,6 +1123,9 @@ public static partial class MeasureFormula
 /// <summary>A function of the <see cref="MeasureFormula"/> formulas, with its usage and description for the end user.</summary>
 public sealed record FormulaFunction(string Name, int MinArguments, int MaxArguments)
 {
+    /// <summary>Whether it computes one value from the rows of a group (SUM); the others go anywhere, on each row too (IF, ISBLANK).</summary>
+    public bool IsAggregation => Name is not ("IF" or "ISBLANK");
+
     /// <summary>How to write it, such as <c>SUM(value; condition)</c>, in the EasyBI language.</summary>
     public string Usage => Strings.Named("FormulaUsage" + Name);
 

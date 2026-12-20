@@ -126,6 +126,21 @@ public sealed record FilterSpec(string Field, FilterOperator Operator, IReadOnly
     /// <summary>A filter keeping the rows that match every filter of at least one group.</summary>
     public static FilterSpec AnyOf(IReadOnlyList<IReadOnlyList<FilterSpec>> alternatives) =>
         new("", FilterOperator.AnyOf, []) { Alternatives = alternatives };
+
+    /// <summary>
+    /// Whether a column of such values can have this filter: a period needs dates, a comparison needs numbers, and a list
+    /// needs values that can be read as such. A column of the report changes type with its formula.
+    /// </summary>
+    public bool Fits(DataType type)
+    {
+        // The groups of a visual are compared by a number, whatever the column
+        if (Operator == FilterOperator.AnyOf || Aggregation is not null) return true;
+        if (Operator.IsPeriod() || Grain != DateGrain.None) return type == DataType.Date;
+        if (Operator.IsComparison()) return type == DataType.Number;
+        var read = type switch { DataType.Number => typeof(double), DataType.Date => typeof(DateTime), DataType.Boolean => typeof(bool), _ => typeof(string) };
+        // A variable is read later; 12.5 would be read as the 5th of December
+        return Values.All(v => v is null || VariableReferences.NameOf(v) is not null || (InvariantValue.TryParse(v, read, out _) && (type != DataType.Date || v.IndexOf('-') == 4)));
+    }
 }
 
 public sealed record SortSpec(string Key, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Descending = false);

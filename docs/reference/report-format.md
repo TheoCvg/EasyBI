@@ -48,13 +48,15 @@ this field: one of the model, or of the report, which lists its own:
 ```
 
 `columns` lists the [columns that users made](../guide/report-columns.md), which visuals, filters and formulas name like those of
-their model: `groups` of values (`others`, when given, gathers the rest) or `bins` of numbers.
+their model: `groups` of values (`others`, when given, gathers the rest) or `bins` of the numbers of a `field`, or a `formula` over the
+columns of each row, named as in the model, with an optional `format` for its numbers.
 
 ```json
 "columns": [
   { "name": "column_5c1e", "caption": "Language", "model": "customers", "field": "Country",
     "groups": { "groups": [ { "name": "French-speaking", "values": [ "FR", "BE" ] } ], "others": "Others" } },
-  { "name": "column_90ab", "caption": "Ages", "model": "customers", "field": "Age", "bins": { "width": 10 } }
+  { "name": "column_90ab", "caption": "Ages", "model": "customers", "field": "Age", "bins": { "width": 10 } },
+  { "name": "column_77d2", "caption": "Full name", "model": "customers", "formula": "[FirstName] & \" \" & [LastName]" }
 ]
 ```
 

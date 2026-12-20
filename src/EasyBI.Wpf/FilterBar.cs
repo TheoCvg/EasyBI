@@ -132,11 +132,17 @@ public class FilterBar : Control
         {
             var name = slicer.Filter.Field.Name;
             if (!known.Concat(current).Any(c => c.Model == slicer.Model && c.Name == name) || Find(context, slicer.Model) is not { } model) continue;
-            // In its place, an empty one too
-            var filter = slicer.Filter.ToFilterSpec();
-            if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is { } field)
-                _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, filter?.Values, slicer.Filter.Operator, filter?.Grain ?? DateGrain.None);
-            else Remove(slicer);
+            // In its place, an empty one too, with the filter as it is now: the slicer only knows the operator it was made with
+            var filter = FilterContext?.Filters.FirstOrDefault(f => f.Model == slicer.Model && f.Filter.Field == name)?.Filter;
+            if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is not { } field) Remove(slicer);
+            else if (filter?.Fits(field.DataType) == true)
+                _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, filter.Values, filter.Operator, filter.Grain);
+            else
+            {
+                // Its formula gives something else: a range of numbers says nothing of texts, and every visual would fail
+                _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, null, DefaultOperator(field));
+                if (filter is not null) FilterContext?.RemoveFilter(slicer.Model, name);
+            }
         }
     }
 

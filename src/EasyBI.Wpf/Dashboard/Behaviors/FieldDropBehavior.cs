@@ -27,7 +27,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
     public double EdgeZone { get; set; } = 40;
 
     /// <summary>The visual a field dropped on a free place makes; null refuses the drop. <see cref="FieldVisuals.Create(ISemanticModel, FieldDescriptor)"/> by default.</summary>
-    public Func<ModelField, VisualDefinition?> CreateVisual { get; set; } = field => FieldVisuals.Create(field.Model, field.Field);
+    public Func<ModelField, VisualDefinition?> CreateVisual { get; set; }
 
     /// <summary>The visual a variable dropped on a free place makes; null refuses the drop. <see cref="FieldVisuals.Create(ReportVariable)"/> by default.</summary>
     public Func<ReportVariable, VisualDefinition?> CreateVariableVisual { get; set; } = FieldVisuals.Create;
@@ -41,7 +41,8 @@ public sealed class FieldDropBehavior : DashboardBehavior
         AddField = (visual, field) => ModelOf(visual) is { Context: var context, Model: var model }
             ? context.FieldIn(model, field) is { } own ? FieldVisuals.AddField(context.Clean(visual), context.WithRelated(model), own, context.VisualTypes, context.MetadataOf(model)) : null
             : FieldVisuals.AddField(visual, field.Model, field.Field);
-        // A column of the report may be a level
+        // A column of the report may be a date, which has its levels, or a level
+        CreateVisual = field => FieldVisuals.Create(AssociatedObject?.Context?.Columns.Apply(field.Model) ?? field.Model, field.Field);
         CreateHierarchyVisual = item => FieldVisuals.Create(AssociatedObject?.Context?.Columns.Apply(item.Model) ?? item.Model, item.Hierarchy);
         AddHierarchy = (visual, item) => ModelOf(visual) is { Context: var context, Model: var model }
             ? context.HierarchyIn(model, item) is { } own ? FieldVisuals.AddHierarchy(context.Clean(visual), context.WithRelated(model), own, context.VisualTypes, context.MetadataOf(model)) : null

@@ -208,6 +208,12 @@ internal static class Strings
     public static string DeleteColumnConfirm => Get();
     public static string DeleteUsedColumnConfirm => Get();
     public static string ColumnBroken => Get();
+    public static string CalculatedColumnTitle => Get();
+    public static string ColumnCaptionRequired => Get();
+    public static string ColumnFormulaHint => Get();
+    public static string ColumnFormulaPlaceholder => Get();
+    public static string ColumnPreview => Get();
+    public static string FormulaRowColumnHelp => Get();
     public static string ColumnName => Get();
     public static string ColumnSource => Get();
     public static string ColumnGroups => Get();

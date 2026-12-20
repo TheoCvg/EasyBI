@@ -105,8 +105,11 @@ public sealed record FormulaItem(FormulaItemKind Kind, string Caption, string Te
         return new(FormulaItemKind.Value, value.ToString() ?? text, text, text);
     }
 
-    /// <summary>The operators of the editor's keypad, by group: calculation, comparison, logic.</summary>
-    public static IReadOnlyList<FormulaOperatorGroup> OperatorGroups() =>
+    /// <summary>
+    /// The operators of the editor's keypad, by group: calculation, comparison, logic; with <paramref name="joinsTexts"/>, &amp; too, for the
+    /// formulas that give texts.
+    /// </summary>
+    public static IReadOnlyList<FormulaOperatorGroup> OperatorGroups(bool joinsTexts = false) =>
     [
         new(Strings.OperatorsCalculation, 3,
         [
@@ -115,6 +118,7 @@ public sealed record FormulaItem(FormulaItemKind Kind, string Caption, string Te
             Operator("( )", "()", "OperatorParentheses", "OperatorParenthesesHelp", "([A] - [B]) / [B]"),
             Operator("×", " * ", "OperatorMultiply", null, "[A] * 1.2"),
             Operator("÷", " / ", "OperatorDivide", "OperatorDivideHelp", "[A] / [B]"),
+            .. joinsTexts ? [Operator("&", " & ", "OperatorJoin", "OperatorJoinHelp", "[A] & \" \" & [B]")] : Array.Empty<FormulaItem>(),
         ]),
         new(Strings.OperatorsComparison, 3,
         [

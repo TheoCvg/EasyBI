@@ -64,7 +64,8 @@ The editor helps them as they type:
 | `SUM`, `AVERAGE` (or `AVG`), `MIN`, `MAX` | Aggregate an expression read row by row. An optional last argument keeps the rows matching a condition. |
 | `COUNT()`, `COUNT(condition)` | The rows, or those matching the condition. |
 | `DISTINCTCOUNT(field)` | The distinct non-empty values. |
-| `IF(condition; then; else)` | On the group or on each row; without `else`, empty. |
+| `IF(condition; then; else)` | On the group or on each row; without `else`, empty. Both results are of the same kind. |
+| `ISBLANK(value)` | Whether a value is missing, on the group or on each row. |
 
 A column on its own (`[Revenue]`) is aggregated as the model says. `MeasureFormula.Functions` lists the functions
 with their usage and description, in the user's language.
@@ -74,6 +75,7 @@ with their usage and description, in the user's language.
 - Operators: `+ - * /` and parentheses. A division by zero gives an empty value.
 - Comparisons: `= <> < <= > >=` (texts and yes/no values with `=` and `<>` only), combined with `AND`, `OR`, `NOT`;
   `TRUE` and `FALSE`.
+- `&` joins texts: `COUNT([City] & [Country] = "LyonFR")`.
 - Numbers take a decimal point; texts and dates go in double quotes: `"North"`, `"2024-12-31"`.
 - Arguments are separated by `;` or `,`.
 - Inside a function, any column is read row by row; a measure calculated by the model (`Ratio`, a `Measure` in C#) is only used
