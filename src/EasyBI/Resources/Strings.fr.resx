@@ -690,4 +690,25 @@
   <data name="TimeOutputCustomColumn" xml:space="preserve">
     <value>{0} {2} vs {1}</value>
   </data>
+  <data name="RelatedColumnNoRelation" xml:space="preserve">
+    <value>« {0} » : aucune relation ne dit quelles lignes de « {1} » sont celles de chaque ligne.</value>
+  </data>
+  <data name="RelatedColumnNoField" xml:space="preserve">
+    <value>« {0} » : « {1} » n'a plus la colonne ou la mesure dont elle vient (« {2} »), ou celle-ci contient autre chose.</value>
+  </data>
+  <data name="RelatedColumnOneValue" xml:space="preserve">
+    <value>« {0} » : chaque ligne n'en a qu'une de « {1} », dont les colonnes peuvent être lues, pas les mesures ni les totaux.</value>
+  </data>
+  <data name="RelatedColumnVariable" xml:space="preserve">
+    <value>« {0} » ne peut pas utiliser une mesure qui lit des variables : elles suivent les filtres de la page, que la colonne ignore.</value>
+  </data>
+  <data name="RelatedColumnLoop" xml:space="preserve">
+    <value>« {0} » est calculée à partir d'elle-même, en passant par « {1} ».</value>
+  </data>
+  <data name="RelatedColumnManyValues" xml:space="preserve">
+    <value>« {0} » a trop de valeurs différentes pour la base de données : découpez-la en tranches, ou regroupez ses valeurs.</value>
+  </data>
+  <data name="RelatedColumnUnavailable" xml:space="preserve">
+    <value>« {0} » vient d'un autre modèle, que cette source ne peut pas interroger.</value>
+  </data>
 </root>

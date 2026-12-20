@@ -690,4 +690,25 @@
   <data name="TimeOutputCustomColumn" xml:space="preserve">
     <value>{0} {2} vs {1}</value>
   </data>
+  <data name="RelatedColumnNoRelation" xml:space="preserve">
+    <value>“{0}”: no relation says which rows of “{1}” are those of each row.</value>
+  </data>
+  <data name="RelatedColumnNoField" xml:space="preserve">
+    <value>“{0}”: “{1}” no longer has the column or the measure it comes from (“{2}”), or it holds something else.</value>
+  </data>
+  <data name="RelatedColumnOneValue" xml:space="preserve">
+    <value>“{0}”: each row has a single one of “{1}”, whose columns can be read, not the measures or the totals.</value>
+  </data>
+  <data name="RelatedColumnVariable" xml:space="preserve">
+    <value>“{0}” cannot use a measure that reads variables: they follow the filters of the page, which the column ignores.</value>
+  </data>
+  <data name="RelatedColumnLoop" xml:space="preserve">
+    <value>“{0}” is computed from itself, through “{1}”.</value>
+  </data>
+  <data name="RelatedColumnManyValues" xml:space="preserve">
+    <value>“{0}” has too many different values for the database: cut it in bins, or gather its values in groups.</value>
+  </data>
+  <data name="RelatedColumnUnavailable" xml:space="preserve">
+    <value>“{0}” comes from another model, which this source cannot ask.</value>
+  </data>
 </root>

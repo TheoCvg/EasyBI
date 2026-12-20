@@ -188,6 +188,13 @@ internal static class Strings
     public static string RelatedNotQueryable => Get();
     public static string RelatedNotUnique => Get();
     public static string RelatedSameKey => Get();
+    public static string RelatedColumnNoRelation => Get();
+    public static string RelatedColumnNoField => Get();
+    public static string RelatedColumnOneValue => Get();
+    public static string RelatedColumnVariable => Get();
+    public static string RelatedColumnLoop => Get();
+    public static string RelatedColumnManyValues => Get();
+    public static string RelatedColumnUnavailable => Get();
     public static string TimeNotAccumulable => Get();
     public static string TimeOutputCustomColumn => Get();
     public static string ComparisonFormulaValue => Get();

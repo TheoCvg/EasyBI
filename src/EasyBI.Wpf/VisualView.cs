@@ -356,13 +356,17 @@ public class VisualView : ContentControl
             return;
         }
 
+        var columns = context.Columns.UsedBy(effective, MeasuresOf(context, visual));
+        // Those of other models that they come from: their values change with them
+        var behind = context.Columns.Behind(columns, context.Measures, name => context.FindModel(name)?.Metadata);
         var queryKey = JsonSerializer.Serialize(new
         {
             effective.Model,
             // A matrix has the data of its totals too
             IsMatrix = effective.Type == VisualType.Matrix,
             Query = effective.ToQuery(measures, context.FindModel(effective.Model)?.Metadata, context.VisualTypes),
-            Columns = context.Columns.UsedBy(effective, MeasuresOf(context, visual)),
+            Columns = columns.Concat(behind.Columns).Distinct(),
+            behind.Measures,
             // A tuple serializes without its fields
             Periods = context.Comparisons.UsedBy(effective).Periods,
             context.Comparisons.UsedBy(effective).Outputs,

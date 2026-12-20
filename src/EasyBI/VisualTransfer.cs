@@ -25,14 +25,22 @@ public static class VisualTransfer
         var copied = visuals.Select(v => hierarchies?.Clean(v, metadata?.Invoke(v.Model)) ?? v).ToArray();
         var (used, usedVariables) = Reach(copied.SelectMany(VariableReferences.UsedBy), copied.SelectMany(v => measures.UsedBy(v, metadata?.Invoke(v.Model))),
             name => variables?.Find(name), measures, metadata);
-        var times = comparisons is null ? [] : copied.Select(comparisons.UsedBy).ToArray();
+        // What the columns computed from a related model need there: its measures, with the variables they name
         ReportHierarchy[] usedHierarchies = hierarchies is null ? [] : [.. copied.SelectMany(hierarchies.UsedBy).Distinct()];
+        IReadOnlyList<ReportColumn> usedColumns = columns is null ? [] : ColumnsOf(copied, used, usedVariables, usedHierarchies, columns.Columns);
+        if (usedColumns.Any(c => c.From is not null))
+        {
+            var behind = columns!.Behind(usedColumns, measures, metadata);
+            used.UnionWith(behind.Measures);
+            usedColumns = [.. columns.Columns.Where(c => usedColumns.Contains(c) || behind.Columns.Contains(c))];
+        }
+        var times = comparisons is null ? [] : copied.Select(comparisons.UsedBy).ToArray();
         return ReportSerializer.Serialize(new ReportDefinition
         {
             Visuals = copied,
             Measures = [.. used],
             Variables = [.. usedVariables],
-            Columns = columns is null ? [] : ColumnsOf(copied, used, usedVariables, usedHierarchies, columns.Columns),
+            Columns = usedColumns,
             Hierarchies = usedHierarchies,
             ComparisonPeriods = times.SelectMany(t => t.Periods).Distinct().ToArray(),
             ComparisonOutputs = times.SelectMany(t => t.Outputs).Distinct().ToArray(),
@@ -117,10 +125,19 @@ public static class VisualTransfer
         }
 
         // Before what reads them
-        foreach (var column in columns is null ? [] : ColumnsOf(pasted, copied.Measures.Where(m => !unused.Measures.Contains(m)), addedVariables, copied.Hierarchies, copied.Columns))
+        var related = new List<ReportColumn>();
+        if (columns is not null)
         {
-            if (!hasModel(column.Model) || columns!.Find(column.Model, column.Name) is not null) continue;
-            if (metadata?.Invoke(column.Model) is not { } own || ColumnContext.IsUsable(column, own, copied.Columns)) columns.Set(column);
+            var read = ColumnsOf(pasted, copied.Measures.Where(m => !unused.Measures.Contains(m)), addedVariables, copied.Hierarchies, copied.Columns);
+            var behind = RelatedColumns.Behind(read, copied.Columns, copied.Measures, metadata);
+            unused.Measures.ExceptWith(behind.Measures);
+            foreach (var column in copied.Columns.Where(c => read.Contains(c) || behind.Columns.Contains(c)))
+            {
+                if (!hasModel(column.Model) || columns.Find(column.Model, column.Name) is not null) continue;
+                if (metadata?.Invoke(column.Model) is { } own && !ColumnContext.IsUsable(column, own, copied.Columns)) continue;
+                columns.Set(column);
+                if (column.From is not null) related.Add(column);
+            }
         }
 
         var left = new HashSet<(string Model, string? Name)>();
@@ -167,6 +184,10 @@ public static class VisualTransfer
                 used => used != own && !captions.Contains((measure.Model, used)) && renamed.TryGetValue((measure.Model, used), out var name) ? name : used);
             measures.Set(measure with { Formula = formula });
         }
+        // The measure they come from
+        foreach (var column in related)
+            if (!captions.Contains((column.From!.Model, column.From.Field)) && renamed.TryGetValue((column.From.Model, column.From.Field), out var name))
+                columns!.Set(column with { From = column.From with { Field = name } });
         foreach (var variable in addedVariables)
         {
             variables!.Set(variable with

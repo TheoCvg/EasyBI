@@ -214,6 +214,11 @@ internal static class Strings
     public static string ColumnFormulaPlaceholder => Get();
     public static string ColumnPreview => Get();
     public static string FormulaRowColumnHelp => Get();
+    public static string RelatedColumnTitle => Get();
+    public static string RelatedColumnSource => Get();
+    public static string RelatedColumnAggregation => Get();
+    public static string RelatedColumnManyHint => Get();
+    public static string RelatedColumnOneHint => Get();
     public static string ColumnName => Get();
     public static string ColumnSource => Get();
     public static string ColumnGroups => Get();

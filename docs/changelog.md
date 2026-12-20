@@ -29,6 +29,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `[Quantity] * [Unit price]`, `IF([Revenue] > 1000; "Large"; "Small")`, `[First name] & " " & [Last name]`. It gives a number, a text, a date or a yes/no
   value, and goes anywhere a column of the model goes. Saved in the report (`ReportColumn.Formula` and `Format`, optional), checked by `ColumnFormula`,
   edited by `CalculatedMeasureEditor.ForColumn`. `FilterSpec.Fits` tells whether a filter still suits a column whose formula changed. See [Calculated columns](guide/report-columns.md#calculated-columns).
+- **Columns from a related model**: the revenue of each customer, the country of the customer of each sale, with **+ From another model** in the
+  field list. They ignore the filters of the page, and go anywhere a column goes: bins of revenue, formulas, filters, visuals of the sales.
+  Saved in the report (`ReportColumn.From`, optional); requests carry the values (`ReportColumn.Values`), so servers need no change of their own.
+  `RelationContext.SideOf` tells which way two models are related. See [Columns from another model](guide/report-columns.md#columns-from-another-model).
 - **Formulas** of measures have `ISBLANK(value)` and join texts with `&`; `IF` gives texts and dates too, where a formula reads them
   (`DISTINCTCOUNT(IF([Channel] = "Web"; [Customer]))`). A value of a list that the column does not have (`[Status] = "Unknown"`) matches no row instead of failing.
 - **Filters on thousands of values** are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column

@@ -1239,4 +1239,22 @@
   <data name="FilterAggregationHint" xml:space="preserve">
     <value>Filtrer les lignes, ou comparer la valeur agrégée de chaque groupe du visuel</value>
   </data>
+  <data name="NewRelatedColumnButton" xml:space="preserve">
+    <value>+ D'un autre modèle</value>
+  </data>
+  <data name="RelatedColumnTitle" xml:space="preserve">
+    <value>Colonne d'un autre modèle</value>
+  </data>
+  <data name="RelatedColumnSource" xml:space="preserve">
+    <value>Champ du modèle lié</value>
+  </data>
+  <data name="RelatedColumnAggregation" xml:space="preserve">
+    <value>Valeurs réunies par</value>
+  </data>
+  <data name="RelatedColumnManyHint" xml:space="preserve">
+    <value>Pour chaque ligne de {1}, la valeur de ses lignes dans {0}, quels que soient les filtres de la page.</value>
+  </data>
+  <data name="RelatedColumnOneHint" xml:space="preserve">
+    <value>Pour chaque ligne de {1}, la valeur de sa ligne dans {0}.</value>
+  </data>
 </root>

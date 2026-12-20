@@ -560,6 +560,94 @@ public class ColumnUiTests
         Assert.Equal("Language", Assert.Single(other.Context!.Columns.Columns).Caption);
     });
 
+    // Each customer has its sales, and each sale its customer
+    private static EasyBIContext Related(params ReportColumn[] columns)
+    {
+        var context = EasyBIContext.Create().AddModel(SemanticModel.For(Sales, "sales", "Sales"))
+            .AddModel(SemanticModel.For(new Customer[] { new(1, 34), new(2, 51), new(3, 58) }, "customers", "Customers")).Relate("sales", "Customer", "customers", "Id");
+        context.Columns.Load(columns);
+        return context;
+    }
+
+    private static readonly ReportColumn Revenue = new() { Name = "revenue", Caption = "Revenue", Model = "customers", From = new("sales", "Amount", DataType.Number) };
+
+    [Fact]
+    public async Task The_user_takes_a_column_from_a_related_model()
+    {
+        var context = Related();
+        context.Measures.Set(new() { Name = "calc_rate", Caption = "Rate", Model = "sales", Formula = "SUM([Amount]) * [@Rate]" });
+        var editor = new RelatedColumnEditor(context, context.Models[1]);
+        // Not a measure that follows the filters of the page
+        Assert.Contains("Sales › Amount", editor.Sources.Select(s => s.Label));
+        Assert.DoesNotContain("Sales › Rate", editor.Sources.Select(s => s.Label));
+        Assert.Equal((false, false, null), (editor.CanSave, editor.HasAggregation, editor.Problem));
+
+        editor.Source = editor.Sources.Single(s => s.Label == "Sales › Amount");
+        Assert.Equal((true, "Sum", "Amount (Sales)"), (editor.HasAggregation, editor.Aggregation!.Label, editor.DefaultCaption));
+        editor.Aggregation = editor.Aggregations.Single(a => a.Value == Aggregation.Count);
+        Assert.Equal("Amount (Sales, Count)", editor.DefaultCaption);
+        editor.Caption = "Id";
+        Assert.False(editor.CanSave);
+        editor.Caption = "";
+        var saved = editor.Save()!;
+        Assert.Equal(new RelatedValue("sales", "Amount", DataType.Number, Aggregation.Count), saved.From);
+        Assert.Equal(("Amount (Sales, Count)", "N0"), (saved.Caption, saved.Format));
+
+        // Edited again: what it was made with, and its own name
+        var again = new RelatedColumnEditor(context, context.Models[1], saved);
+        Assert.Equal(("Sales › Amount", "Count", "", true), (again.Source!.Label, again.Aggregation!.Label, again.Caption, again.CanSave));
+
+        // From the other side, one customer for a sale: its columns, not its totals
+        var other = new RelatedColumnEditor(context, context.Models[0]);
+        other.Source = other.Sources.Single(s => s.Label == "Customers › Age");
+        Assert.Equal((false, 0), (other.HasAggregation, other.Aggregations.Count));
+        var age = other.Save()!;
+        Assert.Null(age.From!.Aggregation);
+        var ages = await context.WithRelated(context.Models[0]).GetDistinctValuesAsync(new(age.Name));
+        Assert.Contains(34d, ages.Values);
+        // Neither can be made from itself through the other
+        Assert.DoesNotContain(new RelatedColumnEditor(context, context.Models[0], age).Sources, s => s.Value.Field.Name == saved.Name && s.Value.Model == context.Models[0]);
+    }
+
+    [Fact]
+    public void The_field_list_offers_the_columns_of_related_models() => Sta.Run(() =>
+    {
+        var alone = new FieldList { Context = Context() };
+        Shown(alone, () => Assert.False(FieldList.AddRelatedColumnCommand.CanExecute(null, alone)));
+
+        var context = Related(Revenue, Revenue with { Name = "gone", Caption = "Gone", From = new("sales", "Gone", DataType.Number) });
+        var list = new FieldList { Context = context, SelectedModel = context.Models[1] };
+        Shown(list, () =>
+        {
+            Assert.True(FieldList.AddRelatedColumnCommand.CanExecute(null, list));
+            var (revenue, gone) = (list.Columns.Single(f => f.Caption == "Revenue"), list.Columns.Single(f => f.Caption == "Gone"));
+            Assert.Equal((true, true, false, true, null), (revenue.IsReportColumn, revenue.IsRelatedColumn, revenue.IsBroken, revenue.IsAggregated, revenue.Hint));
+            Assert.True(gone.IsBroken);
+            Assert.Contains("no longer has", gone.Hint);
+            Assert.True(FieldList.EditColumnCommand.CanExecute(gone, list));
+        });
+        _ = new RelatedColumnWindow(new RelatedColumnEditor(context, context.Models[1], Revenue));
+    });
+
+    [Fact]
+    public void A_visual_follows_the_measure_that_its_column_comes_from() => Sta.Run(() =>
+    {
+        var context = Related(Revenue with { From = new("sales", "calc_total", DataType.Number) });
+        CalculatedMeasure Total(string formula) => new() { Name = "calc_total", Caption = "Total", Model = "sales", Formula = formula };
+        context.Measures.Set(Total("SUM([Amount])"));
+        var view = new VisualView { Context = context, Definition = new() { Model = "customers", Type = VisualType.Kpi, Values = [new("revenue")] } };
+        Shown(view, () =>
+        {
+            bool Shows(string text) => Descendants(view).OfType<TextBlock>().Any(t => t.Text.Contains(text));
+            Wait(() => Shows("665"));
+            Assert.True(Shows("665"));
+            context.Measures.Set(Total("SUM([Amount]) + 1"));
+            // One more for each of the three customers
+            Wait(() => Shows("668"));
+            Assert.True(Shows("668"));
+        });
+    });
+
     [Fact]
     public async Task Visuals_show_the_columns_of_the_report_of_the_related_models()
     {

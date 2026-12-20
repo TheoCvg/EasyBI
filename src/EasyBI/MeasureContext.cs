@@ -9,7 +9,8 @@ namespace EasyBI;
 /// </summary>
 public sealed class MeasureContext
 {
-    private readonly List<CalculatedMeasure> _measures = [];
+    // Replaced rather than changed: the columns computed from a related model read it from the threads of their queries
+    private IReadOnlyList<CalculatedMeasure> _measures = [];
 
     public event EventHandler? Changed;
 
@@ -145,29 +146,27 @@ public sealed class MeasureContext
     /// <summary>Adds a measure, or replaces the one with the same name in the same model.</summary>
     public void Set(CalculatedMeasure measure)
     {
-        var index = _measures.FindIndex(m => m.Model == measure.Model && m.Name == measure.Name);
-        if (index >= 0) _measures[index] = measure;
-        else _measures.Add(measure);
+        _measures = Find(measure.Model, measure.Name) is { } known ? [.. _measures.Select(m => ReferenceEquals(m, known) ? measure : m)] : [.. _measures, measure];
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Removes the measures with this name, in any model.</summary>
-    public void Remove(string name)
-    {
-        if (_measures.RemoveAll(m => m.Name == name) > 0) Changed?.Invoke(this, EventArgs.Empty);
-    }
+    public void Remove(string name) => RemoveAll(m => m.Name == name);
 
     /// <summary>Removes a measure of a model; for a redefinition, the model's measure is restored.</summary>
-    public void Remove(string model, string name)
+    public void Remove(string model, string name) => RemoveAll(m => m.Model == model && m.Name == name);
+
+    private void RemoveAll(Func<CalculatedMeasure, bool> isRemoved)
     {
-        if (_measures.RemoveAll(m => m.Model == model && m.Name == name) > 0) Changed?.Invoke(this, EventArgs.Empty);
+        if (!_measures.Any(isRemoved)) return;
+        _measures = [.. _measures.Where(m => !isRemoved(m))];
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Replaces every measure (opening a report).</summary>
     public void Load(IEnumerable<CalculatedMeasure> measures)
     {
-        _measures.Clear();
-        _measures.AddRange(measures);
+        _measures = [.. measures];
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

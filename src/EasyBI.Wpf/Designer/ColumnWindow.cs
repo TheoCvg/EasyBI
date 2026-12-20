@@ -53,24 +53,30 @@ public sealed class ColumnWindow : Window
         body.Children.Add(problem);
         body.Children.Add(choices);
 
-        var ok = new Button { Content = Strings.Ok, IsDefault = true, MinWidth = 90, Padding = new Thickness(12, 4, 12, 4) };
-        ok.SetBinding(IsEnabledProperty, nameof(ColumnEditor.CanSave));
-        ok.Click += (_, _) =>
-        {
-            if (editor.Save() is not null) DialogResult = true;
-        };
-        var cancel = new Button { Content = Strings.Cancel, IsCancel = true, MinWidth = 90, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(8, 0, 0, 0) };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        buttons.Children.Add(ok);
-        buttons.Children.Add(cancel);
-        var footer = new Border { Child = buttons, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(12, 8, 12, 8) }
-            .Themed(Border.BorderBrushProperty, EasyBITheme.BorderBrushKey);
+        var footer = Footer(this, nameof(ColumnEditor.CanSave), () => editor.Save() is not null);
         DockPanel.SetDock(footer, Dock.Bottom);
 
         var root = new DockPanel();
         root.Children.Add(footer);
         root.Children.Add(body);
         Content = root;
+    }
+
+    /// <summary>The buttons of a dialog: OK closes it once saved.</summary>
+    internal static Border Footer(Window window, string canSave, Func<bool> save)
+    {
+        var ok = new Button { Content = Strings.Ok, IsDefault = true, MinWidth = 90, Padding = new Thickness(12, 4, 12, 4) };
+        ok.SetBinding(IsEnabledProperty, canSave);
+        ok.Click += (_, _) =>
+        {
+            if (save()) window.DialogResult = true;
+        };
+        var cancel = new Button { Content = Strings.Cancel, IsCancel = true, MinWidth = 90, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(8, 0, 0, 0) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        return new Border { Child = buttons, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(12, 8, 12, 8) }
+            .Themed(Border.BorderBrushProperty, EasyBITheme.BorderBrushKey);
     }
 
     private static StackPanel Bins()
@@ -168,7 +174,7 @@ public sealed class ColumnWindow : Window
         return list;
     }
 
-    private static TextBox Input(string property, string name)
+    internal static TextBox Input(string property, string name)
     {
         var box = new TextBox { Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(0, 4, 0, 12) };
         box.SetBinding(TextBox.TextProperty, new Binding(property) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
@@ -177,7 +183,7 @@ public sealed class ColumnWindow : Window
     }
 
     // What an empty box stands for
-    private static Grid WithHint(TextBox box, Binding hint)
+    internal static Grid WithHint(TextBox box, Binding hint)
     {
         var text = new TextBlock { FontStyle = FontStyles.Italic, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 4, 9, 12) }
             .Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey);
@@ -209,9 +215,9 @@ public sealed class ColumnWindow : Window
         return button;
     }
 
-    private static TextBlock Label(string text) => new() { Text = text };
+    internal static TextBlock Label(string text) => new() { Text = text };
 
-    private static void ShownWhen(FrameworkElement element, string property) =>
+    internal static void ShownWhen(FrameworkElement element, string property) =>
         element.SetBinding(VisibilityProperty, new Binding(property) { Converter = new BooleanToVisibilityConverter() });
 
     /// <summary>Opens the dialog for a new column made from <paramref name="source"/> and saves it in the report on OK.</summary>

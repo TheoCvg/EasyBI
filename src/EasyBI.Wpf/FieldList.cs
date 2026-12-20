@@ -20,7 +20,7 @@ namespace EasyBI.Wpf;
 /// <see cref="DeleteMeasureCommand"/>, <see cref="ResetMeasureCommand"/>, <see cref="AddVariableCommand"/>,
 /// <see cref="EditVariableCommand"/>, <see cref="DeleteVariableCommand"/>, <see cref="AddHierarchyCommand"/>,
 /// <see cref="EditHierarchyCommand"/>, <see cref="DeleteHierarchyCommand"/>, <see cref="AddColumnCommand"/>,
-/// <see cref="AddCalculatedColumnCommand"/>, <see cref="EditColumnCommand"/> and <see cref="DeleteColumnCommand"/>.
+/// <see cref="AddCalculatedColumnCommand"/>, <see cref="AddRelatedColumnCommand"/>, <see cref="EditColumnCommand"/> and <see cref="DeleteColumnCommand"/>.
 /// </remarks>
 public class FieldList : Control
 {
@@ -109,6 +109,9 @@ public class FieldList : Control
     /// <summary>Opens the editor of a new column of the <see cref="SelectedModel"/>, computed by a formula on each row.</summary>
     public static RoutedCommand AddCalculatedColumnCommand { get; } = new(nameof(AddCalculatedColumnCommand), typeof(FieldList));
 
+    /// <summary>Opens the editor of a new column of the <see cref="SelectedModel"/>, taken from a related model: the revenue of each customer.</summary>
+    public static RoutedCommand AddRelatedColumnCommand { get; } = new(nameof(AddRelatedColumnCommand), typeof(FieldList));
+
     /// <summary>Edits a column of the report; same parameter as <see cref="AddColumnCommand"/>.</summary>
     public static RoutedCommand EditColumnCommand { get; } = new(nameof(EditColumnCommand), typeof(FieldList));
 
@@ -175,11 +178,15 @@ public class FieldList : Control
         CommandBindings.Add(new CommandBinding(AddCalculatedColumnCommand,
             (_, _) => { if (Context is { } context && SelectedModel is { } model) CalculatedMeasureWindow.EditColumn(context, model, Window.GetWindow(this)); },
             (_, e) => e.CanExecute = CanAddMeasure));
+        CommandBindings.Add(new CommandBinding(AddRelatedColumnCommand,
+            (_, _) => { if (Context is { } context && SelectedModel is { } model) RelatedColumnWindow.Edit(context, model, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = Context is { } context && SelectedModel is { } model && RelatedColumnEditor.HasSources(context, model)));
         CommandBindings.Add(new CommandBinding(EditColumnCommand,
             (_, e) =>
             {
                 if (Context is not { } context || FieldOf(e) is not { Column: { } column } field) return;
-                if (column.Formula is null) ColumnWindow.Edit(context, field.Model, column, Window.GetWindow(this));
+                if (column.From is not null) RelatedColumnWindow.Edit(context, field.Model, Window.GetWindow(this), column);
+                else if (column.Formula is null) ColumnWindow.Edit(context, field.Model, column, Window.GetWindow(this));
                 else CalculatedMeasureWindow.EditColumn(context, field.Model, Window.GetWindow(this), column);
             },
             (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { IsReportColumn: true }));
@@ -310,6 +317,7 @@ public class FieldList : Control
         [
             .. models.SelectMany(m => measures.FieldsOf(made.Apply(m.Metadata))
                 .Select(f => new ModelField(m, f, f.IsAggregated ? measures.Find(m.Metadata.Name, f.Name) : null) { Origin = OriginOf(m), Column = ColumnOf(m, f.Name) })
+                .Select(f => f.Column is { From: not null } column && made.ProblemOf(column) is { } problem ? f with { IsBroken = true, Problem = problem } : f)
                 // Those of the report that the model cannot compute: the user can repair them
                 .Concat(made.Columns.Where(c => c.Model == m.Metadata.Name && !ColumnContext.IsUsable(c, m.Metadata, made.Columns))
                     .Select(c => new ModelField(m, new(c.Name, c.Caption.Length > 0 ? c.Caption : c.Name, FieldKind.Column, DataType.Text)) { Origin = OriginOf(m), Column = c, IsBroken = true }))
