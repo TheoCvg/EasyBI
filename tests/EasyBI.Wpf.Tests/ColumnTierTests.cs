@@ -24,7 +24,7 @@ public class ColumnTierTests
     {
         var band = Arrange(One, LayoutNode.Row(I("a", columns: 4), I("b"), I("c", rows: 2)), I("d", columns: 6));
 
-        Assert.All(new[] { "a", "b", "c", "d" }, id => Assert.Equal(new Rect(0, band.Items[id].Y, 400, band.Items[id].Height), band.Items[id]));
+        Assert.All(new[] { "a", "b", "c", "d" }, id => Assert.Equal(new LayoutRect(0, band.Items[id].Y, 400, band.Items[id].Height), band.Items[id]));
         Assert.Equal([0d, 330, 660, 880], new[] { "a", "b", "c", "d" }.Select(id => band.Items[id].Y));
         Assert.Equal(210, band.Items["c"].Height); // its height is kept
         Assert.Empty(band.FreeSpaces);
@@ -35,7 +35,7 @@ public class ColumnTierTests
     {
         var band = Arrange(One, LayoutNode.Row(I("a"), I("b")), I("c"));
 
-        Assert.Equal([new Rect(0, 0, 400, 650), new Rect(0, 660, 400, 320)], band.Lines);
+        Assert.Equal([new LayoutRect(0, 0, 400, 650), new LayoutRect(0, 660, 400, 320)], band.Lines);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public class ColumnTierTests
     [Fact]
     public void A_narrow_panel_shows_a_tier_without_changing_its_layout() => Sta.Run(() =>
     {
-        var layout = new DashboardLayoutDefinition { Bands = [new BandLayout { Items = [LayoutNode.Row(I("a", columns: 8), I("b", columns: 4))] }] };
+        var layout = new PageLayout { Bands = [new BandLayout { Items = [LayoutNode.Row(I("a", columns: 8), I("b", columns: 4))] }] };
         var panel = new DashboardPanel { Layout = layout, Gap = 10 };
         foreach (var id in new[] { "a", "b" })
         {

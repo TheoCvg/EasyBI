@@ -65,7 +65,7 @@ public class ColumnUseTests
         Assert.Contains("is a measure", error.Message);
         var report = new ReportDefinition
         {
-            Visuals = [new() { Title = "V", Model = "sales", Type = VisualType.Table, Axis = [new("Count"), new("Amount")], Values = [new("Region")] }],
+            Pages = [new() { Visuals = [new() { Title = "V", Model = "sales", Type = VisualType.Table, Axis = [new("Count"), new("Amount")], Values = [new("Region")] }] }],
         };
         Assert.Contains("'Count' is a measure", Assert.Single(ReportValidator.Validate(report, [model.Metadata])));
     }
@@ -114,7 +114,7 @@ public class ColumnUseTests
     public void The_validator_finds_what_a_visual_cannot_compute()
     {
         var visual = new VisualDefinition { Title = "V", Model = "sales", Type = VisualType.Table, Axis = [new("Amount")], Values = [new("Amount")] };
-        IReadOnlyList<string> Validate(VisualDefinition v) => ReportValidator.Validate(new() { Visuals = [v] }, [Model().Metadata]);
+        IReadOnlyList<string> Validate(VisualDefinition v) => ReportValidator.Validate(new() { Pages = [new() { Visuals = [v] }] }, [Model().Metadata]);
 
         Assert.Contains("'Amount' is both grouped by and aggregated", Assert.Single(Validate(visual)));
         Assert.Empty(Validate(visual with { Values = [new("Amount", Aggregation.Sum)] }));
@@ -132,14 +132,20 @@ public class ColumnUseTests
     {
         var report = new ReportDefinition
         {
-            Visuals =
+            Pages =
             [
                 new()
                 {
-                    Model = "sales",
-                    Type = VisualType.Table,
-                    Axis = [new("Region")],
-                    Filters = [NumericFilters.Range("Amount", 10, null, Aggregation.Sum), NumericFilters.Range("Amount", 5, null)],
+                    Visuals =
+                    [
+                        new()
+                        {
+                            Model = "sales",
+                            Type = VisualType.Table,
+                            Axis = [new("Region")],
+                            Filters = [NumericFilters.Range("Amount", 10, null, Aggregation.Sum), NumericFilters.Range("Amount", 5, null)],
+                        },
+                    ],
                 },
             ],
         };

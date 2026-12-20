@@ -21,13 +21,13 @@ public class DashboardCopyPasteTests
     private static DashboardView View(EasyBIContext? context, params VisualDefinition[] visuals)
     {
         var view = new DashboardView { Context = context };
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Visuals = visuals } });
+        view.Load(new ReportDefinition { Pages = [new() { Visuals = visuals }] });
         return view;
     }
 
     private static DashboardItem Item(DashboardView view, string id) => view.Items.Single(i => i.Visual?.Id == id);
 
-    private static string?[] Titles(DashboardView view) => view.Capture().Report.Visuals.Select(v => v.Title).ToArray();
+    private static string?[] Titles(DashboardView view) => view.Capture().Visuals.Select(v => v.Title).ToArray();
 
     private static string Shape(LayoutNode node) => node.IsItem
         ? node.VisualId + (node.ColumnSpan is { } c ? $":{c}" : "")
@@ -36,10 +36,10 @@ public class DashboardCopyPasteTests
     // The lines of the first band, items named by their titles
     private static string Lines(DashboardView view)
     {
-        var document = view.Capture();
-        var titles = document.Report.Visuals.ToDictionary(v => v.Id, v => v.Title);
+        var report = view.Capture();
+        var titles = report.Visuals.ToDictionary(v => v.Id, v => v.Title);
         LayoutNode Named(LayoutNode node) => node with { VisualId = node.VisualId is { } id ? titles[id] : null, Children = node.Children.Select(Named).ToArray() };
-        return string.Join(" | ", document.Layout!.Bands[0].Items.Select(l => Shape(Named(l))));
+        return string.Join(" | ", report.Pages[0].Layout!.Bands[0].Items.Select(l => Shape(Named(l))));
     }
 
     private static void Resize(DashboardView view, string id, int columns) => DashboardLayout.Resize(Item(view, id), columns, null);

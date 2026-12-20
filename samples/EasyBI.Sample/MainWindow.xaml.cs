@@ -70,7 +70,7 @@ public partial class MainWindow : Window
     public DashboardNavigation Navigation { get; }
 
     // The reports the links open, by id: an application would read them from its storage
-    private static DashboardDocument? LoadReport(string id) => id switch
+    private static ReportDefinition? LoadReport(string id) => id switch
     {
         "overview" => DefaultDashboard(),
         "details" => DetailsDashboard(),
@@ -176,10 +176,8 @@ public partial class MainWindow : Window
     {
         var dialog = new SaveFileDialog { Filter = Text("ReportFileFilter"), FileName = Text("DefaultFileName") };
         if (dialog.ShowDialog(this) != true) return;
-        // The report (visuals, filters) stays in the easybi/v2 format; the dashboard adds its layout next to it
-        var document = Dashboard.Capture();
-        document = document with { Report = document.Report with { Title = Text("ReportTitle"), Filters = Filters.SavedFilters } };
-        File.WriteAllText(dialog.FileName, DashboardSerializer.Serialize(document));
+        var report = Dashboard.Capture() with { Title = Text("ReportTitle"), Filters = Filters.SavedFilters };
+        File.WriteAllText(dialog.FileName, ReportSerializer.Serialize(report));
     }
 
     private void OnOpen(object sender, RoutedEventArgs e)
@@ -188,15 +186,14 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            // A plain report (easybi/v2) opens too: its visuals get a default layout
-            var document = DashboardSerializer.Deserialize(File.ReadAllText(dialog.FileName));
-            if (Context.Validate(document.Report) is { Count: > 0 } problems)
+            var report = ReportSerializer.Deserialize(File.ReadAllText(dialog.FileName));
+            if (Context.Validate(report) is { Count: > 0 } problems)
             {
                 MessageBox.Show(this, Text("ReportIncompleteMessage") + "\n\n• " + string.Join("\n• ", problems),
                     Text("ReportIncomplete"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             // A new path starts from the opened report
-            Navigation.Start(dialog.FileName, document);
+            Navigation.Start(dialog.FileName, report);
             Tabs.SelectedIndex = 0;
         }
         catch (Exception ex)
@@ -212,47 +209,53 @@ public partial class MainWindow : Window
     };
 
     // Opened from the menu of a visual, on the data the user points at
-    private static DashboardDocument DetailsDashboard() => new()
+    private static ReportDefinition DetailsDashboard() => new()
     {
-        Report = new ReportDefinition
-        {
-            Title = Text("DetailsTitle"),
-            Visuals =
-            [
-                Heading("DetailsTitle"),
-                new() { Title = Text("KeyIndicators"), Model = "sales", Type = VisualType.Kpi, Values = [new("Amount"), new("Margin"), new("MarginRate"), new("Count")] },
-                new() { Title = Text("RevenueByMonth"), Model = "sales", Type = VisualType.Line, Axis = [new("Date", DateGrain.Month)], Values = [new("Amount")] },
-                new()
-                {
-                    Title = Text("SalesByCustomerAndProduct"),
-                    Model = "sales",
-                    Type = VisualType.Table,
-                    Axis = [new("Customer"), new("Product.Name")],
-                    Values = [new("Amount"), new("Quantity")],
-                    Sort = new("Amount", Descending: true),
-                    Top = 50,
-                },
-            ],
-        },
+        Title = Text("DetailsTitle"),
+        Pages =
+        [
+            new()
+            {
+                Visuals =
+                [
+                    Heading("DetailsTitle"),
+                    new() { Title = Text("KeyIndicators"), Model = "sales", Type = VisualType.Kpi, Values = [new("Amount"), new("Margin"), new("MarginRate"), new("Count")] },
+                    new() { Title = Text("RevenueByMonth"), Model = "sales", Type = VisualType.Line, Axis = [new("Date", DateGrain.Month)], Values = [new("Amount")] },
+                    new()
+                    {
+                        Title = Text("SalesByCustomerAndProduct"),
+                        Model = "sales",
+                        Type = VisualType.Table,
+                        Axis = [new("Customer"), new("Product.Name")],
+                        Values = [new("Amount"), new("Quantity")],
+                        Sort = new("Amount", Descending: true),
+                        Top = 50,
+                    },
+                ],
+            },
+        ],
     };
 
-    private static DashboardDocument ProductsDashboard() => new()
+    private static ReportDefinition ProductsDashboard() => new()
     {
-        Report = new ReportDefinition
-        {
-            Title = Text("ProductsTitle"),
-            Visuals =
-            [
-                Heading("ProductsTitle"),
-                new() { Title = Text("RevenueByProduct"), Model = "sales", Type = VisualType.Bar, Axis = [new("Product.Name")], Values = [new("Amount")], Sort = new("Amount", Descending: true) },
-                new() { Title = Text("RevenueByChannel"), Model = "sales", Type = VisualType.Pie, Axis = [new("Channel")], Values = [new("Amount")] },
-                new() { Title = Text("ProductsByRegion"), Model = "sales", Type = VisualType.Matrix, Axis = [new("Product.Category")], Legend = new("Region"), Values = [new("Amount")] },
-            ],
-        },
+        Title = Text("ProductsTitle"),
+        Pages =
+        [
+            new()
+            {
+                Visuals =
+                [
+                    Heading("ProductsTitle"),
+                    new() { Title = Text("RevenueByProduct"), Model = "sales", Type = VisualType.Bar, Axis = [new("Product.Name")], Values = [new("Amount")], Sort = new("Amount", Descending: true) },
+                    new() { Title = Text("RevenueByChannel"), Model = "sales", Type = VisualType.Pie, Axis = [new("Channel")], Values = [new("Amount")] },
+                    new() { Title = Text("ProductsByRegion"), Model = "sales", Type = VisualType.Matrix, Axis = [new("Product.Category")], Legend = new("Region"), Values = [new("Amount")] },
+                ],
+            },
+        ],
     };
 
     // Titles and texts are user content: they are written once, in the language active at startup
-    private static DashboardDocument DefaultDashboard()
+    private static ReportDefinition DefaultDashboard()
     {
         VisualDefinition title = new()
         {
@@ -361,45 +364,48 @@ public partial class MainWindow : Window
         };
         VisualDefinition customerList = new() { Type = VisualType.Variable, Variable = topCustomers.Name };
 
-        return new DashboardDocument
+        return new ReportDefinition
         {
-            Report = new ReportDefinition
-            {
-                Title = Text("ReportTitle"),
-                Visuals = [title, kpis, quarters, regions, categories, topProducts, lastYear, matrix, note, countControl, customers, customerShare, customerList],
-                Variables = [customerCount, topCustomers],
-            },
-            Layout = new DashboardLayoutDefinition
-            {
-                Bands =
-                [
-                    new BandLayout
+            Title = Text("ReportTitle"),
+            Variables = [customerCount, topCustomers],
+            Pages =
+            [
+                new()
+                {
+                    Visuals = [title, kpis, quarters, regions, categories, topProducts, lastYear, matrix, note, countControl, customers, customerShare, customerList],
+                    Layout = new PageLayout
                     {
-                        Items =
+                        Bands =
                         [
-                            new LayoutNode { VisualId = title.Id, RowSpan = 1 },
-                            new LayoutNode { VisualId = kpis.Id, RowSpan = 2 },
-                            LayoutNode.Row(LayoutNode.Item(quarters.Id), LayoutNode.Item(regions.Id)),
-                            new LayoutNode { VisualId = matrix.Id, RowSpan = 2 },
+                            new BandLayout
+                            {
+                                Items =
+                                [
+                                    new LayoutNode { VisualId = title.Id, RowSpan = 1 },
+                                    new LayoutNode { VisualId = kpis.Id, RowSpan = 2 },
+                                    LayoutNode.Row(LayoutNode.Item(quarters.Id), LayoutNode.Item(regions.Id)),
+                                    new LayoutNode { VisualId = matrix.Id, RowSpan = 2 },
+                                ],
+                            },
+                            new BandLayout
+                            {
+                                Mode = BandMode.Scroll,
+                                Items = [LayoutNode.Item(categories.Id), LayoutNode.Item(topProducts.Id), LayoutNode.Item(lastYear.Id), new LayoutNode { VisualId = note.Id, Width = 360 }],
+                            },
+                            new BandLayout
+                            {
+                                Items =
+                                [
+                                    LayoutNode.Row(
+                                        LayoutNode.Column(new LayoutNode { VisualId = countControl.Id, RowSpan = 1 }, LayoutNode.Item(customerList.Id)) with { ColumnSpan = 3 },
+                                        new LayoutNode { VisualId = customers.Id, RowSpan = 4 },
+                                        LayoutNode.Item(customerShare.Id)),
+                                ],
+                            },
                         ],
                     },
-                    new BandLayout
-                    {
-                        Mode = BandMode.Scroll,
-                        Items = [LayoutNode.Item(categories.Id), LayoutNode.Item(topProducts.Id), LayoutNode.Item(lastYear.Id), new LayoutNode { VisualId = note.Id, Width = 360 }],
-                    },
-                    new BandLayout
-                    {
-                        Items =
-                        [
-                            LayoutNode.Row(
-                                LayoutNode.Column(new LayoutNode { VisualId = countControl.Id, RowSpan = 1 }, LayoutNode.Item(customerList.Id)) with { ColumnSpan = 3 },
-                                new LayoutNode { VisualId = customers.Id, RowSpan = 4 },
-                                LayoutNode.Item(customerShare.Id)),
-                        ],
-                    },
-                ],
-            },
+                },
+            ],
         };
     }
 }

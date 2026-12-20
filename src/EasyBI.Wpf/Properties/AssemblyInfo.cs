@@ -15,4 +15,6 @@ using System.Windows.Markup;
 [assembly: XmlnsDefinition("https://github.com/TheoCvg/EasyBI", "EasyBI.Wpf.Designer")]
 [assembly: XmlnsDefinition("https://github.com/TheoCvg/EasyBI", "EasyBI.Wpf.DragAndDrop")]
 [assembly: XmlnsDefinition("https://github.com/TheoCvg/EasyBI", "EasyBI.Wpf.Renderers")]
+// What a XAML file declares from the engine (a column tier, the mode of a band)
+[assembly: XmlnsDefinition("https://github.com/TheoCvg/EasyBI", "EasyBI", AssemblyName = "EasyBI")]
 [assembly: XmlnsPrefix("https://github.com/TheoCvg/EasyBI", "bi")]

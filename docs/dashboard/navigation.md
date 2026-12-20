@@ -94,7 +94,7 @@ navigation.Links.Add(new ReportLink("details", "Sales details") { Model = "sales
 navigation.Links.Add(new ReportLink("products", "Products") { Model = "sales", RequiresElement = true });
 navigation.Start("overview");                         // shows the first report
 
-DashboardDocument? LoadReport(string id) => id switch
+ReportDefinition? LoadReport(string id) => id switch
 {
     "overview" => overview,
     "details" => details,
@@ -110,7 +110,7 @@ DashboardDocument? LoadReport(string id) => id switch
 <bi:DashboardView x:Name="Dashboard" Context="{Binding Context}" />
 ```
 
-A report opened from a file starts a new path with `navigation.Start(fileName, document)`.
+A report opened from a file starts a new path with `navigation.Start(fileName, report)`.
 
 | `ReportLink` | |
 |---|---|

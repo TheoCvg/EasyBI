@@ -258,9 +258,9 @@ public class ContinuousAxisTests
     [Fact]
     public void The_scale_of_the_axis_is_saved_only_when_it_is_chosen()
     {
-        Assert.DoesNotContain("axisScale", ReportSerializer.Serialize(new ReportDefinition { Visuals = [ByMonth(VisualType.Line)] }));
+        Assert.DoesNotContain("axisScale", ReportSerializer.Serialize(new ReportDefinition { Pages = [new() { Visuals = [ByMonth(VisualType.Line)] }] }));
 
-        var json = ReportSerializer.Serialize(new ReportDefinition { Visuals = [ByMonth(VisualType.Line, AxisScale.Categories)] });
+        var json = ReportSerializer.Serialize(new ReportDefinition { Pages = [new() { Visuals = [ByMonth(VisualType.Line, AxisScale.Categories)] }] });
 
         Assert.Contains("\"axisScale\": \"Categories\"", json);
         Assert.Equal(AxisScale.Categories, ReportSerializer.Deserialize(json).Visuals[0].AxisScale);

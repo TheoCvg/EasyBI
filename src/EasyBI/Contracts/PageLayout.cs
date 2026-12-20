@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization;
 
-namespace EasyBI.Wpf.Dashboard;
+namespace EasyBI;
 
-/// <summary>How a dashboard band lays out its items.</summary>
+/// <summary>How a band of a page lays out its items.</summary>
 public enum BandMode
 {
     /// <summary>
@@ -32,11 +32,11 @@ public enum SplitDirection
 }
 
 /// <summary>
-/// Serializable arrangement of a <see cref="DashboardPanel"/>: a stack of bands, each with its own
-/// <see cref="BandMode"/>. It belongs to the WPF layer: the report (visuals) never contains it, items only
-/// reference visuals by id. Widths in grid bands are counted in <see cref="Columns"/>, heights in rows of <see cref="RowHeight"/>.
+/// The arrangement of the visuals of a page (<see cref="ReportPage.Layout"/>): a stack of bands, each with its own
+/// <see cref="BandMode"/>. Items only reference visuals by id. Widths in grid bands are counted in <see cref="Columns"/>, heights in
+/// rows of <see cref="RowHeight"/>. See <c>PageLayoutEngine</c> for its operations and <c>BandArrangement</c> for where the items go.
 /// </summary>
-public sealed record DashboardLayoutDefinition
+public sealed record PageLayout
 {
     public const int DefaultColumns = 12;
     public const double DefaultRowHeight = 110;
@@ -50,7 +50,7 @@ public sealed record DashboardLayoutDefinition
     public IReadOnlyList<BandLayout> Bands { get; init; } = [];
 }
 
-/// <summary>A horizontal band of the dashboard.</summary>
+/// <summary>A horizontal band of a page.</summary>
 public sealed record BandLayout
 {
     /// <summary>Identity during layout operations; not saved.</summary>
@@ -83,7 +83,7 @@ public sealed record LayoutNode
     [JsonIgnore]
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
 
-    /// <summary>Id of the shown <see cref="EasyBI.VisualDefinition"/>; null for an empty item or a container.</summary>
+    /// <summary>Id of the shown <see cref="VisualDefinition"/>; null for an empty item or a container.</summary>
     public string? VisualId { get; init; }
 
     /// <summary>Null for an item; how a container splits its room.</summary>

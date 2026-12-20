@@ -97,7 +97,7 @@ public sealed class EasyBIContext
     /// </summary>
     public SetSource SetSource(FilterContext? filters) => new(FindModel)
     {
-        Filters = model => filters?.Filters.Where(f => f.Model == model).Select(f => f.Filter) ?? [],
+        Filters = model => filters?.FiltersOn(model) ?? [],
         Measures = Measures.Measures,
         Relations = Relations,
     };

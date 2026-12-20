@@ -1,13 +1,13 @@
-namespace EasyBI.Wpf.Dashboard;
+namespace EasyBI;
 
 /// <summary>
-/// A column tier of a <see cref="DashboardPanel"/>: below <see cref="BelowWidth"/>, grid bands show
+/// A column tier of a page: below <see cref="BelowWidth"/>, grid bands show
 /// <see cref="Columns"/> columns instead of the layout's, and their lines are adapted (see <see cref="BandArrangement"/>).
 /// The layout itself does not change.
 /// </summary>
 public sealed class ColumnTier
 {
-    /// <summary>Width of the panel under which the tier applies, in device-independent pixels.</summary>
+    /// <summary>Width of the page under which the tier applies, in device-independent pixels.</summary>
     public double BelowWidth { get; set; }
 
     /// <summary>Columns shown by grid bands (never more than the layout's).</summary>

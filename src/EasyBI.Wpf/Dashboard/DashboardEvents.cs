@@ -46,10 +46,10 @@ public sealed class ItemRemovingEventArgs(DashboardItem item) : EventArgs
     public bool Cancel { get; set; }
 }
 
-/// <summary>A change made through the dashboard (layout or content), with the documents before and after it.</summary>
-public sealed class DashboardChangedEventArgs(DashboardDocument before, DashboardDocument after) : EventArgs
+/// <summary>A change made through the dashboard (layout or content), with the report before and after it.</summary>
+public sealed class DashboardChangedEventArgs(ReportDefinition before, ReportDefinition after) : EventArgs
 {
-    public DashboardDocument Before { get; } = before;
+    public ReportDefinition Before { get; } = before;
 
-    public DashboardDocument After { get; } = after;
+    public ReportDefinition After { get; } = after;
 }

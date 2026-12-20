@@ -1,7 +1,7 @@
 # Layout
 
-The layout says where each visual goes. It is a WPF matter: it lives in the `DashboardDocument`, next to the report,
-never in the report itself.
+The layout says where each visual of a page goes. It is saved in the report, with the page (`ReportPage.Layout`), and described without
+WPF: another client can place the visuals the same way.
 
 ## Bands
 
@@ -33,7 +33,7 @@ Along a container, items with a size keep it and the others share the rest; acro
 room. An item with a `RowSpan` sets the height of its line, and the items next to it stretch.
 
 ```csharp
-new DashboardLayoutDefinition
+new PageLayout
 {
     Bands =
     [
@@ -60,7 +60,7 @@ new DashboardLayoutDefinition
 2. The left half, six rows high.
 3. Two items stacked beside it, sharing its height.
 
-| `DashboardLayoutDefinition` | Default |
+| `PageLayout` | Default |
 |---|---|
 | `Columns` | 12 |
 | `RowHeight` | 110 pixels |
@@ -96,7 +96,7 @@ using (var edit = dashboard.BeginEdit())
     - `DashboardLayout` (static) changes the layout of any `DashboardPanel`: `AddNextTo`, `MoveNextTo`, `InsertAt`,
       `MoveTo`, `Resize`, `ResizeWidth`, `SetAuto`, `Remove`, `InsertBand`, `RemoveBand`, `SetBandMode`, `Update`,
       `Capture`, `GetLayout`, `SetLayout`.
-    - `DashboardLayoutEngine` holds the rules as pure functions on the records, usable without any UI.
+    - `PageLayoutEngine` (package `EasyBI`) holds the rules as pure functions on the records, usable without any UI.
     - `DashboardPanel` shows a layout on its own (`Layout`, children matched by `DashboardPanel.ItemId`), and exposes
       hit tests for interactions: `EdgeAt`, `FlowIndexAt`, `FreeSpaces`, `CaptureGeometry`. The geometry is a pure
       function, `BandArrangement.Arrange`.

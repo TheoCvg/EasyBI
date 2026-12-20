@@ -46,7 +46,7 @@ public class ReportHierarchyTests
     [Fact]
     public void A_report_saves_its_hierarchies_and_checks_them()
     {
-        var report = new ReportDefinition { Visuals = [ByPlace()], Hierarchies = [Places] };
+        var report = new ReportDefinition { Pages = [new() { Visuals = [ByPlace()] }], Hierarchies = [Places] };
         var read = ReportSerializer.Deserialize(ReportSerializer.Serialize(report));
 
         Assert.Equal((Places.Name, Places.Caption, Places.Model), (read.Hierarchies[0].Name, read.Hierarchies[0].Caption, read.Hierarchies[0].Model));

@@ -22,7 +22,7 @@ public sealed class DashboardNavigation : IDisposable
 
     private readonly DashboardView _dashboard;
     private readonly FilterContext _filters;
-    private readonly Func<string, DashboardDocument?> _load;
+    private readonly Func<string, ReportDefinition?> _load;
     private readonly EventHandler _contextChanged;
     private EasyBIContext? _context;
 
@@ -32,7 +32,7 @@ public sealed class DashboardNavigation : IDisposable
     /// </param>
     /// <param name="filters">The filters of the dashboard's page, which the reports' filters are loaded into.</param>
     /// <param name="load">Gives the report of an id, as saved (null when there is none).</param>
-    public DashboardNavigation(DashboardView dashboard, FilterContext filters, Func<string, DashboardDocument?> load)
+    public DashboardNavigation(DashboardView dashboard, FilterContext filters, Func<string, ReportDefinition?> load)
     {
         _dashboard = dashboard;
         _filters = filters;
@@ -68,13 +68,13 @@ public sealed class DashboardNavigation : IDisposable
     public event EventHandler? Navigated;
 
     /// <summary>Shows a report as the start of a new path. Returns false when the loader does not know it.</summary>
-    public bool Start(string reportId) => _load(reportId) is { } document && Start(reportId, document);
+    public bool Start(string reportId) => _load(reportId) is { } report && Start(reportId, report);
 
-    /// <summary>Shows <paramref name="document"/> (a report opened from a file...) as the start of a new path.</summary>
-    public bool Start(string reportId, DashboardDocument document)
+    /// <summary>Shows <paramref name="report"/> (a report opened from a file...) as the start of a new path.</summary>
+    public bool Start(string reportId, ReportDefinition report)
     {
-        Show(document, NavigationArguments.None);
-        History.Start(new NavigationEntry(reportId, Caption(reportId, document), NavigationArguments.None));
+        Show(report, NavigationArguments.None);
+        History.Start(new NavigationEntry(reportId, Caption(reportId, report), NavigationArguments.None));
         Navigated?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -85,15 +85,15 @@ public sealed class DashboardNavigation : IDisposable
     /// </summary>
     public bool Follow(ReportLink link, InteractionContext interaction)
     {
-        if (_load(link.Target) is not { } document) return false;
+        if (_load(link.Target) is not { } report) return false;
         // Without the target's model, the source's tells the dimensions from the measures, whose filters stay behind
         var models = _dashboard.Context?.Models ?? [];
         var metadata = (models.FirstOrDefault(m => m.Metadata.Name == (link.TargetModel ?? interaction.Visual.Model))
             ?? models.FirstOrDefault(m => m.Metadata.Name == interaction.Visual.Model))?.Metadata;
         var arguments = link.ArgumentsFor(interaction, metadata);
         var left = Capture();
-        Show(document, arguments);
-        History.Push(new NavigationEntry(link.Target, Caption(link.Target, document), arguments), left);
+        Show(report, arguments);
+        History.Push(new NavigationEntry(link.Target, Caption(link.Target, report), arguments), left);
         Navigated?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -102,7 +102,7 @@ public sealed class DashboardNavigation : IDisposable
     public bool GoBack(int index)
     {
         if (History.GoBack(index) is not { State: LeftReport left }) return false;
-        Show(left.Document, left.Imposed);
+        Show(left.Report, left.Imposed, left.PageId);
         Navigated?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -114,25 +114,27 @@ public sealed class DashboardNavigation : IDisposable
     // values still imposed, to impose again going back
     private LeftReport Capture()
     {
-        var document = _dashboard.Capture();
+        var report = _dashboard.Capture();
         var received = History.Current?.Arguments ?? NavigationArguments.None;
         var variables = _dashboard.Context?.Variables;
         var imposed = new NavigationArguments(
             [.. received.Filters.Where(f => _filters.IsImposed(f.Model, f.Filter.Field))],
             received.Parameters.Where(p => variables?.IsImposed(p.Key) == true).ToDictionary(p => p.Key, p => p.Value));
-        return new LeftReport(document with { Report = document.Report with { Filters = _filters.SavedFilters } }, imposed);
+        return new LeftReport(report with { Filters = _filters.SavedFilters }, _dashboard.PageId, imposed);
     }
 
-    private sealed record LeftReport(DashboardDocument Document, NavigationArguments Imposed);
+    private sealed record LeftReport(ReportDefinition Report, string? PageId, NavigationArguments Imposed);
 
     // What the breadcrumb shows: the report's title, or its id when it has none of its own
-    private static string Caption(string reportId, DashboardDocument document) =>
-        string.IsNullOrWhiteSpace(document.Report.Title) ? reportId : document.Report.Title;
+    private static string Caption(string reportId, ReportDefinition report) =>
+        string.IsNullOrWhiteSpace(report.Title) ? reportId : report.Title;
 
-    private void Show(DashboardDocument document, NavigationArguments arguments)
+    private void Show(ReportDefinition report, NavigationArguments arguments, string? pageId = null)
     {
-        _filters.Load(document.Report.Filters);
-        _dashboard.Load(document);
+        _filters.Load(report.Filters);
+        _dashboard.Load(report);
+        // Its first page, or the one the user left
+        _dashboard.PageId = pageId ?? report.Pages.FirstOrDefault()?.Id;
         if (arguments.Filters.Count > 0) _filters.Impose(arguments.Filters);
         // Without a context yet, the dashboard keeps the report's variables until it gets one: nothing to impose on
         if (arguments.Parameters.Count > 0) _dashboard.Context?.Variables.Impose(arguments.Parameters);

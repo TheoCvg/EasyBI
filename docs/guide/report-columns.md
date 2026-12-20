@@ -91,7 +91,7 @@ var report = new ReportDefinition
         new() { Name = "fullName", Caption = "Full name", Model = "customers", Formula = "[FirstName] & \" \" & [LastName]" },
         new() { Name = "revenue", Caption = "Revenue", Model = "customers", From = new("sales", "Amount", DataType.Number, Aggregation.Sum) },
     ],
-    Visuals = [new() { Model = "customers", Axis = [new("ages")], Legend = new("language"), Values = [new("Count")] }],
+    Pages = [new() { Visuals = [new() { Model = "customers", Axis = [new("ages")], Legend = new("language"), Values = [new("Count")] }] }],
 };
 ```
 

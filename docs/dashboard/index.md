@@ -18,47 +18,71 @@ resize them, filter them all at once, and click a chart to filter the others.
 <DockPanel bi:VisualView.FilterContext="{Binding Filters}"> <!-- (1)! -->
     <bi:FilterBar DockPanel.Dock="Top" Context="{Binding Context}" />
     <bi:FieldList DockPanel.Dock="Left" Width="210" Context="{Binding Context}" />
-    <bi:DashboardView Context="{Binding Context}" Document="{Binding Dashboard}" /> <!-- (2)! -->
+    <bi:DashboardView Context="{Binding Context}" Report="{Binding Report}" /> <!-- (2)! -->
 </DockPanel>
 ```
 
 1. Shared by the filter bar and every visual: global filters and [cross-filtering](../guide/cross-filtering.md).
-2. Two-way: every change users make comes back into `Dashboard`, a `DashboardDocument`.
+2. Two-way: every change users make comes back into `Report`, a `ReportDefinition`.
 
 Each part is optional: a dashboard without a field list is arranged with its "+" buttons, one without a filter context
 does not cross-filter.
 
 ## Save and open
 
-A `DashboardDocument` is the report (`easybi/v2`: visuals, filters, calculated measures) and its **layout**. It is saved
-as JSON, with the schema `easybi-dashboard/v2`:
+A dashboard shows a `ReportDefinition`: its [pages](#pages), each with its visuals, its filters and its [layout](layout.md), and the
+measures, columns and variables they share. It is saved as JSON, in the [`easybi/v2` format](../reference/report-format.md):
 
 === "Bound"
 
     ```csharp
-    public DashboardDocument Dashboard { get; set; } = new();   // bound to Document
+    public ReportDefinition Report { get; set; } = new();   // raises PropertyChanged
 
-    File.WriteAllText(path, DashboardSerializer.Serialize(Dashboard));
-    Dashboard = DashboardSerializer.Deserialize(File.ReadAllText(path));
+    File.WriteAllText(path, ReportSerializer.Serialize(Report));
+    Report = ReportSerializer.Deserialize(File.ReadAllText(path));
     ```
 
 === "Code-behind"
 
     ```csharp
-    File.WriteAllText(path, DashboardSerializer.Serialize(dashboard.Capture()));
-    dashboard.Load(DashboardSerializer.Deserialize(File.ReadAllText(path)));   // (1)!
+    File.WriteAllText(path, ReportSerializer.Serialize(dashboard.Capture()));
+    dashboard.Load(ReportSerializer.Deserialize(File.ReadAllText(path)));   // (1)!
     ```
 
-    1. A new undo history starts. `DocumentLoaded` is raised.
+    1. A new undo history starts. `ReportLoaded` is raised.
 
-!!! tip "Plain reports open too"
-    `DashboardSerializer.Deserialize` also reads an `easybi/v2` report without a layout: its visuals get a default one.
-    The layout is a WPF matter and never goes into the report itself.
+!!! tip "The layout is optional"
+    A page without a layout, such as one written by hand, shows its visuals two per line.
+
+## Pages
+
+A dashboard shows one page of its report: the first one, or the one named by `PageId` (two-way).
+
+```csharp
+var report = new ReportDefinition
+{
+    Title = "Sales",
+    Pages =
+    [
+        new() { Id = "overview", Title = "Overview", Visuals = [revenueByMonth, topCustomers] },
+        new() { Id = "north", Title = "North", Visuals = [revenueByCity], Filters = [northOnly] }, // (1)!
+    ],
+};
+dashboard.Load(report);
+dashboard.PageId = "north"; // (2)!
+```
+
+1. The filters of a page are added to those of the report, while the page shows. The dashboard gives them to the `FilterContext`
+   around it (`FilterContext.PageFilters`).
+2. Showing another page is not a change of the report, and clears the selections made in the charts. Undoing a change shows the page it
+   was made on.
+
+`Capture()` gives the whole report, the pages that are not shown included.
 
 ## Read-only
 
 ```xml
-<bi:DashboardView Context="{Binding Context}" Document="{Binding Dashboard}" IsReadOnly="True" />
+<bi:DashboardView Context="{Binding Context}" Report="{Binding Report}" IsReadOnly="True" />
 ```
 
 No editing chrome, no editing command, no selection. Clicks keep cross-filtering. `IsReadOnly` is inherited, so item

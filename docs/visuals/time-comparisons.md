@@ -74,7 +74,7 @@ new MeasureRef("Amount") { Time = new MeasureTime { Period = "report.season", Sh
 
 Their ids start with `TimeIds.ReportPrefix` (`report.`), which an application does not use for its own entries. The
 open report's entries are in `EasyBIContext.Comparisons` (a `ComparisonContext`), which a `DashboardView` loads and
-saves with its document; a visual sends those it uses to its model (`VisualDataRequest.ComparisonPeriods` and
+saves with its report; a visual sends those it uses to its model (`VisualDataRequest.ComparisonPeriods` and
 `ComparisonOutputs`), which computes them with its catalog (`TimeCatalog.With`), on a server as well.
 
 ## In code

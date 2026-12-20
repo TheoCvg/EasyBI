@@ -91,7 +91,7 @@ public class ComboChartTests
     {
         var report = new ReportDefinition
         {
-            Visuals = [Chart(VisualType.Bar, null, new MeasureRef("Amount"), new MeasureRef("Count") { SeriesType = VisualType.Line, SecondaryAxis = true })],
+            Pages = [new() { Visuals = [Chart(VisualType.Bar, null, new MeasureRef("Amount"), new MeasureRef("Count") { SeriesType = VisualType.Line, SecondaryAxis = true })] }],
         };
 
         var json = ReportSerializer.Serialize(report);

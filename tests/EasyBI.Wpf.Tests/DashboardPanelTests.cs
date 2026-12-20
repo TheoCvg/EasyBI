@@ -17,7 +17,7 @@ public class DashboardPanelTests
     {
         var panel = new DashboardPanel { Gap = 10, BandSpacing = 20 };
         var children = new Dictionary<string, Border>();
-        DashboardLayout.SetLayout(panel, new DashboardLayoutDefinition { RowHeight = 100, Bands = bands }, node =>
+        DashboardLayout.SetLayout(panel, new PageLayout { RowHeight = 100, Bands = bands }, node =>
             children[node.VisualId!] = new Border { Tag = node.VisualId });
         Arrange(panel);
         return (panel, children);
@@ -197,7 +197,7 @@ public class DashboardPanelTests
 
         DashboardLayout.Resize(c["a"], 4, 2);
         DashboardLayout.SetAuto(c["a"]);
-        DashboardLayout.Update(panel, (layout, idOf) => DashboardLayoutEngine.Remove(layout, idOf(c["b"])));
+        DashboardLayout.Update(panel, (layout, idOf) => PageLayoutEngine.Remove(layout, idOf(c["b"])));
 
         Assert.Equal(3, raised);
         Assert.False(DashboardLayout.IsConstrained(c["a"]));

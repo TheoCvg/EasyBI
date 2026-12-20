@@ -7,12 +7,12 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 
 /// <summary>
 /// Undo and redo of every change made through the dashboard (Ctrl+Z, Ctrl+Y, or <see cref="ApplicationCommands.Undo"/>
-/// and <see cref="ApplicationCommands.Redo"/>). The history starts over when another document is loaded.
+/// and <see cref="ApplicationCommands.Redo"/>). The history starts over when another report is loaded.
 /// </summary>
 public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
 {
-    private readonly LinkedList<DashboardDocument> _undo = new();
-    private readonly Stack<DashboardDocument> _redo = new();
+    private readonly LinkedList<ReportDefinition> _undo = new();
+    private readonly Stack<ReportDefinition> _redo = new();
     private readonly List<CommandBinding> _bindings = [];
     private bool _restoring;
 
@@ -28,7 +28,7 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     protected override void OnAttach()
     {
         View.Changed += OnChanged;
-        View.DocumentLoaded += OnDocumentLoaded;
+        View.ReportLoaded += OnReportLoaded;
         View.PreviewMouseDown += OnMouseDown;
         _bindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => Undo(), (_, e) => e.CanExecute = CanUndo));
         _bindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => Redo(), (_, e) => e.CanExecute = CanRedo));
@@ -38,7 +38,7 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     protected override void OnDetach()
     {
         View.Changed -= OnChanged;
-        View.DocumentLoaded -= OnDocumentLoaded;
+        View.ReportLoaded -= OnReportLoaded;
         View.PreviewMouseDown -= OnMouseDown;
         foreach (var binding in _bindings) View.CommandBindings.Remove(binding);
         _bindings.Clear();
@@ -69,12 +69,12 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
         OnHistoryChanged();
     }
 
-    private void Restore(DashboardDocument document)
+    private void Restore(ReportDefinition report)
     {
         _restoring = true;
         try
         {
-            View.Restore(document);
+            View.Restore(report);
         }
         finally
         {
@@ -86,14 +86,14 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     private void OnChanged(object? sender, DashboardChangedEventArgs e)
     {
         if (_restoring) return;
-        // Documents are immutable: the history is simply the previous documents
+        // Reports are immutable: the history is simply the previous ones
         _undo.AddLast(e.Before);
         while (_undo.Count > Math.Max(1, MaxHistory)) _undo.RemoveFirst();
         _redo.Clear();
         OnHistoryChanged();
     }
 
-    private void OnDocumentLoaded(object? sender, EventArgs e) => Clear();
+    private void OnReportLoaded(object? sender, EventArgs e) => Clear();
 
     // Clicking a chart does not move the keyboard focus: bring it into the view, so that Ctrl+Z works.
     // Done on the press, before the click: later, it would close a menu the click just opened.

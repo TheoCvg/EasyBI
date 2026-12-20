@@ -26,15 +26,12 @@ public class DashboardNavigationTests
         Filters = [new("Amount", FilterOperator.GreaterThan, ["0"])],
     };
 
-    private static DashboardDocument Report(string title, params ReportFilter[] filters) => new()
+    private static ReportDefinition Report(string title, params ReportFilter[] filters) => new()
     {
-        Report = new ReportDefinition
-        {
-            Title = title,
-            Visuals = [ByRegion with { Id = title }],
-            Filters = filters,
-            Variables = [new ReportVariable { Name = "N", Model = "sales", Formula = "3" }],
-        },
+        Title = title,
+        Pages = [new() { Visuals = [ByRegion with { Id = title }] }],
+        Filters = filters,
+        Variables = [new ReportVariable { Name = "N", Model = "sales", Formula = "3" }],
     };
 
     private static readonly ReportFilter WebOnly = new("sales", new("Channel", FilterOperator.In, ["Web"]));
@@ -125,7 +122,7 @@ public class DashboardNavigationTests
         var context = EasyBIContext.Create().AddModel(Model());
         var dashboard = new DashboardView { Context = context };
         var filters = new FilterContext();
-        var reports = new Dictionary<string, DashboardDocument> { ["start"] = Report("Start"), ["target"] = Report("Target", WebOnly) };
+        var reports = new Dictionary<string, ReportDefinition> { ["start"] = Report("Start"), ["target"] = Report("Target", WebOnly) };
         var navigation = new DashboardNavigation(dashboard, filters, id => reports.TryGetValue(id, out var report) ? report : null);
         var navigated = 0;
         navigation.Navigated += (_, _) => navigated++;
@@ -138,16 +135,16 @@ public class DashboardNavigationTests
         Assert.True(navigation.Follow(new ReportLink("target", "Target"), NorthWeb()));
 
         Assert.Equal(["Start", "Target"], navigation.History.Path.Select(e => e.Caption));
-        Assert.Equal("Target", dashboard.Capture().Report.Visuals[0].Id);
+        Assert.Equal("Target", dashboard.Capture().Visuals[0].Id);
         Assert.Equal(["Nord"], filters.Filters.Single(f => f.Filter.Field == "Region").Filter.Values);
         Assert.Equal([WebOnly], filters.SavedFilters);
         Assert.Equal("7", context.Variables.Find("N")!.Value);
-        Assert.Null(Assert.Single(dashboard.Capture().Report.Variables).Value);
+        Assert.Null(Assert.Single(dashboard.Capture().Variables).Value);
 
         Assert.True(navigation.GoBack());
 
         Assert.Equal(["Start"], navigation.History.Path.Select(e => e.Caption));
-        Assert.Equal("Start", dashboard.Capture().Report.Visuals[0].Id);
+        Assert.Equal("Start", dashboard.Capture().Visuals[0].Id);
         Assert.Equal(["Est"], Assert.Single(filters.Filters).Filter.Values);
         Assert.Equal("5", context.Variables.Find("N")!.Value);
         Assert.False(navigation.GoBack());
@@ -198,7 +195,7 @@ public class DashboardNavigationTests
     [Fact]
     public void The_path_shows_the_id_of_a_report_without_a_title_of_its_own() => Sta.Run(() =>
     {
-        var navigation = new DashboardNavigation(new DashboardView(), new FilterContext(), _ => new DashboardDocument());
+        var navigation = new DashboardNavigation(new DashboardView(), new FilterContext(), _ => new ReportDefinition());
 
         navigation.Start("home");
 

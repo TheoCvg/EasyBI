@@ -14,7 +14,7 @@ public class DashboardViewTests
     private static DashboardView View(params VisualDefinition[] visuals)
     {
         var view = new DashboardView();
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Visuals = visuals } });
+        view.Load(new ReportDefinition { Pages = [new() { Visuals = visuals }] });
         return view;
     }
 
@@ -27,7 +27,7 @@ public class DashboardViewTests
 
         Assert.Equal(["a", "b", "t"], view.Items.Select(i => i.Visual!.Id));
         Assert.Equal(DashboardItemKind.Text, Item(view, "t").Kind);
-        Assert.Equal(["a", "b", "t"], view.Capture().Report.Visuals.Select(v => v.Id));
+        Assert.Equal(["a", "b", "t"], view.Capture().Visuals.Select(v => v.Id));
     });
 
     [Fact]
@@ -44,14 +44,14 @@ public class DashboardViewTests
         var view = View(Chart("a"), Chart("b"));
         var a = Item(view, "a");
 
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Visuals = [Chart("a") with { Title = "renamed" }] } });
+        view.Load(new ReportDefinition { Pages = [new() { Visuals = [Chart("a") with { Title = "renamed" }] }] });
 
         Assert.Same(a, Assert.Single(view.Items)); // no new rendering, no new query
         Assert.Equal("renamed", a.Visual!.Title);
     });
 
     [Fact]
-    public void Each_change_is_reported_once_with_the_documents_before_and_after() => Sta.Run(() =>
+    public void Each_change_is_reported_once_with_the_reports_before_and_after() => Sta.Run(() =>
     {
         var view = View(Chart("a"), Chart("b"));
         var changes = new List<DashboardChangedEventArgs>();
@@ -60,9 +60,9 @@ public class DashboardViewTests
         DashboardLayout.Resize(Item(view, "a"), 4, null);
 
         var change = Assert.Single(changes);
-        Assert.Null(change.Before.Layout!.Bands[0].Items[0].Children[0].ColumnSpan);
-        Assert.Equal(4, change.After.Layout!.Bands[0].Items[0].Children[0].ColumnSpan);
-        Assert.Same(change.After, view.Document);
+        Assert.Null(change.Before.Pages[0].Layout!.Bands[0].Items[0].Children[0].ColumnSpan);
+        Assert.Equal(4, change.After.Pages[0].Layout!.Bands[0].Items[0].Children[0].ColumnSpan);
+        Assert.Same(change.After, view.Report);
     });
 
     [Fact]
@@ -85,7 +85,7 @@ public class DashboardViewTests
             DashboardLayout.Remove(Item(view, "a"));
         } // disposed without committing
         Assert.Equal(1, changes);
-        Assert.Equal(["b", "a"], view.Capture().Report.Visuals.Select(v => v.Id)); // b now comes first
+        Assert.Equal(["b", "a"], view.Capture().Visuals.Select(v => v.Id)); // b now comes first
     });
 
     [Fact]
@@ -129,11 +129,11 @@ public class DashboardViewTests
         view.ItemRemoving += (_, e) => e.Cancel = veto;
 
         Assert.False(view.Remove(Item(view, "a")));
-        Assert.Single(view.Capture().Report.Visuals);
+        Assert.Single(view.Capture().Visuals);
 
         veto = false;
         Assert.True(view.Remove(Item(view, "a")));
-        Assert.Empty(view.Capture().Report.Visuals);
+        Assert.Empty(view.Capture().Visuals);
         Assert.Equal(DashboardItemKind.Empty, Assert.Single(view.Items).Kind);
     });
 
@@ -152,7 +152,7 @@ public class DashboardViewTests
         DashboardCommands.AddVisual.Execute(item, view);
 
         Assert.Equal("new", item.Visual!.Id);
-        Assert.Equal(["new"], view.Capture().Report.Visuals.Select(v => v.Id));
+        Assert.Equal(["new"], view.Capture().Visuals.Select(v => v.Id));
     });
 
     [Fact]
@@ -194,7 +194,7 @@ public class DashboardViewTests
 
         Assert.False(DashboardCommands.RemoveItem.CanExecute(Item(view, "a"), view));
         DashboardCommands.RemoveItem.Execute(Item(view, "a"), view);
-        Assert.Single(view.Capture().Report.Visuals);
+        Assert.Single(view.Capture().Visuals);
     });
 
     [Fact]
@@ -223,7 +223,7 @@ public class DashboardViewTests
         Assert.True(undo.CanUndo);
 
         ApplicationCommands.Undo.Execute(null, view);
-        Assert.Equal(["a", "b"], view.Capture().Report.Visuals.Select(v => v.Id));
+        Assert.Equal(["a", "b"], view.Capture().Visuals.Select(v => v.Id));
         undo.Undo();
         Assert.False(DashboardLayout.IsConstrained(Item(view, "a")));
         Assert.False(undo.CanUndo);
@@ -231,7 +231,7 @@ public class DashboardViewTests
         undo.Redo();
         undo.Redo();
         Assert.True(DashboardLayout.IsConstrained(Item(view, "a")));
-        Assert.Equal(["a"], view.Capture().Report.Visuals.Select(v => v.Id));
+        Assert.Equal(["a"], view.Capture().Visuals.Select(v => v.Id));
     });
 
     [Fact]
@@ -242,7 +242,7 @@ public class DashboardViewTests
         Interaction.GetBehaviors(view).Add(undo);
         DashboardLayout.Resize(Item(view, "a"), 4, null);
 
-        view.Document = new DashboardDocument { Report = new ReportDefinition { Visuals = [Chart("b")] } };
+        view.Report = new ReportDefinition { Pages = [new() { Visuals = [Chart("b")] }] };
 
         Assert.False(undo.CanUndo);
         Assert.Equal("b", Assert.Single(view.Items).Visual!.Id);

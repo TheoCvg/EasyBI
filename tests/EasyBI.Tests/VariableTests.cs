@@ -552,7 +552,7 @@ public class VariableTests
     {
         var report = new ReportDefinition
         {
-            Visuals = [ByRegion() with { Title = "Top {N}", TopVariable = "N", Filters = [new FilterSpec("Region", FilterOperator.In, ["[@Missing]"])] }],
+            Pages = [new() { Visuals = [ByRegion() with { Title = "Top {N}", TopVariable = "N", Filters = [new FilterSpec("Region", FilterOperator.In, ["[@Missing]"])] }] }],
             Variables = [TopRegions("[@Count]"), Variable("bad [name]", "1"), Variable("Broken", "SELECT [Nowhere]"), new ReportVariable { Name = "Free", Formula = "5" }],
         };
 

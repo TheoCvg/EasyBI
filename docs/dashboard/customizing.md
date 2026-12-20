@@ -47,7 +47,7 @@ To pick them all yourself, set `UseDefaultBehaviors="False"` and declare the one
 | `TextEditRequested` | A text is to be edited | Replace the in-place editor |
 | `ItemRemoving` | An item is about to be removed | Veto it: `Cancel = true` |
 | `Changed` | After every change, with the documents before and after | Save, track, sync |
-| `DocumentLoaded` | After `Load` | Reset your own state |
+| `ReportLoaded` | After `Load` | Reset your own state |
 | `SelectionChanged` | The selection changed | Show the selection's properties |
 
 ```csharp

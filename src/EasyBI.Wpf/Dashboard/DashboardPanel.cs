@@ -18,8 +18,8 @@ public sealed record DashboardFreeSpace(int Band, Rect Bounds, string AnchorId, 
 public class DashboardPanel : Panel
 {
     public static readonly DependencyProperty LayoutProperty = DependencyProperty.Register(
-        nameof(Layout), typeof(DashboardLayoutDefinition), typeof(DashboardPanel),
-        new FrameworkPropertyMetadata(new DashboardLayoutDefinition(), FrameworkPropertyMetadataOptions.AffectsMeasure,
+        nameof(Layout), typeof(PageLayout), typeof(DashboardPanel),
+        new FrameworkPropertyMetadata(new PageLayout(), FrameworkPropertyMetadataOptions.AffectsMeasure,
             (d, _) => ((DashboardPanel)d).OnLayoutChanged()));
 
     public static readonly DependencyProperty GapProperty = DependencyProperty.Register(
@@ -77,9 +77,9 @@ public class DashboardPanel : Panel
     public event EventHandler? Arranged;
 
     /// <summary>The arrangement shown. Change it through <see cref="DashboardLayout"/> to keep it consistent.</summary>
-    public DashboardLayoutDefinition Layout
+    public PageLayout Layout
     {
-        get => (DashboardLayoutDefinition)GetValue(LayoutProperty);
+        get => (PageLayout)GetValue(LayoutProperty);
         set => SetValue(LayoutProperty, value);
     }
 
@@ -215,7 +215,7 @@ public class DashboardPanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var width = double.IsInfinity(availableSize.Width) ? DashboardLayoutEngine.ReferenceWidth : availableSize.Width;
+        var width = double.IsInfinity(availableSize.Width) ? PageLayoutEngine.ReferenceWidth : availableSize.Width;
         var height = LayoutBands(width, (child, rect) => child.Measure(rect.Size));
         return new Size(width, height);
     }

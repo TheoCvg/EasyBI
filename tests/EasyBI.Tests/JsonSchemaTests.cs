@@ -141,13 +141,22 @@ public class JsonSchemaTests
     private static readonly ReportDefinition FullReport = new()
     {
         Title = "Sales",
-        Visuals =
+        Pages =
         [
-            Visual,
-            new() { Type = new VisualType("acme.treemap") },
-            new() { Type = VisualType.Text, Text = new TextContent { Text = "Hello", IsBold = true } },
-            new() { Type = VisualType.Image, Image = new ImageContent { Data = "AQID", MediaType = "image/png" } },
-            new() { Type = VisualType.Variable, Variable = "N" },
+            new()
+            {
+                Visuals =
+                [
+                    Visual,
+                    new() { Type = new VisualType("acme.treemap") },
+                    new() { Type = VisualType.Text, Text = new TextContent { Text = "Hello", IsBold = true } },
+                    new() { Type = VisualType.Image, Image = new ImageContent { Data = "AQID", MediaType = "image/png" } },
+                    new() { Type = VisualType.Variable, Variable = "N" },
+                ],
+                Title = "Overview",
+                Filters = [new("sales", new("Region", FilterOperator.In, ["North"]))],
+                Layout = new() { Bands = [new() { Mode = BandMode.Wrap, Items = [LayoutNode.Row(new() { VisualId = "v", ColumnSpan = 8, RowSpan = 1 }, LayoutNode.Item())] }] },
+            },
         ],
         Filters = [new("sales", new("Date", FilterOperator.Last, ["12"], DateGrain.Month))],
         Measures = [new() { Name = "calc", Caption = "Rate", Model = "sales", Formula = "[A] / [B]", Format = "P1" }],
@@ -166,10 +175,10 @@ public class JsonSchemaTests
     [Theory]
     [InlineData("""{"schema":"easybi/v1"}""", "easybi/v1 is not easybi/v2")]
     [InlineData("""{"visuals":[]}""", "no schema")]
-    [InlineData("""{"schema":"easybi/v2","visuals":[{"values":[{"aggregation":"Sum"}]}]}""", "no measure")]
-    [InlineData("""{"schema":"easybi/v2","visuals":[{"filters":[{"field":"a","operator":"Is","values":[]}]}]}""", "unknown value Is")]
-    [InlineData("""{"schema":"easybi/v2","visuals":[{"top":"5"}]}""", "String is no integer")]
-    [InlineData("""{"schema":"easybi/v2","visuals":[{"type":"Image","image":{}}]}""", "no data")]
+    [InlineData("""{"schema":"easybi/v2","pages":[{"visuals":[{"values":[{"aggregation":"Sum"}]}]}]}""", "no measure")]
+    [InlineData("""{"schema":"easybi/v2","pages":[{"visuals":[{"filters":[{"field":"a","operator":"Is","values":[]}]}]}]}""", "unknown value Is")]
+    [InlineData("""{"schema":"easybi/v2","pages":[{"visuals":[{"top":"5"}]}]}""", "String is no integer")]
+    [InlineData("""{"schema":"easybi/v2","pages":[{"visuals":[{"type":"Image","image":{}}]}]}""", "no data")]
     public void The_schema_tells_what_is_wrong_in_a_report(string json, string error) => Assert.Contains(error, string.Join("\n", ReportErrors(json)));
 
     private sealed record Sale(string? Region, DateOnly Date, double Amount, double Cost);

@@ -71,6 +71,15 @@ public static class ReportValidator
             else
                 CheckFilter(model, filter.Filter, Strings.ReportFilter, problems);
         }
+        foreach (var page in report.Pages)
+        {
+            var where = Strings.Format(Strings.ReportPageFilter, page.Title);
+            foreach (var filter in page.Filters)
+            {
+                if (!byName.TryGetValue(filter.Model, out var model)) problems.Add(Strings.Format(Strings.ReportUnknownModel, where, filter.Model));
+                else CheckFilter(model, filter.Filter, where, problems);
+            }
+        }
 
         foreach (var measure in report.Measures)
         {

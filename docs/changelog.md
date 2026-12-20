@@ -9,6 +9,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Added
 
+- **Pages**: a report has pages (`ReportDefinition.Pages`), each with its title, its visuals, its filters and its layout; measures, columns,
+  hierarchies and variables are shared. `DashboardView.PageId` says which one shows. See [Pages](dashboard/index.md#pages).
 - **Relations between models**: `context.Relate("sales", "CustomerId", "customers", "Id")` says that each sale belongs to a customer. What
   filters the customers (the filter bar, a click in one of their visuals, through a variable or another relation) then filters
   the sales, and the other way round with `bothWays`. The models may come from different sources: `RelationContext`, also without WPF, asks one for
@@ -213,10 +215,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
     | `.Calculated(g => ..., "Caption", "Name")` | `.Measure(g => ..., "Caption", "Name")` |
     | `.Formula("...", "Caption", "Name")` | `.Measure("...", "Caption", "Name")` |
 - **The report format is `easybi/v2`, and reports in `easybi/v1` do not open any more** (`NotSupportedException`, which names
-  the version), nor do dashboards in `easybi-dashboard/v1`, now `easybi-dashboard/v2`. What changes in the JSON:
+  the version), nor do dashboards in `easybi-dashboard/v1`: a dashboard is now a report. What changes in the JSON:
 
     | `easybi/v1` | `easybi/v2` |
     |---|---|
+    | `"visuals": [ ... ]` | `"pages": [ { "title": "...", "visuals": [ ... ] } ]` |
+    | A dashboard file: `"report"` next to `"layout"` | The report, with the `"layout"` in its page |
     | `"extensions": { "LiveCharts2": "{\"scrollable\":true}" }` | `"extensions": { "LiveCharts2": { "scrollable": true } }` (the C# property still holds texts) |
     | `"time": "PreviousYear"` | `"time": { "period": "lastYear" }` |
     | A sort on `Amount.PreviousYear` | `Amount.lastYear.value` |
@@ -225,6 +229,16 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
     The data exchange (`DataSerializer`) writes visuals the same way, with the `key` of their fields and measures: a server
     names the columns of its result after them. `ReportDefinition.Title` is empty by default.
+- **A dashboard shows a report, and the layout is part of it.** `DashboardDocument` and `DashboardSerializer` are removed, for
+  `ReportDefinition` and `ReportSerializer`. The layout moves from `EasyBI.Wpf` to `EasyBI`, without WPF types, for other clients to use it:
+
+    | Before | Now |
+    |---|---|
+    | `new ReportDefinition { Visuals = [...] }` | `new ReportDefinition { Pages = [new() { Visuals = [...] }] }`; `Visuals` gives those of every page |
+    | `DashboardDocument.Layout` | `ReportPage.Layout` |
+    | `DashboardLayoutDefinition`, `DashboardLayoutEngine` | `PageLayout`, `PageLayoutEngine` |
+    | `BandLayout`, `LayoutNode`, `BandMode`, `ItemSide`, `BandArrangement`, `ColumnTier` in `EasyBI.Wpf.Dashboard` | In `EasyBI`; rectangles are `LayoutRect` |
+    | `DashboardView.Document`, `DocumentLoaded`, `Capture().Report` | `DashboardView.Report`, `ReportLoaded`, `Capture()` |
 - `MeasureRef.Time` is a `MeasureTime` (null for none) instead of the `TimeCalculation` enum, which is removed:
   `TimeCalculation.PreviousYear` becomes `MeasureTime.PreviousYear`, and so on. The keys of time columns change
   (`Amount.lastYear.value` instead of `Amount.PreviousYear`).

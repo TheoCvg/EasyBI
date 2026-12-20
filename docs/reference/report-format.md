@@ -8,21 +8,27 @@ the C# contracts: an editor completes and checks a report that names it, and oth
   "$schema": "https://theocvg.github.io/EasyBI/dev/schemas/easybi-v2.json",
   "schema": "easybi/v2",
   "title": "Dashboard",
-  "visuals": [
+  "pages": [
     {
-      "title": "Revenue by region and channel",
-      "model": "sales",
-      "type": "Bar",
-      "axis": [ { "field": "Region", "labels": { "Île-de-France": "IDF" } } ],
-      "legend": { "field": "Channel" },
-      "legendPosition": "Bottom",
-      "values": [ { "measure": "Amount" }, { "measure": "Count", "seriesType": "Line", "secondaryAxis": true } ],
-      "tooltip": { "showPercent": true, "values": [ { "measure": "Quantity" } ], "template": "{category}: {value}" },
-      "filters": [
-        { "field": "Product.Category", "operator": "In", "values": [ "Services" ] },
-        { "field": "Date", "operator": "Last", "values": [ "12" ], "grain": "Month" }
-      ],
-      "extensions": { "LiveCharts2": { "scrollable": true } }
+      "id": "overview",
+      "title": "Overview",
+      "visuals": [
+        {
+          "title": "Revenue by region and channel",
+          "model": "sales",
+          "type": "Bar",
+          "axis": [ { "field": "Region", "labels": { "Île-de-France": "IDF" } } ],
+          "legend": { "field": "Channel" },
+          "legendPosition": "Bottom",
+          "values": [ { "measure": "Amount" }, { "measure": "Count", "seriesType": "Line", "secondaryAxis": true } ],
+          "tooltip": { "showPercent": true, "values": [ { "measure": "Quantity" } ], "template": "{category}: {value}" },
+          "filters": [
+            { "field": "Product.Category", "operator": "In", "values": [ "Services" ] },
+            { "field": "Date", "operator": "Last", "values": [ "12" ], "grain": "Month" }
+          ],
+          "extensions": { "LiveCharts2": { "scrollable": true } }
+        }
+      ]
     }
   ],
   "filters": [
@@ -33,6 +39,9 @@ the C# contracts: an editor completes and checks a report that names it, and oth
 
 `schema` is the version of the format, required: another one is refused. `$schema` is optional, and EasyBI ignores it. A
 report only writes what it uses: a missing property has its default value.
+
+`pages` are the pages of the report, in the order of their tabs. Each has an `id`, a `title`, its `visuals`, its own `filters`, written like
+those of the report and added to them, and its [`layout`](#layout). The `id` of a visual is unique in the report.
 
 A visual's `type` is the id of its visual type: one of EasyBI's (`Bar`, `StackedBar`, `Line`, `Area`, `Scatter`, `Pie`,
 `Donut`, `Waterfall`, `Kpi`, `Gauge`, `Table`, `Matrix`, `Text`, `Image`, `Variable`, read whatever their case) or one an application
@@ -117,30 +126,25 @@ Text and image visuals carry their content and no model:
 { "type": "Image", "image": { "data": "iVBORw0KGgo...", "mediaType": "image/png", "fit": "Contain" } }
 ```
 
-## Dashboard file (`easybi-dashboard/v2`)
+## Layout
 
-`DashboardSerializer` saves what a `DashboardView` shows: the unchanged report next to the WPF layout,
-which references visuals by id. Sizes that are not saved are greedy. It also opens a plain `easybi/v2` report
-(visuals then get a default layout).
+The `layout` of a page says where its visuals go, by their `id`: [bands](../dashboard/layout.md) of items. Sizes that are not written
+are greedy, and a page without a layout shows its visuals two per line.
 
 ```json
-{
-  "schema": "easybi-dashboard/v2",
-  "report": { "schema": "easybi/v2", "visuals": [ ... ], "filters": [ ... ] },
-  "layout": {
-    "columns": 12,
-    "rowHeight": 110,
-    "bands": [
-      {
-        "mode": "Fit",
-        "items": [
-          { "visualId": "...", "rowSpan": 1 },
-          { "split": "Row", "children": [ { "visualId": "...", "columnSpan": 6 }, { "visualId": "..." } ] }
-        ]
-      },
-      { "mode": "Scroll", "items": [ { "visualId": "...", "width": 360 }, { "visualId": "..." } ] }
-    ]
-  }
+"layout": {
+  "columns": 12,
+  "rowHeight": 110,
+  "bands": [
+    {
+      "mode": "Fit",
+      "items": [
+        { "visualId": "...", "rowSpan": 1 },
+        { "split": "Row", "children": [ { "visualId": "...", "columnSpan": 6 }, { "visualId": "..." } ] }
+      ]
+    },
+    { "mode": "Scroll", "items": [ { "visualId": "...", "width": 360 }, { "visualId": "..." } ] }
+  ]
 }
 ```
 

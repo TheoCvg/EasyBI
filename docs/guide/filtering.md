@@ -29,9 +29,11 @@ it, and every `VisualView` inside applies it.
 Global filters are saved with the report, in `ReportDefinition.Filters`:
 
 ```csharp
-var report = dashboard.Capture().Report with { Filters = Filters.Filters.ToArray() };   // save
-Filters.Load(report.Filters);                                                           // open
+var report = dashboard.Capture() with { Filters = Filters.SavedFilters };   // save
+Filters.Load(report.Filters);                                               // open
 ```
+
+A page can have filters of its own, `ReportPage.Filters`: a `DashboardView` applies them with those of the report while it shows that page.
 
 ## What can be filtered
 

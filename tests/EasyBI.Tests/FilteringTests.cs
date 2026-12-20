@@ -176,18 +176,24 @@ public class FilteringTests
     {
         var report = new ReportDefinition
         {
-            Visuals =
+            Pages =
             [
-                new VisualDefinition { Title = "Inconnu", Model = "nope", Values = [new("Amount")] },
-                new VisualDefinition
+                new()
                 {
-                    Title = "Cassé",
-                    Model = "sales",
-                    Axis = [new("Region", DateGrain.Year)],
-                    Values = [new("Region")],
-                    Sort = new("Amount"),
+                    Visuals =
+                    [
+                        new VisualDefinition { Title = "Inconnu", Model = "nope", Values = [new("Amount")] },
+                        new VisualDefinition
+                        {
+                            Title = "Cassé",
+                            Model = "sales",
+                            Axis = [new("Region", DateGrain.Year)],
+                            Values = [new("Region")],
+                            Sort = new("Amount"),
+                        },
+                        ByRegionAndChannel,
+                    ],
                 },
-                ByRegionAndChannel,
             ],
             Filters = [new ReportFilter("sales", new FilterSpec("Ghost", FilterOperator.In, ["x"]))],
         };
