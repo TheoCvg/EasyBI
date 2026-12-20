@@ -143,15 +143,15 @@ public class VisualMenuTests
     {
         var context = EasyBIContext.Create();
         var view = new Dashboard.DashboardView { Context = context };
-        view.Load(new Dashboard.DashboardDocument
+        view.Load(new ReportDefinition
         {
-            Report = new ReportDefinition { Variables = [new ReportVariable { Name = "N", Model = "sales", Formula = "3", Value = "4" }] },
+            Variables = [new ReportVariable { Name = "N", Model = "sales", Formula = "3", Value = "4" }],
         });
 
         context.Variables.Impose(new Dictionary<string, string?> { ["N"] = "9" });
 
         Assert.Equal("9", context.Variables.Find("N")!.Value);
-        Assert.Equal("4", Assert.Single(view.Capture().Report.Variables).Value);
+        Assert.Equal("4", Assert.Single(view.Capture().Variables).Value);
     });
 
     private static T Descendant<T>(DependencyObject parent) where T : DependencyObject

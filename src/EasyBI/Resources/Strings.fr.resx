@@ -102,6 +102,15 @@
   <data name="ReportFilter" xml:space="preserve">
     <value>Filtre du rapport</value>
   </data>
+  <data name="ReportUntitledPage" xml:space="preserve">
+    <value>Page {0}</value>
+  </data>
+  <data name="ReportPageId" xml:space="preserve">
+    <value>La page « {0} » a le même identifiant qu’une autre page</value>
+  </data>
+  <data name="ReportPageFilter" xml:space="preserve">
+    <value>Filtre de la page « {0} »</value>
+  </data>
   <data name="ReportUnknownModel" xml:space="preserve">
     <value>{0} : modèle '{1}' inconnu.</value>
   </data>

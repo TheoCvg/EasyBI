@@ -541,17 +541,17 @@ public class ColumnUiTests
     public void Columns_are_saved_with_the_dashboard_and_copied_with_its_visuals() => Sta.Run(() =>
     {
         var visual = new VisualDefinition { Model = "sales", Type = VisualType.Bar, Axis = [new("language")], Values = [new("Amount")] };
-        var document = new DashboardDocument { Report = new() { Visuals = [visual], Columns = [Language] } };
+        var document = new ReportDefinition { Pages = [new() { Visuals = [visual] }], Columns = [Language] };
         var view = new DashboardView();
         view.Load(document);
-        Assert.Equal([Language], view.Capture().Report.Columns);
+        Assert.Equal([Language], view.Capture().Columns);
 
         // Given later, the context takes them
         view.Context = Context();
         Assert.Equal([Language], view.Context.Columns.Columns);
-        Assert.Empty(view.Context.Validate(view.Capture().Report));
+        Assert.Empty(view.Context.Validate(view.Capture()));
         // Those of the report to check count, not those of the open one
-        Assert.NotEmpty(view.Context.Validate(new() { Visuals = [visual] }));
+        Assert.NotEmpty(view.Context.Validate(new() { Pages = [new() { Visuals = [visual] }] }));
 
         view.SelectAll();
         var copied = view.CopySelected()!;
@@ -792,6 +792,6 @@ public class ColumnUiTests
         var result = (await sales.GetDataAsync(visual.ToDataRequest(sales.Metadata))).Result;
 
         Assert.Equal(["30 65", "50 600"], result.Rows.Select(r => $"{r[0]} {r[1]}"));
-        Assert.Empty(context.Validate(new() { Visuals = [visual], Columns = context.Columns.Columns }));
+        Assert.Empty(context.Validate(new() { Pages = [new() { Visuals = [visual] }], Columns = context.Columns.Columns }));
     }
 }

@@ -1,7 +1,4 @@
-using System.Windows;
-using EasyBI.Wpf.Dashboard;
-
-namespace EasyBI.Wpf.Tests;
+namespace EasyBI.Tests;
 
 /// <summary>Geometry of a band: greedy widths and heights, free spaces, wrapping and scrolling.</summary>
 public class BandArrangementTests
@@ -25,7 +22,7 @@ public class BandArrangementTests
     {
         var band = Arrange(BandMode.Fit, Row(I("a"), I("b"), I("c")));
 
-        Assert.Equal([new Rect(0, 0, 390, 320), new Rect(400, 0, 390, 320), new Rect(800, 0, 390, 320)], new[] { "a", "b", "c" }.Select(id => band.Items[id]));
+        Assert.Equal([new LayoutRect(0, 0, 390, 320), new LayoutRect(400, 0, 390, 320), new LayoutRect(800, 0, 390, 320)], new[] { "a", "b", "c" }.Select(id => band.Items[id]));
         Assert.Empty(band.FreeSpaces);
     }
 
@@ -44,8 +41,8 @@ public class BandArrangementTests
         var line = Arrange(BandMode.Fit, Row(I("a", columns: 3), I("b", columns: 4)));
         var item = Arrange(BandMode.Fit, I("a", columns: 6));
 
-        Assert.Equal(new FreeSpace(new Rect(700, 0, 490, 320), "b", ItemSide.Right), Assert.Single(line.FreeSpaces));
-        Assert.Equal(new FreeSpace(new Rect(600, 0, 590, 320), "a", ItemSide.Right), Assert.Single(item.FreeSpaces));
+        Assert.Equal(new FreeSpace(new LayoutRect(700, 0, 490, 320), "b", ItemSide.Right), Assert.Single(line.FreeSpaces));
+        Assert.Equal(new FreeSpace(new LayoutRect(600, 0, 590, 320), "a", ItemSide.Right), Assert.Single(item.FreeSpaces));
     }
 
     [Fact]
@@ -63,8 +60,8 @@ public class BandArrangementTests
     {
         var band = Arrange(BandMode.Fit, Row(I("big", columns: 6, rows: 2), Col(I("x"), I("y"))));
 
-        Assert.Equal(new Rect(600, 0, 590, 100), band.Items["x"]);
-        Assert.Equal(new Rect(600, 110, 590, 100), band.Items["y"]);
+        Assert.Equal(new LayoutRect(600, 0, 590, 100), band.Items["x"]);
+        Assert.Equal(new LayoutRect(600, 110, 590, 100), band.Items["y"]);
         Assert.Equal(210, band.Items["big"].Height);
     }
 
@@ -92,7 +89,7 @@ public class BandArrangementTests
     {
         var band = Arrange(BandMode.Fit, Row(I("a", rows: 3), Col(I("x", rows: 1))));
 
-        Assert.Equal(new FreeSpace(new Rect(600, 110, 590, 210), "x", ItemSide.Below), Assert.Single(band.FreeSpaces));
+        Assert.Equal(new FreeSpace(new LayoutRect(600, 110, 590, 210), "x", ItemSide.Below), Assert.Single(band.FreeSpaces));
     }
 
     [Fact]
@@ -100,9 +97,9 @@ public class BandArrangementTests
     {
         var band = Arrange(BandMode.Fit, I("title", rows: 1), Row(I("a"), I("b")));
 
-        Assert.Equal(new Rect(0, 0, 1190, 100), band.Items["title"]);
-        Assert.Equal(110, band.Items["a"].Top);
-        Assert.Equal([new Rect(0, 0, 1190, 100), new Rect(0, 110, 1190, 320)], band.Lines);
+        Assert.Equal(new LayoutRect(0, 0, 1190, 100), band.Items["title"]);
+        Assert.Equal(110, band.Items["a"].Y);
+        Assert.Equal([new LayoutRect(0, 0, 1190, 100), new LayoutRect(0, 110, 1190, 320)], band.Lines);
         Assert.Equal(430, band.Height);
     }
 
@@ -113,8 +110,8 @@ public class BandArrangementTests
         var band = Arrange(BandMode.Wrap, I("a"), I("b"), I("c"), I("d"), I("e"));
 
         Assert.Equal(290, band.Items["a"].Width);
-        Assert.Equal(900, band.Items["d"].Left);
-        Assert.Equal(new Rect(0, 330, 1190, 320), band.Items["e"]); // alone on its line: all of it
+        Assert.Equal(900, band.Items["d"].X);
+        Assert.Equal(new LayoutRect(0, 330, 1190, 320), band.Items["e"]); // alone on its line: all of it
         Assert.Equal(2, band.Lines.Count);
     }
 
@@ -123,8 +120,8 @@ public class BandArrangementTests
     {
         var band = Arrange(BandMode.Wrap, I("a", width: 300), I("b", width: 300));
 
-        Assert.Equal(new Rect(310, 0, 300, 320), band.Items["b"]);
-        Assert.Equal(new FreeSpace(new Rect(620, 0, 570, 320), "b", ItemSide.Right), Assert.Single(band.FreeSpaces));
+        Assert.Equal(new LayoutRect(310, 0, 300, 320), band.Items["b"]);
+        Assert.Equal(new FreeSpace(new LayoutRect(620, 0, 570, 320), "b", ItemSide.Right), Assert.Single(band.FreeSpaces));
     }
 
     [Fact]
@@ -136,8 +133,8 @@ public class BandArrangementTests
             Grid with { HorizontalOffset = 100 });
 
         Assert.Equal(590, fits.Items["a"].Width);
-        Assert.Equal(new Rect(-100, 0, 600, 320), scrolls.Items["a"]);
-        Assert.Equal(1120, scrolls.Items["c"].Left);
+        Assert.Equal(new LayoutRect(-100, 0, 600, 320), scrolls.Items["a"]);
+        Assert.Equal(1120, scrolls.Items["c"].X);
         Assert.Equal(600 + 600 + 280 + 20, scrolls.ExtentWidth);
     }
 

@@ -27,7 +27,7 @@ public enum DashboardSelectionMode
 
 /// <summary>
 /// Dashboard that end users arrange: a <see cref="DashboardPanel"/> of <see cref="DashboardItem"/>s showing visuals,
-/// texts and images. The view owns the content and the save format (<see cref="Document"/>); every interaction (the
+/// texts and images. The view owns the content and the save format (<see cref="Report"/>); every interaction (the
 /// "+" buttons, moving, resizing, toolbars, band menus, in-place text editing, undo/redo...) is a behavior from
 /// <see cref="Behaviors"/>, attached by default and replaceable one by one.
 /// </summary>
@@ -48,11 +48,20 @@ public class DashboardView : Control
         nameof(Context), typeof(EasyBIContext), typeof(DashboardView),
         new PropertyMetadata(null, (d, e) => ((DashboardView)d).OnContextChanged((EasyBIContext?)e.NewValue)));
 
-    /// <summary>The report and its layout (two-way). Setting it shows another dashboard.</summary>
-    public static readonly DependencyProperty DocumentProperty = DependencyProperty.Register(
-        nameof(Document), typeof(DashboardDocument), typeof(DashboardView),
+    /// <summary>The report (two-way), of which the dashboard shows a page. Setting it shows another report.</summary>
+    public static readonly DependencyProperty ReportProperty = DependencyProperty.Register(
+        nameof(Report), typeof(ReportDefinition), typeof(DashboardView),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
-            (d, e) => ((DashboardView)d).OnDocumentChanged((DashboardDocument?)e.NewValue)));
+            (d, e) => ((DashboardView)d).OnReportChanged((ReportDefinition?)e.NewValue)));
+
+    /// <summary>
+    /// The page shown, by its id (two-way); the first one when the report has no such page. Showing another page is not a change of
+    /// the report: the history of changes goes on.
+    /// </summary>
+    public static readonly DependencyProperty PageIdProperty = DependencyProperty.Register(
+        nameof(PageId), typeof(string), typeof(DashboardView),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
+            (d, _) => ((DashboardView)d).OnPageIdChanged()));
 
     /// <summary>Read-only dashboard: no editing chrome, no editing command. Inherited, so item templates can use it.</summary>
     public static readonly DependencyProperty IsReadOnlyProperty = DependencyProperty.RegisterAttached(
@@ -82,10 +91,15 @@ public class DashboardView : Control
         nameof(UseDefaultBehaviors), typeof(bool), typeof(DashboardView), new PropertyMetadata(true));
 
     private ReportDefinition _report = new();
+    private ReportPage _page = new();
+    // There is no report yet: the page is an empty one
+    private bool _isBlank = true;
     private IReadOnlyList<CalculatedMeasure>? _pendingMeasures;
     private IReadOnlyList<ReportVariable>? _pendingVariables;
     private ReportDefinition? _pendingReport;
-    private DashboardDocument _committed = new();
+    private ReportDefinition _committed = new();
+    // Asked for while an edit is open: shown once it ends
+    private string? _nextPageId;
     private int _editDepth;
     private bool _pushing;
     private bool _behaviorsAttached;
@@ -108,15 +122,18 @@ public class DashboardView : Control
         Panel.ArrangementChanged += (_, _) => Commit();
         Panel.Arranged += (_, _) => QueueViewportUpdate();
         BindCommands();
-        Show(new DashboardDocument());
+        Show(new ReportDefinition());
         Loaded += (_, _) => AttachDefaultBehaviors();
     }
 
     /// <summary>Raised after every change made through the dashboard (not after <see cref="Load"/>).</summary>
     public event EventHandler<DashboardChangedEventArgs>? Changed;
 
-    /// <summary>Raised after <see cref="Load"/> showed another document (undo histories start over).</summary>
-    public event EventHandler? DocumentLoaded;
+    /// <summary>Raised after <see cref="Load"/> showed another report (undo histories start over).</summary>
+    public event EventHandler? ReportLoaded;
+
+    /// <summary>Raised before another page shows, while the items of the current one are still there: to keep what is being typed in them.</summary>
+    public event EventHandler? PageChanging;
 
     /// <summary>Raised before a visual is created or edited.</summary>
     public event EventHandler<EditVisualRequestedEventArgs>? EditVisualRequested;
@@ -139,10 +156,16 @@ public class DashboardView : Control
         set => SetValue(ContextProperty, value);
     }
 
-    public DashboardDocument? Document
+    public ReportDefinition? Report
     {
-        get => (DashboardDocument?)GetValue(DocumentProperty);
-        set => SetValue(DocumentProperty, value);
+        get => (ReportDefinition?)GetValue(ReportProperty);
+        set => SetValue(ReportProperty, value);
+    }
+
+    public string? PageId
+    {
+        get => (string?)GetValue(PageIdProperty);
+        set => SetValue(PageIdProperty, value);
     }
 
     public bool LoadsVisibleItemsOnly
@@ -220,26 +243,27 @@ public class DashboardView : Control
         return element as DashboardItem;
     }
 
-    // --- Document ---
+    // --- Report ---
 
     /// <summary>
-    /// Shows a report and its layout. Visuals the layout does not place are added at the end; layout items referencing
+    /// Shows a page of a report (<see cref="PageId"/>). Visuals its layout does not place are added at the end; layout items referencing
     /// a missing visual become empty. Items showing the same visual as before are kept, so they do not query again.
     /// </summary>
-    public void Load(DashboardDocument document)
+    public void Load(ReportDefinition report)
     {
         // The report's columns, calculated measures, variables, comparisons and hierarchies become the context's, before its visuals query them
         if (Context is { } context)
         {
-            context.Columns.Load(document.Report.Columns);
-            context.Measures.Load(document.Report.Measures);
-            context.Variables.Load(document.Report.Variables);
-            context.Comparisons.Load(document.Report.ComparisonPeriods, document.Report.ComparisonOutputs);
-            context.Hierarchies.Load(document.Report.Hierarchies);
+            context.Columns.Load(report.Columns);
+            context.Measures.Load(report.Measures);
+            context.Variables.Load(report.Variables);
+            context.Comparisons.Load(report.ComparisonPeriods, report.ComparisonOutputs);
+            context.Hierarchies.Load(report.Hierarchies);
         }
-        else (_pendingMeasures, _pendingVariables, _pendingReport) = (document.Report.Measures, document.Report.Variables, document.Report);
-        Show(document);
-        DocumentLoaded?.Invoke(this, EventArgs.Empty);
+        else (_pendingMeasures, _pendingVariables, _pendingReport) = (report.Measures, report.Variables, report);
+        _isBlank = report.Pages.Count == 0;
+        Show(report);
+        ReportLoaded?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -247,22 +271,36 @@ public class DashboardView : Control
     /// Calculated measures and variables are left as they are: undoing a move must not remove a measure created since,
     /// nor put a parameter back to an older value.
     /// </summary>
-    public void Restore(DashboardDocument document) => Show(document);
+    /// <param name="report">The report as it was.</param>
+    /// <param name="pageId">The page to show, such as the one the change was made on (<see cref="DashboardChangedEventArgs.PageId"/>); null for the current one.</param>
+    public void Restore(ReportDefinition report, string? pageId = null) => Show(report, pageId ?? _page.Id);
 
-    private void Show(DashboardDocument document)
+    private void Show(ReportDefinition report) => Show(report, PageId);
+
+    private void Show(ReportDefinition report, string? pageId)
     {
-        Apply(document);
+        _nextPageId = null;
+        Apply(report, pageId);
         _committed = Capture();
-        PushDocument();
+        PushReport();
         PruneSelection();
     }
 
-    // Shows a document without making it the committed state: a change made this way is reported by Commit
-    private void Apply(DashboardDocument document)
+    // Shows a report without making it the committed state: a change made this way is reported by Commit
+    private void Apply(ReportDefinition report, string? pageId)
     {
-        _report = document.Report;
-        var visuals = document.Report.Visuals.GroupBy(v => v.Id).ToDictionary(g => g.Key, g => g.First());
-        var layout = DashboardLayoutEngine.Place(document.Layout, document.Report.Visuals.Select(v => v.Id));
+        // Pages are found by their id: copied by hand in the file, one may have that of another
+        if (report.Pages.Select(p => p.Id).Distinct().Count() < report.Pages.Count)
+        {
+            var ids = new HashSet<string>();
+            report = report with { Pages = [.. report.Pages.Select(p => ids.Add(p.Id) ? p : p with { Id = Guid.NewGuid().ToString("N") })] };
+        }
+        var page = report.Pages.FirstOrDefault(p => p.Id == pageId) ?? report.Pages.FirstOrDefault() ?? new ReportPage();
+        _report = report.Pages.Count > 0 ? report : report with { Pages = [page] };
+        var isOther = page.Id != _page.Id;
+        _page = page;
+        var visuals = page.Visuals.GroupBy(v => v.Id).ToDictionary(g => g.Key, g => g.First());
+        var layout = PageLayoutEngine.Place(page.Layout, page.Visuals.Select(v => v.Id));
         var existing = Items.Where(i => i.Visual is not null).GroupBy(i => i.Visual!.Id).ToDictionary(g => g.Key, g => g.First());
 
         _editDepth++;
@@ -278,6 +316,10 @@ public class DashboardView : Control
                 }
                 return NewItem(visual);
             });
+            // Once the items are those of the page: whoever follows the filters may read the report.
+            // What was selected on another page filters this one no more
+            if (isOther) Filters?.ClearSelection();
+            Filters?.LoadPage(page.Filters);
         }
         finally
         {
@@ -285,8 +327,19 @@ public class DashboardView : Control
         }
     }
 
-    /// <summary>The current report and layout.</summary>
-    public DashboardDocument Capture()
+    private FilterContext? Filters => VisualView.GetFilterContext(this);
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property != VisualView.FilterContextProperty) return;
+        // The filters may come after the report, and those left behind no longer show this page
+        (e.OldValue as FilterContext)?.LoadPage([]);
+        (e.NewValue as FilterContext)?.LoadPage(_page.Filters);
+    }
+
+    /// <summary>The current report, with the page shown as it is now.</summary>
+    public ReportDefinition Capture()
     {
         var layout = DashboardLayout.GetLayout(Panel, e => (e as DashboardItem)?.Visual?.Id);
         // Visuals are saved in reading order
@@ -300,13 +353,15 @@ public class DashboardView : Control
         var outputs = Context?.Comparisons.Outputs.ToArray() ?? (_pendingReport ?? _report).ComparisonOutputs;
         var columns = Context?.Columns.Columns.ToArray() ?? (_pendingReport ?? _report).Columns;
         var hierarchies = Context?.Hierarchies.Hierarchies.ToArray() ?? (_pendingReport ?? _report).Hierarchies;
-        return new DashboardDocument
+        return _report with
         {
-            Report = _report with
-            {
-                Visuals = visuals, Columns = columns, Measures = measures, Variables = variables, Hierarchies = hierarchies, ComparisonPeriods = periods, ComparisonOutputs = outputs,
-            },
-            Layout = layout,
+            Pages =
+            [
+                .. _report.Pages.Select(p => p.Id == _page.Id
+                    ? p with { Visuals = visuals, Layout = layout }
+                    : p with { Visuals = [.. p.Visuals.Select(v => Context?.Clean(v) ?? v)] }),
+            ],
+            Columns = columns, Measures = measures, Variables = variables, Hierarchies = hierarchies, ComparisonPeriods = periods, ComparisonOutputs = outputs,
         };
     }
 
@@ -324,8 +379,10 @@ public class DashboardView : Control
     {
         _editDepth--;
         if (_editDepth > 0) return;
+        var next = _nextPageId;
         if (commit) Commit();
-        else Show(_committed);
+        else Show(_committed, _page.Id);
+        if (next is not null && next != _page.Id) Show(Capture(), next);
     }
 
     /// <summary>Reports the current state as a change if it differs from the last one.</summary>
@@ -335,23 +392,40 @@ public class DashboardView : Control
         var after = Capture();
         var before = _committed;
         PruneSelection();
-        if (DashboardSerializer.Serialize(after) == DashboardSerializer.Serialize(before)) return;
+        if (ReportSerializer.Serialize(after) == ReportSerializer.Serialize(before)) return;
         _committed = after;
-        PushDocument();
-        Changed?.Invoke(this, new DashboardChangedEventArgs(before, after));
+        _isBlank = false;
+        PushReport();
+        Changed?.Invoke(this, new DashboardChangedEventArgs(before, after, _page.Id));
     }
 
-    private void OnDocumentChanged(DashboardDocument? document)
+    private void OnReportChanged(ReportDefinition? report)
     {
-        if (!_pushing) Load(document ?? new DashboardDocument());
+        if (!_pushing) Load(report ?? new ReportDefinition());
     }
 
-    private void PushDocument()
+    private void OnPageIdChanged()
+    {
+        if (_pushing) return;
+        var asked = PageId;
+        if (_editDepth > 0)
+        {
+            _nextPageId = asked;
+            return;
+        }
+        if (asked == _page.Id) return;
+        PageChanging?.Invoke(this, EventArgs.Empty);
+        Show(Capture(), asked);
+    }
+
+    private void PushReport()
     {
         _pushing = true;
         try
         {
-            SetCurrentValue(DocumentProperty, _committed);
+            SetCurrentValue(ReportProperty, _committed);
+            // Asked for before there is a report, a page stays asked for
+            if (!_isBlank || PageId is null) SetCurrentValue(PageIdProperty, _page.Id);
         }
         finally
         {
@@ -361,7 +435,7 @@ public class DashboardView : Control
 
     private void OnContextChanged(EasyBIContext? context)
     {
-        // A document loaded before the context brought its calculated measures and variables
+        // A report loaded before the context brought its calculated measures and variables
         if (context is not null && _pendingMeasures is { } measures)
         {
             _pendingMeasures = null;
@@ -452,7 +526,7 @@ public class DashboardView : Control
 
     // --- Items ---
 
-    /// <summary>Adds an empty item next to another one (see <see cref="DashboardLayoutEngine.AddNextTo"/>).</summary>
+    /// <summary>Adds an empty item next to another one (see <see cref="PageLayoutEngine.AddNextTo"/>).</summary>
     public DashboardItem AddNextTo(DashboardItem anchor, ItemSide side)
     {
         var item = NewItem(null);
@@ -670,7 +744,7 @@ public class DashboardView : Control
 
     /// <summary>
     /// Moves the selected item one step (Ctrl+arrows, Ctrl+Shift+Up/Down for a new band; see
-    /// <see cref="DashboardLayoutEngine.Step"/>) as one change; false when several or no items are selected, or nothing moved.
+    /// <see cref="PageLayoutEngine.Step"/>) as one change; false when several or no items are selected, or nothing moved.
     /// </summary>
     public bool MoveSelected(ItemSide direction, bool toNewBand = false)
     {
@@ -683,7 +757,7 @@ public class DashboardView : Control
 
     /// <summary>
     /// Extends the selected items over the free room next to them, in width (Alt+Left/Right) or height (Alt+Up/Down),
-    /// as one change (see <see cref="DashboardLayoutEngine.Fill"/>); false when nothing changed.
+    /// as one change (see <see cref="PageLayoutEngine.Fill"/>); false when nothing changed.
     /// </summary>
     public bool ExtendSelected(bool width)
     {
@@ -700,7 +774,7 @@ public class DashboardView : Control
 
     // --- Copy and paste ---
 
-    /// <summary>Name of the clipboard format holding the layout of copied items (see <see cref="DashboardLayoutEngine.Extract"/>).</summary>
+    /// <summary>Name of the clipboard format holding the layout of copied items (see <see cref="PageLayoutEngine.Extract"/>).</summary>
     public const string LayoutClipboardFormat = "EasyBI.DashboardLayout";
 
     /// <summary>
@@ -717,7 +791,7 @@ public class DashboardView : Control
             model => Context?.FindModel(model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies, Context?.Columns));
         data.SetText(string.Join(Environment.NewLine, visuals.Select(v => v.Title).Where(t => !string.IsNullOrEmpty(t))));
         // Their arrangement and sizes, so that they are pasted as they were laid out
-        var layout = DashboardLayoutEngine.Extract(Capture().Layout ?? new DashboardLayoutDefinition(), visuals.Select(v => v.Id).ToHashSet());
+        var layout = PageLayoutEngine.Extract(Capture().Pages.First(p => p.Id == _page.Id).Layout ?? new PageLayout(), visuals.Select(v => v.Id).ToHashSet());
         data.SetData(LayoutClipboardFormat, System.Text.Json.JsonSerializer.Serialize(layout, ReportSerializer.Options));
         return data;
     }
@@ -748,7 +822,7 @@ public class DashboardView : Control
     /// <summary>
     /// Adds the visuals copied in <paramref name="data"/> (the clipboard when null), possibly from another dashboard, as
     /// one change, and selects them. Copied with their layout, they keep their arrangement and sizes and go after the
-    /// line of the last selected item, or at the end (see <see cref="DashboardLayoutEngine.Insert"/>); otherwise each one
+    /// line of the last selected item, or at the end (see <see cref="PageLayoutEngine.Insert"/>); otherwise each one
     /// goes to the right of the previous one. Visuals of a model the <see cref="Context"/> does not know are left out;
     /// the columns, calculated measures, variables and comparisons they use are added (see <see cref="VisualTransfer.Paste"/>). Returns the new items.
     /// </summary>
@@ -776,7 +850,7 @@ public class DashboardView : Control
         return pasted;
     }
 
-    private IReadOnlyList<DashboardItem> PasteWithLayout(IReadOnlyList<PastedVisual> visuals, DashboardLayoutDefinition copied)
+    private IReadOnlyList<DashboardItem> PasteWithLayout(IReadOnlyList<PastedVisual> visuals, PageLayout copied)
     {
         var ids = visuals.ToDictionary(p => p.CopiedId, p => p.Visual.Id);
         LayoutNode Remap(LayoutNode node) => node with
@@ -785,29 +859,31 @@ public class DashboardView : Control
             Children = node.Children.Select(Remap).ToArray(),
         };
         // Visuals left out leave the copied layout
-        var layout = DashboardLayoutEngine.Extract(copied with { Bands = copied.Bands.Select(b => b with { Items = b.Items.Select(Remap).ToArray() }).ToArray() },
+        var layout = PageLayoutEngine.Extract(copied with { Bands = copied.Bands.Select(b => b with { Items = b.Items.Select(Remap).ToArray() }).ToArray() },
             ids.Values.ToHashSet());
 
-        var document = Capture();
-        using var edit = BeginEdit();
-        Apply(document with
+        var report = Capture();
+        var page = report.Pages.First(p => p.Id == _page.Id);
+        var after = page with
         {
-            Report = document.Report with { Visuals = [.. document.Report.Visuals, .. visuals.Select(p => p.Visual)] },
-            Layout = DashboardLayoutEngine.Insert(document.Layout ?? new DashboardLayoutDefinition(), layout, _selected.LastOrDefault()?.Visual?.Id),
-        });
+            Visuals = [.. page.Visuals, .. visuals.Select(p => p.Visual)],
+            Layout = PageLayoutEngine.Insert(page.Layout ?? new PageLayout(), layout, _selected.LastOrDefault()?.Visual?.Id),
+        };
+        using var edit = BeginEdit();
+        Apply(report with { Pages = [.. report.Pages.Select(p => p.Id == page.Id ? after : p)] }, page.Id);
         edit.Commit();
         var pasted = Items.Where(i => i.Visual?.Id is { } id && ids.ContainsValue(id)).ToArray();
         Select(pasted);
         return pasted;
     }
 
-    private static DashboardLayoutDefinition? CopiedLayout(IDataObject? data)
+    private static PageLayout? CopiedLayout(IDataObject? data)
     {
         try
         {
             data ??= Clipboard.GetDataObject();
             return data?.GetData(LayoutClipboardFormat) is string json
-                ? System.Text.Json.JsonSerializer.Deserialize<DashboardLayoutDefinition>(json, ReportSerializer.Options)
+                ? System.Text.Json.JsonSerializer.Deserialize<PageLayout>(json, ReportSerializer.Options)
                 : null;
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.ExternalException or System.Text.Json.JsonException)

@@ -1,7 +1,7 @@
-namespace EasyBI.Wpf.Dashboard;
+namespace EasyBI;
 
 /// <summary>
-/// Pure layout operations on a <see cref="DashboardLayoutDefinition"/>; each one returns a new, normalized layout:
+/// Pure layout operations on a <see cref="PageLayout"/>; each one returns a new, normalized layout:
 /// <list type="bullet">
 /// <item>in a <see cref="BandMode.Fit"/> band, an item added or moved next to another one joins its container when the
 /// side follows the container's direction, otherwise the two are wrapped in a new container (side by side or stacked);</item>
@@ -11,9 +11,9 @@ namespace EasyBI.Wpf.Dashboard;
 /// <item>a band emptied by a move or a removal disappears.</item>
 /// </list>
 /// Nodes and bands are identified by their <see cref="LayoutNode.Id"/> and <see cref="BandLayout.Id"/>.
-/// <see cref="DashboardLayout"/> runs these operations on a <see cref="DashboardPanel"/>.
+/// In WPF, <c>DashboardLayout</c> runs these operations on a <c>DashboardPanel</c>.
 /// </summary>
-public static class DashboardLayoutEngine
+public static class PageLayoutEngine
 {
     /// <summary>Smallest fixed width of an item in scrolling and wrapping bands.</summary>
     public const double MinWidth = 160;
@@ -27,7 +27,7 @@ public static class DashboardLayoutEngine
     /// Clamps the constraints, drops those that mean nothing where the node is (a width inside a stack...), merges
     /// containers with a single child or of the same direction as their parent, and removes empty containers.
     /// </summary>
-    public static DashboardLayoutDefinition Normalize(DashboardLayoutDefinition layout)
+    public static PageLayout Normalize(PageLayout layout)
     {
         var columns = Math.Max(1, layout.Columns);
         return layout with
@@ -42,9 +42,9 @@ public static class DashboardLayoutEngine
     /// Makes a saved layout match the visuals to show: items referencing an unknown (or already shown) visual become
     /// empty, visuals without an item are added at the end two per line, and an empty layout gets one empty item.
     /// </summary>
-    public static DashboardLayoutDefinition Place(DashboardLayoutDefinition? layout, IEnumerable<string> visualIds)
+    public static PageLayout Place(PageLayout? layout, IEnumerable<string> visualIds)
     {
-        layout = Normalize(layout ?? new DashboardLayoutDefinition());
+        layout = Normalize(layout ?? new PageLayout());
         var ids = visualIds.Distinct().ToList();
         var known = ids.ToHashSet();
         var shown = new HashSet<string>();
@@ -75,7 +75,7 @@ public static class DashboardLayoutEngine
     /// The part of a layout showing some visuals (copied items): each band keeps only their items, with their sizes and
     /// their arrangement (containers left with one child are simplified), and bands left empty are dropped.
     /// </summary>
-    public static DashboardLayoutDefinition Extract(DashboardLayoutDefinition layout, IReadOnlyCollection<string> visualIds)
+    public static PageLayout Extract(PageLayout layout, IReadOnlyCollection<string> visualIds)
     {
         LayoutNode? Prune(LayoutNode node) => node.IsItem
             ? node.VisualId is { } id && visualIds.Contains(id) ? node : null
@@ -95,7 +95,7 @@ public static class DashboardLayoutEngine
     /// or at the end without one: the lines of a grid band go into the anchor's band when it is a grid too, other bands come
     /// as new bands after it. Widths are converted to the layout's columns.
     /// </summary>
-    public static DashboardLayoutDefinition Insert(DashboardLayoutDefinition layout, DashboardLayoutDefinition copied, string? anchorVisualId)
+    public static PageLayout Insert(PageLayout layout, PageLayout copied, string? anchorVisualId)
     {
         layout = Normalize(layout);
         var columns = layout.Columns;
@@ -131,21 +131,21 @@ public static class DashboardLayoutEngine
         return Normalize(layout with { Bands = bands });
     }
 
-    public static int BandOf(DashboardLayoutDefinition layout, string nodeId) =>
+    public static int BandOf(PageLayout layout, string nodeId) =>
         layout.Bands.Select((b, i) => (b, i)).FirstOrDefault(x => x.b.Items.Any(n => n.Descendants().Any(d => d.Id == nodeId)), (null!, -1)).Item2;
 
-    public static LayoutNode? Find(DashboardLayoutDefinition layout, string nodeId) =>
+    public static LayoutNode? Find(PageLayout layout, string nodeId) =>
         layout.Bands.SelectMany(b => b.Items).SelectMany(n => n.Descendants()).FirstOrDefault(n => n.Id == nodeId);
 
     /// <summary>The container holding a node, or null for a line of a grid band (or an item of another band).</summary>
-    public static LayoutNode? ParentOf(DashboardLayoutDefinition layout, string nodeId) =>
+    public static LayoutNode? ParentOf(PageLayout layout, string nodeId) =>
         layout.Bands.SelectMany(b => b.Items).SelectMany(n => n.Descendants()).FirstOrDefault(n => n.Children.Any(c => c.Id == nodeId));
 
     /// <summary>
     /// The node whose width an item's width is: the item, or the stack it is in (and so on up), since a stack's
     /// children take its whole width.
     /// </summary>
-    public static LayoutNode? WidthNodeOf(DashboardLayoutDefinition layout, string itemId)
+    public static LayoutNode? WidthNodeOf(PageLayout layout, string itemId)
     {
         var node = Find(layout, itemId);
         while (node is not null && ParentOf(layout, node.Id) is { Split: SplitDirection.Column } stack) node = stack;
@@ -153,20 +153,20 @@ public static class DashboardLayoutEngine
     }
 
     /// <summary>True when an item has a size constraint (it is not fully greedy).</summary>
-    public static bool IsConstrained(DashboardLayoutDefinition layout, string itemId) =>
+    public static bool IsConstrained(PageLayout layout, string itemId) =>
         Find(layout, itemId) is { } item && (item.RowSpan is not null || item.Width is not null || WidthNodeOf(layout, itemId)?.ColumnSpan is not null);
 
     // --- Adding ---
 
     /// <summary>Adds an item at the end of a band (a new line in a grid band); a new grid band is created past the last one.</summary>
-    public static DashboardLayoutDefinition Add(DashboardLayoutDefinition layout, int bandIndex, LayoutNode item) =>
+    public static PageLayout Add(PageLayout layout, int bandIndex, LayoutNode item) =>
         InsertAt(layout, bandIndex, int.MaxValue, item);
 
     /// <summary>
     /// Inserts an item at position <paramref name="index"/> of a band: as a new line of a grid band (it takes the
     /// whole width), or among the items of a scrolling or wrapping band. A new grid band is created past the last one.
     /// </summary>
-    public static DashboardLayoutDefinition InsertAt(DashboardLayoutDefinition layout, int bandIndex, int index, LayoutNode item)
+    public static PageLayout InsertAt(PageLayout layout, int bandIndex, int index, LayoutNode item)
     {
         layout = Normalize(layout);
         if (bandIndex < 0 || bandIndex >= layout.Bands.Count)
@@ -184,7 +184,7 @@ public static class DashboardLayoutEngine
     /// dropped so that everyone shares it. In scrolling and wrapping bands, the item comes after (right, below) or
     /// before (left, above) the anchor.
     /// </summary>
-    public static DashboardLayoutDefinition AddNextTo(DashboardLayoutDefinition layout, string anchorId, ItemSide side, LayoutNode item)
+    public static PageLayout AddNextTo(PageLayout layout, string anchorId, ItemSide side, LayoutNode item)
     {
         layout = Normalize(layout);
         var bandIndex = BandOf(layout, anchorId);
@@ -197,7 +197,7 @@ public static class DashboardLayoutEngine
     /// Moves an item next to another node, with the rules of <see cref="AddNextTo"/>. The item becomes greedy in width
     /// and keeps its height. A band the item leaves empty disappears.
     /// </summary>
-    public static DashboardLayoutDefinition MoveNextTo(DashboardLayoutDefinition layout, string itemId, string anchorId, ItemSide side)
+    public static PageLayout MoveNextTo(PageLayout layout, string itemId, string anchorId, ItemSide side)
     {
         layout = Normalize(layout);
         if (itemId == anchorId || Find(layout, itemId) is not { IsItem: true } item || Find(layout, anchorId) is null) return layout;
@@ -214,7 +214,7 @@ public static class DashboardLayoutEngine
     /// items of a scrolling or wrapping band. The index refers to the band as it is before the move, so "insert before
     /// the line (item) at index i" works within one band too.
     /// </summary>
-    public static DashboardLayoutDefinition MoveTo(DashboardLayoutDefinition layout, string itemId, int bandIndex, int index)
+    public static PageLayout MoveTo(PageLayout layout, string itemId, int bandIndex, int index)
     {
         layout = Normalize(layout);
         if (Find(layout, itemId) is not { IsItem: true } item || bandIndex < 0 || bandIndex >= layout.Bands.Count) return layout;
@@ -237,7 +237,7 @@ public static class DashboardLayoutEngine
     /// Right swap the item with its neighbour on its line (in a scrolling or wrapping band, with the previous or next
     /// item); at the end of the line nothing moves.
     /// </summary>
-    public static DashboardLayoutDefinition Step(DashboardLayoutDefinition layout, string itemId, ItemSide direction, bool toNewBand = false)
+    public static PageLayout Step(PageLayout layout, string itemId, ItemSide direction, bool toNewBand = false)
     {
         layout = Normalize(layout);
         var bandIndex = BandOf(layout, itemId);
@@ -281,7 +281,7 @@ public static class DashboardLayoutEngine
     /// the items beside it all have a fixed width (or it is alone on a narrowed line), or in height, when it is in a stack
     /// whose items all have a fixed height. The item becomes greedy in that dimension; without free room nothing changes.
     /// </summary>
-    public static DashboardLayoutDefinition Fill(DashboardLayoutDefinition layout, string itemId, bool width)
+    public static PageLayout Fill(PageLayout layout, string itemId, bool width)
     {
         layout = Normalize(layout);
         var bandIndex = BandOf(layout, itemId);
@@ -312,7 +312,7 @@ public static class DashboardLayoutEngine
         return layout;
     }
 
-    private static DashboardLayoutDefinition MoveToNewBand(DashboardLayoutDefinition layout, string itemId, int index) =>
+    private static PageLayout MoveToNewBand(PageLayout layout, string itemId, int index) =>
         MoveTo(InsertBand(layout, index, BandMode.Fit, []), itemId, index, 0);
 
     // --- Sizes ---
@@ -322,7 +322,7 @@ public static class DashboardLayoutEngine
     /// in, if any), <paramref name="rowSpan"/> its height; null leaves a dimension as it is. A width never leaves less
     /// than one column to each sibling.
     /// </summary>
-    public static DashboardLayoutDefinition Resize(DashboardLayoutDefinition layout, string itemId, int? columnSpan, int? rowSpan)
+    public static PageLayout Resize(PageLayout layout, string itemId, int? columnSpan, int? rowSpan)
     {
         layout = Normalize(layout);
         if (Find(layout, itemId) is not { IsItem: true }) return layout;
@@ -341,7 +341,7 @@ public static class DashboardLayoutEngine
     }
 
     /// <summary>Constrains an item of a scrolling or wrapping band: width in pixels and height in rows (null leaves them as they are).</summary>
-    public static DashboardLayoutDefinition ResizeWidth(DashboardLayoutDefinition layout, string itemId, double? width, int? rowSpan) =>
+    public static PageLayout ResizeWidth(PageLayout layout, string itemId, double? width, int? rowSpan) =>
         Normalize(Update(Normalize(layout), itemId, i => i with
         {
             Width = width is { } w ? Math.Max(MinWidth, w) : i.Width,
@@ -349,7 +349,7 @@ public static class DashboardLayoutEngine
         }));
 
     /// <summary>Removes the size constraints of an item: it is greedy again, in width and height.</summary>
-    public static DashboardLayoutDefinition SetAuto(DashboardLayoutDefinition layout, string itemId)
+    public static PageLayout SetAuto(PageLayout layout, string itemId)
     {
         layout = Normalize(layout);
         if (WidthNodeOf(layout, itemId) is { } node) layout = Update(layout, node.Id, n => n with { ColumnSpan = null });
@@ -357,7 +357,7 @@ public static class DashboardLayoutEngine
     }
 
     /// <summary>Removes an item; its siblings take its room, and its band disappears when it was the last item.</summary>
-    public static DashboardLayoutDefinition Remove(DashboardLayoutDefinition layout, string itemId)
+    public static PageLayout Remove(PageLayout layout, string itemId)
     {
         layout = Normalize(layout);
         return DropEmptiedBands(layout, Normalize(Detach(layout, itemId)));
@@ -366,7 +366,7 @@ public static class DashboardLayoutEngine
     // --- Bands ---
 
     /// <summary>Inserts a band holding <paramref name="items"/> (one per line in a grid band) at <paramref name="index"/>.</summary>
-    public static DashboardLayoutDefinition InsertBand(DashboardLayoutDefinition layout, int index, BandMode mode, IReadOnlyList<LayoutNode> items, string? bandId = null)
+    public static PageLayout InsertBand(PageLayout layout, int index, BandMode mode, IReadOnlyList<LayoutNode> items, string? bandId = null)
     {
         layout = Normalize(layout);
         var band = new BandLayout { Id = bandId ?? Guid.NewGuid().ToString("N"), Mode = mode, Items = items.Select(Greedy).ToArray() };
@@ -376,7 +376,7 @@ public static class DashboardLayoutEngine
     }
 
     /// <summary>Removes a band and its items.</summary>
-    public static DashboardLayoutDefinition RemoveBand(DashboardLayoutDefinition layout, int index) =>
+    public static PageLayout RemoveBand(PageLayout layout, int index) =>
         index < 0 || index >= layout.Bands.Count ? layout
         : Normalize(layout with { Bands = layout.Bands.Where((_, i) => i != index).ToArray() });
 
@@ -385,8 +385,8 @@ public static class DashboardLayoutEngine
     /// those a wrapping band of <paramref name="bandWidth"/> would make; from a grid, items keep their width in pixels
     /// when it was constrained, and stay greedy otherwise.
     /// </summary>
-    public static DashboardLayoutDefinition SetBandMode(
-        DashboardLayoutDefinition layout, int index, BandMode mode, double bandWidth = ReferenceWidth, double gap = 0, double minItemWidth = 280)
+    public static PageLayout SetBandMode(
+        PageLayout layout, int index, BandMode mode, double bandWidth = ReferenceWidth, double gap = 0, double minItemWidth = 280)
     {
         layout = Normalize(layout);
         if (index < 0 || index >= layout.Bands.Count || layout.Bands[index].Mode == mode) return layout;
@@ -407,7 +407,7 @@ public static class DashboardLayoutEngine
         {
             // The lines a wrapping band makes, each item keeping its width in columns
             var wrapped = BandArrangement.Arrange(band with { Mode = BandMode.Wrap }, settings);
-            items = band.Items.GroupBy(i => wrapped.Items[i.Id].Top).Select(line => Line(line.Select(i => i with
+            items = band.Items.GroupBy(i => wrapped.Items[i.Id].Y).Select(line => Line(line.Select(i => i with
             {
                 Width = null,
                 ColumnSpan = i.Width is { } w ? Compat.Clamp((int)Math.Round((w + gap) / Math.Max(1, settings.ColumnWidth + gap)), 1, layout.Columns) : null,
@@ -423,14 +423,14 @@ public static class DashboardLayoutEngine
     // --- Helpers ---
 
     /// <summary>The grid columns covered by every node of a grid band.</summary>
-    private static IReadOnlyDictionary<string, (int Start, int Span)> Columns(DashboardLayoutDefinition layout, int bandIndex) =>
+    private static IReadOnlyDictionary<string, (int Start, int Span)> Columns(PageLayout layout, int bandIndex) =>
         BandArrangement.Arrange(layout.Bands[bandIndex] with { Mode = BandMode.Fit }, new ArrangeSettings(ReferenceWidth, layout.Columns, layout.RowHeight, 0, 1)).Columns;
 
     private static LayoutNode Greedy(LayoutNode node) => node with { ColumnSpan = null };
 
     private static LayoutNode Line(LayoutNode[] items) => items.Length == 1 ? items[0] : LayoutNode.Row(items);
 
-    private static DashboardLayoutDefinition PlaceNextTo(DashboardLayoutDefinition layout, int bandIndex, string anchorId, ItemSide side, LayoutNode item)
+    private static PageLayout PlaceNextTo(PageLayout layout, int bandIndex, string anchorId, ItemSide side, LayoutNode item)
     {
         var band = layout.Bands[bandIndex];
         var after = side is ItemSide.Right or ItemSide.Below;
@@ -477,26 +477,26 @@ public static class DashboardLayoutEngine
     }
 
     /// <summary>Removes a node without merging anything (containers it leaves empty or alone are merged by <see cref="Normalize"/>).</summary>
-    private static DashboardLayoutDefinition Detach(DashboardLayoutDefinition layout, string nodeId) =>
+    private static PageLayout Detach(PageLayout layout, string nodeId) =>
         layout with { Bands = layout.Bands.Select(b => b with { Items = Without(b.Items, nodeId) }).ToArray() };
 
     private static IReadOnlyList<LayoutNode> Without(IReadOnlyList<LayoutNode> nodes, string nodeId) =>
         nodes.Where(n => n.Id != nodeId).Select(n => n.IsItem ? n : n with { Children = Without(n.Children, nodeId) }).ToArray();
 
-    private static DashboardLayoutDefinition Update(DashboardLayoutDefinition layout, string nodeId, Func<LayoutNode, LayoutNode> change)
+    private static PageLayout Update(PageLayout layout, string nodeId, Func<LayoutNode, LayoutNode> change)
     {
         IReadOnlyList<LayoutNode> Map(IReadOnlyList<LayoutNode> nodes) =>
             nodes.Select(n => n.Id == nodeId ? change(n) : n.IsItem ? n : n with { Children = Map(n.Children) }).ToArray();
         return layout with { Bands = layout.Bands.Select(b => b with { Items = Map(b.Items) }).ToArray() };
     }
 
-    private static DashboardLayoutDefinition Rename(DashboardLayoutDefinition layout, string from, string to) => Update(layout, from, n => n with { Id = to });
+    private static PageLayout Rename(PageLayout layout, string from, string to) => Update(layout, from, n => n with { Id = to });
 
-    private static DashboardLayoutDefinition WithBand(DashboardLayoutDefinition layout, BandLayout band) =>
+    private static PageLayout WithBand(PageLayout layout, BandLayout band) =>
         layout with { Bands = layout.Bands.Select(b => b.Id == band.Id ? band : b).ToArray() };
 
     /// <summary>Removes the bands an operation emptied (bands that were already empty stay).</summary>
-    private static DashboardLayoutDefinition DropEmptiedBands(DashboardLayoutDefinition before, DashboardLayoutDefinition after) =>
+    private static PageLayout DropEmptiedBands(PageLayout before, PageLayout after) =>
         after with { Bands = after.Bands.Where(b => b.Items.Count > 0 || before.Bands.Any(o => o.Id == b.Id && o.Items.Count == 0)).ToArray() };
 
     private static IReadOnlyList<LayoutNode> NormalizeBand(BandMode mode, IReadOnlyList<LayoutNode> items, int columns)

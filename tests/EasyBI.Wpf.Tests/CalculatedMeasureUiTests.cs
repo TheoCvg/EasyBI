@@ -368,12 +368,12 @@ public class CalculatedMeasureUiTests
         var context = EasyBIContext.Create().AddModel(Model());
         var view = new DashboardView { Context = context };
 
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Measures = [Rate()] } });
+        view.Load(new ReportDefinition { Measures = [Rate()] });
         Assert.Equal([Rate()], context.Measures.Measures);
 
         var other = Rate() with { Name = "calc_other", Caption = "Autre" };
         context.Measures.Set(other);
-        Assert.Equal([Rate(), other], view.Capture().Report.Measures);
+        Assert.Equal([Rate(), other], view.Capture().Measures);
     });
 
     [Fact]
@@ -381,7 +381,7 @@ public class CalculatedMeasureUiTests
     {
         var context = EasyBIContext.Create().AddModel(Model());
         var view = new DashboardView { Context = context };
-        view.Load(new DashboardDocument());
+        view.Load(new ReportDefinition());
         var before = view.Capture();
 
         context.Measures.Set(Rate());
@@ -394,8 +394,8 @@ public class CalculatedMeasureUiTests
     public void A_dashboard_loaded_before_its_context_hands_over_its_measures() => Sta.Run(() =>
     {
         var view = new DashboardView();
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Measures = [Rate()] } });
-        Assert.Equal([Rate()], view.Capture().Report.Measures);
+        view.Load(new ReportDefinition { Measures = [Rate()] });
+        Assert.Equal([Rate()], view.Capture().Measures);
 
         var context = EasyBIContext.Create().AddModel(Model());
         view.Context = context;

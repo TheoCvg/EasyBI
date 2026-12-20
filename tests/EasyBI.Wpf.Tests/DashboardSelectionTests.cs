@@ -12,7 +12,7 @@ public class DashboardSelectionTests
     private static DashboardView View(params string[] ids)
     {
         var view = new DashboardView();
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Visuals = ids.Select(Text).ToArray() } });
+        view.Load(new ReportDefinition { Pages = [new() { Visuals = ids.Select(Text).ToArray() }] });
         return view;
     }
 
@@ -126,7 +126,7 @@ public class DashboardSelectionTests
         Assert.Equal([copy], view.SelectedItems);
         Assert.Equal(1, changes);
         // Next to its original
-        var line = Assert.Single(view.Capture().Layout!.Bands[0].Items, n => n.Items().Any(i => i.VisualId == "a"));
+        var line = Assert.Single(view.Capture().Pages[0].Layout!.Bands[0].Items, n => n.Items().Any(i => i.VisualId == "a"));
         Assert.Equal(["a", copy.Visual.Id, "b"], line.Items().Select(i => i.VisualId));
     });
 
@@ -156,7 +156,7 @@ public class DashboardSelectionTests
         var view = View("a", "b");
         view.SelectAll();
 
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Visuals = [Text("b")] } });
+        view.Load(new ReportDefinition { Pages = [new() { Visuals = [Text("b")] }] });
 
         Assert.Equal(["b"], Selected(view));
     });
@@ -247,24 +247,30 @@ public class DashboardSelectionTests
         // c (whole width)
         // f | e
         var view = new DashboardView();
-        view.Load(new DashboardDocument
+        view.Load(new ReportDefinition
         {
-            Report = new ReportDefinition { Visuals = new[] { "a", "b", "c", "f", "e" }.Select(Text).ToArray() },
-            Layout = new DashboardLayoutDefinition
-            {
-                Bands =
-                [
-                    new BandLayout
+            Pages =
+            [
+                new()
+                {
+                    Visuals = new[] { "a", "b", "c", "f", "e" }.Select(Text).ToArray(),
+                    Layout = new PageLayout
                     {
-                        Items =
+                        Bands =
                         [
-                            LayoutNode.Row(LayoutNode.Item("a"), LayoutNode.Item("b")),
-                            LayoutNode.Item("c"),
-                            LayoutNode.Row(LayoutNode.Item("f"), LayoutNode.Item("e")),
+                            new BandLayout
+                            {
+                                Items =
+                                [
+                                    LayoutNode.Row(LayoutNode.Item("a"), LayoutNode.Item("b")),
+                                    LayoutNode.Item("c"),
+                                    LayoutNode.Row(LayoutNode.Item("f"), LayoutNode.Item("e")),
+                                ],
+                            },
                         ],
                     },
-                ],
-            },
+                },
+            ],
         });
         Shown(view, () =>
         {
@@ -289,7 +295,7 @@ public class DashboardSelectionTests
 
         Assert.True(view.MoveSelected(ItemSide.Below));
 
-        var lines = view.Capture().Layout!.Bands[0].Items.Select(l => string.Join(",", l.Items().Select(i => i.VisualId))).ToArray();
+        var lines = view.Capture().Pages[0].Layout!.Bands[0].Items.Select(l => string.Join(",", l.Items().Select(i => i.VisualId))).ToArray();
         Assert.Equal(["a", "b", "c"], lines);
         Assert.Equal(["b"], Selected(view));
         Assert.Equal(1, changes);
@@ -326,9 +332,9 @@ public class DashboardSelectionTests
         Assert.False(DashboardCommands.MoveItemToNewBand.CanExecute(ItemSide.Left, view)); // a new band is above or below
 
         DashboardCommands.MoveItem.Execute("Below", view); // by name, as in XAML
-        Assert.Equal(2, view.Capture().Layout!.Bands[0].Items.Count);
+        Assert.Equal(2, view.Capture().Pages[0].Layout!.Bands[0].Items.Count);
         DashboardCommands.MoveItemToNewBand.Execute(ItemSide.Above, view);
-        Assert.Equal(2, view.Capture().Layout!.Bands.Count);
+        Assert.Equal(2, view.Capture().Pages[0].Layout!.Bands.Count);
 
         view.SelectAll();
         Assert.False(DashboardCommands.MoveItem.CanExecute(ItemSide.Below, view)); // one item at a time

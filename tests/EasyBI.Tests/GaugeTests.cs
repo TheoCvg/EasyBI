@@ -42,7 +42,7 @@ public class GaugeTests
     public void The_settings_of_a_gauge_are_saved_with_it_and_left_out_otherwise()
     {
         var gauge = new VisualDefinition { Type = VisualType.Gauge, Values = [new("Amount")], Gauge = new GaugeSettings { Maximum = 100, Target = 80 } };
-        string Json(VisualDefinition visual) => ReportSerializer.Serialize(new ReportDefinition { Visuals = [visual] });
+        string Json(VisualDefinition visual) => ReportSerializer.Serialize(new ReportDefinition { Pages = [new() { Visuals = [visual] }] });
 
         var loaded = ReportSerializer.Deserialize(Json(gauge)).Visuals[0];
 

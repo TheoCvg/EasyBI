@@ -72,6 +72,9 @@ internal static class Strings
     public static string ReportUntitledVisual => Get();
     public static string ReportTitledVisual => Get();
     public static string ReportFilter => Get();
+    public static string ReportPageFilter => Get();
+    public static string ReportUntitledPage => Get();
+    public static string ReportPageId => Get();
     public static string ReportUnknownModel => Get();
     public static string ReportSortNotDisplayed => Get();
     public static string ReportGrainOnNonDate => Get();

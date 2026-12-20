@@ -190,6 +190,28 @@ public sealed record VisualDefinition
 /// <summary>Report filter: applies to every visual querying the model <paramref name="Model"/>.</summary>
 public sealed record ReportFilter(string Model, FilterSpec Filter);
 
+/// <summary>
+/// A page of a report: its visuals, what filters them and where they go. The measures, the columns, the variables and the hierarchies are
+/// those of the report, for all its pages.
+/// </summary>
+public sealed record ReportPage
+{
+    /// <summary>Identifies the page in its report.</summary>
+    public string Id { get; init; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>What its tab shows.</summary>
+    public string Title { get; init; } = "";
+
+    /// <summary>The visuals; their ids are unique in the report.</summary>
+    public IReadOnlyList<VisualDefinition> Visuals { get; init; } = [];
+
+    /// <summary>The filters of this page only, added to those of the report (<see cref="ReportDefinition.Filters"/>).</summary>
+    public IReadOnlyList<ReportFilter> Filters { get; init; } = [];
+
+    /// <summary>The arrangement of the visuals; null places them two per line.</summary>
+    public PageLayout? Layout { get; init; }
+}
+
 /// <summary>A report = a set of visuals and global filters. The schema is versioned.</summary>
 public sealed record ReportDefinition
 {
@@ -199,9 +221,14 @@ public sealed record ReportDefinition
 
     public string Title { get; init; } = "";
 
-    public IReadOnlyList<VisualDefinition> Visuals { get; init; } = [];
+    /// <summary>The pages, in the order of their tabs.</summary>
+    public IReadOnlyList<ReportPage> Pages { get; init; } = [];
 
-    /// <summary>Global filters (slicers) applied to every visual of the same model.</summary>
+    /// <summary>The visuals of every page.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<VisualDefinition> Visuals => [.. Pages.SelectMany(p => p.Visuals)];
+
+    /// <summary>The filters of all the pages (slicers), applied to every visual of the same model.</summary>
     public IReadOnlyList<ReportFilter> Filters { get; init; } = [];
 
     /// <summary>Measures the end user defined with a formula; any visual of their model can show them.</summary>

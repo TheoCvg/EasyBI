@@ -222,9 +222,9 @@ public class HierarchyTests
     [Fact]
     public void A_report_and_a_model_keep_their_hierarchies_as_JSON()
     {
-        var report = ReportSerializer.Deserialize(ReportSerializer.Serialize(new() { Visuals = [ByDate()] }));
+        var report = ReportSerializer.Deserialize(ReportSerializer.Serialize(new() { Pages = [new() { Visuals = [ByDate()] }] }));
         Assert.Equal(ByDate().Axis, report.Visuals[0].Axis);
-        Assert.DoesNotContain("hierarchy", ReportSerializer.Serialize(new() { Visuals = [ByDate() with { Axis = [new("Region")] }] }));
+        Assert.DoesNotContain("hierarchy", ReportSerializer.Serialize(new() { Pages = [new() { Visuals = [ByDate() with { Axis = [new("Region")] }] }] }));
 
         var metadata = System.Text.Json.JsonSerializer.Deserialize<ModelMetadata>(System.Text.Json.JsonSerializer.Serialize(Model().Metadata, DataSerializer.Options), DataSerializer.Options)!;
         Assert.Equal(["Region", "City"], Assert.Single(metadata.Hierarchies).Levels.Select(l => l.Field));
@@ -343,14 +343,14 @@ public class HierarchyTests
     {
         var visual = ByDate() with { Title = "Sales", Axis = [new("Date", DateGrain.Year) { Hierarchy = "Fiscal" }] };
 
-        var problem = Assert.Single(ReportValidator.Validate(new() { Visuals = [visual] }, [Model().Metadata]));
+        var problem = Assert.Single(ReportValidator.Validate(new() { Pages = [new() { Visuals = [visual] }] }, [Model().Metadata]));
 
         Assert.Contains("unknown hierarchy “Fiscal”", problem);
         // The application changed the levels since: the visual shows the field as it is
         var months = Model().Hierarchy("Calendar", "Date", new FieldRef("Date", DateGrain.Year), new FieldRef("Date", DateGrain.Month)).Metadata;
         var quarters = ByDate() with { Axis = [new("Date", DateGrain.Quarter) { Hierarchy = "Date" }] };
-        Assert.Contains("is not a level of the hierarchy “Calendar”", Assert.Single(ReportValidator.Validate(new() { Visuals = [quarters] }, [months])));
+        Assert.Contains("is not a level of the hierarchy “Calendar”", Assert.Single(ReportValidator.Validate(new() { Pages = [new() { Visuals = [quarters] }] }, [months])));
         Assert.Null(Drilling.StateOf(quarters, months));
-        Assert.Empty(ReportValidator.Validate(new() { Visuals = [ByDate(), ByPlace()] }, [Model().Metadata]));
+        Assert.Empty(ReportValidator.Validate(new() { Pages = [new() { Visuals = [ByDate(), ByPlace()] }] }, [Model().Metadata]));
     }
 }

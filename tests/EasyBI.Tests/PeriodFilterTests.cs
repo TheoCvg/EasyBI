@@ -97,7 +97,7 @@ public class PeriodFilterTests
         var filter = PeriodFilters.Relative("Amount", FilterOperator.Last, DateGrain.Month, 12);
         var report = new ReportDefinition
         {
-            Visuals = [new VisualDefinition { Title = "V", Model = "m", Type = VisualType.Kpi, Values = [new("Amount")], Filters = [filter with { Field = "Date" }] }],
+            Pages = [new() { Visuals = [new VisualDefinition { Title = "V", Model = "m", Type = VisualType.Kpi, Values = [new("Amount")], Filters = [filter with { Field = "Date" }] }] }],
             Filters = [new ReportFilter("m", PeriodFilters.Between("Amount", new(2024, 1, 1), null))],
         };
 

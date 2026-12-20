@@ -136,7 +136,23 @@ public sealed class FilterContext
     /// <summary>Raised whenever a global filter or the selection changes.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>The filters of the report, for all its pages (<see cref="ReportDefinition.Filters"/>).</summary>
     public IReadOnlyList<ReportFilter> Filters => _filters;
+
+    /// <summary>The filters of the page shown, added to those of the report (<see cref="ReportPage.Filters"/>).</summary>
+    public IReadOnlyList<ReportFilter> PageFilters { get; private set; } = [];
+
+    /// <summary>Replaces the filters of the page: when another one is shown, or when they change.</summary>
+    public void LoadPage(IEnumerable<ReportFilter> filters)
+    {
+        ReportFilter[] loaded = [.. filters];
+        if (loaded.SequenceEqual(PageFilters)) return;
+        PageFilters = loaded;
+        OnChanged();
+    }
+
+    /// <summary>The filters of the report and of the page shown on a model, without the selections.</summary>
+    public IReadOnlyList<FilterSpec> FiltersOn(string model) => [.. _filters.Concat(PageFilters).Where(f => f.Model == model).Select(f => f.Filter)];
 
     /// <summary>
     /// Selections made in visuals, one per source visual (Ctrl+click in another visual adds one). A visual is filtered
@@ -296,18 +312,18 @@ public sealed class FilterContext
         SelectionOf(visual.Id) is { } selection ? SelectionFilters.Highlight(visual, selection) : null;
 
     /// <summary>
-    /// Filters to add to a visual: global filters of its model, then the selections made in the other visuals of the
+    /// Filters to add to a visual: those of the report and of the page on its model, then the selections made in the other visuals of the
     /// same model (a visual is not filtered by its own selection).
     /// </summary>
     public IReadOnlyList<FilterSpec> FiltersFor(VisualDefinition visual) => FiltersFor(visual, visual.Model);
 
     /// <summary>
-    /// The filters of a model around a visual, which may be of another one: the model's global filters, then the selections made
+    /// The filters of a model around a visual, which may be of another one: those of the report and of the page, then the selections made
     /// in its visuals, except in <paramref name="visual"/> itself (see <see cref="RelationContext"/>).
     /// </summary>
     public IReadOnlyList<FilterSpec> FiltersFor(VisualDefinition visual, string model)
     {
-        var filters = _filters.Where(f => f.Model == model).Select(f => f.Filter).ToList();
+        var filters = FiltersOn(model).ToList();
         foreach (var selection in _selections.Where(s => s.SourceVisualId != visual.Id))
             filters.AddRange(selection.FiltersOn(model));
         return filters;

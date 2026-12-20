@@ -169,17 +169,17 @@ public class TimeCalculationUiTests
         var context = EasyBIContext.Create();
         var view = new Dashboard.DashboardView { Context = context };
 
-        view.Load(new Dashboard.DashboardDocument { Report = new ReportDefinition { ComparisonPeriods = [period], ComparisonOutputs = [output] } });
+        view.Load(new ReportDefinition { ComparisonPeriods = [period], ComparisonOutputs = [output] });
         Assert.Equal([period], context.Comparisons.Periods);
 
         context.Comparisons.Set(output with { Caption = "O2" });
-        var saved = view.Capture().Report;
+        var saved = view.Capture();
         Assert.Equal([period], saved.ComparisonPeriods);
         Assert.Equal("O2", Assert.Single(saved.ComparisonOutputs).Caption);
 
         var early = new Dashboard.DashboardView();
-        early.Load(new Dashboard.DashboardDocument { Report = new ReportDefinition { ComparisonPeriods = [period] } });
-        Assert.Equal([period], early.Capture().Report.ComparisonPeriods);
+        early.Load(new ReportDefinition { ComparisonPeriods = [period] });
+        Assert.Equal([period], early.Capture().ComparisonPeriods);
         var later = EasyBIContext.Create();
         early.Context = later;
         Assert.Equal([period], later.Comparisons.Periods);

@@ -169,7 +169,7 @@ public class NumericFilterTests
     [Fact]
     public void A_range_round_trips_through_json_with_an_open_end()
     {
-        var report = new ReportDefinition { Visuals = [ByRegion with { Filters = [NumericFilters.Range("Quantity", 2.5, null)] }] };
+        var report = new ReportDefinition { Pages = [new() { Visuals = [ByRegion with { Filters = [NumericFilters.Range("Quantity", 2.5, null)] }] }] };
 
         var filter = Assert.Single(ReportSerializer.Deserialize(ReportSerializer.Serialize(report)).Visuals[0].Filters);
 
@@ -182,10 +182,16 @@ public class NumericFilterTests
     {
         var report = new ReportDefinition
         {
-            Visuals =
+            Pages =
             [
-                ByRegion with { Title = "ok", Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1, Aggregation.Sum), NumericFilters.Range("Quantity", 1, 2)] },
-                ByRegion with { Title = "text", Filters = [NumericFilters.Compare("Region", FilterOperator.GreaterThan, 1)] },
+                new()
+                {
+                    Visuals =
+                    [
+                        ByRegion with { Title = "ok", Filters = [NumericFilters.Compare("Amount", FilterOperator.GreaterThan, 1, Aggregation.Sum), NumericFilters.Range("Quantity", 1, 2)] },
+                        ByRegion with { Title = "text", Filters = [NumericFilters.Compare("Region", FilterOperator.GreaterThan, 1)] },
+                    ],
+                },
             ],
             Filters =
             [

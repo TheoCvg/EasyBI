@@ -4,7 +4,7 @@ namespace EasyBI.Tests;
 public class VisualTypeTests
 {
     private static VisualType ReadType(string json) =>
-        ReportSerializer.Deserialize($$"""{ "schema": "easybi/v2", "visuals": [ { "id": "v", "type": {{json}} } ] }""").Visuals[0].Type;
+        ReportSerializer.Deserialize($$"""{ "schema": "easybi/v2", "pages":[{"visuals": [ { "id": "v", "type": {{json}} } ]}] }""").Visuals[0].Type;
 
     [Fact]
     public void Built_in_types_are_read_whatever_their_case()
@@ -16,7 +16,7 @@ public class VisualTypeTests
     [Fact]
     public void A_type_declared_by_an_application_round_trips_through_json()
     {
-        var report = new ReportDefinition { Visuals = [new VisualDefinition { Type = new("barista.treemap") }] };
+        var report = new ReportDefinition { Pages = [new() { Visuals = [new VisualDefinition { Type = new("barista.treemap") }] }] };
 
         var json = ReportSerializer.Serialize(report);
 

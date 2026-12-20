@@ -37,7 +37,7 @@ public static class VisualTransfer
         var times = comparisons is null ? [] : copied.Select(comparisons.UsedBy).ToArray();
         return ReportSerializer.Serialize(new ReportDefinition
         {
-            Visuals = copied,
+            Pages = [new() { Visuals = copied }],
             Measures = [.. used],
             Variables = [.. usedVariables],
             Columns = usedColumns,

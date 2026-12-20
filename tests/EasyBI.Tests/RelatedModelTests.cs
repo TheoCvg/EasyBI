@@ -388,7 +388,7 @@ public class RelatedModelTests
         var report = new ReportDefinition
         {
             Measures = [new() { Name = "calc_1", Caption = "Half", Model = "budgets", Formula = "[Amount] / 2" }],
-            Visuals = [new() { Title = "V", Model = "sales", Axis = [new("customers.Country")], Values = [new("budgets.calc_1")], Filters = [new("budgets.calc_1", FilterOperator.GreaterThan, ["1"])] }],
+            Pages = [new() { Visuals = [new() { Title = "V", Model = "sales", Axis = [new("customers.Country")], Values = [new("budgets.calc_1")], Filters = [new("budgets.calc_1", FilterOperator.GreaterThan, ["1"])] }] }],
         };
 
         Assert.Empty(ReportValidator.Validate(report, Models.Select(m => Of(m.Metadata.Name).Metadata)));

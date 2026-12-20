@@ -23,12 +23,15 @@ public sealed class TextEditBehavior : DashboardBehavior
 
     private DashboardItem? _item;
 
+    internal TextBox Editor => _editor;
+
     protected override void OnAttach()
     {
         _editor.PreviewKeyDown += OnKeyDown;
         _editor.LostKeyboardFocus += (_, _) => End(commit: true);
         AddToOverlay(_editor, Place);
         View.TextEditRequested += OnTextEditRequested;
+        View.PageChanging += OnPageChanging;
         View.PreviewMouseLeftButtonDown += OnMouseDown;
         View.PreviewMouseDown += OnAnyMouseDown;
     }
@@ -36,6 +39,7 @@ public sealed class TextEditBehavior : DashboardBehavior
     protected override void OnDetach()
     {
         View.TextEditRequested -= OnTextEditRequested;
+        View.PageChanging -= OnPageChanging;
         View.PreviewMouseLeftButtonDown -= OnMouseDown;
         View.PreviewMouseDown -= OnAnyMouseDown;
         _item = null;
@@ -96,6 +100,8 @@ public sealed class TextEditBehavior : DashboardBehavior
     {
         if (_item is not null && !_editor.IsMouseOver) End(commit: true);
     }
+
+    private void OnPageChanging(object? sender, EventArgs e) => End(commit: true);
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {

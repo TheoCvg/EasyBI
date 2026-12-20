@@ -156,7 +156,7 @@ public class FieldDropTests
         // Row(a, b) then Row(x:6) and its free space, then a wrapping band
         var panel = new DashboardPanel { Gap = 10, BandSpacing = 20 };
         var children = new Dictionary<string, Border>();
-        DashboardLayout.SetLayout(panel, new DashboardLayoutDefinition
+        DashboardLayout.SetLayout(panel, new PageLayout
         {
             RowHeight = 100,
             Bands =
@@ -186,7 +186,7 @@ public class FieldDropTests
     public void A_view_adds_an_empty_item_where_a_target_puts_it() => Sta.Run(() =>
     {
         var view = new DashboardView();
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Visuals = [new VisualDefinition { Id = "a", Model = "sales" }] } });
+        view.Load(new ReportDefinition { Pages = [new() { Visuals = [new VisualDefinition { Id = "a", Model = "sales" }] }] });
 
         var item = view.AddAt(new DashboardDropTarget(DashboardDropKind.Line, 0, 0));
 

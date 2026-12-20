@@ -6,7 +6,7 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 /// <summary>
 /// Resizes items with a handle at their bottom-right corner: by whole columns and rows in a grid band, by pixels
 /// (width) and rows (height) in scrolling and wrapping bands. Resizing constrains the item (see
-/// <see cref="DashboardLayoutEngine.Resize"/>); the other items make room live. Escape cancels.
+/// <see cref="PageLayoutEngine.Resize"/>); the other items make room live. Escape cancels.
 /// </summary>
 public sealed class ResizeBehavior : DashboardBehavior
 {
@@ -48,7 +48,7 @@ public sealed class ResizeBehavior : DashboardBehavior
         var item = _item = _pressed!;
         // The size on screen, constrained or not: an unconstrained item starts from the room it took
         var bounds = Panel.GetItemBounds(item);
-        var widthNode = DashboardPanel.GetItemId(item) is { } id ? DashboardLayoutEngine.WidthNodeOf(Panel.Layout, id) : null;
+        var widthNode = DashboardPanel.GetItemId(item) is { } id ? PageLayoutEngine.WidthNodeOf(Panel.Layout, id) : null;
         var columns = widthNode is null ? null : Panel.GetColumns(widthNode.Id);
         _initial = (columns?.Span ?? 1, Math.Max(1, (int)Math.Round((bounds.Height + Panel.Gap) / Panel.RowPitch)), bounds.Width);
         Overlay.Lock(item);
@@ -76,7 +76,7 @@ public sealed class ResizeBehavior : DashboardBehavior
         }
         else
         {
-            double? width = Math.Abs(delta.X) < 1 ? null : Math.Max(DashboardLayoutEngine.MinWidth, Math.Round(_initial.Width + delta.X));
+            double? width = Math.Abs(delta.X) < 1 ? null : Math.Max(PageLayoutEngine.MinWidth, Math.Round(_initial.Width + delta.X));
             target = $"{width}x{rowSpan}";
             resize = () => DashboardLayout.ResizeWidth(item, width, rowSpan);
         }

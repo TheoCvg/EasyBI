@@ -12,18 +12,19 @@
     "title": {
       "type": "string"
     },
-    "visuals": {
+    "pages": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/VisualDefinition"
-      }
+        "$ref": "#/$defs/ReportPage"
+      },
+      "description": "The pages, in the order of their tabs."
     },
     "filters": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/ReportFilter"
       },
-      "description": "Global filters (slicers) applied to every visual of the same model."
+      "description": "The filters of all the pages (slicers), applied to every visual of the same model."
     },
     "measures": {
       "type": "array",
@@ -104,6 +105,31 @@
         "Auto",
         "Categories",
         "Continuous"
+      ]
+    },
+    "BandLayout": {
+      "description": "A horizontal band of a page.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/BandMode"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LayoutNode"
+          },
+          "description": "In a Fit band, its lines from top to bottom (an item, or a container splitting the line); in Scroll and Wrap bands, its items in display order."
+        }
+      }
+    },
+    "BandMode": {
+      "description": "How a band of a page lays out its items.",
+      "type": "string",
+      "enum": [
+        "Fit",
+        "Scroll",
+        "Wrap"
       ]
     },
     "CalculatedMeasure": {
@@ -429,6 +455,39 @@
         "Stretch"
       ]
     },
+    "LayoutNode": {
+      "description": "A node of a band: an item (showing the visual visualId, or nothing for an empty item), or a container (split) sharing its room between its children. Sizes are constraints: null means greedy (the node shares what its siblings leave), a value fixes the node's share.",
+      "type": "object",
+      "properties": {
+        "visualId": {
+          "type": "string",
+          "description": "Id of the shown VisualDefinition; null for an empty item or a container."
+        },
+        "split": {
+          "$ref": "#/$defs/SplitDirection",
+          "description": "Null for an item; how a container splits its room."
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LayoutNode"
+          },
+          "description": "Children of a container."
+        },
+        "columnSpan": {
+          "type": "integer",
+          "description": "Fixed width in grid columns, for a node side by side with others (or alone on its line); null takes the columns its siblings leave. Inside a stack, the stack's width counts."
+        },
+        "rowSpan": {
+          "type": "integer",
+          "description": "Fixed height in rows: the share of a node in a stack, or the height of an item on its line (which then sets the line's height; shorter items next to it stretch). Null follows the line, or shares what its siblings leave."
+        },
+        "width": {
+          "type": "number",
+          "description": "Fixed width in Scroll and Wrap bands, in device-independent pixels; null is greedy."
+        }
+      }
+    },
     "MeasureRef": {
       "description": "Reference to a value of a visual: a measure, or a column with its Aggregation. Without one, a column is aggregated as the model says (defaultAggregation), and counted when it says nothing. A visual that also groups by the column must say it, to tell them apart.",
       "type": "object",
@@ -501,6 +560,26 @@
       "required": [
         "width"
       ]
+    },
+    "PageLayout": {
+      "description": "The arrangement of the visuals of a page (layout): a stack of bands, each with its own BandMode. Items only reference visuals by id. Widths in grid bands are counted in columns, heights in rows of rowHeight. See PageLayoutEngine for its operations and BandArrangement for where the items go.",
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "integer",
+          "description": "Number of columns of Fit bands: fixed widths are proportions of the band width."
+        },
+        "rowHeight": {
+          "type": "number",
+          "description": "Height of one row, in device-independent pixels."
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BandLayout"
+          }
+        }
+      }
     },
     "RelatedValue": {
       "description": "The value that each row takes from a related model: the sales of each customer added up (Aggregation), or the country of the customer of each sale.",
@@ -657,6 +736,38 @@
         }
       }
     },
+    "ReportPage": {
+      "description": "A page of a report: its visuals, what filters them and where they go. The measures, the columns, the variables and the hierarchies are those of the report, for all its pages.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifies the page in its report."
+        },
+        "title": {
+          "type": "string",
+          "description": "What its tab shows."
+        },
+        "visuals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VisualDefinition"
+          },
+          "description": "The visuals; their ids are unique in the report."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReportFilter"
+          },
+          "description": "The filters of this page only, added to those of the report (filters)."
+        },
+        "layout": {
+          "$ref": "#/$defs/PageLayout",
+          "description": "The arrangement of the visuals; null places them two per line."
+        }
+      }
+    },
     "ReportVariable": {
       "description": "A variable of a report, written as a formula over a model (the end user types N = 10 BETWEEN 3 AND 25 in the formula editor). What the formula is gives what the variable holds: a value (10, \"Web\", \"2025-01-01\", TRUE), optionally with the values the end user can choose from (10 BETWEEN 3 AND 25 STEP 1, \"Web\" IN (\"Web\"; \"Store\")): a parameter, which the dashboard changes;a set of values of a dimension: SELECT TOP [@N] [Customer] WHERE [Region] = \"North\" ORDER BY [Amount] DESC, or a list: SELECT [Customer] IN (\"Smith\"; \"Jones\");any other formula, such as AVERAGE([Amount]): a number computed once over the data the report's filters keep. A variable is referenced by its name: [@N] in a formula ([Amount] * [@Rate]) or as a value of a filter (a set's values with In or NotIn), {N} in a title or a text (\"Top {N} suppliers\"), by topVariable for the number of groups a visual keeps, and by set to group a dimension in \"in the set\" and \"others\". EasyBI replaces the references by the values before asking a model for data, so a source never sees them.",
       "type": "object",
@@ -695,6 +806,14 @@
       },
       "required": [
         "key"
+      ]
+    },
+    "SplitDirection": {
+      "description": "How a container splits its room between its children.",
+      "type": "string",
+      "enum": [
+        "Row",
+        "Column"
       ]
     },
     "TextAlign": {

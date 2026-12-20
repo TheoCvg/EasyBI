@@ -22,7 +22,7 @@ public class DashboardSlotTests
     private static DashboardView View(params VisualDefinition[] visuals)
     {
         var view = new DashboardView();
-        view.Load(new DashboardDocument { Report = new ReportDefinition { Visuals = visuals } });
+        view.Load(new ReportDefinition { Pages = [new() { Visuals = visuals }] });
         return view;
     }
 

@@ -71,6 +71,17 @@ public static class ReportValidator
             else
                 CheckFilter(model, filter.Filter, Strings.ReportFilter, problems);
         }
+        foreach (var (page, index) in report.Pages.Select((p, i) => (p, i)))
+        {
+            var name = string.IsNullOrWhiteSpace(page.Title) ? Strings.Format(Strings.ReportUntitledPage, index + 1) : page.Title;
+            if (report.Pages.Take(index).Any(p => p.Id == page.Id)) problems.Add(Strings.Format(Strings.ReportPageId, name));
+            var where = Strings.Format(Strings.ReportPageFilter, name);
+            foreach (var filter in page.Filters)
+            {
+                if (!byName.TryGetValue(filter.Model, out var model)) problems.Add(Strings.Format(Strings.ReportUnknownModel, where, filter.Model));
+                else CheckFilter(model, filter.Filter, where, problems);
+            }
+        }
 
         foreach (var measure in report.Measures)
         {

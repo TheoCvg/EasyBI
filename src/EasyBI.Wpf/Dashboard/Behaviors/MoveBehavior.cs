@@ -10,7 +10,7 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 /// and a placeholder shows where it will land, the other items making room live, across bands too:
 /// <list type="bullet">
 /// <item>near an edge of an item of a grid band, it goes next to that item, as the "+" buttons add one (see
-/// <see cref="DashboardLayoutEngine.AddNextTo"/>);</item>
+/// <see cref="PageLayoutEngine.AddNextTo"/>);</item>
 /// <item>between two lines of a grid band (or above the first, below the last), it becomes a line of its own;</item>
 /// <item>over a free space, it fills it;</item>
 /// <item>in a scrolling or wrapping band, it goes between the items under the pointer.</item>

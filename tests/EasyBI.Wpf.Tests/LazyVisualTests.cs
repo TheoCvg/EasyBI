@@ -38,10 +38,9 @@ public class LazyVisualTests
     {
         var view = new DashboardView { Context = context };
         var visuals = Enumerable.Range(0, 12).Select(i => Table($"t{i}")).ToArray();
-        view.Load(new DashboardDocument
+        view.Load(new ReportDefinition
         {
-            Report = new ReportDefinition { Visuals = visuals },
-            Layout = new DashboardLayoutDefinition { Bands = [new BandLayout { Items = visuals.Select(v => LayoutNode.Item(v.Id)).ToArray() }] },
+            Pages = [new() { Visuals = visuals, Layout = new() { Bands = [new() { Items = visuals.Select(v => LayoutNode.Item(v.Id)).ToArray() }] } }],
         });
         return view;
     }

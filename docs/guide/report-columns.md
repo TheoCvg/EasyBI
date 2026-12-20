@@ -91,14 +91,14 @@ var report = new ReportDefinition
         new() { Name = "fullName", Caption = "Full name", Model = "customers", Formula = "[FirstName] & \" \" & [LastName]" },
         new() { Name = "revenue", Caption = "Revenue", Model = "customers", From = new("sales", "Amount", DataType.Number, Aggregation.Sum) },
     ],
-    Visuals = [new() { Model = "customers", Axis = [new("ages")], Legend = new("language"), Values = [new("Count")] }],
+    Pages = [new() { Visuals = [new() { Model = "customers", Axis = [new("ages")], Legend = new("language"), Values = [new("Count")] }] }],
 };
 ```
 
 `Name` is what visuals and filters use. The model must not have a column of that name. The values of a group are written as in the
 [filters](filtering.md), in invariant form: `"2024"`, `"true"`, `null` for the missing value.
 
-A `DashboardView` loads and saves them with its document; without one, use `EasyBIContext.Columns`. They are copied with the visuals
+A `DashboardView` loads and saves them with its report; without one, use `EasyBIContext.Columns`. They are copied with the visuals
 that use them.
 
 ??? info "Without WPF"

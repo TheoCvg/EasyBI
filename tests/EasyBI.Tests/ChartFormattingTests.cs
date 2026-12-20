@@ -154,7 +154,7 @@ public class ChartFormattingTests
         var shown = new FormatRule { Operator = FilterOperator.GreaterThan, Value = 1, ShowOnChart = true };
         string Json(FormatRule rule) => ReportSerializer.Serialize(new ReportDefinition
         {
-            Visuals = [new VisualDefinition { Values = [new("Amount") { Format = new ValueFormat { Rules = [rule] } }] }],
+            Pages = [new() { Visuals = [new VisualDefinition { Values = [new("Amount") { Format = new ValueFormat { Rules = [rule] } }] }] }],
         });
 
         Assert.True(ReportSerializer.Deserialize(Json(shown)).Visuals[0].Values[0].Format!.Rules[0].ShowOnChart);

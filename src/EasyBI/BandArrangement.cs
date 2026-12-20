@@ -1,9 +1,10 @@
-using System.Windows;
+namespace EasyBI;
 
-namespace EasyBI.Wpf.Dashboard;
+/// <summary>A rectangle of a page, in device-independent pixels.</summary>
+public readonly record struct LayoutRect(double X, double Y, double Width, double Height);
 
 /// <summary>Room left in a container whose children are all constrained; adding next to <paramref name="AnchorId"/> on <paramref name="Side"/> fills it.</summary>
-public sealed record FreeSpace(Rect Bounds, string AnchorId, ItemSide Side);
+public sealed record FreeSpace(LayoutRect Bounds, string AnchorId, ItemSide Side);
 
 /// <summary>Sizes a band is arranged with.</summary>
 /// <param name="Width">Width of the band, in device-independent pixels.</param>
@@ -13,8 +14,8 @@ public sealed record FreeSpace(Rect Bounds, string AnchorId, ItemSide Side);
 /// <param name="MinItemWidth">Width of unconstrained items of scrolling and wrapping bands, before they grow.</param>
 /// <param name="HorizontalOffset">Scroll position of a scrolling band.</param>
 /// <param name="LayoutColumns">
-/// Columns the layout's spans are counted in, when the grid shows fewer <paramref name="Columns"/> (a column tier of a
-/// narrow panel, see <see cref="DashboardPanel.ColumnTiers"/>); null when they are the same.
+/// Columns the layout's spans are counted in, when the grid shows fewer <paramref name="Columns"/> (a <see cref="ColumnTier"/> of a
+/// narrow page); null when they are the same.
 /// </param>
 public sealed record ArrangeSettings(double Width, int Columns, double RowHeight, double Gap, double MinItemWidth, double HorizontalOffset = 0, int? LayoutColumns = null)
 {
@@ -57,16 +58,16 @@ public sealed record ArrangeSettings(double Width, int Columns, double RowHeight
 /// </summary>
 public sealed class BandArrangement
 {
-    private readonly Dictionary<string, Rect> _items = [];
+    private readonly Dictionary<string, LayoutRect> _items = [];
     private readonly Dictionary<string, (int Start, int Span)> _columns = [];
     private readonly List<FreeSpace> _free = [];
-    private readonly List<Rect> _lines = [];
+    private readonly List<LayoutRect> _lines = [];
     private readonly ArrangeSettings _settings;
 
     private BandArrangement(ArrangeSettings settings) => _settings = settings;
 
     /// <summary>Bounds of each item, by node id.</summary>
-    public IReadOnlyDictionary<string, Rect> Items => _items;
+    public IReadOnlyDictionary<string, LayoutRect> Items => _items;
 
     /// <summary>Grid columns covered by each node of a grid band (containers included), by node id.</summary>
     public IReadOnlyDictionary<string, (int Start, int Span)> Columns => _columns;
@@ -74,7 +75,7 @@ public sealed class BandArrangement
     public IReadOnlyList<FreeSpace> FreeSpaces => _free;
 
     /// <summary>Bounds of the lines: the grid band's lines, or the lines a wrapping band broke its items into.</summary>
-    public IReadOnlyList<Rect> Lines => _lines;
+    public IReadOnlyList<LayoutRect> Lines => _lines;
 
     public double Height { get; private set; }
 
@@ -144,10 +145,10 @@ public sealed class BandArrangement
                 var span = line.IsItem && line.ColumnSpan is { } fixedSpan ? Compat.Clamp(fixedSpan, 1, s.Columns) : s.Columns;
                 Place(line, 0, span, y, height);
                 if (span < s.Columns)
-                    _free.Add(new FreeSpace(new Rect(s.X(span), y, s.WidthOf(s.Columns - span), height), line.Id, ItemSide.Right));
+                    _free.Add(new FreeSpace(new LayoutRect(s.X(span), y, s.WidthOf(s.Columns - span), height), line.Id, ItemSide.Right));
                 y += height;
             }
-            _lines.Add(new Rect(0, top, s.Width, y - top));
+            _lines.Add(new LayoutRect(0, top, s.Width, y - top));
         }
         Height = y;
         ExtentWidth = s.Width;
@@ -159,7 +160,7 @@ public sealed class BandArrangement
         _columns[node.Id] = (start, span);
         if (node.IsItem)
         {
-            _items[node.Id] = new Rect(s.X(start), y, s.WidthOf(span), height);
+            _items[node.Id] = new LayoutRect(s.X(start), y, s.WidthOf(span), height);
             return;
         }
         var children = node.Children;
@@ -173,7 +174,7 @@ public sealed class BandArrangement
                 column += spans[i];
             }
             if (children.All(c => c.ColumnSpan is not null) && column < start + span)
-                _free.Add(new FreeSpace(new Rect(s.X(column), y, s.WidthOf(start + span - column), height), children[^1].Id, ItemSide.Right));
+                _free.Add(new FreeSpace(new LayoutRect(s.X(column), y, s.WidthOf(start + span - column), height), children[^1].Id, ItemSide.Right));
         }
         else
         {
@@ -188,7 +189,7 @@ public sealed class BandArrangement
                 top += childHeight + s.Gap;
             }
             if (free == 0 && rest > s.Gap + 0.5)
-                _free.Add(new FreeSpace(new Rect(s.X(start), top, s.WidthOf(span), rest - s.Gap), children[^1].Id, ItemSide.Below));
+                _free.Add(new FreeSpace(new LayoutRect(s.X(start), top, s.WidthOf(span), rest - s.Gap), children[^1].Id, ItemSide.Below));
         }
     }
 
@@ -251,13 +252,13 @@ public sealed class BandArrangement
             foreach (var item in line)
             {
                 var itemWidth = Basis(item) + (item.Width is null && free > 0 ? rest / free : 0);
-                _items[item.Id] = new Rect(x, y, itemWidth, height);
+                _items[item.Id] = new LayoutRect(x, y, itemWidth, height);
                 x += itemWidth + s.Gap;
             }
             if (fits && free == 0 && rest > s.Gap + 0.5)
-                _free.Add(new FreeSpace(new Rect(x, y, rest - s.Gap, height), line[^1].Id, ItemSide.Right));
+                _free.Add(new FreeSpace(new LayoutRect(x, y, rest - s.Gap, height), line[^1].Id, ItemSide.Right));
             extent = Math.Max(extent, total);
-            _lines.Add(new Rect(0, y, width, height));
+            _lines.Add(new LayoutRect(0, y, width, height));
             y += height;
         }
         Height = y;

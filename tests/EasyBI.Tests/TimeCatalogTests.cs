@@ -187,16 +187,22 @@ public class TimeCatalogTests
     {
         var report = new ReportDefinition
         {
-            Visuals = [new VisualDefinition
-            {
-                Model = "m",
-                Values =
-                [
-                    Amount(MeasureTime.YearToDate),
-                    Amount(MeasureTime.PercentChangeFromPreviousYear),
-                    Amount(new MeasureTime { Period = TimeIds.Offset, Count = 2, Unit = TimeUnit.Month }) with { Favorable = Favorable.Lower },
-                ],
-            }],
+            Pages =
+            [
+                new()
+                {
+                    Visuals = [new VisualDefinition
+                    {
+                        Model = "m",
+                        Values =
+                        [
+                            Amount(MeasureTime.YearToDate),
+                            Amount(MeasureTime.PercentChangeFromPreviousYear),
+                            Amount(new MeasureTime { Period = TimeIds.Offset, Count = 2, Unit = TimeUnit.Month }) with { Favorable = Favorable.Lower },
+                        ],
+                    }],
+                },
+            ],
         };
 
         var json = ReportSerializer.Serialize(report);

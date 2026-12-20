@@ -191,15 +191,15 @@ public class VariableUiTests
     {
         var (context, _) = Context();
         var dashboard = new DashboardView { Context = context };
-        dashboard.Load(new DashboardDocument
+        dashboard.Load(new ReportDefinition
         {
-            Report = new ReportDefinition { Variables = [N(2)], Visuals = [new VisualDefinition { Type = VisualType.Variable, Variable = "N" }] },
+            Variables = [N(2)], Pages = [new() { Visuals = [new VisualDefinition { Type = VisualType.Variable, Variable = "N" }] }],
         });
 
         Assert.Equal("2", VariableContext.ValueOf(context.Variables.Find("N")!));
         Assert.Equal(DashboardItemKind.Variable, dashboard.Items.Single(i => i.Visual is not null).Kind);
         context.Variables.SetValue("N", "4");
-        Assert.Equal("4", dashboard.Capture().Report.Variables.Single().Value);
+        Assert.Equal("4", dashboard.Capture().Variables.Single().Value);
     });
 
     [Fact]

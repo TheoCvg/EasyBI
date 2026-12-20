@@ -169,7 +169,7 @@ public class ReportColumnTests
             var problem = Assert.Single(ReportValidator.Validate(new() { Columns = [column] }, [metadata]));
             Assert.Contains(column.Caption, problem);
         }
-        Assert.Empty(ReportValidator.Validate(new() { Columns = [French], Visuals = [new() { Model = "sales", Axis = [new("grouped")], Values = [new("Count")] }] }, [metadata]));
+        Assert.Empty(ReportValidator.Validate(new() { Columns = [French], Pages = [new() { Visuals = [new() { Model = "sales", Axis = [new("grouped")], Values = [new("Count")] }] }] }, [metadata]));
         Assert.Single(ReportValidator.Validate(new() { Columns = [French, French with { Caption = "Twice" }] }, [metadata]));
     }
 

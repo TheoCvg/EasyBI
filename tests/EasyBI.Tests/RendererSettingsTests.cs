@@ -78,7 +78,7 @@ public class RendererSettingsTests
     [Fact]
     public void Options_are_saved_with_the_report()
     {
-        var report = new ReportDefinition { Visuals = [Visual.WithRendererOption("LiveCharts2", "scrollable", true)] };
+        var report = new ReportDefinition { Pages = [new() { Visuals = [Visual.WithRendererOption("LiveCharts2", "scrollable", true)] }] };
 
         var loaded = ReportSerializer.Deserialize(ReportSerializer.Serialize(report));
 

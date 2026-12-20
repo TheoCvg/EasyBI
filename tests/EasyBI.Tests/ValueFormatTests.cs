@@ -139,12 +139,12 @@ public class ValueFormatTests
         var format = new ValueFormat { IsBold = true, Rules = [new FormatRule { Operator = FilterOperator.Range, Value = 1, Color = ThemeColors.Error }] };
         var visual = new VisualDefinition { Model = "m", Type = VisualType.Table, Values = [new("Amount") { Format = format }] };
 
-        var json = ReportSerializer.Serialize(new ReportDefinition { Visuals = [visual] });
+        var json = ReportSerializer.Serialize(new ReportDefinition { Pages = [new() { Visuals = [visual] }] });
         var loaded = ReportSerializer.Deserialize(json).Visuals[0].Values[0].Format!;
 
         Assert.True(loaded.IsBold);
         Assert.Equal((FilterOperator.Range, (double?)1, (double?)null, "error"), (loaded.Rules[0].Operator, loaded.Rules[0].Value, loaded.Rules[0].Maximum, loaded.Rules[0].Color));
         Assert.Null(Assert.Single(visual.ToQuery().Measures).Format);
-        Assert.DoesNotContain("\"format\"", ReportSerializer.Serialize(new ReportDefinition { Visuals = [visual with { Values = [new("Amount")] }] }));
+        Assert.DoesNotContain("\"format\"", ReportSerializer.Serialize(new ReportDefinition { Pages = [new() { Visuals = [visual with { Values = [new("Amount")] }] }] }));
     }
 }

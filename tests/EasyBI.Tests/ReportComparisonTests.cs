@@ -190,13 +190,13 @@ public class ReportComparisonTests
     [Fact]
     public void The_entries_of_a_report_are_saved_with_it_and_older_reports_have_none()
     {
-        var report = new ReportDefinition { Visuals = [ByYear], ComparisonPeriods = [TwoYearsAgo], ComparisonOutputs = [Index] };
+        var report = new ReportDefinition { Pages = [new() { Visuals = [ByYear] }], ComparisonPeriods = [TwoYearsAgo], ComparisonOutputs = [Index] };
 
         var read = ReportSerializer.Deserialize(ReportSerializer.Serialize(report));
 
         Assert.Equal([TwoYearsAgo], read.ComparisonPeriods);
         Assert.Equal([Index], read.ComparisonOutputs);
-        var older = ReportSerializer.Deserialize("""{ "schema": "easybi/v2", "title": "R", "visuals": [] }""");
+        var older = ReportSerializer.Deserialize("""{ "schema": "easybi/v2", "title": "R", "pages":[{"visuals": []}] }""");
         Assert.Empty(older.ComparisonPeriods);
         Assert.Empty(older.ComparisonOutputs);
     }

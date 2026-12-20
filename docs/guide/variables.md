@@ -91,7 +91,7 @@ dashboard as the user left it.
 ## In code
 
 `EasyBIContext.Variables` holds the variables of the open report: a `DashboardView` loads and saves them with its
-document. Set or change them yourself:
+report. Set or change them yourself:
 
 ```csharp
 context.Variables.Load(

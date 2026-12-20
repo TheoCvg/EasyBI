@@ -213,7 +213,7 @@ public class TimeCalculationTests
     [Fact]
     public void Reports_only_mention_a_time_calculation_when_there_is_one()
     {
-        var report = new ReportDefinition { Visuals = [new VisualDefinition { Model = "m", Values = [Amount(), Amount(MeasureTime.YearToDate)] }] };
+        var report = new ReportDefinition { Pages = [new() { Visuals = [new VisualDefinition { Model = "m", Values = [Amount(), Amount(MeasureTime.YearToDate)] }] }] };
 
         var json = ReportSerializer.Serialize(report);
 

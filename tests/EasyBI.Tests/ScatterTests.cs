@@ -134,12 +134,12 @@ public class ScatterTests
     [Fact]
     public void A_report_keeps_X_and_the_size_and_writes_neither_for_other_visuals()
     {
-        var json = ReportSerializer.Serialize(new ReportDefinition { Visuals = [Scatter] });
+        var json = ReportSerializer.Serialize(new ReportDefinition { Pages = [new() { Visuals = [Scatter] }] });
         var read = ReportSerializer.Deserialize(json).Visuals[0];
 
         Assert.Equal((Scatter.X, Scatter.Size), (read.X, read.Size));
         Assert.DoesNotContain("\"measures\": [\n        {", json.Replace("\r", "")); // computed, not saved
-        var bars = ReportSerializer.Serialize(new ReportDefinition { Visuals = [Scatter with { X = null, Size = null }] });
+        var bars = ReportSerializer.Serialize(new ReportDefinition { Pages = [new() { Visuals = [Scatter with { X = null, Size = null }] }] });
         Assert.DoesNotContain("\"x\"", bars);
         Assert.DoesNotContain("\"size\"", bars);
     }
@@ -154,8 +154,8 @@ public class ScatterTests
 
         Assert.Equal([ratio], measures.UsedBy(visual));
         Assert.Equal([0.4, 0.75, 0.2], (await VisualPipeline.DescribeAsync(Model(), visual with { Sort = null }, [ratio])).Series[0].Points.Select(p => p.X));
-        Assert.Empty(ReportValidator.Validate(new ReportDefinition { Visuals = [visual], Measures = [ratio] }, [Model().Metadata]));
-        Assert.Contains(ReportValidator.Validate(new ReportDefinition { Visuals = [Scatter with { Size = new("Missing") }] }, [Model().Metadata]), p => p.Contains("Missing"));
+        Assert.Empty(ReportValidator.Validate(new ReportDefinition { Pages = [new() { Visuals = [visual] }], Measures = [ratio] }, [Model().Metadata]));
+        Assert.Contains(ReportValidator.Validate(new ReportDefinition { Pages = [new() { Visuals = [Scatter with { Size = new("Missing") }] }] }, [Model().Metadata]), p => p.Contains("Missing"));
         Assert.True(new VisualChange(Scatter, visual).FieldsChanged);
         Assert.True(new VisualChange(Scatter, Scatter with { Size = null }).FieldsChanged);
 

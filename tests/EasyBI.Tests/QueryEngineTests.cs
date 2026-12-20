@@ -126,15 +126,21 @@ public class QueryEngineTests
         var report = new ReportDefinition
         {
             Title = "Test",
-            Visuals =
+            Pages =
             [
-                new VisualDefinition
+                new()
                 {
-                    Model = "sales",
-                    Type = VisualType.Line,
-                    Axis = [new("Date", DateGrain.Month)],
-                    Values = [new("Amount", Aggregation.Average)],
-                    Filters = [new("Region", FilterOperator.In, ["Nord"])],
+                    Visuals =
+                    [
+                        new VisualDefinition
+                        {
+                            Model = "sales",
+                            Type = VisualType.Line,
+                            Axis = [new("Date", DateGrain.Month)],
+                            Values = [new("Amount", Aggregation.Average)],
+                            Filters = [new("Region", FilterOperator.In, ["Nord"])],
+                        },
+                    ],
                 },
             ],
         };

@@ -4,7 +4,7 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 
 /// <summary>
 /// "+" buttons: on the right edge of the hovered item (and on its bottom edge in a grid band) to add an item next to it
-/// (see <see cref="DashboardLayoutEngine.AddNextTo"/>), between two lines of a grid band to insert a line, and in the
+/// (see <see cref="PageLayoutEngine.AddNextTo"/>), between two lines of a grid band to insert a line, and in the
 /// space below a band to insert a band. Each appears when the pointer comes near its place.
 /// </summary>
 public sealed class AddButtonsBehavior : DashboardBehavior

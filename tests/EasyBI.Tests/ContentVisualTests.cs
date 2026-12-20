@@ -23,10 +23,16 @@ public class ContentVisualTests
     {
         var report = new ReportDefinition
         {
-            Visuals =
+            Pages =
             [
-                new VisualDefinition { Type = VisualType.Text, Text = new TextContent() },
-                new VisualDefinition { Type = VisualType.Image, Image = new ImageContent { Data = "AQID" } },
+                new()
+                {
+                    Visuals =
+                    [
+                        new VisualDefinition { Type = VisualType.Text, Text = new TextContent() },
+                        new VisualDefinition { Type = VisualType.Image, Image = new ImageContent { Data = "AQID" } },
+                    ],
+                },
             ],
         };
 
@@ -51,10 +57,16 @@ public class ContentVisualTests
     {
         var report = new ReportDefinition
         {
-            Visuals =
+            Pages =
             [
-                new VisualDefinition { Type = VisualType.Text, Text = new TextContent { Text = "Hi", FontSize = 24, IsBold = true, Alignment = TextAlign.Center } },
-                new VisualDefinition { Type = VisualType.Image, Image = new ImageContent { Data = "AQID", MediaType = "image/jpeg", Fit = ImageFit.Cover } },
+                new()
+                {
+                    Visuals =
+                    [
+                        new VisualDefinition { Type = VisualType.Text, Text = new TextContent { Text = "Hi", FontSize = 24, IsBold = true, Alignment = TextAlign.Center } },
+                        new VisualDefinition { Type = VisualType.Image, Image = new ImageContent { Data = "AQID", MediaType = "image/jpeg", Fit = ImageFit.Cover } },
+                    ],
+                },
             ],
         };
 

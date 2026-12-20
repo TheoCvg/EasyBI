@@ -117,7 +117,7 @@ Replace the hard-coded visual with a designer: users drag fields, pick a type, a
 Visuals and reports are plain records, saved as JSON (the `easybi/v2` format):
 
 ```csharp
-var report = new ReportDefinition { Title = "Sales", Visuals = [RevenueByRegion] };
+var report = new ReportDefinition { Title = "Sales", Pages = [new() { Title = "Overview", Visuals = [RevenueByRegion] }] };
 File.WriteAllText("sales.json", ReportSerializer.Serialize(report));
 
 var opened = ReportSerializer.Deserialize(File.ReadAllText("sales.json"));
@@ -127,8 +127,11 @@ var opened = ReportSerializer.Deserialize(File.ReadAllText("sales.json"));
 {
   "schema": "easybi/v2",
   "title": "Sales",
-  "visuals": [
-    { "title": "Revenue by region", "model": "sales", "type": "Bar", "axis": [ { "field": "Region" } ], ... }
+  "pages": [
+    {
+      "title": "Overview",
+      "visuals": [ { "title": "Revenue by region", "model": "sales", "type": "Bar", "axis": [ { "field": "Region" } ], ... } ]
+    }
   ]
 }
 ```

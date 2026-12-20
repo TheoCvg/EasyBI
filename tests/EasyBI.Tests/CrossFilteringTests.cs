@@ -240,13 +240,19 @@ public class CrossFilteringTests
     {
         var report = new ReportDefinition
         {
-            Visuals =
+            Pages =
             [
-                Total with
+                new()
                 {
-                    Filters =
+                    Visuals =
                     [
-                        FilterSpec.AnyOf([[new("Region", FilterOperator.In, ["Nord"])], [new("Unknown", FilterOperator.In, ["x"])]]),
+                        Total with
+                        {
+                            Filters =
+                            [
+                                FilterSpec.AnyOf([[new("Region", FilterOperator.In, ["Nord"])], [new("Unknown", FilterOperator.In, ["x"])]]),
+                            ],
+                        },
                     ],
                 },
             ],

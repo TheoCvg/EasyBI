@@ -176,7 +176,7 @@ public class AggregationTests
     [Fact]
     public void A_report_keeps_the_aggregation_of_an_application()
     {
-        var report = new ReportDefinition { Visuals = [new() { Model = "sales", Values = [new("Amount", new("acme.range")), new("Amount", Aggregation.Sum)] }] };
+        var report = new ReportDefinition { Pages = [new() { Visuals = [new() { Model = "sales", Values = [new("Amount", new("acme.range")), new("Amount", Aggregation.Sum)] }] }] };
 
         var values = ReportSerializer.Deserialize(ReportSerializer.Serialize(report)).Visuals[0].Values;
 

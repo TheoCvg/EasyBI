@@ -454,14 +454,14 @@ public class HierarchyUiTests
         var visual = ByPlace with { Axis = [new("City") { Hierarchy = Cities.Name }] };
         var context = EasyBIContext.Create().AddModel(Model());
         var view = new Dashboard.DashboardView { Context = context };
-        view.Load(new() { Report = new() { Visuals = [visual], Hierarchies = [Cities] } });
+        view.Load(new() { Pages = [new() { Visuals = [visual] }], Hierarchies = [Cities] });
         var geo = new ModelHierarchy(context.Models[0], context.Models[0].Metadata.Hierarchies[0]);
         Assert.Null(FieldVisuals.AddHierarchy(context.Clean(visual), geo.Model, geo.Hierarchy));
 
         context.Hierarchies.Remove(Cities.Model, Cities.Name);
 
         Assert.Equal([new FieldRef("City"), new("Region") { Hierarchy = "Geo" }], FieldVisuals.AddHierarchy(context.Clean(visual), geo.Model, geo.Hierarchy)!.Axis);
-        var saved = view.Capture().Report;
+        var saved = view.Capture();
         Assert.Equal([new FieldRef("City")], Assert.Single(saved.Visuals).Axis);
         Assert.Empty(context.Validate(saved));
 
@@ -547,15 +547,15 @@ public class HierarchyUiTests
     [Fact]
     public void A_dashboard_opens_and_saves_the_hierarchies_of_its_report() => Sta.Run(() =>
     {
-        var document = new Dashboard.DashboardDocument { Report = new() { Hierarchies = [Cities] } };
+        var document = new ReportDefinition { Hierarchies = [Cities] };
         var view = new Dashboard.DashboardView();
         view.Load(document);
-        Assert.Equal([Cities], view.Capture().Report.Hierarchies);
+        Assert.Equal([Cities], view.Capture().Hierarchies);
 
         view.Context = EasyBIContext.Create().AddModel(Model());
         Assert.Equal([Cities], view.Context.Hierarchies.Hierarchies);
         view.Context.Hierarchies.Remove(Cities.Model, Cities.Name);
-        Assert.Empty(view.Capture().Report.Hierarchies);
+        Assert.Empty(view.Capture().Hierarchies);
         view.Load(document);
         Assert.Equal([Cities], view.Context.Hierarchies.Hierarchies);
     });
