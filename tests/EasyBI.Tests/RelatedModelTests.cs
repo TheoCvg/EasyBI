@@ -531,6 +531,88 @@ public class RelatedModelTests
         Assert.Equal("30 120", await Months(model, "Date", [PeriodFilters.Between("calendar.Date", new(2025, 4, 1), new(2025, 4, 30))]));
     }
 
+    private static QueryableSemanticModel<WorkDay> Calendar(IEnumerable<DateTime> days, Func<DateTime, bool> isWorked) =>
+        SemanticModel.For(days.Select(d => new WorkDay(d, d.Year, (d.Month + 2) / 3, new(d.Year, d.Month, 1), isWorked(d))), "calendar")
+            .Column(d => d.Year, aggregation: Aggregation.None).Column(d => d.Quarter, aggregation: Aggregation.None);
+
+    [Fact]
+    public async Task The_days_of_the_calendar_tell_its_periods()
+    {
+        var days = Enumerable.Range(0, 731).Select(i => new DateTime(2024, 1, 1).AddDays(i)).ToArray();
+        var relations = new RelationContext();
+        relations.Add(new("sales", "Date", "calendar", "Date"));
+        FilterSpec second = In("calendar.Quarter", "2"), year = In("calendar.Year", "2025"), worked = In("calendar.IsWorked", "true");
+        RelatedSemanticModel Of(IEnumerable<DateTime> calendar, IEnumerable<DateTime> sales, Func<DateTime, bool>? isWorked = null) =>
+            Over(relations, SemanticModel.For(sales.Select(d => new Sale(1, "Bike", d, 1m)), "sales"), Calendar(calendar, isWorked ?? (_ => true)));
+        static bool IsWeekday(DateTime day) => day.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+
+        // Without the week-ends, or with the first day of each month only
+        var weekdays = days.Where(IsWeekday).ToArray();
+        Assert.Equal("22 86; 22 108; 21 129", await Months(Of(weekdays, weekdays), "calendar.Date", [second, year]));
+        var firsts = days.Where(d => d.Day == 1).ToArray();
+        Assert.Equal("1 4; 1 5; 1 6", await Months(Of(firsts, firsts), "calendar.Date", [second, year]));
+        // "Is not" says the same
+        Assert.Equal("1 4; 1 5; 1 6", await Months(Of(firsts, firsts), "calendar.Date", [new("calendar.Quarter", FilterOperator.NotIn, ["1", "3", "4"]), year]));
+        // Each condition on its own: the days worked since January
+        Assert.Equal("22 86; 22 108; 21 129", await Months(Of(days, days, IsWeekday), "calendar.Date", [second, year, worked]));
+        // Two weeks in February and in April are no period of the year
+        static bool IsHoliday(DateTime day) => day is { Month: 2 or 4, Day: < 15 };
+        Assert.Equal("14 14; 14 28", await Months(Of(days, days, IsHoliday), "calendar.Date", [year, worked]));
+    }
+
+    [Theory]
+    [InlineData("calendar.Date")]
+    [InlineData("calendar.MonthStart")]
+    public async Task Conditions_on_several_columns_of_a_calendar_move_together(string axis)
+    {
+        var model = WithCalendar();
+        MeasureRef[] values = [new("Amount"), Before("Amount"), ToDate];
+        var visual = new VisualDefinition { Model = "sales", Type = VisualType.Matrix, Axis = [new("calendar.Year"), new(axis, DateGrain.Month)], Values = values, Filters = [In("calendar.Year", "2025"), In(axis, "202502", "202503") with { Grain = DateGrain.Month }] };
+
+        var all = (await model.GetDataAsync(visual.ToDataRequest(model.Metadata) with { Today = new(2025, 12, 31) })).Matrix!;
+        var top = (await model.GetDataAsync((visual with { Top = 100 }).ToDataRequest(model.Metadata) with { Today = new(2025, 12, 31) })).Matrix!;
+
+        Assert.Equal([59d, 60d], all.GrandTotals.Take(2));
+        Assert.Equal(all.GrandTotals, top.GrandTotals);
+        Assert.Equal(all.RowTotals.Select(r => string.Join(" ", r)), top.RowTotals.Select(r => string.Join(" ", r)));
+        // Two months picked in a table
+        FilterSpec Picked(string year, string month) => FilterSpec.AnyOf([[In("calendar.Year", year), In(axis, month) with { Grain = DateGrain.Month }], [In("calendar.Year", "2025"), In(axis, "202503") with { Grain = DateGrain.Month }]]);
+        Assert.Equal("59 60", Text(await model.ExecuteWithTimeAsync(new([], [new("Amount"), Before("Amount")], [Picked("2025", "202502")]), new DateOnly(2025, 12, 31), CancellationToken.None)));
+        Assert.Equal("28 59; 31 90", await Months(model, axis, [Picked("2025", "202502")]));
+    }
+
+    [Fact]
+    public async Task A_period_under_way_is_not_compared_after_today()
+    {
+        // Sales planned until December, of 1 each day
+        var model = WithCalendar();
+        MeasureRef before = ToDate with { Time = MeasureTime.PreviousYear with { Accumulation = MeasureTime.YearToDate.Accumulation } };
+        foreach (var (from, axis) in new[] { (model, "calendar.Date"), (model, "Date") })
+        {
+            var result = await from.ExecuteWithTimeAsync(new([new(axis, DateGrain.Quarter)], [ToDate, before], [In(axis, "2025") with { Grain = DateGrain.Year }]), new DateOnly(2025, 6, 20), CancellationToken.None);
+
+            Assert.Equal("90 91; 181 172; 273 -; 365 -", Values(result));
+        }
+    }
+
+    [Fact]
+    public async Task A_comparison_knows_the_days_that_every_filter_keeps()
+    {
+        var model = WithCalendar();
+        (DateTime? From, DateTime? To) kept = default;
+        var time = new TimeCatalog();
+        time.Add(new ComparisonPeriod("test.kept", "Kept", c =>
+        {
+            kept = (c.From, c.To);
+            return TimeShift.Of(-1, TimeUnit.Month);
+        }));
+        var before = new MeasureRef("Amount") { Time = new() { Period = "test.kept" } };
+        FilterSpec[] filters = [In("calendar.IsWorked", "true", "false"), In("Date", "2025") with { Grain = DateGrain.Year }, In("calendar.Quarter", "2")];
+
+        Assert.Equal("30 31; 31 30; 30 31", Values(await model.ExecuteWithTimeAsync(new([new("calendar.Date", DateGrain.Month)], [new("Amount"), before], filters), new DateOnly(2025, 12, 31), time, CancellationToken.None)));
+        Assert.Equal((new DateTime(2025, 4, 1), new DateTime(2025, 7, 1)), kept);
+    }
+
     private static async Task<string> Months(RelatedSemanticModel model, string axis, FilterSpec[] filters) =>
         Values(await model.ExecuteWithTimeAsync(new([new(axis, DateGrain.Month)], [new("Amount"), ToDate], filters), new DateOnly(2025, 12, 31), CancellationToken.None));
 

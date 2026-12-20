@@ -110,7 +110,7 @@ public static class TimeCalculations
 
         var totals = new Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, Func<object?[], object?>>((measure, result, start) =>
             Accumulate(query.GroupBy, parts[result][measure.Time!.Accumulation!], accumulated, measure, DateColumn(metadata, query.GroupBy)!.Value, start));
-        var result = Combine(metadata, catalog, query, ContextOf, current, shifts, compared, totals);
+        var result = Combine(metadata, catalog, query, ContextOf, current, shifts, compared, totals, Tomorrow(today));
         return sortsOnTime ? SortAndLimit(result, query.Sort!, query.Top) : result;
     }
 
@@ -222,29 +222,51 @@ public static class TimeCalculations
     private const int PickedDays = 7;
 
     /// <summary>
-    /// Whether a filter keeps periods, such as the days of a year or of a quarter that a calendar gives, rather than some of the days of
-    /// each of them (the days worked).
+    /// A filter of a calendar on the date that a model has in common with it, moved. One that keeps periods of the calendar (a year, a
+    /// quarter), all its <paramref name="days"/> from the first one kept to the last, starts with its accumulation as a filter on the
+    /// dates does. Another one (the days worked) stays a condition on each day.
     /// </summary>
-    internal static bool IsPeriods(FilterSpec filter)
+    internal static FilterSpec MoveDays(FilterSpec filter, string field, IReadOnlyList<DateTime> days, DateMove move, ModelMetadata metadata)
     {
-        if (filter.Operator != FilterOperator.In || filter.Grain is not (DateGrain.None or DateGrain.Day)) return false;
-        var days = new SortedSet<DateTime>();
-        foreach (var text in filter.Values.OfType<string>())
+        var moved = move.Apply(filter, metadata, null, null);
+        if (move.StartOf is not { } start || filter.Field != field || filter.Operator is not (FilterOperator.In or FilterOperator.NotIn)) return moved;
+        var listed = filter.Values.OfType<string>().Select(DayOf).ToHashSet();
+        var isIn = filter.Operator == FilterOperator.In;
+        var kept = days.Where(d => listed.Contains(d) == isIn).ToList();
+        foreach (var period in days.GroupBy(start))
         {
-            if (!InvariantValue.TryParse(text, typeof(DateTime), out var day)) return false;
-            days.Add(((DateTime)day!).Date);
+            var own = period.Where(d => listed.Contains(d) == isIn).ToList();
+            if (own.Count > 0 && period.Count(d => d >= own.Min() && d <= own.Max()) > own.Count) return moved;
         }
-        var (previous, inRow) = ((DateTime?)null, 0);
-        foreach (var day in days)
+        if (kept.Count == 0) return moved;
+        var list = move.Apply(new FilterSpec(field, FilterOperator.In, [.. kept.Select(d => InvariantValue.Format(d))]), metadata, null, null);
+        var since = SinceStart(list, field, start, move.Today);
+        // The missing dates and those that the calendar does not have stay as they were
+        return ReferenceEquals(since, list) ? moved : FilterSpec.AnyOf([[moved], [since]]);
+    }
+
+    /// <summary>The days that every list of days on a field keeps, with its periods; null when there is no list.</summary>
+    internal static FilterSpec? DaysKept(IReadOnlyList<FilterSpec> filters, string field, DateOnly today)
+    {
+        var own = filters.Where(f => f.Field == field).ToArray();
+        if (own.FirstOrDefault(f => f.Operator == FilterOperator.In && f.Grain == DateGrain.None) is not { } first) return null;
+        var days = first.Values.OfType<string>().Select(DayOf);
+        foreach (var filter in own)
         {
-            if (previous is { } before && (day - before).Days > 1)
+            if (filter.Operator is FilterOperator.In or FilterOperator.NotIn && filter.Grain is (DateGrain.Year or DateGrain.Quarter or DateGrain.Month))
+                days = days.Where(d => filter.Values.Contains(KeyOf(PeriodOf(d, filter.Grain))) == (filter.Operator == FilterOperator.In)).ToList();
+            else if (filter.Operator is FilterOperator.In or FilterOperator.NotIn)
             {
-                if (inRow <= PickedDays) return false;
-                inRow = 0;
+                var listed = filter.Values.OfType<string>().Select(DayOf).ToHashSet();
+                days = days.Where(d => listed.Contains(d) == (filter.Operator == FilterOperator.In)).ToList();
             }
-            (previous, inRow) = (day, inRow + 1);
+            else if (filter.Operator.IsPeriod())
+            {
+                var (start, end) = PeriodFilters.Range(filter, today);
+                days = days.Where(d => (start is null || d >= start) && (end is null || d < end)).ToList();
+            }
         }
-        return inRow > PickedDays;
+        return new(field, FilterOperator.In, [.. days.Select(d => InvariantValue.Format(d))]);
     }
 
     /// <summary>
@@ -312,7 +334,7 @@ public static class TimeCalculations
 
     private static ResultSet Combine(ModelMetadata metadata, TimeCatalog catalog, AnalyticQuery query, Func<MeasureRef, TimeComparisonContext> context,
         ResultSet current, IReadOnlyDictionary<MeasureRef, TimeShift?> shifts, IReadOnlyDictionary<TimeShift, ResultSet> compared,
-        Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, Func<object?[], object?>> totals)
+        Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, Func<object?[], object?>> totals, DateTime tomorrow)
     {
         var groups = query.GroupBy.Count;
         var dateColumn = DateColumn(metadata, query.GroupBy);
@@ -364,12 +386,12 @@ public static class TimeCalculations
             cells.Add((row, index) =>
             {
                 // A missing date has no other period: its group is not the missing dates of another period
-                var before = dateColumn is { } date && row[date] is null
-                    ? null
-                    // A total stands on a date without rows too
-                    : otherTotal is not null ? otherTotal([.. row.Take(groups).Select(v => Shifted(v, s))])
-                    : lookup.TryGetValue(KeyOf(row, groups, s), out var match) ? other.Rows[match][source] : null;
-                return compute(Number(values[index]), Number(before));
+                if (dateColumn is { } date && row[date] is null) return compute(Number(values[index]), null);
+                var isThere = lookup.TryGetValue(KeyOf(row, groups, s), out var match);
+                if (otherTotal is null) return compute(Number(values[index]), isThere ? Number(other.Rows[match][source]) : null);
+                // A total stands on a date without rows too, but not after today, where the other period stops
+                var isCovered = isThere || dateColumn is { } column && DateOf(row[column]) < tomorrow;
+                return compute(Number(values[index]), isCovered ? Number(otherTotal([.. row.Take(groups).Select(v => Shifted(v, s))])) : null);
             });
         }
         var rows = current.Rows.Select((row, index) => row.Take(groups).Concat(cells.Select(cell => cell(row, index))).ToArray()).ToList();

@@ -75,8 +75,12 @@ queries (a server answering for a whole visual) only shows its own fields. A for
 Compared with another period, a value moves the dates of its own model: the page filter *Signed up in 2024* keeps the same customers a year
 earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.
 
-A total to date (since the start of the year) starts before the dates kept by the filters, but keeps the other conditions: with *Days worked* of a
-calendar, it only adds up the days worked. On a date where its model has no row, it stays at its last value.
+Relate a calendar to the dates themselves (`Relate("sales", "Date", "calendar", "Date")`): through a number such as 20250131, a filter on its years says nothing of
+the dates of the sales, which then have no other period.
+
+A total to date (since the start of the year) starts before the dates kept by the filters, also when a calendar keeps a period such as *Quarter = 2*: all its
+days from the first one to the last, in each year. It keeps the other conditions: with *Day worked = Yes*, it only adds up the days worked. On a date where its model has no row, it
+stays at its last value.
 
 When several paths of relations lead from a model to another (a sale has the country of its customer and the one of its store), a visual
 cannot group the first by the columns of the second: it says so. A filter on these countries keeps the sales that match by every path.

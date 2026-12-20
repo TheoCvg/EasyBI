@@ -150,7 +150,8 @@ public sealed class RelationContext
     private async Task<IReadOnlyList<string?>> KeysAsync(ISemanticModel model, string field, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken) =>
         [.. (await ValuesAsync(model, field, filters, cancellationToken).ConfigureAwait(false)).Select(InvariantValue.Format)];
 
-    private async Task<IReadOnlyList<object>> ValuesAsync(ISemanticModel model, string field, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken)
+    /// <summary>The values of a column kept by filters, but the missing one; asked once.</summary>
+    internal async Task<IReadOnlyList<object>> ValuesAsync(ISemanticModel model, string field, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken)
     {
         var axis = new FieldRef(field);
         var visual = new VisualDefinition { Id = "keys", Model = model.Metadata.Name, Type = VisualType.Table, Axis = [axis], Filters = filters, Sort = new SortSpec(axis.Key) };

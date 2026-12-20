@@ -234,25 +234,82 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             // The dates of the axis move as the user wrote them, whichever model has them: once they are the days of a calendar, nothing
             // tells them from the days worked
             var early = filters.SelectMany(FieldsOf).Distinct().Where(f => far.ContainsKey(f) || IsAxis(f)).ToHashSet();
-            var moved = filters.Where(f => FieldsOf(f).Any(early.Contains))
-                .Select(f => (IsWhole: FieldsOf(f).All(early.Contains), Filter: early.Aggregate(f, (filter, field) =>
-                    move.Apply(filter, metadata, other => other == field, field == axis || IsAxis(field) ? field : null)))).ToArray();
-            var reached = await FiltersForAsync(name, [.. moved.Where(f => f.IsWhole).Select(f => f.Filter)], cancellationToken).ConfigureAwait(false);
-            // With other conditions in the same filter, only these are still to move
-            var places = early.Select(f => far.TryGetValue(f, out var column) ? column : near).ToHashSet();
-            var mixed = (await FiltersForAsync(name, [.. moved.Where(f => !f.IsWhole).Select(f => f.Filter)], cancellationToken).ConfigureAwait(false))
-                .Select(f => move.Apply(f, local, field => !places.Contains(field), null));
-            // The other filters apart: a filter on the year 2025 of the calendar and one on its months, moved to 2024, have no day in common
-            var rest = (await FiltersForAsync(name, [.. filters.Where(f => !FieldsOf(f).Any(early.Contains))], cancellationToken).ConfigureAwait(false))
-                .Select(f => move.Apply(f, local, null, TimeCalculations.IsPeriods(f) ? near : null));
-            FilterSpec[] after = [.. reached, .. mixed, .. rest];
-            result.Add(new(name, after, [.. moved.Select(f => f.Filter), .. after.Where(f => TimeCalculations.FiltersDates(local, f))]));
+            var calendar = filters.SelectMany(FieldsOf).Distinct().Where(f => !early.Contains(f) && IsOfCalendar(Split(f).Model)).ToHashSet();
+            var days = calendar.Count == 0 || move.StartOf is null ? [] : await DaysAsync(name, near!, cancellationToken).ConfigureAwait(false);
+            // Asked for once: the rows of a matrix repeat their conditions
+            var known = new Dictionary<string, IReadOnlyList<FilterSpec>>();
+            var after = await MoveAsync(filters, []).ConfigureAwait(false);
+            FilterSpec[] kept = near is not null && TimeCalculations.DaysKept(after, near, move.Today) is { } list ? [list] : [];
+            result.Add(new(name, after,
+                [.. kept, .. filters.Where(f => FieldsOf(f).All(early.Contains)).Select(MoveEarly), .. after.Where(f => TimeCalculations.FiltersDates(local, f))]));
+
+            // Each condition apart: a filter on the year 2025 of the calendar and one on its months, moved to 2024, have no day in common
+            async Task<IReadOnlyList<FilterSpec>> MoveAsync(IReadOnlyList<FilterSpec> conditions, IReadOnlyList<FilterSpec> joint)
+            {
+                var (added, others) = (new List<FilterSpec>(), joint.ToList());
+                var mixed = new List<FilterSpec>();
+                foreach (var filter in conditions)
+                {
+                    var fields = FieldsOf(filter).ToArray();
+                    if (fields.Length > 0 && fields.All(early.Contains)) added.AddRange(await OnceAsync([MoveEarly(filter)], f => f).ConfigureAwait(false));
+                    else if (fields.Length > 0 && fields.All(calendar.Contains))
+                        added.AddRange(await OnceAsync([filter], f => TimeCalculations.MoveDays(f, near!, days, move, local)).ConfigureAwait(false));
+                    else if (filter.Operator == FilterOperator.AnyOf && fields.Any(f => early.Contains(f) || calendar.Contains(f))) mixed.Add(filter);
+                    else others.Add(filter);
+                }
+                if (others.Count > 0)
+                    added.AddRange(await OnceAsync(others, f => move.Apply(f, local, null, null)).ConfigureAwait(false));
+                foreach (var filter in mixed)
+                {
+                    // With several sales for a customer, the conditions must be those of the same one
+                    var shared = relations.Relations.Any(r => r.BothWays) ? others : [];
+                    var groups = new List<IReadOnlyList<FilterSpec>>();
+                    bool IsMoved(FilterSpec condition) => FieldsOf(condition).Any(f => early.Contains(f) || calendar.Contains(f));
+                    // The rows of a matrix: the columns of the other models are read at once, not for each of them
+                    var read = shared.Count > 0 || filter.Alternatives!.Count <= ManyAlternatives ? null
+                        : await LookedUpAsync(name, FilterSpec.AnyOf([.. filter.Alternatives.Select(g => (IReadOnlyList<FilterSpec>)[.. g.Where(f => !IsMoved(f))])]), cancellationToken).ConfigureAwait(false);
+                    for (var i = 0; i < filter.Alternatives!.Count; i++)
+                    {
+                        var group = filter.Alternatives[i];
+                        groups.Add(read is null
+                            ? await MoveAsync(group, shared).ConfigureAwait(false)
+                            : [.. await MoveAsync([.. group.Where(IsMoved)], []).ConfigureAwait(false), .. read.Alternatives![i].Select(f => move.Apply(f, local, null, null))]);
+                    }
+                    added.Add(FilterSpec.AnyOf(groups));
+                }
+                return added;
+            }
+
+            async Task<IReadOnlyList<FilterSpec>> OnceAsync(IReadOnlyList<FilterSpec> conditions, Func<FilterSpec, FilterSpec> moved)
+            {
+                var key = System.Text.Json.JsonSerializer.Serialize(conditions, ReportSerializer.Options);
+                if (!known.TryGetValue(key, out var found))
+                    known[key] = found = [.. (await FiltersForAsync(name, conditions, cancellationToken).ConfigureAwait(false)).Select(moved)];
+                return found;
+            }
+
+            FilterSpec MoveEarly(FilterSpec filter) => early.Aggregate(filter, (moved, field) =>
+                move.Apply(moved, metadata, other => other == field, field == axis || IsAxis(field) ? field : null));
+
+            // Whether the model has its dates in common with another one, whose other columns (year, days worked) tell more of them
+            bool IsOfCalendar(string owner) => near is not null && owner != name
+                && relations.Into(name, [name]).Any(l => l.IsOne && l.Field == near && l.Other == owner) && !relations.IsAmbiguous(owner, name);
 
             // Whether a field has the dates of the axis: the column in common of the calendar, when the axis is the date of the sales
             bool IsAxis(string field) => near is not null && TimeCalculations.IsDate(metadata, field)
                 && Place(name, new FieldRef(field)) is { Through: null } place && place.Column.Field == near && !IsAmbiguous(name, new FieldRef(field));
         }
         return result;
+    }
+
+    // The days of the calendars that a model has its dates in common with
+    private async Task<IReadOnlyList<DateTime>> DaysAsync(string name, string field, CancellationToken cancellationToken)
+    {
+        var days = new HashSet<DateTime>();
+        foreach (var link in relations.Into(name, [name]).Where(l => l.IsOne && l.Field == field))
+            if ((link.Other == Own ? model : models(link.Other)) is { } calendar)
+                days.UnionWith((await relations.ValuesAsync(calendar, link.OtherField, [], cancellationToken).ConfigureAwait(false)).Select(TimeCalculations.DateOf).OfType<DateTime>());
+        return [.. days];
     }
 
     // --- The results of the models put together
