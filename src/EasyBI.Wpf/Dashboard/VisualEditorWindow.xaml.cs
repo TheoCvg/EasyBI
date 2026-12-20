@@ -18,9 +18,12 @@ public partial class VisualEditorWindow : Window
     /// <summary>The visual confirmed with OK.</summary>
     public VisualDefinition? Visual { get; private set; }
 
+    // The designer keeps the visual it was given until the user changes it: one that lost fields is confirmed as it is shown, without them
+    internal VisualDefinition? Edited => Designer.State is { HasLostFields: true } state ? state.Visual : Designer.Visual;
+
     private void OnOk(object sender, RoutedEventArgs e)
     {
-        if (Designer.Visual is not { } visual) return;
+        if (Edited is not { } visual) return;
         if (VisualValidator.Validate(visual, _context.VisualTypes) is { } problem)
         {
             Problem.Text = problem;

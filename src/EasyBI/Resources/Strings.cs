@@ -77,6 +77,10 @@ internal static class Strings
     public static string ReportGrainOnNonDate => Get();
     public static string ReportMissingField => Get();
     public static string ReportNotAColumn => Get();
+    public static string ReportColumn => Get();
+    public static string ReportColumnName => Get();
+    public static string ReportColumnInvalid => Get();
+    public static string ReportColumnKeepsNumbers => Get();
     public static string ReportHierarchy => Get();
     public static string ReportHierarchyLevels => Get();
     public static string ReportHierarchyName => Get();

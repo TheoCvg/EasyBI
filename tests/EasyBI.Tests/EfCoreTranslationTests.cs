@@ -18,7 +18,16 @@ public sealed class EfCoreTranslationTests : IDisposable
         public double Amount { get; set; }
         public TimeSpan Delay { get; set; }
         public Carrier? Carrier { get; set; }
+        public string? Country { get; set; }
+        public decimal Price { get; set; }
+        public int Parcels { get; set; }
+        public Status Status { get; set; }
+        public Status? Former { get; set; }
+        public bool IsFragile { get; set; }
+        public float Weight { get; set; }
     }
+
+    public enum Status { Ready, Sent, Lost }
 
     public sealed class Carrier
     {
@@ -31,6 +40,9 @@ public sealed class EfCoreTranslationTests : IDisposable
         public DbSet<Shipment> Rows => Set<Shipment>();
 
         protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseSqlite(connection);
+
+        // One held as a text, the other one as a number
+        protected override void OnModelCreating(ModelBuilder builder) => builder.Entity<Shipment>().Property(s => s.Former).HasConversion<string>();
     }
 
     // An in-memory SQLite database lives as long as its connection
@@ -42,8 +54,8 @@ public sealed class EfCoreTranslationTests : IDisposable
         using var context = new Shipments(_connection);
         context.Database.EnsureCreated();
         context.Rows.AddRange(
-            new Shipment { Shipped = new(2024, 2, 10), Day = new(2024, 2, 10), Amount = 1, Delay = TimeSpan.FromHours(30), Carrier = new() { Age = 12 } },
-            new Shipment { Shipped = new(2025, 5, 3), Day = new(2025, 5, 3), Amount = 4 },
+            new Shipment { Shipped = new(2024, 2, 10), Day = new(2024, 2, 10), Amount = 1, Delay = TimeSpan.FromHours(30), Carrier = new() { Age = 12 }, Country = "FR", Price = 12.5m, Parcels = 12, Status = Status.Sent, Former = Status.Ready, IsFragile = true, Weight = 0.7f },
+            new Shipment { Shipped = new(2025, 5, 3), Day = new(2025, 5, 3), Amount = 4, Country = "DE", Price = 30m, Parcels = -3, Status = Status.Lost, Former = Status.Sent, Weight = 2.3f },
             new Shipment { Amount = 2 });
         context.SaveChanges();
     }
@@ -74,6 +86,57 @@ public sealed class EfCoreTranslationTests : IDisposable
         var missing = await model.ExecuteAsync(new([], [new("Amount")],
             Filters: [new(field, FilterOperator.In, [InvariantValue.Format(null)], grain)]));
         Assert.Equal(2d, Assert.Single(missing.Rows)[0]);
+    }
+
+    [Fact]
+    public async Task The_columns_of_a_report_are_computed_in_the_database()
+    {
+        var model = Model().Column(s => s.Carrier!.Age);
+        async Task<string> By(string field, ValueGroups? groups, decimal width = 0)
+        {
+            var columns = new ColumnContext();
+            columns.Set(new() { Name = "made", Model = "m", Field = field, Groups = groups, Bins = groups is null ? new(width) : null });
+            var extended = (QuerySemanticModel)columns.Apply(model);
+            var result = await extended.ExecuteAsync(new([new("made")], [new("Amount")]));
+            // Picked in a chart, each of them filters the rows it shows
+            foreach (var row in result.Rows)
+                Assert.Equal(row[1], (await extended.ExecuteAsync(new([], [new("Amount")], [new("made", FilterOperator.In, [InvariantValue.Format(row[0])])]))).Rows[0][0]);
+            Assert.Equal(result.Rows.Select(r => r[0]), (await extended.GetDistinctValuesAsync(new("made"))).Values);
+            return string.Join("; ", result.Rows.Select(r => $"{InvariantValue.Format(r[0]) ?? "-"} {r[1]}"));
+        }
+        static ValueGroups Groups(string? others, string name, params string?[] values) => new() { Groups = [new(name, values)], Others = others };
+
+        Assert.Equal("- 2; DE 4; France 1", await By("Country", Groups(null, "France", "FR")));
+        Assert.Equal("DE 4; France 3", await By("Country", Groups(null, "France", "FR", null)));
+        Assert.Equal("France 1; Others 6", await By("Country", Groups("Others", "France", "FR")));
+        Assert.Equal("-3 4; 0 2; Many 1", await By("Parcels", Groups(null, "Many", "12")));
+        Assert.Equal("- 6; Young 1", await By("Carrier.Age", Groups(null, "Young", "12")));
+        Assert.Equal("Ready 2; Sent or lost 5", await By("Status", Groups(null, "Sent or lost", "Sent", "Lost")));
+        Assert.Equal("- 2; Not sent 1; Sent 4", await By("Former", Groups(null, "Not sent", "Ready")));
+        Assert.Equal("False 6; Fragile 1", await By("IsFragile", Groups(null, "Fragile", "true")));
+        Assert.Equal("Many 4; Others 3", await By("Amount", Groups("Others", "Many", "4")));
+        // Some databases would write them with a few digits
+        await Assert.ThrowsAsync<VisualQueryException>(() => By("Amount", Groups(null, "Many", "4")));
+        Assert.Equal("0 2; 0.7 1; 2.3 4", await By("Weight", null, 0.1m));
+        Assert.Equal("-10 4; 0 2; 10 1", await By("Parcels", null, 10));
+        Assert.Equal("- 6; 10 1", await By("Carrier.Age", null, 10));
+        Assert.Equal("0 2; 12.5 1; 30 4", await By("Price", null, 2.5m));
+        Assert.Equal("0.9 1; 1.8 2; 3.9 4", await By("Amount", null, 0.3m));
+    }
+
+    [Fact]
+    public async Task Bins_are_gathered_in_groups_in_the_database()
+    {
+        var columns = new ColumnContext();
+        columns.Set(new() { Name = "bins", Model = "m", Field = "Price", Bins = new(10) });
+        columns.Set(new() { Name = "sizes", Model = "m", Field = "bins", Groups = new() { Groups = [new("Small", ["0", "10"])] } });
+        // One that the database cannot compute only matters to what uses it
+        columns.Set(new() { Name = "refused", Model = "m", Field = "Amount", Groups = new() { Groups = [new("x", ["1"])] } });
+        var model = (QuerySemanticModel)columns.Apply(Model());
+
+        var result = await model.ExecuteAsync(new([new("sizes")], [new("Amount")], [new("bins", FilterOperator.In, ["0", "10", "30"])]));
+        Assert.Equal("30 4; Small 3", string.Join("; ", result.Rows.Select(r => $"{r[0]} {r[1]}")));
+        await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteAsync(new([new("refused")], [new("Amount")])));
     }
 
     [Fact]

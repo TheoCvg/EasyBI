@@ -108,6 +108,7 @@ public class VariableView : ContentControl
         if (context is null) return;
         context.Variables.Changed += OnVariablesChanged;
         context.DataChanged += OnDataChanged;
+        context.Columns.Changed += OnVariablesChanged;
     }
 
     private void Unsubscribe(EasyBIContext? context)
@@ -115,6 +116,7 @@ public class VariableView : ContentControl
         if (context is null) return;
         context.Variables.Changed -= OnVariablesChanged;
         context.DataChanged -= OnDataChanged;
+        context.Columns.Changed -= OnVariablesChanged;
     }
 
     private void OnVariablesChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() => Update(rebuild: false));
@@ -320,7 +322,7 @@ public class VariableView : ContentControl
             if (VariableFormula.Definition(variable).Kind == VariableKind.Set)
             {
                 var members = await context.Variables.MembersAsync(variable.Name, source, cts.Token);
-                var metadata = context.Models.FirstOrDefault(m => m.Metadata.Name == variable.Model)?.Metadata;
+                var metadata = context.Models.FirstOrDefault(m => m.Metadata.Name == variable.Model) is { } model ? context.Columns.Apply(model.Metadata) : null;
                 shown = [.. members.Select(m => VariableContext.DisplayMember(m, variable, metadata))];
             }
             else shown = [await context.Variables.DisplayAsync(variable.Name, source, cts.Token)];

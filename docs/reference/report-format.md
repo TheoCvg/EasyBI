@@ -47,6 +47,17 @@ this field: one of the model, or of the report, which lists its own:
 ]
 ```
 
+`columns` lists the [columns that users made](../guide/report-columns.md), which visuals, filters and formulas name like those of
+their model: `groups` of values (`others`, when given, gathers the rest) or `bins` of numbers.
+
+```json
+"columns": [
+  { "name": "column_5c1e", "caption": "Language", "model": "customers", "field": "Country",
+    "groups": { "groups": [ { "name": "French-speaking", "values": [ "FR", "BE" ] } ], "others": "Others" } },
+  { "name": "column_90ab", "caption": "Ages", "model": "customers", "field": "Age", "bins": { "width": 10 } }
+]
+```
+
 A scatter chart can have a measure on `x` and one for the `size` of its points, written like those of `values`:
 `"x": { "measure": "Amount" }`. `"axisScale"` is `Categories` or `Continuous`, omitted when the chart
 [decides](../visuals/axis-scale.md).

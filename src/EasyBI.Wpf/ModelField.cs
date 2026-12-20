@@ -14,6 +14,21 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
     /// <summary>The caption of its model, when it is listed with the fields of another one (<see cref="FieldList.ShowRelated"/>).</summary>
     public string? Origin { get; init; }
 
+    /// <summary>The definition of a column that the end user made in the report (groups, bins); null for a column of the model.</summary>
+    public ReportColumn? Column { get; init; }
+
+    /// <summary>Made in the report: the user can change and delete it.</summary>
+    public bool IsReportColumn => Column is not null;
+
+    /// <summary>A column of the report that its model cannot compute (it was made from a column that left it): the user can change or delete it.</summary>
+    public bool IsBroken { get; init; }
+
+    /// <summary>What is wrong with it; null when nothing is.</summary>
+    public string? Hint => IsBroken ? Strings.Format(Strings.ColumnBroken, Caption) : null;
+
+    /// <summary>Whether the user can make another column from it: groups of its values, or bins.</summary>
+    public bool CanGroup => Field is { Kind: FieldKind.Column, DataType: not DataType.Date } && !IsBroken;
+
     public bool IsMeasure => Field.Kind == FieldKind.Measure;
 
     /// <summary>Whether the field is a value unless a visual groups by it (Σ): a measure, or a column with an aggregation.</summary>
@@ -53,8 +68,11 @@ public sealed record ModelHierarchy(ISemanticModel Model, HierarchyDescriptor Hi
     /// <summary>It does not fit its model (a column that left it): no visual can explore it, but the user can change or delete it.</summary>
     public bool IsBroken { get; init; }
 
+    /// <summary>Its model with the columns of the report, which may be levels.</summary>
+    internal ModelMetadata? Metadata { get; init; }
+
     /// <summary>Its levels, from the widest: "Region › City".</summary>
-    public string Summary => string.Join(" › ", Hierarchy.Levels.Select(l => DateGrains.Caption(Model.Metadata.Fields.FirstOrDefault(f => f.Name == l.Field)?.Caption ?? l.Field, l.Grain)));
+    public string Summary => string.Join(" › ", Hierarchy.Levels.Select(l => DateGrains.Caption((Metadata ?? Model.Metadata).Fields.FirstOrDefault(f => f.Name == l.Field)?.Caption ?? l.Field, l.Grain)));
 
     /// <summary>Its <see cref="Summary"/>, and what is wrong with it.</summary>
     public string Hint => IsBroken ? Strings.Format(Strings.HierarchyBroken, Summary) : Summary;

@@ -77,6 +77,7 @@ internal sealed class JsonSchemaGenerator
         if (type == typeof(bool)) return new() { ["type"] = "boolean" };
         if (type == typeof(int)) return new() { ["type"] = "integer" };
         if (type == typeof(double)) return _isData ? Reference("Number", Number) : new() { ["type"] = "number" };
+        if (type == typeof(decimal)) return new() { ["type"] = "number" };
         if (type == typeof(DateTime)) return new() { ["type"] = "string", ["format"] = "date" };
         if (type == typeof(object)) return Reference("Value", Value);
 

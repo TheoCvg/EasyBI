@@ -314,7 +314,7 @@ that serializes; the drawing (chart data, theme, renderer) always stays in the a
             using var content = new StringContent(DataSerializer.Serialize(request), Encoding.UTF8, "application/json");
             using var response = await http.PostAsync("sales/values", content, cancellationToken);
             response.EnsureSuccessStatusCode();
-            return DataSerializer.DeserializeValues(await response.Content.ReadAsStringAsync(), Metadata.GetField(request.Field).DataType);
+            return DataSerializer.DeserializeValues(await response.Content.ReadAsStringAsync(), ColumnContext.Apply(Metadata, request.Columns).GetField(request.Field).DataType);
         }
     }
     ```

@@ -21,7 +21,8 @@ public sealed class HierarchyEditor : ObservableObject
     public HierarchyEditor(EasyBIContext context, ISemanticModel model, ReportHierarchy? hierarchy = null)
     {
         _context = context;
-        _model = model;
+        // A column of the report may be a level
+        _model = model = context.Columns.Apply(model);
         _edited = hierarchy ?? new() { Name = HierarchyContext.NewName(), Model = model.Metadata.Name };
         // The columns of the model, under the names the report gives them
         var columns = model.Metadata.Columns.Select(c => c with { Caption = context.GetField(model, c.Name).Caption }).ToArray();

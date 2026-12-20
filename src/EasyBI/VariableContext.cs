@@ -534,7 +534,7 @@ public sealed class VariableContext
     private async Task<IReadOnlyList<string?>> CachedAsync(ISemanticModel model, VisualDefinition visual, IReadOnlyList<CalculatedMeasure> measures,
         string column, CancellationToken cancellationToken)
     {
-        var key = JsonSerializer.Serialize(new { visual, measures, column, Culture = EasyBILocalization.FormatCulture.Name }, ReportSerializer.Options);
+        var key = JsonSerializer.Serialize(new { visual, measures, column, Columns = ColumnSemanticModel.KeyOf(model), Culture = EasyBILocalization.FormatCulture.Name }, ReportSerializer.Options);
         Task<IReadOnlyList<string?>> task;
         lock (_gate)
         {

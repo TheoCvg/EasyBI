@@ -180,7 +180,7 @@ public sealed class RelationContext
     private async Task<IReadOnlyList<object>> AskAsync(ISemanticModel model, VisualDefinition visual, Func<ResultSet, IReadOnlyList<object>> read, CancellationToken cancellationToken)
     {
         // The periods relative to today are not the same tomorrow
-        var key = (model, JsonSerializer.Serialize(new { visual, DateTime.Today }, ReportSerializer.Options));
+        var key = (ColumnSemanticModel.SourceOf(model), JsonSerializer.Serialize(new { visual, DateTime.Today, Columns = ColumnSemanticModel.KeyOf(model) }, ReportSerializer.Options));
         Task<IReadOnlyList<object>> task;
         lock (_gate)
         {

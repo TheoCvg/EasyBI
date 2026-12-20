@@ -33,7 +33,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
     public Func<ReportVariable, VisualDefinition?> CreateVariableVisual { get; set; } = FieldVisuals.Create;
 
     /// <summary>The visual a hierarchy dropped on a free place makes; null refuses the drop. <see cref="FieldVisuals.Create(ISemanticModel, HierarchyDescriptor)"/> by default.</summary>
-    public Func<ModelHierarchy, VisualDefinition?> CreateHierarchyVisual { get; set; } = item => FieldVisuals.Create(item.Model, item.Hierarchy);
+    public Func<ModelHierarchy, VisualDefinition?> CreateHierarchyVisual { get; set; }
 
     public FieldDropBehavior()
     {
@@ -41,6 +41,8 @@ public sealed class FieldDropBehavior : DashboardBehavior
         AddField = (visual, field) => ModelOf(visual) is { Context: var context, Model: var model }
             ? context.FieldIn(model, field) is { } own ? FieldVisuals.AddField(context.Clean(visual), context.WithRelated(model), own, context.VisualTypes, context.MetadataOf(model)) : null
             : FieldVisuals.AddField(visual, field.Model, field.Field);
+        // A column of the report may be a level
+        CreateHierarchyVisual = item => FieldVisuals.Create(AssociatedObject?.Context?.Columns.Apply(item.Model) ?? item.Model, item.Hierarchy);
         AddHierarchy = (visual, item) => ModelOf(visual) is { Context: var context, Model: var model }
             ? context.HierarchyIn(model, item) is { } own ? FieldVisuals.AddHierarchy(context.Clean(visual), context.WithRelated(model), own, context.VisualTypes, context.MetadataOf(model)) : null
             : FieldVisuals.AddHierarchy(visual, item.Model, item.Hierarchy);
@@ -67,7 +69,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
 
     private VisualDefinition? Create(object dragged) => dragged switch
     {
-        ModelField field => CreateVisual(field),
+        ModelField field => field.IsBroken ? null : CreateVisual(field),
         ModelHierarchy hierarchy => hierarchy.IsBroken ? null : CreateHierarchyVisual(hierarchy),
         VariableItem variable => CreateVariableVisual(variable.Variable),
         _ => null,
@@ -75,7 +77,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
 
     private VisualDefinition? Add(VisualDefinition visual, object dragged) => dragged switch
     {
-        ModelField field => AddField(visual, field),
+        ModelField field => field.IsBroken ? null : AddField(visual, field),
         ModelHierarchy hierarchy => hierarchy.IsBroken ? null : AddHierarchy(visual, hierarchy),
         VariableItem variable => AddVariable(visual, variable.Variable),
         _ => null,

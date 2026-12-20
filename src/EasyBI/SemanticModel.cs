@@ -270,13 +270,33 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
             (Expression<Func<T, int>>)(_ => 1));
 
     public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) =>
-        RunAsync(source => QueryEngine<T>.ExecuteAsync(source, Metadata, _selectors, Aggregations, query, cancellationToken), cancellationToken);
+        RunAsync(source =>
+        {
+            var (metadata, selectors) = With(query.Columns);
+            return QueryEngine<T>.ExecuteAsync(source, metadata, selectors, Aggregations, query, cancellationToken);
+        }, cancellationToken);
 
     internal override Task<MeasureParts> ExecutePartsAsync(AnalyticQuery query, CancellationToken cancellationToken) =>
-        RunAsync(source => QueryEngine<T>.ExecutePartsAsync(source, Metadata, _selectors, Aggregations, query, cancellationToken), cancellationToken);
+        RunAsync(source =>
+        {
+            var (metadata, selectors) = With(query.Columns);
+            return QueryEngine<T>.ExecutePartsAsync(source, metadata, selectors, Aggregations, query, cancellationToken);
+        }, cancellationToken);
 
     public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) =>
-        RunAsync(source => QueryEngine<T>.DistinctValuesAsync(source, _selectors[Metadata.GetField(request.Field).Name], request, cancellationToken), cancellationToken);
+        RunAsync(source =>
+        {
+            var (metadata, selectors) = With(request.Columns);
+            return QueryEngine<T>.DistinctValuesAsync(source, selectors[metadata.GetField(request.Field).Name], request, cancellationToken);
+        }, cancellationToken);
+
+    // The fields of a query: those of the model, and the columns of the report it brings
+    private (ModelMetadata Metadata, IReadOnlyDictionary<string, LambdaExpression> Selectors) With(IReadOnlyList<ReportColumn>? columns)
+    {
+        if (columns is not { Count: > 0 }) return (Metadata, _selectors);
+        var metadata = ColumnContext.Apply(Metadata, columns);
+        return (metadata, ColumnExpressions.Extend(_selectors, metadata, columns, _inMemory));
+    }
 
     private Task<TResult> RunAsync<TResult>(Func<IQueryable<T>, Task<TResult>> run, CancellationToken cancellationToken) =>
         Task.Run(async () =>

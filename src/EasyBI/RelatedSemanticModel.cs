@@ -34,6 +34,17 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         set => model.Aggregations = value;
     }
 
+    /// <summary>The model and those related to it.</summary>
+    internal IEnumerable<ISemanticModel> Sources => Others().Prepend(model);
+
+    /// <summary>The same relations over other models, made from these.</summary>
+    internal RelatedSemanticModel With(Func<ISemanticModel, ISemanticModel> change)
+    {
+        // Asked for each field of a visual
+        var changed = new System.Runtime.CompilerServices.ConditionalWeakTable<ISemanticModel, ISemanticModel>();
+        return new((QuerySemanticModel)change(model), relations, name => models(name) is { } other ? changed.GetValue(other, m => change(m)) : null);
+    }
+
     /// <summary>The name that a visual gives to a field of another model than its own.</summary>
     public static string NameOf(string model, string field) => $"{model}.{field}";
 
@@ -116,6 +127,8 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     /// <summary>The data of the visual. One that only has fields of the model is the model's business.</summary>
     public override Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.Columns.Count > 0)
+            return With(m => ColumnContext.Extend(m, () => request.Columns)).GetDataAsync(request with { Columns = [] }, cancellationToken);
         if (UsedBy(request.Visual).All(m => m == Own)) return model.GetDataAsync(request, cancellationToken);
         CheckKeys(request.Visual);
         return base.GetDataAsync(request, cancellationToken);
@@ -136,6 +149,8 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
 
     public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.Columns.Count > 0)
+            return With(m => ColumnContext.Extend(m, () => request.Columns)).GetDistinctValuesAsync(request with { Columns = [] }, cancellationToken);
         var (owner, field) = Split(request.Field);
         return owner == Own
             ? model.GetDistinctValuesAsync(request, cancellationToken)

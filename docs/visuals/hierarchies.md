@@ -31,7 +31,7 @@ Users find the hierarchies in the field list, between the columns and the measur
 
 ## Built by your users
 
-**+ Hierarchy** in the field list opens a window where users pick the columns, from the widest to the finest. They can change or
+**+ Hierarchy** in the field list opens a window where users pick the columns (those of the [report](../guide/report-columns.md) too), from the widest to the finest. They can change or
 delete their hierarchies, not yours. One deleted, or without the level a visual opens on any more,
 leaves the visual on that level alone. One with a column that your model no longer has shows crossed out in the list: no visual
 can use it, but users can change or delete it.

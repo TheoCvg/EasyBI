@@ -281,13 +281,8 @@ internal static class QueryEngine<T>
 
         var selector = ApplyGrain(field, Rebind(selectors[field.Name], parameter), filter.Grain);
         var valueType = selector.Type;
-        var acceptsNull = !valueType.IsValueType || Nullable.GetUnderlyingType(valueType) is not null;
-        var values = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(valueType))!;
-        foreach (var text in filter.Values)
-        {
-            // The values of a related model may be of a wider type: no row has those that the column cannot hold
-            if (InvariantValue.TryParse(text, valueType, out var value) && (value is not null || acceptsNull)) values.Add(value);
-        }
+        // The values of a related model may be of a wider type
+        var values = ColumnExpressions.Values(filter.Values, valueType);
 
         Expression body = Expression.Call(
             typeof(Enumerable), nameof(Enumerable.Contains), [valueType],

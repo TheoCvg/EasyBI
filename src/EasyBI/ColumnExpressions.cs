@@ -1,0 +1,109 @@
+using System.Collections;
+using System.Linq.Expressions;
+using EasyBI.Resources;
+
+namespace EasyBI;
+
+/// <summary>The columns of a report as expressions over a row, which the engine composes like those of the model.</summary>
+internal static class ColumnExpressions
+{
+    /// <summary>The selectors of a model with those of the <paramref name="columns"/> that <paramref name="metadata"/> has.</summary>
+    public static IReadOnlyDictionary<string, LambdaExpression> Extend(IReadOnlyDictionary<string, LambdaExpression> selectors, ModelMetadata metadata,
+        IReadOnlyList<ReportColumn> columns, bool inMemory)
+    {
+        var all = selectors.ToDictionary(s => s.Key, s => s.Value);
+        var whole = new HashSet<string>();
+        var pending = columns.Where(c => c.Model == metadata.Name && !all.ContainsKey(c.Name) && metadata.Fields.Any(f => f.Name == c.Name)).ToList();
+        // Each has a source (see ColumnContext.Apply), maybe another one of them
+        while (pending.FirstOrDefault(c => all.ContainsKey(c.Field)) is { } column)
+        {
+            pending.Remove(column);
+            // Of two with the same name, the one that the metadata has
+            if (all.ContainsKey(column.Name) || !ColumnContext.IsMadeFrom(column, metadata.GetField(column.Field))) continue;
+            var source = all[column.Field];
+            all[column.Name] = Expression.Lambda(column.Bins is { } bins ? Bin(source.Body, bins, inMemory) : Group(source.Body, column, inMemory, whole.Contains(column.Field)), source.Parameters);
+            if (column.Bins is { } cut && cut.Width == decimal.Truncate(cut.Width)) whole.Add(column.Name);
+        }
+        return all;
+    }
+
+    /// <summary>The texts of values that a column can hold, read as its own type; the others, which no row has, are left out.</summary>
+    public static IList Values(IEnumerable<string?> texts, Type type)
+    {
+        var acceptsNull = !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
+        var values = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(type))!;
+        foreach (var text in texts)
+            if (InvariantValue.TryParse(text, type, out var value) && (value is not null || acceptsNull)) values.Add(value);
+        return values;
+    }
+
+    // value in (France, Belgium) ? "French-speaking" : value in (...) ? ... : value
+    private static Expression Group(Expression value, ReportColumn column, bool inMemory, bool isWhole) =>
+        column.Groups!.Groups.Reverse().Aggregate(
+            column.Groups.Others is { } others ? Expression.Constant(others) : Text(value, column, inMemory, isWhole),
+            (otherwise, group) => Expression.Condition(
+                Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), [value.Type], Expression.Constant(Values(group.Values, value.Type)), value),
+                Expression.Constant(group.Name), otherwise));
+
+    private static Expression Text(Expression value, ReportColumn column, bool inMemory, bool isWhole)
+    {
+        if (value.Type == typeof(string)) return value;
+        // As filters write it, whatever the culture of the thread
+        if (inMemory) return Expression.Call(typeof(InvariantValue), nameof(InvariantValue.Format), null, Expression.Convert(value, typeof(object)));
+        var type = Nullable.GetUnderlyingType(value.Type) ?? value.Type;
+        // The bounds of bins, which the database computes as such numbers
+        if (isWhole) return Present(value, v => Expression.Call(Expression.Convert(v, typeof(long)), typeof(long).GetMethod(nameof(ToString), Type.EmptyTypes)!));
+        // SQL Server writes them with 6 digits: 1234567 and 1234568 would be one value
+        if (type == typeof(double) || type == typeof(float)) throw new VisualQueryException(Strings.Format(Strings.ReportColumnKeepsNumbers, column.Caption));
+        // Providers do not all write the names of an enum, which the database may hold as numbers
+        if (type.IsEnum)
+            return Present(value, v => Enum.GetValues(type).Cast<object>().Distinct().Aggregate((Expression)Expression.Constant(null, typeof(string)),
+                (otherwise, named) => Expression.Condition(Expression.Equal(v, Expression.Constant(named, type)), Expression.Constant(InvariantValue.Format(named)), otherwise)));
+        return Present(value, v => Expression.Call(v, v.Type.GetMethod(nameof(ToString), Type.EmptyTypes) ?? typeof(object).GetMethod(nameof(ToString))!));
+    }
+
+    // The lower bound of the bin: floor(value / width) * width
+    private static Expression Bin(Expression value, NumberBins bins, bool inMemory)
+    {
+        var width = WithoutZeros(bins.Width);
+        if (inMemory && (Nullable.GetUnderlyingType(value.Type) ?? value.Type) == typeof(decimal))
+            return Present(value, v => Expression.Call(typeof(ColumnExpressions), nameof(WithoutZeros), null,
+                Expression.Multiply(Floor(Expression.Divide(v, Expression.Constant(width))), Expression.Constant(width))));
+
+        // Of whole numbers, so that the bound is the nearest one to what the user reads: 3 / 10 rather than 3 * 0.1
+        var scale = 1d;
+        while (width != decimal.Truncate(width) && scale < 1e12) (width, scale) = (width * 10, scale * 10);
+        var whole = Expression.Constant((double)width);
+        return Present(value, v =>
+        {
+            Expression number = v.Type == typeof(double) ? v : Expression.Convert(v, typeof(double));
+            if (scale == 1) return Expression.Multiply(Floor(Expression.Divide(number, whole)), whole);
+            var factor = Expression.Constant(scale);
+            var position = Expression.Divide(Expression.Multiply(number, factor), whole);
+            // 0.29 * 100 is a little less than 29, and 0.7 read as a float a little less than 0.7
+            var error = Expression.Add(Expression.Multiply(Expression.Call(typeof(Math), nameof(Math.Abs), null, position), Expression.Constant(v.Type == typeof(float) ? 6e-8 : 1e-15)),
+                Expression.Constant(1e-9));
+            return Expression.Divide(Expression.Multiply(Floor(Expression.Add(position, error)), whole), factor);
+        });
+
+        static Expression Floor(Expression number) => Expression.Call(typeof(Math), nameof(Math.Floor), null, number);
+    }
+
+    /// <summary>The number without the zeros that end its decimals: 0.50 is 0.5, as the user reads it and as a filter writes it.</summary>
+    internal static decimal WithoutZeros(decimal number)
+    {
+        for (var digits = 0; digits < 28; digits++)
+            if (decimal.Round(number, digits) is var rounded && rounded == number) return rounded;
+        return number;
+    }
+
+    // Missing as the value is
+    private static Expression Present(Expression value, Func<Expression, Expression> compute)
+    {
+        if (value.Type.IsValueType && Nullable.GetUnderlyingType(value.Type) is null) return compute(value);
+        var computed = compute(value.Type.IsValueType ? Expression.Property(value, nameof(Nullable<int>.Value)) : value);
+        var type = computed.Type.IsValueType ? typeof(Nullable<>).MakeGenericType(computed.Type) : computed.Type;
+        return Expression.Condition(Expression.Equal(value, Expression.Constant(null, value.Type)), Expression.Constant(null, type),
+            type == computed.Type ? computed : Expression.Convert(computed, type));
+    }
+}

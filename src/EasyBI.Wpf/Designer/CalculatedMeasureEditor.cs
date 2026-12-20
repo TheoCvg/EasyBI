@@ -70,7 +70,8 @@ public sealed class CalculatedMeasureEditor : ObservableObject
     private CalculatedMeasureEditor(EasyBIContext context, ISemanticModel model, CalculatedMeasure? measure, ReportVariable? variable, bool isVariable)
     {
         _context = context;
-        Model = model;
+        // Formulas read the columns of the report too
+        Model = model = context.Columns.Apply(model);
         IsVariable = isVariable;
         _variable = variable;
         _name = isVariable ? variable?.Name ?? "" : measure?.Name ?? MeasureContext.NewName();

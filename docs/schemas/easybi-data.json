@@ -489,6 +489,13 @@
         "limit": {
           "type": "integer",
           "description": "The number of values at most; the others are left out (isTruncated)."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReportColumn"
+          },
+          "description": "The column itself when the end user made it in the report, with those it is made from."
         }
       },
       "required": [
@@ -1273,6 +1280,19 @@
         }
       ]
     },
+    "NumberBins": {
+      "description": "Numbers cut in bins of the same width, starting from 0: each one is named by its lower bound (0, 100, 200...).",
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "description": "The width of a bin, more than 0."
+        }
+      },
+      "required": [
+        "width"
+      ]
+    },
     "PointDescription": {
       "description": "A point, a bar or a slice: its value, null when it is missing.",
       "type": "object",
@@ -1387,6 +1407,33 @@
         "Number",
         "Text"
       ]
+    },
+    "ReportColumn": {
+      "description": "A column the end user makes from another one and saves in the report: its values gathered in groups, or its numbers cut in bins. It is used like a column of its model, by its name: to group by, to filter on, as a level of a hierarchy. See ColumnContext.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string",
+          "description": "The column it is made from: one of the model, or another one of the report."
+        },
+        "groups": {
+          "$ref": "#/$defs/ValueGroups",
+          "description": "The groups its values are gathered in; null for a column made otherwise."
+        },
+        "bins": {
+          "$ref": "#/$defs/NumberBins",
+          "description": "The bins its numbers are cut in; null for a column made otherwise."
+        }
+      }
     },
     "ReportComparisonOutput": {
       "description": "What a comparison shows, written by the end user as a formula over [Value], the value of the measure, and [Compared], its value in the compared period: [Value] / [Compared] * 100 for an index. Visuals reference it by id (show). Saved in comparisonOutputs. See ComparisonFormula.",
@@ -1914,6 +1961,51 @@
         }
       }
     },
+    "ValueGroup": {
+      "description": "A group of values.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "What the visuals show instead of the values, and what filters on the column list."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "The values in invariant form, null for the missing one."
+        }
+      },
+      "required": [
+        "name",
+        "values"
+      ]
+    },
+    "ValueGroups": {
+      "description": "Values of a column gathered under a name: France, Belgium and Switzerland as \"French-speaking\".",
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ValueGroup"
+          },
+          "description": "The groups. A value is in the first one that has it."
+        },
+        "others": {
+          "type": "string",
+          "description": "The name gathering the values of no group, the missing ones included; null keeps each of them as it is."
+        }
+      }
+    },
     "ValueStyle": {
       "description": "The look of one value once its measure's ValueFormat is applied; a color is null where the renderer keeps its own. Theme colors are named: In gives those of a theme.",
       "type": "object",
@@ -2025,6 +2117,13 @@
             "$ref": "#/$defs/CalculatedMeasure"
           },
           "description": "The end user's calculated measures the visual uses, with those they use."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReportColumn"
+          },
+          "description": "The columns the end user made in the report that the visual uses, with those they are made from."
         },
         "comparisonPeriods": {
           "type": "array",

@@ -18,6 +18,13 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   lists the fields of the related models (`FieldList.ShowRelated`), a dashboard takes them on its visuals, and an element picked filters the model of each of
   its fields. `RelatedSemanticModel` does it without WPF, `EasyBIContext.WithRelated` gives it. See
   [Fields of several models in a visual](guide/relations.md#fields-of-several-models-in-a-visual).
+- **Columns of the report**: users gather the values of a column in groups (France and Belgium as *French-speaking*) or cut numbers in bins, from the
+  field list (**⊞**). The new column goes anywhere a column of the model goes: axis, legend, filters, formulas, hierarchies, visuals of a
+  related model. It is computed inside the query, saved in the report (`ReportDefinition.Columns`, optional; `EasyBIContext.Columns`) and
+  copied with the visuals using it. Requests carry what they need (`VisualDataRequest.Columns`, `DistinctValuesRequest.Columns`, optional): a
+  model of the application that answers requests itself must compute them, or pass them on, and read the distinct values of one with
+  `ColumnContext.Apply(Metadata, request.Columns)`. See
+  [Columns of the report](guide/report-columns.md).
 - **Filters on thousands of values** are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column
   cannot hold (a text for a column of numbers) matches no row instead of failing.
 - **Hierarchies**: users go down a visual level by level, from the years to the quarters of 2024 and their months, with the buttons of the

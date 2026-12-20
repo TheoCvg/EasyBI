@@ -17,24 +17,38 @@ public static class VisualTransfer
     /// <summary>
     /// The visuals and the calculated measures they use, with those these use (see <see cref="MeasureContext.UsedBy"/>),
     /// the <paramref name="variables"/> the visuals and these measures use, with the measures these use, and the <paramref name="comparisons"/> the
-    /// visuals use and the <paramref name="hierarchies"/> of their axes, as report JSON.
+    /// visuals use, the <paramref name="hierarchies"/> of their axes and the <paramref name="columns"/> of the report that all of them read, as report JSON.
     /// </summary>
     public static string Copy(IEnumerable<VisualDefinition> visuals, MeasureContext measures, Func<string, ModelMetadata?>? metadata = null,
-        VariableContext? variables = null, ComparisonContext? comparisons = null, HierarchyContext? hierarchies = null)
+        VariableContext? variables = null, ComparisonContext? comparisons = null, HierarchyContext? hierarchies = null, ColumnContext? columns = null)
     {
         var copied = visuals.Select(v => hierarchies?.Clean(v, metadata?.Invoke(v.Model)) ?? v).ToArray();
         var (used, usedVariables) = Reach(copied.SelectMany(VariableReferences.UsedBy), copied.SelectMany(v => measures.UsedBy(v, metadata?.Invoke(v.Model))),
             name => variables?.Find(name), measures, metadata);
         var times = comparisons is null ? [] : copied.Select(comparisons.UsedBy).ToArray();
+        ReportHierarchy[] usedHierarchies = hierarchies is null ? [] : [.. copied.SelectMany(hierarchies.UsedBy).Distinct()];
         return ReportSerializer.Serialize(new ReportDefinition
         {
             Visuals = copied,
             Measures = [.. used],
             Variables = [.. usedVariables],
-            Hierarchies = hierarchies is null ? [] : copied.SelectMany(hierarchies.UsedBy).Distinct().ToArray(),
+            Columns = columns is null ? [] : ColumnsOf(copied, used, usedVariables, usedHierarchies, columns.Columns),
+            Hierarchies = usedHierarchies,
             ComparisonPeriods = times.SelectMany(t => t.Periods).Distinct().ToArray(),
             ComparisonOutputs = times.SelectMany(t => t.Outputs).Distinct().ToArray(),
         });
+    }
+
+    // The columns of the report that these read
+    private static IReadOnlyList<ReportColumn> ColumnsOf(IEnumerable<VisualDefinition> visuals, IEnumerable<CalculatedMeasure> measures, IEnumerable<ReportVariable> variables,
+        IEnumerable<ReportHierarchy> hierarchies, IReadOnlyList<ReportColumn> columns)
+    {
+        if (columns.Count == 0) return [];
+        var used = visuals.SelectMany(v => ColumnContext.UsedBy(v, null, columns))
+            .Concat(measures.SelectMany(m => ColumnContext.Needed(m.Model, MeasureFormula.References(m.Formula), columns)))
+            .Concat(variables.SelectMany(v => ColumnContext.Needed(v.Model, MeasureFormula.References(v.Formula), columns)))
+            .Concat(hierarchies.SelectMany(h => ColumnContext.Needed(h.Model, h.Levels.Select(l => l.Field), columns))).ToHashSet();
+        return [.. columns.Where(used.Contains)];
     }
 
     // The measures and the variables needed from these ones on: a variable's formula uses measures and variables, a measure's too
@@ -67,7 +81,7 @@ public static class VisualTransfer
     /// The copied variables the target does not have are added to <paramref name="variables"/>,
     /// their formulas following the renamed measures; where it has
     /// one of the same name, the visuals use it. The copied periods of comparison and presentations the target does not
-    /// have are added to <paramref name="comparisons"/>, and the hierarchies to <paramref name="hierarchies"/> (their ids are unique: one the target has is the same entry).
+    /// have are added to <paramref name="comparisons"/>, the hierarchies to <paramref name="hierarchies"/> and the columns to <paramref name="columns"/> (their ids are unique: one the target has is the same entry).
     /// Content that is not copied visuals gives nothing.
     /// </summary>
     public static IReadOnlyList<PastedVisual> Paste(
@@ -77,7 +91,8 @@ public static class VisualTransfer
         Func<string, ModelMetadata?>? metadata = null,
         VariableContext? variables = null,
         ComparisonContext? comparisons = null,
-        HierarchyContext? hierarchies = null)
+        HierarchyContext? hierarchies = null,
+        ColumnContext? columns = null)
     {
         ReportDefinition copied;
         try
@@ -101,13 +116,20 @@ public static class VisualTransfer
                 comparisons.Set(output);
         }
 
+        // Before what reads them
+        foreach (var column in columns is null ? [] : ColumnsOf(pasted, copied.Measures.Where(m => !unused.Measures.Contains(m)), addedVariables, copied.Hierarchies, copied.Columns))
+        {
+            if (!hasModel(column.Model) || columns!.Find(column.Model, column.Name) is not null) continue;
+            if (metadata?.Invoke(column.Model) is not { } own || ColumnContext.IsUsable(column, own, copied.Columns)) columns.Set(column);
+        }
+
         var left = new HashSet<(string Model, string? Name)>();
         if (hierarchies is not null)
         {
             foreach (var hierarchy in copied.Hierarchies.Where(h => hasModel(h.Model) && hierarchies.Find(h.Model, h.Name) is null))
             {
                 // Levels that this model does not have: the visuals show the one they open on alone. A name it has: they use its own
-                if (metadata?.Invoke(hierarchy.Model) is { } target && !HierarchyContext.IsUsable(hierarchy, target)) left.Add((hierarchy.Model, hierarchy.Name));
+                if (metadata?.Invoke(hierarchy.Model) is { } target && !HierarchyContext.IsUsable(hierarchy, columns?.Apply(target) ?? target)) left.Add((hierarchy.Model, hierarchy.Name));
                 else hierarchies.Set(hierarchy);
             }
         }
