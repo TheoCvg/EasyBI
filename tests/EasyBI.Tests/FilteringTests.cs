@@ -208,4 +208,32 @@ public class FilteringTests
             "Report filter: field 'Ghost' is not in model 'sales'.",
         ], problems);
     }
+
+    [Fact]
+    public void Filters_changed_on_the_page_are_announced_unlike_those_of_another_page()
+    {
+        var filters = new FilterContext();
+        var (edited, changed) = (0, 0);
+        filters.PageFiltersEdited += (_, _) => edited++;
+        filters.Changed += (_, _) => changed++;
+        var north = new FilterSpec("Region", FilterOperator.In, ["Nord"]);
+
+        filters.LoadPage(new ReportPage { Id = "a", Filters = [new("sales", north)] });
+        Assert.Equal(("a", 0, 1), (filters.PageId, edited, changed));
+        filters.LoadPage(new ReportPage { Id = "b" });
+        Assert.Equal((0, 2), (edited, changed));
+
+        filters.SetPageFilter("sales", north);
+        filters.SetPageFilter("sales", north with { Values = ["Nord"] });
+        Assert.Equal((1, 3), (edited, changed));
+        Assert.Equal([north], filters.FiltersOn("sales"));
+        Assert.Empty(filters.Filters);
+
+        // Without values, it is removed
+        filters.SetPageFilter("sales", north with { Values = [], Operator = FilterOperator.NotIn });
+        Assert.Equal((2, 4), (edited, changed));
+        Assert.Empty(filters.PageFilters);
+        filters.RemovePageFilter("sales", "Region");
+        Assert.Equal(2, edited);
+    }
 }

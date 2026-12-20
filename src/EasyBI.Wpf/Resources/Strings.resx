@@ -1257,4 +1257,46 @@
   <data name="RelatedColumnOneHint" xml:space="preserve">
     <value>For each row of {1}, the value of its row in {0}.</value>
   </data>
+  <data name="NewVisual" xml:space="preserve">
+    <value>+ New visual</value>
+  </data>
+  <data name="PaneVisualizations" xml:space="preserve">
+    <value>Visualizations</value>
+  </data>
+  <data name="PaneData" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="PaneCollapse" xml:space="preserve">
+    <value>Fold the pane</value>
+  </data>
+  <data name="PaneExpand" xml:space="preserve">
+    <value>Show the pane</value>
+  </data>
+  <data name="PaneBuild" xml:space="preserve">
+    <value>Build</value>
+  </data>
+  <data name="PaneFormat" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="PaneNoVisual" xml:space="preserve">
+    <value>Select a visual to change it. To make a new one, pick a type or add a field.</value>
+  </data>
+  <data name="PaneNoVisualFilters" xml:space="preserve">
+    <value>Select a visual to filter it</value>
+  </data>
+  <data name="FiltersOnVisual" xml:space="preserve">
+    <value>Filters on this visual</value>
+  </data>
+  <data name="FiltersOnPage" xml:space="preserve">
+    <value>Filters on this page</value>
+  </data>
+  <data name="FiltersOnAllPages" xml:space="preserve">
+    <value>Filters on all pages</value>
+  </data>
+  <data name="FilterDropHint" xml:space="preserve">
+    <value>Add fields here</value>
+  </data>
+  <data name="DropMeasureFiltersVisual" xml:space="preserve">
+    <value>{0} is a measure: it only filters a visual</value>
+  </data>
 </root>

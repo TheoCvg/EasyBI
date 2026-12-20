@@ -25,7 +25,7 @@ namespace EasyBI.Wpf.Designer;
 /// context, and so do its <see cref="ReportDesignerSlots"/>.
 /// </para>
 /// </remarks>
-public class ReportDesigner : Control
+public class ReportDesigner : Control, IDesignerRules
 {
     public static readonly DependencyProperty ContextProperty = DependencyProperty.Register(
         nameof(Context), typeof(EasyBIContext), typeof(ReportDesigner),
@@ -65,12 +65,7 @@ public class ReportDesigner : Control
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => State?.Undo(), (_, e) => e.CanExecute = State?.CanUndo == true));
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => State?.Redo(), (_, e) => e.CanExecute = State?.CanRedo == true));
         InputBindings.Add(new KeyBinding(ApplicationCommands.Redo, Key.Z, ModifierKeys.Control | ModifierKeys.Shift));
-        PreviewKeyDown += OnPreviewKeyDown;
-        // A click in the wells (on a chip...) gives the designer the keyboard, for the shortcuts
-        PreviewMouseLeftButtonDown += (_, e) =>
-        {
-            if (!TakesTyping(e.OriginalSource as DependencyObject) && !IsKeyboardFocused) Focus();
-        };
+        ChipKeyboard.Attach(this, () => State);
         // The wells show whether they accept what is dragged, from the start of the drag (the events are static)
         Loaded += (_, _) =>
         {
@@ -83,55 +78,6 @@ public class ReportDesigner : Control
             DragAndDrop.DragSource.DragEnded -= OnDragEnded;
         };
     }
-
-    /// <summary>
-    /// The shortcuts of the chips: arrows go from one to another (Up and Down from one well to another), Ctrl+Left/Right
-    /// move the selected one within its well, Delete removes it, Escape selects the visual again. Controls taking typing
-    /// (text boxes, lists) keep their keys.
-    /// </summary>
-    protected virtual void OnPreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (State is not { } designer || TakesTyping(e.OriginalSource as DependencyObject)) return;
-        var control = ModifierKeysState.Ctrl;
-        switch (e.Key)
-        {
-            case Key.Left or Key.Right when control:
-                designer.MoveSelected(forward: e.Key == Key.Right);
-                break;
-            case Key.Left or Key.Right:
-                designer.SelectNext(forward: e.Key == Key.Right);
-                break;
-            case Key.Up or Key.Down:
-                designer.SelectAcross(down: e.Key == Key.Down);
-                break;
-            case Key.Delete or Key.Back when designer.SelectedItem is not null:
-                designer.RemoveSelected();
-                break;
-            case Key.Escape when designer.SelectedItem is not null:
-                designer.SelectedItem = null;
-                break;
-            default:
-                return;
-        }
-        e.Handled = true;
-    }
-
-    // Text boxes, lists, date pickers... and their popups
-    private static bool TakesTyping(DependencyObject? element)
-    {
-        for (; element is not null; element = ParentOf(element))
-        {
-            if (element is System.Windows.Controls.Primitives.TextBoxBase or System.Windows.Controls.Primitives.Selector or DatePicker) return true;
-            if (element is ReportDesigner) return false;
-        }
-        return false;
-    }
-
-    // A popup's content (the items of an open list) has its own visual root: its logical parent, the popup, leads
-    // back to the control that opened it
-    private static DependencyObject? ParentOf(DependencyObject element) =>
-        (element is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(element) : null)
-            ?? LogicalTreeHelper.GetParent(element);
 
     private void OnDragStarted(object? sender, DragAndDrop.DragStartedEventArgs e)
     {

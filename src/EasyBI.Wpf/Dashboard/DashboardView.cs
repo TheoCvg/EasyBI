@@ -150,6 +150,9 @@ public class DashboardView : Control
     /// <summary>Raised after <see cref="SelectedItems"/> changed.</summary>
     public event EventHandler? SelectionChanged;
 
+    /// <summary>Raised whenever <see cref="Report"/> follows the dashboard: a change, an undo, another page or report.</summary>
+    internal event EventHandler? Updated;
+
     public EasyBIContext? Context
     {
         get => (EasyBIContext?)GetValue(ContextProperty);
@@ -273,7 +276,11 @@ public class DashboardView : Control
     /// </summary>
     /// <param name="report">The report as it was.</param>
     /// <param name="pageId">The page to show, such as the one the change was made on (<see cref="DashboardChangedEventArgs.PageId"/>); null for the current one.</param>
-    public void Restore(ReportDefinition report, string? pageId = null) => Show(report, pageId ?? _page.Id);
+    public void Restore(ReportDefinition report, string? pageId = null)
+    {
+        if (pageId is not null && pageId != _page.Id) PageChanging?.Invoke(this, EventArgs.Empty);
+        Show(report, pageId ?? _page.Id);
+    }
 
     private void Show(ReportDefinition report) => Show(report, PageId);
 
@@ -319,7 +326,7 @@ public class DashboardView : Control
             // Once the items are those of the page: whoever follows the filters may read the report.
             // What was selected on another page filters this one no more
             if (isOther) Filters?.ClearSelection();
-            Filters?.LoadPage(page.Filters);
+            Filters?.LoadPage(page);
         }
         finally
         {
@@ -334,8 +341,35 @@ public class DashboardView : Control
         base.OnPropertyChanged(e);
         if (e.Property != VisualView.FilterContextProperty) return;
         // The filters may come after the report, and those left behind no longer show this page
-        (e.OldValue as FilterContext)?.LoadPage([]);
-        (e.NewValue as FilterContext)?.LoadPage(_page.Filters);
+        if (e.OldValue is FilterContext old)
+        {
+            WeakEventManager<FilterContext, EventArgs>.RemoveHandler(old, nameof(FilterContext.PageFiltersEdited), OnPageFiltersEdited);
+            old.LoadPage(null);
+        }
+        if (e.NewValue is FilterContext filters)
+        {
+            filters.LoadPage(_page);
+            // Weak: the filters may be shared by the application
+            WeakEventManager<FilterContext, EventArgs>.AddHandler(filters, nameof(FilterContext.PageFiltersEdited), OnPageFiltersEdited);
+        }
+    }
+
+    // The user filters the page: a change of it like another
+    private void OnPageFiltersEdited(object? sender, EventArgs e)
+    {
+        // Two dashboards may share their filters: those of the page of the other one are not this page's
+        // Read-only, the user filters what shows without changing the report
+        if (sender is not FilterContext filters || filters.PageId != _page.Id || IsReadOnly) return;
+        _page = _page with { Filters = filters.PageFilters };
+        _report = _report with { Pages = [.. _report.Pages.Select(p => p.Id == _page.Id ? p with { Filters = _page.Filters } : p)] };
+        Commit();
+    }
+
+    /// <summary>Changes the filters of the whole report, as one change. They are saved only: the <see cref="EasyBI.FilterContext"/> applies them.</summary>
+    internal void SetReportFilters(IReadOnlyList<ReportFilter> filters)
+    {
+        _report = _report with { Filters = filters };
+        Commit();
     }
 
     /// <summary>The current report, with the page shown as it is now.</summary>
@@ -382,7 +416,9 @@ public class DashboardView : Control
         var next = _nextPageId;
         if (commit) Commit();
         else Show(_committed, _page.Id);
-        if (next is not null && next != _page.Id) Show(Capture(), next);
+        if (next is null || next == _page.Id) return;
+        PageChanging?.Invoke(this, EventArgs.Empty);
+        Show(Capture(), next);
     }
 
     /// <summary>Reports the current state as a change if it differs from the last one.</summary>
@@ -431,6 +467,7 @@ public class DashboardView : Control
         {
             _pushing = false;
         }
+        Updated?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnContextChanged(EasyBIContext? context)
@@ -602,7 +639,12 @@ public class DashboardView : Control
     /// <summary>Opens the visual editor: <see cref="EditVisualRequested"/>, or the built-in designer dialog.</summary>
     public void EditVisual(DashboardItem item)
     {
-        var args = new EditVisualRequestedEventArgs(item, visual => SetVisual(item, visual));
+        var (page, edited) = (_page.Id, item.Visual?.Id);
+        var args = new EditVisualRequestedEventArgs(item, visual =>
+        {
+            if (item.Parent == Panel || page == _page.Id) SetVisual(item, visual);
+            else SetVisualOf(page, edited, visual);
+        });
         EditVisualRequested?.Invoke(this, args);
         if (args.Handled || Context is not { } context) return;
 
@@ -611,6 +653,24 @@ public class DashboardView : Control
         if (GetValue(Slots.ItemsProperty) is SlotCollection slots) Slots.SetItems(editor, slots);
         if (editor.ShowDialog() == true && editor.Visual is { } visual)
             args.Complete(visual);
+    }
+
+    // The editor of the application closes while another page shows: the visual goes to its own page
+    private void SetVisualOf(string pageId, string? edited, VisualDefinition visual)
+    {
+        ReportPage Edited(ReportPage page) => page with
+        {
+            Visuals = edited is not null && page.Visuals.Any(v => v.Id == edited)
+                ? [.. page.Visuals.Select(v => v.Id == edited ? visual : v)]
+                : [.. page.Visuals, visual],
+        };
+        var before = Capture();
+        var after = before with { Pages = [.. before.Pages.Select(p => p.Id == pageId ? Edited(p) : p)] };
+        if (ReportSerializer.Serialize(after) == ReportSerializer.Serialize(before)) return;
+        _report = after;
+        _committed = Capture();
+        PushReport();
+        Changed?.Invoke(this, new DashboardChangedEventArgs(before, _committed, pageId));
     }
 
     /// <summary>Turns an item into an empty text and starts editing it.</summary>

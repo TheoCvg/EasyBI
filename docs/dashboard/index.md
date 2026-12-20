@@ -73,7 +73,8 @@ dashboard.PageId = "north"; // (2)!
 ```
 
 1. The filters of a page are added to those of the report, while the page shows. The dashboard gives them to the `FilterContext`
-   around it (`FilterContext.PageFilters`).
+   around it (`FilterContext.PageFilters`), and saves in the page those changed by `FilterContext.SetPageFilter` and
+   `RemovePageFilter`, as one change that can be undone.
 2. Showing another page is not a change of the report, and clears the selections made in the charts. Undoing a change shows the page it
    was made on.
 

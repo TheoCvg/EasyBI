@@ -191,4 +191,47 @@ public class DashboardPageTests
         ((Border)view.Parent).Child = null;
         Assert.Equal("Channel", Fields());
     });
+
+    [Fact]
+    public void A_visual_edited_while_another_page_showed_goes_to_its_own_page() => Sta.Run(() =>
+    {
+        var view = new DashboardView { Report = Report() };
+        var changes = new List<string>();
+        view.Changed += (_, e) => changes.Add(e.PageId);
+        EditVisualRequestedEventArgs? request = null;
+        view.EditVisualRequested += (_, e) => (request, e.Handled) = (e, true);
+        view.EditVisual(Item(view, "b"));
+
+        view.PageId = "details";
+        request!.Complete(Text("b") with { Title = "edited" });
+
+        Assert.Equal(["c"], Shown(view));
+        Assert.Equal(["overview"], changes);
+        Assert.Equal("edited", view.Capture().Pages[0].Visuals.Single(v => v.Id == "b").Title);
+        Assert.Equal(["a", "b"], view.Capture().Pages[0].Visuals.Select(v => v.Id));
+    });
+
+    [Fact]
+    public void Undoing_while_a_text_is_typed_undoes_the_text_on_its_page() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var (typing, history) = (new TextEditBehavior(), new UndoRedoBehavior());
+        Interaction.GetBehaviors(view).Add(typing);
+        Interaction.GetBehaviors(view).Add(history);
+        view.Report = Report();
+        view.PageId = "details";
+        view.Remove(Item(view, "c"));
+        view.PageId = "overview";
+        typing.Begin(Item(view, "a"));
+        typing.Editor.Text = "typed";
+
+        history.Undo();
+
+        Assert.Equal(("overview", "a"), (view.PageId, Item(view, "a").Visual!.Text!.Text));
+        history.Redo();
+        Assert.Equal("typed", Item(view, "a").Visual!.Text!.Text);
+        history.Undo();
+        history.Undo();
+        Assert.Equal(("details", "c"), (view.PageId, string.Join(" ", Shown(view))));
+    });
 }

@@ -1257,4 +1257,46 @@
   <data name="RelatedColumnOneHint" xml:space="preserve">
     <value>Pour chaque ligne de {1}, la valeur de sa ligne dans {0}.</value>
   </data>
+  <data name="NewVisual" xml:space="preserve">
+    <value>+ Nouveau visuel</value>
+  </data>
+  <data name="PaneVisualizations" xml:space="preserve">
+    <value>Visualisations</value>
+  </data>
+  <data name="PaneData" xml:space="preserve">
+    <value>Données</value>
+  </data>
+  <data name="PaneCollapse" xml:space="preserve">
+    <value>Replier le volet</value>
+  </data>
+  <data name="PaneExpand" xml:space="preserve">
+    <value>Afficher le volet</value>
+  </data>
+  <data name="PaneBuild" xml:space="preserve">
+    <value>Générer</value>
+  </data>
+  <data name="PaneFormat" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="PaneNoVisual" xml:space="preserve">
+    <value>Sélectionnez un visuel pour le modifier. Pour en créer un, choisissez un type ou ajoutez un champ.</value>
+  </data>
+  <data name="PaneNoVisualFilters" xml:space="preserve">
+    <value>Sélectionnez un visuel pour le filtrer</value>
+  </data>
+  <data name="FiltersOnVisual" xml:space="preserve">
+    <value>Filtres sur ce visuel</value>
+  </data>
+  <data name="FiltersOnPage" xml:space="preserve">
+    <value>Filtres sur cette page</value>
+  </data>
+  <data name="FiltersOnAllPages" xml:space="preserve">
+    <value>Filtres sur toutes les pages</value>
+  </data>
+  <data name="FilterDropHint" xml:space="preserve">
+    <value>Ajouter des champs ici</value>
+  </data>
+  <data name="DropMeasureFiltersVisual" xml:space="preserve">
+    <value>{0} est une mesure : elle ne filtre qu'un visuel</value>
+  </data>
 </root>

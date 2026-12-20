@@ -97,6 +97,11 @@
                 </DockPanel>
             </TabItem>
 
+            <TabItem Header="{bi:Localize EditorTab, Source={x:Static local:App.Texts}}">
+                <!-- The report editor: select a visual on the page and change it in the panes (its report is set in code-behind) -->
+                <bi:ReportEditor x:Name="Editor" Context="{Binding Context}" />
+            </TabItem>
+
             <TabItem Header="{bi:Localize DesignerTab, Source={x:Static local:App.Texts}}">
                 <!-- The application's buttons go into a slot of the designer, under the preview -->
                 <bi:ReportDesigner x:Name="Designer" Context="{Binding Context}">

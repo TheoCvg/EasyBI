@@ -50,7 +50,7 @@ The first rule that refuses wins. The rules stay when the designer's `Context` c
 
 ### Declare it in XAML
 
-Derive from `DesignerRuleBehavior` to declare a rule in XAML, like the ready-made ones:
+Derive from `DesignerRuleBehavior` to declare a rule in XAML, on a `ReportDesigner` or a [`ReportEditor`](../editor.md), like the ready-made ones:
 
 === "XAML"
 
