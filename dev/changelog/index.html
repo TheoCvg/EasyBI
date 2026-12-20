@@ -2818,6 +2818,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   filters the customers (the filter bar, a click in one of their visuals, through a variable or another relation) then filters
   the sales, and the other way round with <code>bothWays</code>. The models may come from different sources: <code>RelationContext</code>, also without WPF, asks one for
   the keys it keeps and filters the other on them. See <a href="../guide/relations/">Relations between models</a>.</li>
+<li><strong>Visuals over several models</strong>: a visual of the sales shows them by a column of the customers (<code>customers.Country</code>), next to the budget of each
+  country. Each related model runs its own query and the results are put together; what cannot be is refused with a message. The designer
+  lists the fields of the related models (<code>FieldList.ShowRelated</code>), a dashboard takes them on its visuals, and an element picked filters the model of each of
+  its fields. <code>RelatedSemanticModel</code> does it without WPF, <code>EasyBIContext.WithRelated</code> gives it. See
+  <a href="../guide/relations/#fields-of-several-models-in-a-visual">Fields of several models in a visual</a>.</li>
 <li><strong>Filters on thousands of values</strong> are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column
   cannot hold (a text for a column of numbers) matches no row instead of failing.</li>
 <li><strong>Hierarchies</strong>: users go down a visual level by level, from the years to the quarters of 2024 and their months, with the buttons of the
@@ -2919,6 +2924,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 <ul>
 <li>"This month" on the 28th, 29th or 30th of March, compared with the month before, left out the last day of February.</li>
 <li>A filter on dates up to 9999-12-31 failed with a comparison or a total over time.</li>
+<li>A total over time compared with another period was empty on the dates where that period has no row: the total of February 2024 is the one of
+  January when nothing was sold in February.</li>
 <li>A calculated measure using a computed variable (<code>[Amount] - [@Average]</code>) closed the application. A variable that needs itself,
   through a measure or a filter of the report, now shows a message instead, and a measure that fails no longer breaks the variables that do not use it.</li>
 <li>A calculated measure that a visual only uses in a filter or in its tooltips is copied, and renamed if needed, with the visual; a

@@ -590,6 +590,10 @@
         "formula": {
           "type": "string"
         },
+        "model": {
+          "type": "string",
+          "description": "The related model the field comes from, its name then starting with it (customers.Country); null for one of the model itself."
+        },
         "favorable": {
           "$ref": "#/$defs/Favorable",
           "description": "Which way a change of a measure is good: up (revenue) or down (costs)."

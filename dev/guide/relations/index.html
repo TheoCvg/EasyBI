@@ -1034,6 +1034,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fields-of-several-models-in-a-visual" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fields of several models in a visual
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-it-works" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2171,6 +2182,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fields-of-several-models-in-a-visual" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fields of several models in a visual
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-it-works" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2327,6 +2349,64 @@ sales). <code>bothWays: true</code> lets them go back too.</p>
 <p>A sale without a customer, or of one that the customers do not have, has a blank country, as in Power BI: <em>Country = France</em> leaves it
 out, <em>Country is not France</em> keeps it. The filter bar shows the countries of the customers: unchecking one leaves out those sales too
 (<code>NotIn</code> with the missing value). A filter written in code or saved before keeps its meaning until the user changes it.</p>
+<h2 id="fields-of-several-models-in-a-visual">Fields of several models in a visual<a class="headerlink" href="#fields-of-several-models-in-a-visual" title="Permanent link">&para;</a></h2>
+<p>Once related, the models also meet inside a visual: the sales by the country of their customer, or the sales next to the budget of
+each country.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">new</span><span class="w"> </span><span class="n">VisualDefinition</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="p">{</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"sales"</span><span class="p">,</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="n">Axis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"customers.Country"</span><span class="p">)],</span><span class="w">                       </span><span class="c1">// a column of another model: its name in front</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="n">Values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"Amount"</span><span class="p">),</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="s">"budgets.Amount"</span><span class="p">)],</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
+</code></pre></div>
+<p>In the designer, the list of fields shows those of the related models after the model's own, with the name of their model. A field of a
+related model can also be dropped on a visual of a dashboard.</p>
+<p>Each value follows the relations of its own model, as in Power BI:</p>
+<table>
+<thead>
+<tr>
+<th>Axis</th>
+<th>Value</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A column of the customers</td>
+<td>Sales</td>
+<td>The sales of these customers; a blank row for those without one, or of an unknown one</td>
+</tr>
+<tr>
+<td>A column of the customers</td>
+<td>None</td>
+<td>Every customer, with or without sales</td>
+</tr>
+<tr>
+<td>A column of the countries</td>
+<td>Sales and budget</td>
+<td>Both, side by side, even for a country with a single one of them</td>
+</tr>
+<tr>
+<td>A column of the sales (<em>Product</em>)</td>
+<td>Budget</td>
+<td>Refused: the budget says nothing of the products</td>
+</tr>
+</tbody>
+</table>
+<p>Each model runs its own query, and EasyBI puts the results together. So it refuses, with a message, what it cannot compute that way rather
+than show a wrong number: a distinct count or a measure in C# (<code>g =&gt; ...</code>) by a column of another model. A model that does not run
+queries (a server answering for a whole visual) only shows its own fields. A formula only uses the fields of its model.</p>
+<p>Compared with another period, a value moves the dates of its own model: the page filter <em>Signed up in 2024</em> keeps the same customers a year
+earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.</p>
+<p>A calendar has one row for each day. A period it keeps is compared on the days it has in the other one: the working days of April 2024, if it only has those.
+Relate a calendar to the dates themselves (<code>Relate("sales", "Date", "calendar", "Date")</code>): through a number such as 20250131, a filter on its years says nothing of
+the dates of the sales, which then have no other period.</p>
+<p>A total to date (since the start of the year) starts before the dates kept by the filters, also when a calendar keeps a period such as <em>Quarter = 2</em>: all its
+days from the first one to the last, in each year. It keeps the other conditions: with <em>Day worked = Yes</em>, it only adds up the days worked. On a date where its model has no row, it
+stays at its last value.</p>
+<p>When several paths of relations lead from a model to another (a sale has the country of its customer and the one of its store), a visual
+cannot group the first by the columns of the second: it says so. A filter on these countries keeps the sales that match by every path.</p>
+<p>An element picked in such a visual filters each model by its own fields: a bar <em>France</em> of the sales also filters the visuals of the customers.</p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <p>Each model keeps its own source: one may be a database, the other a list in memory or a server. EasyBI asks the filtered
 model which values it keeps, then filters the other on them. It asks once for the same filters, until
@@ -2337,17 +2417,31 @@ column itself.</p>
 <p>A filter that keeps 100,000 customers sends their 100,000 identifiers to the model of the sales. When both are in the same
 database, a column of the sales (<code>s =&gt; s.Customer.Country</code>) is faster: the join stays in SQL.</p>
 </div>
-<p>Two models are related once, on columns holding the same type of values; <code>Relate</code> throws otherwise.</p>
+<p>Two models are related once, on columns holding the same type of values; <code>Relate</code> throws otherwise. The values must be written the same way on both
+sides, case included: a customer of <code>fr</code> has no country when the countries have <code>FR</code>, even when their database ignores case.</p>
 <details class="info">
 <summary>In code</summary>
 <p><code>context.Relations</code> holds the relations (<code>ModelRelation</code>, data only). Without WPF, <code>RelationContext</code> gives the filters to add to a visual:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">relations</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">RelationContext</span><span class="p">();</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">relations</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ModelRelation</span><span class="p">(</span><span class="s">"sales"</span><span class="p">,</span><span class="w"> </span><span class="s">"CustomerId"</span><span class="p">,</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="s">"Id"</span><span class="p">));</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kt">var</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">SetSource</span><span class="p">(</span><span class="n">name</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">models</span><span class="p">.</span><span class="n">FirstOrDefault</span><span class="p">(</span><span class="n">m</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Metadata</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">name</span><span class="p">));</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kt">var</span><span class="w"> </span><span class="n">added</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="n">relations</span><span class="p">.</span><span class="n">FiltersAsync</span><span class="p">(</span><span class="s">"sales"</span><span class="p">,</span><span class="w"> </span><span class="n">model</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">filters</span><span class="p">.</span><span class="n">FiltersFor</span><span class="p">(</span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">model</span><span class="p">),</span><span class="w"> </span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="n">variables</span><span class="p">);</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">visual</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">visual</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Filters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[..</span><span class="w"> </span><span class="n">visual</span><span class="p">.</span><span class="n">Filters</span><span class="p">,</span><span class="w"> </span><span class="p">..</span><span class="w"> </span><span class="n">added</span><span class="p">]</span><span class="w"> </span><span class="p">};</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">relations</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">RelationContext</span><span class="p">();</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">relations</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ModelRelation</span><span class="p">(</span><span class="s">"sales"</span><span class="p">,</span><span class="w"> </span><span class="s">"CustomerId"</span><span class="p">,</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="s">"Id"</span><span class="p">));</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kt">var</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">SetSource</span><span class="p">(</span><span class="n">name</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">models</span><span class="p">.</span><span class="n">FirstOrDefault</span><span class="p">(</span><span class="n">m</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Metadata</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">name</span><span class="p">));</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kt">var</span><span class="w"> </span><span class="n">added</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="n">relations</span><span class="p">.</span><span class="n">FiltersAsync</span><span class="p">(</span><span class="s">"sales"</span><span class="p">,</span><span class="w"> </span><span class="n">model</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">filters</span><span class="p">.</span><span class="n">FiltersFor</span><span class="p">(</span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">model</span><span class="p">),</span><span class="w"> </span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="n">variables</span><span class="p">);</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">visual</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">visual</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Filters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[..</span><span class="w"> </span><span class="n">visual</span><span class="p">.</span><span class="n">Filters</span><span class="p">,</span><span class="w"> </span><span class="p">..</span><span class="w"> </span><span class="n">added</span><span class="p">]</span><span class="w"> </span><span class="p">};</span>
 </code></pre></div>
+<p><code>RelatedSemanticModel</code> is a model with the fields of the related ones, which a visual of several models queries; its <code>FilterAsync</code> adds the
+filters of the page:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">ISemanticModel</span><span class="o">?</span><span class="w"> </span><span class="n">Find</span><span class="p">(</span><span class="kt">string</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">models</span><span class="p">.</span><span class="n">FirstOrDefault</span><span class="p">(</span><span class="n">m</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Metadata</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">name</span><span class="p">);</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kt">var</span><span class="w"> </span><span class="n">related</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">models</span><span class="p">.</span><span class="n">OfType</span><span class="o">&lt;</span><span class="n">QuerySemanticModel</span><span class="o">&gt;</span><span class="p">().</span><span class="n">ToDictionary</span><span class="p">(</span><span class="n">m</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Metadata</span><span class="p">.</span><span class="n">Name</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">RelatedSemanticModel</span><span class="p">(</span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="n">relations</span><span class="p">,</span><span class="w"> </span><span class="n">Find</span><span class="p">));</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1">// A filter may have fields of several models: the source gives each with those of the others</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kt">var</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">SetSource</span><span class="p">(</span><span class="n">name</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">related</span><span class="p">.</span><span class="n">TryGetValue</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">found</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">Find</span><span class="p">(</span><span class="n">name</span><span class="p">));</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="kt">var</span><span class="w"> </span><span class="n">model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">related</span><span class="p">[</span><span class="s">"sales"</span><span class="p">];</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">visual</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="n">model</span><span class="p">.</span><span class="n">FilterAsync</span><span class="p">(</span><span class="n">filters</span><span class="p">.</span><span class="n">Apply</span><span class="p">(</span><span class="n">visual</span><span class="p">),</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">filters</span><span class="p">.</span><span class="n">FiltersFor</span><span class="p">(</span><span class="n">visual</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">),</span><span class="w"> </span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="n">variables</span><span class="p">);</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="kt">var</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="n">model</span><span class="p">.</span><span class="n">GetDataAsync</span><span class="p">(</span><span class="n">visual</span><span class="p">.</span><span class="n">ToDataRequest</span><span class="p">(</span><span class="n">model</span><span class="p">.</span><span class="n">Metadata</span><span class="p">));</span>
+</code></pre></div>
+<p>Pass <code>model.Metadata</code> to <code>FilterContext.Select</code>, so that the elements picked filter the model of each field. <code>EasyBIContext.WithRelated</code>
+gives this model in WPF.</p>
 <p>In WPF, the filters of an <a href="../../customization/visual-menu/"><code>InteractionContext</code></a> include them; elsewhere, give this visual as its <code>queried</code> one.</p>
 </details>
 

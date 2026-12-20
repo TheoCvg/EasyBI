@@ -2748,8 +2748,8 @@ EF Core, that is one SQL statement: only the aggregated rows reach the applicati
 when the visual queries.</p>
 </details>
 <h2 id="several-models">Several models<a class="headerlink" href="#several-models" title="Permanent link">&para;</a></h2>
-<p>Add as many models as you need; the designer lets users pick one, and each visual uses a single model. Related on a column they
-have in common, they <a href="../relations/">filter each other</a>.</p>
+<p>Add as many models as you need; the designer lets users pick one. Related on a column they have in common, they
+<a href="../relations/">filter each other and share their visuals</a>: the sales by country of the customer, next to the budget.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">EasyBIContext</span><span class="p">.</span><span class="n">Create</span><span class="p">()</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">    </span><span class="p">.</span><span class="n">AddModel</span><span class="p">(</span><span class="n">salesModel</span><span class="p">)</span>
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="p">.</span><span class="n">AddModel</span><span class="p">(</span><span class="n">stockModel</span><span class="p">);</span>
