@@ -2568,7 +2568,11 @@ a name, a format and a formula over the model's fields, written with their capti
 </tr>
 <tr>
 <td><code>IF(condition; then; else)</code></td>
-<td>On the group or on each row; without <code>else</code>, empty.</td>
+<td>On the group or on each row; without <code>else</code>, empty. Both results are of the same kind.</td>
+</tr>
+<tr>
+<td><code>ISBLANK(value)</code></td>
+<td>Whether a value is missing, on the group or on each row.</td>
 </tr>
 </tbody>
 </table>
@@ -2579,6 +2583,7 @@ with their usage and description, in the user's language.</p>
 <li>Operators: <code>+ - * /</code> and parentheses. A division by zero gives an empty value.</li>
 <li>Comparisons: <code>= &lt;&gt; &lt; &lt;= &gt; &gt;=</code> (texts and yes/no values with <code>=</code> and <code>&lt;&gt;</code> only), combined with <code>AND</code>, <code>OR</code>, <code>NOT</code>;
   <code>TRUE</code> and <code>FALSE</code>.</li>
+<li><code>&amp;</code> joins texts: <code>COUNT([City] &amp; [Country] = "LyonFR")</code>.</li>
 <li>Numbers take a decimal point; texts and dates go in double quotes: <code>"North"</code>, <code>"2024-12-31"</code>.</li>
 <li>Arguments are separated by <code>;</code> or <code>,</code>.</li>
 <li>Inside a function, any column is read row by row; a measure calculated by the model (<code>Ratio</code>, a <code>Measure</code> in C#) is only used

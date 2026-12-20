@@ -908,6 +908,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#groups-and-bins" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Groups and bins
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculated-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calculated columns
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2169,6 +2191,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#groups-and-bins" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Groups and bins
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculated-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calculated columns
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2288,7 +2332,8 @@
 
 <h1 id="columns-of-the-report">Columns of the report<a class="headerlink" href="#columns-of-the-report" title="Permanent link">&para;</a></h1>
 <p>Users make columns from those of a model, without asking the developer: France, Belgium and Switzerland gathered as
-<em>French-speaking</em>, amounts cut in bins of 100.</p>
+<em>French-speaking</em>, amounts cut in bins of 100, a price multiplied by a quantity.</p>
+<h2 id="groups-and-bins">Groups and bins<a class="headerlink" href="#groups-and-bins" title="Permanent link">&para;</a></h2>
 <p>In the field list, the <strong>⊞</strong> button of a column opens the editor:</p>
 <ul>
 <li><strong>Groups</strong>: pick a group on the left, check its values on the right. A value is in one group. The others stay as they are, or are
@@ -2302,6 +2347,52 @@ filters of a visual or of the page, in a formula, as a level of a <a href="../..
 column. Its <strong>✎</strong> and <strong>✕</strong> buttons change and delete it; the visuals follow. A filter on a group
 that was renamed keeps the old name: pick the new one in it.</p>
 <p>Dates are not grouped: they already have their years, quarters and months.</p>
+<h2 id="calculated-columns">Calculated columns<a class="headerlink" href="#calculated-columns" title="Permanent link">&para;</a></h2>
+<p><strong>+ Calculated column</strong>, under the columns of the field list, opens the <a href="../calculated-measures/#created-by-your-users">formula editor</a>: a name, a
+format and a formula computed <strong>on each row</strong>, from its columns, those of the report included.</p>
+<table>
+<thead>
+<tr>
+<th>Formula</th>
+<th>Gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[Quantity] * [Unit price]</code></td>
+<td>A number, summed like those of the model, or grouped by</td>
+</tr>
+<tr>
+<td><code>IF([Revenue] &gt; 1000; "Large"; "Small")</code></td>
+<td>A text</td>
+</tr>
+<tr>
+<td><code>[First name] &amp; " " &amp; [Last name]</code></td>
+<td>Texts joined by <code>&amp;</code>; a missing one adds nothing</td>
+</tr>
+<tr>
+<td><code>IF(ISBLANK([Region]); "Unknown"; [Region])</code></td>
+<td>Something else for a missing value</td>
+</tr>
+<tr>
+<td><code>IF(ISBLANK([Shipped]); [Ordered]; [Shipped])</code></td>
+<td>A date, with its years, quarters and months</td>
+</tr>
+<tr>
+<td><code>[Shipped] &gt; "2024-12-31"</code></td>
+<td>Yes or no</td>
+</tr>
+</tbody>
+</table>
+<p>The language is the one of the <a href="../calculated-measures/#the-formula-language">calculated measures</a>, read row by row. What differs:</p>
+<ul>
+<li>It has no <code>SUM</code>, <code>COUNT</code>... nor measures, which compute one value for several rows: write a calculated measure for these. The
+  <a href="../variables/">variables</a> of the report are not read either.</li>
+<li>It reads the columns of its own model, at least one, not those of the related ones.</li>
+<li>Numbers of a <code>decimal</code> column stay exact: 99.99 × 3 is 299.97.</li>
+<li><code>&amp;</code> only joins texts, and both results of <code>IF</code> are of the same kind.</li>
+</ul>
+<p>Like the others, it is computed inside the query, in SQL with EF Core, whatever the filters of the page.</p>
 <h2 id="in-code">In code<a class="headerlink" href="#in-code" title="Permanent link">&para;</a></h2>
 <p>A report holds its columns (<code>ReportDefinition.Columns</code>), so one can be prepared for the users:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ReportDefinition</span>
@@ -2314,9 +2405,10 @@ that was renamed keeps the old name: pick the new one in it.</p>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="na">            Groups = new() { Groups = [new("French-speaking", ["FR", "BE", "CH"]</span><span class="p">)],</span><span class="w"> </span><span class="n">Others</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Others"</span><span class="w"> </span><span class="p">},</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">        </span><span class="p">},</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">        </span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"ages"</span><span class="p">,</span><span class="w"> </span><span class="n">Caption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Ages"</span><span class="p">,</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">Field</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Age"</span><span class="p">,</span><span class="w"> </span><span class="n">Bins</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="p">],</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="n">Visuals</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">Axis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"ages"</span><span class="p">)],</span><span class="w"> </span><span class="n">Legend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="s">"language"</span><span class="p">),</span><span class="w"> </span><span class="n">Values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"Count"</span><span class="p">)]</span><span class="w"> </span><span class="p">}],</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="p">};</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">        </span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"fullName"</span><span class="p">,</span><span class="w"> </span><span class="n">Caption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Full name"</span><span class="p">,</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">Formula</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"[FirstName] &amp; \" \" &amp; [LastName]"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="p">],</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="n">Visuals</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"customers"</span><span class="p">,</span><span class="w"> </span><span class="n">Axis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"ages"</span><span class="p">)],</span><span class="w"> </span><span class="n">Legend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="s">"language"</span><span class="p">),</span><span class="w"> </span><span class="n">Values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="k">new</span><span class="p">(</span><span class="s">"Count"</span><span class="p">)]</span><span class="w"> </span><span class="p">}],</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">};</span>
 </code></pre></div>
 <p><code>Name</code> is what visuals and filters use. The model must not have a column of that name. The values of a group are written as in the
 <a href="../filtering/">filters</a>, in invariant form: <code>"2024"</code>, <code>"true"</code>, <code>null</code> for the missing value.</p>
