@@ -6,13 +6,15 @@ Users make columns from those of a model, without asking the developer: France, 
 In the field list, the **⊞** button of a column opens the editor:
 
 - **Groups**: pick a group on the left, check its values on the right. A value is in one group. The others stay as they are, or are
-  gathered under a name (*Others*).
+  gathered under a name (*Others*). Numbers that stay as they are become texts: they sort as texts. A database needs the others gathered for
+  the numbers that a model holds as `double` or `float`, and a message says so.
 - **Bins**, for numbers: the width. They start from 0, and each one is named by its lower bound: 0, 100, 200... The editor suggests a
   width from the values.
 
 The new column shows under the one it is made from. It goes anywhere a column of the model goes: on an axis, in a legend, in the
 filters of a visual or of the page, in a formula, as a level of a [hierarchy](../visuals/hierarchies.md), even in another
-column. Its **✎** and **✕** buttons change and delete it; the visuals follow.
+column. Its **✎** and **✕** buttons change and delete it; the visuals follow. A filter on a group
+that was renamed keeps the old name: pick the new one in it.
 
 Dates are not grouped: they already have their years, quarters and months.
 
@@ -58,4 +60,4 @@ that use them.
 ## When the model changes
 
 A column made from one that left the model is crossed out in the field list, and the visuals that use it show an error. Editing it
-lets the user pick another column. `EasyBIContext.Validate` and `ReportValidator.Validate` report it.
+lets the user pick another column. The designer opens such a visual without the column. `EasyBIContext.Validate` and `ReportValidator.Validate` report it.

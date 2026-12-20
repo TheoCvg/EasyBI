@@ -284,6 +284,59 @@ public class ColumnUiTests
     });
 
     [Fact]
+    public void The_designer_opens_a_visual_without_the_columns_deleted_since() => Sta.Run(() =>
+    {
+        var context = Context(Language);
+        var visual = new VisualDefinition { Model = "sales", Axis = [new("language"), new("Country")], Legend = new("language"), Values = [new("Amount")], Filters = [new("language", FilterOperator.In, ["French"])] };
+        var designer = new DesignerContext(context);
+        designer.Load(visual);
+        designer.Title = "Changed";
+        designer.Title = "Again";
+
+        // An earlier state had it
+        context.Columns.Remove("sales", "language");
+        designer.Undo();
+        Assert.Equal(["Country"], designer.Axis.Select(a => a.Caption));
+        designer.Title = "Still followed";
+        Assert.Equal("Still followed", designer.Visual!.Title);
+        Assert.True(designer.CanUndo);
+
+        // Opened to be repaired, and one whose column left the model
+        foreach (var columns in new ReportColumn[][] { [], [Language with { Field = "Gone" }] })
+        {
+            context.Columns.Load(columns);
+            var other = new DesignerContext(context);
+            other.Load(visual);
+            Assert.Equal(["Country"], other.Visual!.Axis.Select(a => a.Field));
+            Assert.Empty(other.Filters);
+            Assert.False(other.CanUndo);
+        }
+    });
+
+    [Fact]
+    public void The_filter_bar_follows_the_columns_that_changed_while_it_was_away() => Sta.Run(() =>
+    {
+        var context = Context(Language, Language with { Name = "other", Caption = "Other" });
+        var filters = new FilterContext();
+        filters.Load([new("sales", new("language", FilterOperator.In, ["French"])), new("sales", new("other", FilterOperator.In, ["French"]))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        var host = new ContentControl { Content = bar };
+        Shown(host, () =>
+        {
+            Wait(() => bar.Slicers.Count == 2);
+            host.Content = null;
+            Wait(() => !bar.IsLoaded);
+            context.Columns.Remove("sales", "language");
+            context.Columns.Set(Language with { Name = "other", Caption = "Tongue" });
+
+            host.Content = bar;
+            Wait(() => bar.IsLoaded && bar.Slicers.Count == 1);
+            Assert.Equal("Tongue", bar.Slicers[0].Caption);
+            Assert.Equal("other", Assert.Single(filters.Filters).Filter.Field);
+        });
+    });
+
+    [Fact]
     public void The_filter_bar_lists_the_values_of_a_column_of_the_report_until_it_is_deleted() => Sta.Run(() =>
     {
         var context = Context(Language);

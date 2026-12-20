@@ -39,6 +39,16 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
         set => model.Aggregations = value;
     }
 
+    /// <summary>The model without the columns of a report: the same one for every request of a server.</summary>
+    public static ISemanticModel SourceOf(ISemanticModel model) => model switch
+    {
+        ColumnSemanticModel extended => extended.Source,
+        ColumnDataModel extended => extended.Source,
+        _ => model,
+    };
+
+    private QuerySemanticModel Source => model;
+
     private IReadOnlyList<ReportColumn> Own => [.. columns().Where(c => c.Model == model.Metadata.Name)];
 
     private AnalyticQuery With(AnalyticQuery query) => query with { Columns = Own is { Count: > 0 } own ? own : null };
@@ -70,6 +80,8 @@ internal sealed class ColumnDataModel(ISemanticModel model, Func<IReadOnlyList<R
     private readonly ColumnMetadata _metadata = new(model, columns);
 
     public ModelMetadata Metadata => _metadata.Value;
+
+    public ISemanticModel Source => model;
 
     public IReadOnlyList<ReportColumn> Columns => columns();
 

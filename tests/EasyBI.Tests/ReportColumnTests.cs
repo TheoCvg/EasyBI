@@ -73,6 +73,27 @@ public class ReportColumnTests
         Assert.Equal("-2.5 1; 97.5 1; 100 1; 197.5 1; 250 1", await By(Binned("Amount", 2.50m)));
     }
 
+    [Theory]
+    [InlineData(0.7f, 0.1, 0.7)]
+    [InlineData(0.9f, 0.1, 0.9)]
+    [InlineData(100.7f, 0.1, 100.7)]
+    [InlineData(-0.7f, 0.1, -0.7)]
+    [InlineData(2.39f, 0.1, 2.3)]
+    public async Task Numbers_read_as_floats_are_in_the_bin_the_user_reads(float number, double width, double bin)
+    {
+        var columns = new ColumnContext();
+        columns.Set(Binned("Value", (decimal)width));
+        var model = (QuerySemanticModel)columns.Apply(SemanticModel.For(new[] { new { Value = number } }, "sales").Count("Number", "Count"));
+        Assert.Equal(bin, Assert.Single((await model.ExecuteAsync(new([new("binned")], [new("Count")]))).Rows)[0]);
+    }
+
+    [Fact]
+    public async Task Of_two_columns_of_the_same_name_the_first_one_that_can_be_computed_is_used()
+    {
+        var (model, _) = With(new ReportColumn { Name = "grouped", Model = "sales", Field = "Country" }, French, French with { Field = "Size", Groups = new() { Groups = [new("x", ["Small"])] } });
+        Assert.Equal("- 1; DE 1; French 3", Text(await model.ExecuteAsync(new([new("grouped")], [new("Count")]))));
+    }
+
     [Fact]
     public async Task A_column_of_the_report_is_used_like_one_of_the_model()
     {

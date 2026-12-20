@@ -91,7 +91,11 @@ public sealed class ColumnEditor : ObservableObject
         get => _source;
         set
         {
+            var old = _source;
             if (!SetProperty(ref _source, value)) return;
+            // The values of another column; those of one that its model no longer has may be found again in the new one
+            if (old is not null)
+                foreach (var group in Groups) group.Clear();
             if (!CanBin) _isBins = false;
             OnPropertyChanged(nameof(CanBin));
             OnPropertyChanged(nameof(IsBins));
@@ -132,8 +136,9 @@ public sealed class ColumnEditor : ObservableObject
         set { if (SetProperty(ref _width, value)) OnChanged(); }
     }
 
+    // Without thousands: "0,5" would be 5 in English
     private decimal? WidthValue =>
-        decimal.TryParse(_width, NumberStyles.Float | NumberStyles.AllowThousands, EasyBILocalization.FormatCulture, out var width) && width > 0 ? width : null;
+        decimal.TryParse(_width, NumberStyles.Float, EasyBILocalization.FormatCulture, out var width) && width > 0 ? width : null;
 
     public ObservableCollection<ColumnGroup> Groups { get; } = [];
 
@@ -373,6 +378,8 @@ public sealed class ColumnGroup : ObservableObject
     internal bool IsFilled => _keys.Count > 0;
 
     internal bool Has(string? key) => _keys.Contains(key);
+
+    internal void Clear() => _keys.Clear();
 
     internal void Set(string? key, bool isIn)
     {

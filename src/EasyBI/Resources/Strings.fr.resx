@@ -129,6 +129,9 @@
   <data name="ReportColumnInvalid" xml:space="preserve">
     <value>{0} : elle ne peut pas être faite à partir de « {1} » (des groupes demandent une colonne de textes, de nombres ou de booléens, des tranches une colonne de nombres et une largeur).</value>
   </data>
+  <data name="ReportColumnKeepsNumbers" xml:space="preserve">
+    <value>« {0} » : la base de données ne peut pas laisser de tels nombres tels quels à côté des groupes. Regroupez les autres valeurs, ou faites des tranches.</value>
+  </data>
   <data name="ReportHierarchy" xml:space="preserve">
     <value>Hiérarchie « {0} »</value>
   </data>

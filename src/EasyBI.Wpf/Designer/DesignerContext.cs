@@ -865,10 +865,41 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private void LoadCore(VisualDefinition visual)
     {
         _historyHold++;
-        var model = Context.GetModel(visual.Model);
-        SelectedModel = model;
-        model = Context.WithRelated(model);
-        ClearCore();
+        try
+        {
+            var model = Context.GetModel(visual.Model);
+            SelectedModel = model;
+            model = Context.WithRelated(model);
+            ClearCore();
+            Fill(WithKnownFields(visual, model), model);
+        }
+        finally
+        {
+            _suspended = false;
+            _historyHold--;
+        }
+    }
+
+    // The visual without the fields deleted since it was made, for the user to repair it
+    private VisualDefinition WithKnownFields(VisualDefinition visual, ISemanticModel model)
+    {
+        var fields = new HashSet<string>(Context.FieldsOf(model).Select(f => f.Name));
+        bool HasField(string name) => fields.Contains(name);
+        bool Exists(MeasureRef v) => HasField(v.Measure);
+        return visual with
+        {
+            Axis = visual.Axis.Where(a => HasField(a.Field)).ToArray(),
+            Legend = visual.Legend is { } legend && HasField(legend.Field) ? legend : null,
+            Values = visual.Values.Where(Exists).ToArray(),
+            X = visual.X is { } x && Exists(x) ? x : null,
+            Size = visual.Size is { } size && Exists(size) ? size : null,
+            Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = tooltip.Values.Where(Exists).ToArray() } : null,
+            Filters = visual.Filters.Where(f => f.Operator == FilterOperator.AnyOf || HasField(f.Field)).ToArray(),
+        };
+    }
+
+    private void Fill(VisualDefinition visual, ISemanticModel model)
+    {
         _suspended = true;
         _visualId = visual.Id;
         _title = visual.Title;
@@ -931,7 +962,6 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         }
         _suspended = false;
         Rebuild();
-        _historyHold--;
     }
 
     // A column that the visual reads row by row, even when the report computes its value from a formula
@@ -1331,23 +1361,13 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         if (Visual is not { } visual || Model is not { } model) return;
         var fields = new HashSet<string>(Context.FieldsOf(model).Select(f => f.Name));
         bool HasField(string name) => fields.Contains(name);
-        bool Exists(MeasureRef v) => HasField(v.Measure);
         // Reloaded when a field it shows changed: deleted, or defined differently (renamed, redefined, restored...)
         bool IsCurrent(FieldDescriptor field, bool isValue) =>
             HasField(field.Name) && field == (isValue ? Context.GetField(model, field.Name) : ColumnOf(model, field.Name));
         if (ShownChips.Concat(TooltipValues).All(c => IsCurrent(c.Field, !c.IsGroup))
             && Filters.All(f => IsCurrent(f.Field, f.IsOnGroups) && !hasOtherValues(f.Field.Name)))
             return;
-        Reload(visual with
-        {
-            Axis = visual.Axis.Where(a => HasField(a.Field)).ToArray(),
-            Legend = visual.Legend is { } legend && HasField(legend.Field) ? legend : null,
-            Values = visual.Values.Where(Exists).ToArray(),
-            X = visual.X is { } x && Exists(x) ? x : null,
-            Size = visual.Size is { } size && Exists(size) ? size : null,
-            Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = tooltip.Values.Where(Exists).ToArray() } : null,
-            Filters = visual.Filters.Where(f => f.Operator == FilterOperator.AnyOf || HasField(f.Field)).ToArray(),
-        });
+        Reload(visual);
     }
 
     // --- Keyboard ---
@@ -1479,9 +1499,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             FilterItem filter => (Shelf.Filters, Filters.IndexOf(filter)),
             _ => null,
         };
-        _historyHold++;
+        if (Context.Models.FirstOrDefault(m => m.Metadata.Name == visual.Model) is { } model) visual = WithKnownFields(visual, Context.WithRelated(model));
         LoadCore(visual);
-        _historyHold--;
         _current = visual;
         _currentJson = Json(visual);
         if (selection is var (shelf, index))

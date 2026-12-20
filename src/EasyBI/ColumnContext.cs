@@ -78,7 +78,7 @@ public sealed class ColumnContext
         metadata.Fields.All(f => f.Name != column.Name)
         && Apply(metadata, [.. (others ?? []).Where(c => (c.Model, c.Name) != (column.Model, column.Name)), column]).Fields.Any(f => f.Name == column.Name);
 
-    private static bool IsMadeFrom(ReportColumn column, FieldDescriptor source) => source.Kind == FieldKind.Column && (column.Groups, column.Bins) switch
+    internal static bool IsMadeFrom(ReportColumn column, FieldDescriptor source) => source.Kind == FieldKind.Column && (column.Groups, column.Bins) switch
     {
         // A date has its periods
         ({ Groups.Count: > 0 }, null) => source.DataType != DataType.Date,

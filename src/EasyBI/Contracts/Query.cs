@@ -145,7 +145,7 @@ public sealed record AnalyticQuery(
 {
     /// <summary>
     /// The columns of the report that the query may use like those of the model (<see cref="ReportColumn"/>); null for none. A source
-    /// that runs queries itself computes them, or offers no such column to its users.
+    /// that runs queries itself computes them.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<ReportColumn>? Columns { get; init; }

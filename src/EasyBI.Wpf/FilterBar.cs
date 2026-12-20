@@ -45,6 +45,8 @@ public class FilterBar : Control
 
     private readonly ObservableCollection<Slicer> _slicers = [];
     private EasyBIContext? _followed;
+    // The columns of the report that the slicers were made with
+    private IReadOnlyList<ReportColumn>? _columns;
 
     static FilterBar() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(FilterBar), new FrameworkPropertyMetadata(typeof(FilterBar)));
@@ -65,6 +67,8 @@ public class FilterBar : Control
         {
             if (FilterContext is { } filters) filters.Changed += OnFiltersUpdated;
             Follow(Context);
+            // Changed while the bar was away (another tab)
+            FollowColumns();
             Sync();
         };
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
@@ -117,14 +121,24 @@ public class FilterBar : Control
     }
 
     // A column of the report has other values, or is gone: its filter goes with it, which nobody could remove any more
-    private void OnColumnsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() =>
+    private void OnColumnsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(FollowColumns);
+
+    private void FollowColumns()
     {
-        if (Context is not { } context) return;
-        foreach (var slicer in _slicers.Where(s => Find(context, s.Model) is { } model && model.Metadata.Fields.All(f => f.Name != s.Filter.Field.Name)).ToArray())
-            Remove(slicer);
-        _slicers.Clear();
-        Sync();
-    });
+        if (Context is not { } context || ReferenceEquals(_columns, context.Columns.Columns)) return;
+        var (known, current) = (_columns ?? [], context.Columns.Columns);
+        _columns = current;
+        foreach (var slicer in _slicers.ToArray())
+        {
+            var name = slicer.Filter.Field.Name;
+            if (!known.Concat(current).Any(c => c.Model == slicer.Model && c.Name == name) || Find(context, slicer.Model) is not { } model) continue;
+            // In its place, an empty one too
+            var filter = slicer.Filter.ToFilterSpec();
+            if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is { } field)
+                _slicers[_slicers.IndexOf(slicer)] = CreateSlicer(model, field, filter?.Values, slicer.Filter.Operator, filter?.Grain ?? DateGrain.None);
+            else Remove(slicer);
+        }
+    }
 
     // A model of the context, with the columns of the report
     private static ISemanticModel? Find(EasyBIContext context, string name) =>

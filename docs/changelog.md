@@ -22,7 +22,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   field list (**⊞**). The new column goes anywhere a column of the model goes: axis, legend, filters, formulas, hierarchies, visuals of a
   related model. It is computed inside the query, saved in the report (`ReportDefinition.Columns`, optional; `EasyBIContext.Columns`) and
   copied with the visuals using it. Requests carry what they need (`VisualDataRequest.Columns`, `DistinctValuesRequest.Columns`, optional): a
-  model of the application that answers requests itself must compute them, or pass them on. See
+  model of the application that answers requests itself must compute them, or pass them on, and read the distinct values of one with
+  `ColumnContext.Apply(Metadata, request.Columns)`. See
   [Columns of the report](guide/report-columns.md).
 - **Filters on thousands of values** are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column
   cannot hold (a text for a column of numbers) matches no row instead of failing.

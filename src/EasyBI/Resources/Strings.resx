@@ -129,6 +129,9 @@
   <data name="ReportColumnInvalid" xml:space="preserve">
     <value>{0}: it cannot be made from “{1}” (groups need a column of texts, numbers or booleans, bins a column of numbers and a width).</value>
   </data>
+  <data name="ReportColumnKeepsNumbers" xml:space="preserve">
+    <value>“{0}”: the database cannot keep such numbers as they are next to the groups. Gather the other values, or make bins.</value>
+  </data>
   <data name="ReportHierarchy" xml:space="preserve">
     <value>Hierarchy “{0}”</value>
   </data>
