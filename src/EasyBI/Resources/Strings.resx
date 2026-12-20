@@ -714,4 +714,7 @@
   <data name="RelatedColumnPaths" xml:space="preserve">
     <value>“{0}”: several paths of relations lead to “{1}”, each with values of its own.</value>
   </data>
+  <data name="RelatedColumnTimeZone" xml:space="preserve">
+    <value>“{0}” comes from a model related by dates with a time zone, which a database cannot look up: relate the models by a date without one.</value>
+  </data>
 </root>

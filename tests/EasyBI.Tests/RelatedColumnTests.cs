@@ -199,6 +199,18 @@ public class RelatedColumnTests
         }
     }
 
+    [Fact]
+    public void A_server_on_the_way_gives_no_column()
+    {
+        var report = new Report();
+        var server = new Remote(SemanticModel.For(Customers, "customers", "Customers"), r => r);
+        var columns = new ColumnContext { Source = () => new SetSource(m => m == "customers" ? server : report.Model(m)) { Relations = report.Relations } };
+        Assert.Contains("Customers", columns.ProblemOf(Continent));
+        Assert.Contains("Customers", columns.ProblemOf(new() { Name = "c", Model = "countries", From = new("sales", "Amount", DataType.Number) }));
+        // It has its keys in the sales
+        Assert.Null(columns.ProblemOf(Revenue));
+    }
+
     private sealed record Visit(DateTimeOffset Day, double Count);
 
     private sealed record CalendarDay(DateTime Day, string Season);

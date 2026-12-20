@@ -24,6 +24,7 @@ public sealed class EfCoreTranslationTests : IDisposable
         public Status Status { get; set; }
         public Status? Former { get; set; }
         public bool IsFragile { get; set; }
+        public DateTimeOffset? Booked { get; set; }
         public float Weight { get; set; }
     }
 
@@ -232,6 +233,19 @@ public sealed class EfCoreTranslationTests : IDisposable
         var first = await List(limit: 1);
         Assert.True(first.IsTruncated);
         Assert.Single(first.Values);
+
+        // By a key that the database cannot sort
+        columns = [columns[0] with { Values = new("Price", ["12.5", "30"], ["Cheap", "Dear"]) }];
+        Assert.Equal([null, "Cheap", "Dear"], (await List()).Values);
+    }
+
+    [Fact]
+    public async Task Dates_with_a_time_zone_do_not_relate_a_column_in_the_database()
+    {
+        ReportColumn[] columns = [new() { Name = "season", Caption = "Season", Model = "m", From = new("calendar", "Season", DataType.Text), Values = new("Booked", ["2024-01-01"], ["Winter"]) }];
+        var refused = await Assert.ThrowsAsync<VisualQueryException>(() => Model().ExecuteAsync(new([new("season")], []) { Columns = columns }));
+        Assert.Contains("time zone", refused.Message);
+        await Assert.ThrowsAsync<VisualQueryException>(() => Model().GetDistinctValuesAsync(new("season") { Columns = columns }));
     }
 
     [Fact]

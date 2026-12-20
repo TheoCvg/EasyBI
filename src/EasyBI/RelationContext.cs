@@ -50,6 +50,10 @@ public sealed class RelationContext
     internal (string Field, bool IsOne)? KeyOf(string model, string other) =>
         PathOf(model, other, [model]) is { } up ? (up[0].Field, true) : PathOf(other, model, [other]) is { } down ? (down[down.Count - 1].ToField, false) : null;
 
+    /// <summary>The models on the way between two related ones, themselves included.</summary>
+    internal IReadOnlyList<string> Between(string model, string other) =>
+        (PathOf(model, other, [model]) ?? PathOf(other, model, [other]) ?? []).SelectMany(r => new[] { r.Model, r.To }).Distinct().ToArray();
+
     // The relations from a model to one that has a single row for each of its own, the shortest way
     private IReadOnlyList<ModelRelation>? PathOf(string from, string to, IReadOnlyList<string> seen) =>
         _relations.Where(r => r.Model == from && !seen.Contains(r.To))

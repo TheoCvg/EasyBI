@@ -28,9 +28,9 @@ internal static class RelatedColumns
         var related = source.Model(from.Model);
         string Problem(string text) => Strings.Format(text, column.Caption, related?.Metadata.Caption ?? from.Model, from.Field);
         if (related is null || source.Relations?.SideOf(column.Model, from.Model) is not { } side) return Problem(Strings.RelatedColumnNoRelation);
-        // The one that is grouped by the keys; the other one only gives them
-        var asked = side == RelationSide.One ? source.Model(column.Model) : related;
-        if (asked is not QuerySemanticModel) return Strings.Format(Strings.RelatedNotQueryable, asked?.Metadata.Caption ?? column.Model);
+        // Every model on the way runs queries, but the one of the column when it only has its keys in the others
+        foreach (var name in source.Relations.Between(column.Model, from.Model).Where(m => side == RelationSide.One || m != column.Model))
+            if (source.Model(name) is var asked and not QuerySemanticModel) return Strings.Format(Strings.RelatedNotQueryable, asked?.Metadata.Caption ?? name);
         if (side == RelationSide.One ? source.Relations.IsAmbiguous(from.Model, column.Model) : source.Relations.IsAmbiguous(column.Model, from.Model)) return Problem(Strings.RelatedColumnPaths);
         // Its own columns, without those that the related model has from others
         var metadata = RelatedSemanticModel.PartOf(related.Metadata, from.Model);

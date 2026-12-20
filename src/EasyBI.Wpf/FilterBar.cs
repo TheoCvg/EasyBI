@@ -47,6 +47,7 @@ public class FilterBar : Control
     private EasyBIContext? _followed;
     // The columns of the report that the slicers were made with
     private IReadOnlyList<ReportColumn>? _columns;
+    private IReadOnlyList<CalculatedMeasure>? _measures;
 
     static FilterBar() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(FilterBar), new FrameworkPropertyMetadata(typeof(FilterBar)));
@@ -68,7 +69,7 @@ public class FilterBar : Control
             if (FilterContext is { } filters) filters.Changed += OnFiltersUpdated;
             Follow(Context);
             // Changed while the bar was away (another tab)
-            FollowColumns();
+            FollowFields();
             Sync();
         };
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
@@ -117,41 +118,33 @@ public class FilterBar : Control
     {
         if (_followed is not null)
         {
-            _followed.Columns.Changed -= OnColumnsChanged;
-            _followed.Measures.Changed -= OnMeasuresChanged;
+            _followed.Columns.Changed -= OnFieldsChanged;
+            _followed.Measures.Changed -= OnFieldsChanged;
         }
         _followed = context;
         if (_followed is not null)
         {
-            _followed.Columns.Changed += OnColumnsChanged;
-            _followed.Measures.Changed += OnMeasuresChanged;
+            _followed.Columns.Changed += OnFieldsChanged;
+            _followed.Measures.Changed += OnFieldsChanged;
         }
     }
 
-    // A column of the report has other values, or is gone: its filter goes with it, which nobody could remove any more
-    private void OnColumnsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(FollowColumns);
+    private void OnFieldsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(FollowFields);
 
-    // A column taken from a related model has other values when the measure it comes from changes
-    private void OnMeasuresChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() =>
+    // A column of the report has other values, or is gone: its filter goes with it, which nobody could remove any more. One taken from a related
+    // model also has other values when the measure it comes from changes
+    private void FollowFields()
     {
         if (Context is not { } context) return;
-        foreach (var slicer in _slicers.ToArray())
-        {
-            if (context.Columns.Find(slicer.Model, slicer.Filter.Field.Name) is { } column && Find(context, slicer.Model) is { } model
-                && context.Columns.Behind([column], context.Measures, name => context.FindModel(name)?.Metadata).Measures.Count > 0) Follow(slicer, model);
-        }
-    });
-
-    private void FollowColumns()
-    {
-        if (Context is not { } context || ReferenceEquals(_columns, context.Columns.Columns)) return;
-        var (known, current) = (_columns ?? [], context.Columns.Columns);
-        _columns = current;
+        var (known, columns, measures) = (_columns ?? [], context.Columns.Columns, context.Measures.Measures);
+        var (areOthers, areCalculated) = (!ReferenceEquals(_columns, columns), !ReferenceEquals(_measures, measures));
+        (_columns, _measures) = (columns, measures);
+        if (!areOthers && !areCalculated) return;
         foreach (var slicer in _slicers.ToArray())
         {
             var name = slicer.Filter.Field.Name;
-            if (!known.Concat(current).Any(c => c.Model == slicer.Model && c.Name == name) || Find(context, slicer.Model) is not { } model) continue;
-            Follow(slicer, model);
+            if (known.Concat(columns).FirstOrDefault(c => c.Model == slicer.Model && c.Name == name) is not { } column || Find(context, slicer.Model) is not { } model) continue;
+            if (areOthers || context.Columns.Behind([column], context.Measures, m => context.FindModel(m)?.Metadata).Measures.Count > 0) Follow(slicer, model);
         }
     }
 

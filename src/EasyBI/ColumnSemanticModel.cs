@@ -47,12 +47,12 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
         _ => model,
     };
 
-    private readonly Func<IReadOnlyList<ReportColumn>> columns = columns;
-    private readonly Func<SetSource?>? source = source;
+    private readonly Func<IReadOnlyList<ReportColumn>> _columns = columns;
+    private readonly Func<SetSource?>? _source = source;
 
     private QuerySemanticModel Source => model;
 
-    private IReadOnlyList<ReportColumn> Own => [.. columns().Where(c => c.Model == model.Metadata.Name)];
+    private IReadOnlyList<ReportColumn> Own => [.. _columns().Where(c => c.Model == model.Metadata.Name)];
 
     private async Task<AnalyticQuery> WithAsync(AnalyticQuery query, CancellationToken cancellationToken)
     {
@@ -61,7 +61,7 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
     }
 
     private Task<IReadOnlyList<ReportColumn>> ResolveAsync(IReadOnlyList<ReportColumn> used, CancellationToken cancellationToken) =>
-        RelatedColumns.ResolveAsync(used, source?.Invoke(), columns(), cancellationToken);
+        RelatedColumns.ResolveAsync(used, _source?.Invoke(), _columns(), cancellationToken);
 
     public override async Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) =>
         await model.ExecuteAsync(await WithAsync(query, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
@@ -71,14 +71,14 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
 
     public override async Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default)
     {
-        var used = await ResolveAsync(ColumnContext.Needed(model.Metadata.Name, [request.Field], columns()), cancellationToken).ConfigureAwait(false);
+        var used = await ResolveAsync(ColumnContext.Needed(model.Metadata.Name, [request.Field], _columns()), cancellationToken).ConfigureAwait(false);
         return await model.GetDistinctValuesAsync(request with { Columns = used }, cancellationToken).ConfigureAwait(false);
     }
 
     // The model may answer for the whole visual
     public override async Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default)
     {
-        var used = await ResolveAsync(ColumnContext.UsedBy(request.Visual, request.Measures, columns()), cancellationToken).ConfigureAwait(false);
+        var used = await ResolveAsync(ColumnContext.UsedBy(request.Visual, request.Measures, _columns()), cancellationToken).ConfigureAwait(false);
         return await model.GetDataAsync(request with { Columns = used }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -88,7 +88,7 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
     /// </summary>
     public static string KeyOf(ISemanticModel model) => model switch
     {
-        ColumnSemanticModel extended => KeyOf(extended.Own, extended.columns(), extended.source),
+        ColumnSemanticModel extended => KeyOf(extended.Own, extended._columns(), extended._source),
         ColumnDataModel extended => KeyOf(extended.Columns, extended.Columns, extended.Related),
         RelatedSemanticModel related => string.Concat(related.Sources.Select(KeyOf)),
         _ => "",

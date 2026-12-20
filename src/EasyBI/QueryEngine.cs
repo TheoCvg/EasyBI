@@ -143,6 +143,13 @@ internal static class QueryEngine<T>
         IQueryable<T> source, LambdaExpression selector, DistinctValuesRequest request, CancellationToken cancellationToken) =>
         (Task<DistinctValues>)Invoke(nameof(DistinctAsync), [selector.ReturnType], source, selector, request, cancellationToken);
 
+    /// <summary>Every different value of a column, in no order: a database may hold some that it cannot sort.</summary>
+    public static Task<IReadOnlyList<object?>> EveryValueAsync(IQueryable<T> source, LambdaExpression selector, CancellationToken cancellationToken) =>
+        (Task<IReadOnlyList<object?>>)Invoke(nameof(EveryAsync), [selector.ReturnType], source, selector, cancellationToken);
+
+    private static async Task<IReadOnlyList<object?>> EveryAsync<TValue>(IQueryable<T> source, Expression<Func<T, TValue>> selector, CancellationToken cancellationToken) =>
+        [.. (await ToListAsync(Cancellable(source, cancellationToken).Select(selector).Distinct(), cancellationToken).ConfigureAwait(false)).Select(v => (object?)v)];
+
     private static async Task<DistinctValues> DistinctAsync<TValue>(
         IQueryable<T> source, Expression<Func<T, TValue>> selector, DistinctValuesRequest request, CancellationToken cancellationToken)
     {

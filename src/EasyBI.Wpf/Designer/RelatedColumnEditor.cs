@@ -27,8 +27,7 @@ public sealed class RelatedColumnEditor : ObservableObject
         _edited = column ?? new() { Name = ColumnContext.NewName(), Model = model.Metadata.Name };
         Sources =
         [
-            .. SourcesOf(context, model).Where(f => context.Columns.ProblemOf(Made(f, null, f.Caption)) is null)
-                .Select(f => new Option<ModelField>(f, () => $"{f.Model.Metadata.Caption} › {f.Caption}")),
+            .. SourcesOf(context, model, _edited.Name).Select(f => new Option<ModelField>(f, () => $"{f.Model.Metadata.Caption} › {f.Caption}")),
         ];
         _source = Sources.FirstOrDefault(s => (s.Value.Model.Metadata.Name, s.Value.Field.Name) == (_edited.From?.Model, _edited.From?.Field));
         LoadAggregations(_edited.From?.Aggregation);
@@ -37,17 +36,17 @@ public sealed class RelatedColumnEditor : ObservableObject
     }
 
     /// <summary>Whether a model has a related one to take columns from.</summary>
-    public static bool HasSources(EasyBIContext context, ISemanticModel model) => context.Models.Any(m =>
-        // The one that answers with the values of the other must run queries
-        context.Relations.SideOf(model.Metadata.Name, m.Metadata.Name) is { } side && (side == RelationSide.One ? model : m) is QuerySemanticModel);
+    public static bool HasSources(EasyBIContext context, ISemanticModel model) => SourcesOf(context, model, ColumnContext.NewName()).Any();
 
-    // The columns of a model that has one row for each, all the fields of one that has several
-    private static IEnumerable<ModelField> SourcesOf(EasyBIContext context, ISemanticModel model) =>
+    // The columns of a model that has one row for each, all the fields of one that has several, but those that cannot be computed
+    private static IEnumerable<ModelField> SourcesOf(EasyBIContext context, ISemanticModel model, string name) =>
         from related in context.Models
         let side = context.Relations.SideOf(model.Metadata.Name, related.Metadata.Name)
         where side is not null
         from field in context.FieldsOf(related)
         where side == RelationSide.Many || field.Kind == FieldKind.Column
+        let source = new RelatedValue(related.Metadata.Name, field.Name, side == RelationSide.Many ? DataType.Number : field.DataType)
+        where context.Columns.ProblemOf(new() { Name = name, Model = model.Metadata.Name, From = source }) is null
         select new ModelField(related, field);
 
     /// <summary>The name that the visuals of the report reference.</summary>

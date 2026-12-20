@@ -71,6 +71,8 @@ It is then a column like the others: cut the revenue in bins for the *number of 
     a formula, the query takes 200 different values at most, and says so beyond. With thousands of customers, a column of the model
     (`c => c.Sales.Sum(s => s.Amount)`) leaves it all to SQL.
 
+    Models related by a date with a time zone (`DateTimeOffset`) give no such column in a database: relate them by a date without one.
+
 ## In code
 
 A report holds its columns (`ReportDefinition.Columns`), so one can be prepared for the users:

@@ -23,6 +23,8 @@ internal static class ColumnExpressions
             if (column.From is { } from)
             {
                 if (column.Values is null) throw new VisualQueryException(Strings.Format(Strings.RelatedColumnUnavailable, column.Caption));
+                if (!inMemory && (Nullable.GetUnderlyingType(all[column.Values.Key].ReturnType) ?? all[column.Values.Key].ReturnType) == typeof(DateTimeOffset))
+                    throw new VisualQueryException(Strings.Format(Strings.RelatedColumnTimeZone, column.Caption));
                 var values = ColumnLookup.Read(column.Values, from.Type, all[column.Values.Key]);
                 if (inMemory)
                     all[column.Name] = Expression.Lambda(Expression.Call(Expression.Constant(values), nameof(ColumnLookup.Find), [values.Type], Expression.Convert(values.Keys.Body, typeof(object))), values.Keys.Parameters);

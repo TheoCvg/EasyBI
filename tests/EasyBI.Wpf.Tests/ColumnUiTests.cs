@@ -674,13 +674,21 @@ public class ColumnUiTests
         var filters = new FilterContext();
         filters.Load([new("customers", new("size", FilterOperator.In, ["Large"]))]);
         var bar = new FilterBar { Context = context, FilterContext = filters };
-        Shown(bar, () =>
+        var host = new ContentControl { Content = bar };
+        Shown(host, () =>
         {
             string Values() => string.Join(", ", bar.Slicers.SelectMany(s => s.Filter.Values).Select(v => v.Label));
             Wait(() => Values() == "Large, Small");
             context.Measures.Set(Total("SUM([Amount]) + 1000"));
             Wait(() => Values() == "Large");
             Assert.Equal(["Large"], Assert.Single(filters.Filters).Filter.Values);
+
+            // Changed while the bar is away (another tab)
+            host.Content = null;
+            Wait(() => !bar.IsLoaded);
+            context.Measures.Set(Total("SUM([Amount])"));
+            host.Content = bar;
+            Wait(() => Values() == "Large, Small");
         });
     });
 
@@ -705,6 +713,10 @@ public class ColumnUiTests
         var visual = new VisualDefinition { Model = "customers", Type = VisualType.Bar, Axis = [new("Age")], Values = [new(column.Name)] };
         var data = await context.WithRelated(context.Models[1]).GetDataAsync(new(visual));
         Assert.Equal("65, 120, 480", string.Join(", ", data.Result.Rows.Select(r => r[1])));
+
+        // Its own columns cannot be read from the sales
+        Assert.False(RelatedColumnEditor.HasSources(context, context.Models[0]));
+        Assert.Contains("Customers", context.Columns.ProblemOf(new() { Name = "age", Model = "sales", From = new("customers", "Age", DataType.Number) }));
 
         // It cannot be asked for the total of its own rows
         var turned = EasyBIContext.Create().AddModel(new Server(SemanticModel.For(Sales, "sales", "Sales")))
