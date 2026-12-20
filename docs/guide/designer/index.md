@@ -60,7 +60,8 @@ if (VisualValidator.Validate(designer.Visual!, context.VisualTypes) is { } probl
     MessageBox.Show(problem);            // (1)!
     return;
 }
-report = report with { Visuals = [.. report.Visuals, designer.Visual!] };
+var page = report.Pages[0];
+report = report with { Pages = [page with { Visuals = [.. page.Visuals, designer.Visual!] }, .. report.Pages.Skip(1)] };
 designer.Visual = null;                  // (2)!
 ```
 

@@ -98,7 +98,7 @@ var report = new ReportDefinition
 `Name` is what visuals and filters use. The model must not have a column of that name. The values of a group are written as in the
 [filters](filtering.md), in invariant form: `"2024"`, `"true"`, `null` for the missing value.
 
-A `DashboardView` loads and saves them with its document; without one, use `EasyBIContext.Columns`. They are copied with the visuals
+A `DashboardView` loads and saves them with its report; without one, use `EasyBIContext.Columns`. They are copied with the visuals
 that use them.
 
 ??? info "Without WPF"

@@ -152,6 +152,22 @@ public class DashboardNavigationTests
     });
 
     [Fact]
+    public void Going_back_shows_the_page_the_user_left() => Sta.Run(() =>
+    {
+        var dashboard = new DashboardView { Context = EasyBIContext.Create().AddModel(Model()) };
+        ReportDefinition TwoPages(string id) => new() { Title = id, Pages = [new() { Id = "first" }, new() { Id = "second" }] };
+        var navigation = new DashboardNavigation(dashboard, new FilterContext(), TwoPages);
+        navigation.Start("a");
+        dashboard.PageId = "second";
+
+        navigation.Follow(new ReportLink("b", "B"), NorthWeb());
+        Assert.Equal("first", dashboard.PageId);
+
+        navigation.GoBack();
+        Assert.Equal("second", dashboard.PageId);
+    });
+
+    [Fact]
     public void Going_back_several_steps_restores_that_report_with_what_it_had_received() => Sta.Run(() =>
     {
         var context = EasyBIContext.Create().AddModel(Model());

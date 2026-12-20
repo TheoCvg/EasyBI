@@ -98,6 +98,8 @@ public class DashboardView : Control
     private IReadOnlyList<ReportVariable>? _pendingVariables;
     private ReportDefinition? _pendingReport;
     private ReportDefinition _committed = new();
+    // Asked for while an edit is open: shown once it ends
+    private string? _nextPageId;
     private int _editDepth;
     private bool _pushing;
     private bool _behaviorsAttached;
@@ -129,6 +131,9 @@ public class DashboardView : Control
 
     /// <summary>Raised after <see cref="Load"/> showed another report (undo histories start over).</summary>
     public event EventHandler? ReportLoaded;
+
+    /// <summary>Raised before another page shows, while the items of the current one are still there: to keep what is being typed in them.</summary>
+    public event EventHandler? PageChanging;
 
     /// <summary>Raised before a visual is created or edited.</summary>
     public event EventHandler<EditVisualRequestedEventArgs>? EditVisualRequested;
@@ -264,21 +269,17 @@ public class DashboardView : Control
     /// <summary>
     /// Puts the dashboard back to a previous state (undo/redo): like <see cref="Load"/>, without starting a new history.
     /// Calculated measures and variables are left as they are: undoing a move must not remove a measure created since,
-    /// nor put a parameter back to an older value. A change made on another page shows that page.
+    /// nor put a parameter back to an older value.
     /// </summary>
-    public void Restore(ReportDefinition report)
-    {
-        var current = Capture().Pages.ToDictionary(p => p.Id, Written);
-        string[] changed = [.. report.Pages.Where(p => !current.TryGetValue(p.Id, out var json) || json != Written(p)).Select(p => p.Id)];
-        Show(report, changed.Length == 0 || changed.Contains(_page.Id) ? _page.Id : changed[0]);
-
-        static string Written(ReportPage page) => System.Text.Json.JsonSerializer.Serialize(page, ReportSerializer.Options);
-    }
+    /// <param name="report">The report as it was.</param>
+    /// <param name="pageId">The page to show, such as the one the change was made on (<see cref="DashboardChangedEventArgs.PageId"/>); null for the current one.</param>
+    public void Restore(ReportDefinition report, string? pageId = null) => Show(report, pageId ?? _page.Id);
 
     private void Show(ReportDefinition report) => Show(report, PageId);
 
     private void Show(ReportDefinition report, string? pageId)
     {
+        _nextPageId = null;
         Apply(report, pageId);
         _committed = Capture();
         PushReport();
@@ -288,6 +289,12 @@ public class DashboardView : Control
     // Shows a report without making it the committed state: a change made this way is reported by Commit
     private void Apply(ReportDefinition report, string? pageId)
     {
+        // Pages are found by their id: copied by hand in the file, one may have that of another
+        if (report.Pages.Select(p => p.Id).Distinct().Count() < report.Pages.Count)
+        {
+            var ids = new HashSet<string>();
+            report = report with { Pages = [.. report.Pages.Select(p => ids.Add(p.Id) ? p : p with { Id = Guid.NewGuid().ToString("N") })] };
+        }
         var page = report.Pages.FirstOrDefault(p => p.Id == pageId) ?? report.Pages.FirstOrDefault() ?? new ReportPage();
         _report = report.Pages.Count > 0 ? report : report with { Pages = [page] };
         var isOther = page.Id != _page.Id;
@@ -325,8 +332,10 @@ public class DashboardView : Control
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        // The filters may come after the report
-        if (e.Property == VisualView.FilterContextProperty) (e.NewValue as FilterContext)?.LoadPage(_page.Filters);
+        if (e.Property != VisualView.FilterContextProperty) return;
+        // The filters may come after the report, and those left behind no longer show this page
+        (e.OldValue as FilterContext)?.LoadPage([]);
+        (e.NewValue as FilterContext)?.LoadPage(_page.Filters);
     }
 
     /// <summary>The current report, with the page shown as it is now.</summary>
@@ -370,8 +379,10 @@ public class DashboardView : Control
     {
         _editDepth--;
         if (_editDepth > 0) return;
+        var next = _nextPageId;
         if (commit) Commit();
-        else Show(_committed);
+        else Show(_committed, _page.Id);
+        if (next is not null && next != _page.Id) Show(Capture(), next);
     }
 
     /// <summary>Reports the current state as a change if it differs from the last one.</summary>
@@ -385,7 +396,7 @@ public class DashboardView : Control
         _committed = after;
         _isBlank = false;
         PushReport();
-        Changed?.Invoke(this, new DashboardChangedEventArgs(before, after));
+        Changed?.Invoke(this, new DashboardChangedEventArgs(before, after, _page.Id));
     }
 
     private void OnReportChanged(ReportDefinition? report)
@@ -395,7 +406,16 @@ public class DashboardView : Control
 
     private void OnPageIdChanged()
     {
-        if (!_pushing && PageId != _page.Id) Show(Capture());
+        if (_pushing) return;
+        var asked = PageId;
+        if (_editDepth > 0)
+        {
+            _nextPageId = asked;
+            return;
+        }
+        if (asked == _page.Id) return;
+        PageChanging?.Invoke(this, EventArgs.Empty);
+        Show(Capture(), asked);
     }
 
     private void PushReport()

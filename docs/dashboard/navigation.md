@@ -61,8 +61,8 @@ The target is loaded by the application (from files, a database...), then shown 
 **imposed**: shown in the filter bar and applied, but not saved with it. A value the user changes becomes theirs.
 
 ```csharp
-filters.Load(document.Report.Filters);
-dashboard.Load(document);
+filters.Load(report.Filters);
+dashboard.Load(report);
 filters.Impose(arguments.Filters);
 dashboard.Context?.Variables.Impose(arguments.Parameters);
 ```
@@ -74,8 +74,8 @@ filters with what the imposed ones replaced, and values the user changed), and t
 imposed (`FilterContext.IsImposed`, `VariableContext.IsImposed`). Going back loads it and imposes those again.
 
 ```csharp
-var document = dashboard.Capture();
-var left = document with { Report = document.Report with { Filters = filters.SavedFilters } };
+var left = dashboard.Capture() with { Filters = filters.SavedFilters };
+var leftPage = dashboard.PageId;                      // set back after loading the report
 var stillImposed = received.Filters.Where(f => filters.IsImposed(f.Model, f.Filter.Field)).ToArray();
 ```
 

@@ -239,6 +239,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
     | `DashboardLayoutDefinition`, `DashboardLayoutEngine` | `PageLayout`, `PageLayoutEngine` |
     | `BandLayout`, `LayoutNode`, `BandMode`, `ItemSide`, `BandArrangement`, `ColumnTier` in `EasyBI.Wpf.Dashboard` | In `EasyBI`; rectangles are `LayoutRect` |
     | `DashboardView.Document`, `DocumentLoaded`, `Capture().Report` | `DashboardView.Report`, `ReportLoaded`, `Capture()` |
+    | `new DashboardChangedEventArgs(before, after)` | With the `PageId` the change was made on |
 - `MeasureRef.Time` is a `MeasureTime` (null for none) instead of the `TimeCalculation` enum, which is removed:
   `TimeCalculation.PreviousYear` becomes `MeasureTime.PreviousYear`, and so on. The keys of time columns change
   (`Amount.lastYear.value` instead of `Amount.PreviousYear`).

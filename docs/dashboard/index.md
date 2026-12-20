@@ -77,6 +77,9 @@ dashboard.PageId = "north"; // (2)!
 2. Showing another page is not a change of the report, and clears the selections made in the charts. Undoing a change shows the page it
    was made on.
 
+!!! note "One dashboard per filter context"
+    A `FilterContext` holds the filters of one page: give each dashboard its own when several show pages with filters.
+
 `Capture()` gives the whole report, the pages that are not shown included.
 
 ## Read-only

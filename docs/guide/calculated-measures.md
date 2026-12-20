@@ -117,7 +117,7 @@ context sees them.
 
 === "With a dashboard"
 
-    The `DashboardView` loads and saves them with its document. Undo does not remove them.
+    The `DashboardView` loads and saves them with its report. Undo does not remove them.
 
 === "Without a dashboard"
 

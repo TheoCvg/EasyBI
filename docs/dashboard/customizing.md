@@ -46,7 +46,8 @@ To pick them all yourself, set `UseDefaultBehaviors="False"` and declare the one
 | `ImageRequested` | An image is to be picked | Replace the file dialog: `Handled`, then `Complete(image)` |
 | `TextEditRequested` | A text is to be edited | Replace the in-place editor |
 | `ItemRemoving` | An item is about to be removed | Veto it: `Cancel = true` |
-| `Changed` | After every change, with the documents before and after | Save, track, sync |
+| `Changed` | After every change, with the report before and after, and the page | Save, track, sync |
+| `PageChanging` | Before another page shows, the current one still there | End what is being edited |
 | `ReportLoaded` | After `Load` | Reset your own state |
 | `SelectionChanged` | The selection changed | Show the selection's properties |
 

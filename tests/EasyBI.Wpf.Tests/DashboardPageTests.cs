@@ -78,6 +78,75 @@ public class DashboardPageTests
     });
 
     [Fact]
+    public void Undoing_a_change_finds_its_page_among_pages_without_a_layout() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var undo = new UndoRedoBehavior();
+        Interaction.GetBehaviors(view).Add(undo);
+        view.Report = new() { Pages = [.. new[] { "1", "2", "3" }.Select(id => new ReportPage { Id = id, Visuals = [Text("a" + id), Text("b" + id)] })] };
+        view.PageId = "3";
+        view.Remove(Item(view, "a3"));
+        // Showing a page writes its layout, which is no change of it
+        view.PageId = "2";
+        view.PageId = "1";
+
+        undo.Undo();
+        Assert.Equal(("3", "a3 b3"), (view.PageId, string.Join(" ", Shown(view))));
+
+        view.PageId = "2";
+        undo.Redo();
+        Assert.Equal(("3", "b3"), (view.PageId, string.Join(" ", Shown(view))));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_page_asked_for_during_an_edit_shows_once_it_ends(bool commit) => Sta.Run(() =>
+    {
+        var view = new DashboardView { Report = Report() };
+        var changes = new List<DashboardChangedEventArgs>();
+        view.Changed += (_, e) => changes.Add(e);
+
+        var edit = view.BeginEdit();
+        view.Remove(Item(view, "a"));
+        view.PageId = "details";
+        Assert.Equal(["b"], Shown(view));
+        if (commit) edit.Commit();
+        else edit.Cancel();
+
+        Assert.Equal(("details", "c"), (view.PageId, string.Join(" ", Shown(view))));
+        Assert.Equal(commit ? ["overview"] : [], changes.Select(c => c.PageId));
+        Assert.Equal(commit ? ["b"] : ["a", "b"], view.Capture().Pages[0].Visuals.Select(v => v.Id));
+    });
+
+    [Fact]
+    public void A_text_being_typed_is_kept_when_another_page_shows() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var typing = new TextEditBehavior();
+        Interaction.GetBehaviors(view).Add(typing);
+        view.Report = Report();
+        typing.Begin(Item(view, "a"));
+        typing.Editor.Text = "typed";
+
+        view.PageId = "details";
+
+        Assert.Equal(("details", "c"), (view.PageId, string.Join(" ", Shown(view))));
+        Assert.Equal("typed", view.Capture().Pages[0].Visuals[0].Text!.Text);
+    });
+
+    [Fact]
+    public void Pages_with_the_same_id_are_all_kept() => Sta.Run(() =>
+    {
+        var page = new ReportPage { Id = "p", Visuals = [Text("a")] };
+        var view = new DashboardView { Report = new() { Pages = [page, page with { Visuals = [Text("b")] }] } };
+
+        Assert.Equal(["a", "b"], view.Capture().Visuals.Select(v => v.Id));
+        view.PageId = view.Report!.Pages[1].Id;
+        Assert.Equal(["b"], Shown(view));
+    });
+
+    [Fact]
     public void Undoing_a_change_shows_the_page_it_was_made_on() => Sta.Run(() =>
     {
         var view = new DashboardView { UseDefaultBehaviors = false };
@@ -115,5 +184,11 @@ public class DashboardPageTests
         Assert.Equal("Channel", Fields());
         // Those of the report are not those of the page
         Assert.Equal("Channel", Assert.Single(filters.SavedFilters).Filter.Field);
+
+        // Filters the dashboard has left no longer hold those of its page
+        view.PageId = "details";
+        Assert.Equal("Channel Region", Fields());
+        ((Border)view.Parent).Child = null;
+        Assert.Equal("Channel", Fields());
     });
 }

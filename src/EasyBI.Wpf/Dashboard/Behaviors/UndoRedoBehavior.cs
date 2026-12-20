@@ -11,8 +11,9 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 /// </summary>
 public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
 {
-    private readonly LinkedList<ReportDefinition> _undo = new();
-    private readonly Stack<ReportDefinition> _redo = new();
+    // Reports to go back to, with the page the change was made on
+    private readonly LinkedList<(ReportDefinition Report, string PageId)> _undo = new();
+    private readonly Stack<(ReportDefinition Report, string PageId)> _redo = new();
     private readonly List<CommandBinding> _bindings = [];
     private bool _restoring;
 
@@ -48,18 +49,19 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     public void Undo()
     {
         if (!CanUndo) return;
-        var previous = _undo.Last!.Value;
+        var (previous, page) = _undo.Last!.Value;
         _undo.RemoveLast();
-        _redo.Push(View.Capture());
-        Restore(previous);
+        _redo.Push((View.Capture(), page));
+        Restore(previous, page);
     }
 
     /// <summary>Redoes the last undone change.</summary>
     public void Redo()
     {
         if (!CanRedo) return;
-        _undo.AddLast(View.Capture());
-        Restore(_redo.Pop());
+        var (next, page) = _redo.Pop();
+        _undo.AddLast((View.Capture(), page));
+        Restore(next, page);
     }
 
     public void Clear()
@@ -69,12 +71,12 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
         OnHistoryChanged();
     }
 
-    private void Restore(ReportDefinition report)
+    private void Restore(ReportDefinition report, string pageId)
     {
         _restoring = true;
         try
         {
-            View.Restore(report);
+            View.Restore(report, pageId);
         }
         finally
         {
@@ -87,7 +89,7 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     {
         if (_restoring) return;
         // Reports are immutable: the history is simply the previous ones
-        _undo.AddLast(e.Before);
+        _undo.AddLast((e.Before, e.PageId));
         while (_undo.Count > Math.Max(1, MaxHistory)) _undo.RemoveFirst();
         _redo.Clear();
         OnHistoryChanged();

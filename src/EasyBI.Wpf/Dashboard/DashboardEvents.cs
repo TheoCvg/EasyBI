@@ -47,8 +47,11 @@ public sealed class ItemRemovingEventArgs(DashboardItem item) : EventArgs
 }
 
 /// <summary>A change made through the dashboard (layout or content), with the report before and after it.</summary>
-public sealed class DashboardChangedEventArgs(ReportDefinition before, ReportDefinition after) : EventArgs
+public sealed class DashboardChangedEventArgs(ReportDefinition before, ReportDefinition after, string pageId) : EventArgs
 {
+    /// <summary>The page the change was made on.</summary>
+    public string PageId { get; } = pageId;
+
     public ReportDefinition Before { get; } = before;
 
     public ReportDefinition After { get; } = after;

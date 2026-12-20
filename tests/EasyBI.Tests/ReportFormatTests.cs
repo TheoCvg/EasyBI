@@ -60,6 +60,15 @@ public class ReportFormatTests
         Assert.Empty(ReportValidator.Validate(new() { Pages = [Page("sales", "Region")] }, [model]));
         Assert.Contains("“Overview”", Assert.Single(ReportValidator.Validate(new() { Pages = [Page("sales", "Country")] }, [model])));
         Assert.Contains("“Overview”", Assert.Single(ReportValidator.Validate(new() { Pages = [Page("stock", "Region")] }, [model])));
+        Assert.Contains("“Page 2”", Assert.Single(ReportValidator.Validate(new() { Pages = [new(), Page("stock", "Region") with { Title = "" }] }, [model])));
+    }
+
+    [Fact]
+    public void Two_pages_with_the_same_id_are_a_problem()
+    {
+        var page = new ReportPage { Title = "Overview" };
+
+        Assert.Contains("“Copy”", Assert.Single(ReportValidator.Validate(new() { Pages = [page, page with { Title = "Copy" }, new()] }, [])));
     }
 
     [Fact]
