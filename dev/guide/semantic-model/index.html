@@ -275,6 +275,8 @@
       
         
       
+        
+      
     
     
     
@@ -584,6 +586,8 @@
   
     
     
+      
+        
       
         
       
@@ -1024,6 +1028,33 @@
           </nav>
         
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../report-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Columns of the report
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2461,6 +2492,8 @@
       
         
       
+        
+      
     
     
     
@@ -2854,7 +2887,7 @@ date ranges, on the request's date. Throw a <code>VisualQueryException</code> to
 <a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="w">        </span><span class="k">using</span><span class="w"> </span><span class="nn">var</span><span class="w"> </span><span class="n">content</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">StringContent</span><span class="p">(</span><span class="n">DataSerializer</span><span class="p">.</span><span class="n">Serialize</span><span class="p">(</span><span class="n">request</span><span class="p">),</span><span class="w"> </span><span class="n">Encoding</span><span class="p">.</span><span class="n">UTF8</span><span class="p">,</span><span class="w"> </span><span class="s">"application/json"</span><span class="p">);</span>
 <a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="w">        </span><span class="k">using</span><span class="w"> </span><span class="nn">var</span><span class="w"> </span><span class="n">response</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="n">http</span><span class="p">.</span><span class="n">PostAsync</span><span class="p">(</span><span class="s">"sales/values"</span><span class="p">,</span><span class="w"> </span><span class="n">content</span><span class="p">,</span><span class="w"> </span><span class="n">cancellationToken</span><span class="p">);</span>
 <a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="w">        </span><span class="n">response</span><span class="p">.</span><span class="n">EnsureSuccessStatusCode</span><span class="p">();</span>
-<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">DataSerializer</span><span class="p">.</span><span class="n">DeserializeValues</span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="n">response</span><span class="p">.</span><span class="n">Content</span><span class="p">.</span><span class="n">ReadAsStringAsync</span><span class="p">(),</span><span class="w"> </span><span class="n">Metadata</span><span class="p">.</span><span class="n">GetField</span><span class="p">(</span><span class="n">request</span><span class="p">.</span><span class="n">Field</span><span class="p">).</span><span class="n">DataType</span><span class="p">);</span>
+<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">DataSerializer</span><span class="p">.</span><span class="n">DeserializeValues</span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="n">response</span><span class="p">.</span><span class="n">Content</span><span class="p">.</span><span class="n">ReadAsStringAsync</span><span class="p">(),</span><span class="w"> </span><span class="n">ColumnContext</span><span class="p">.</span><span class="n">Apply</span><span class="p">(</span><span class="n">Metadata</span><span class="p">,</span><span class="w"> </span><span class="n">request</span><span class="p">.</span><span class="n">Columns</span><span class="p">).</span><span class="n">GetField</span><span class="p">(</span><span class="n">request</span><span class="p">.</span><span class="n">Field</span><span class="p">).</span><span class="n">DataType</span><span class="p">);</span>
 <a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="w">    </span><span class="p">}</span>
 <a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="p">}</span>
 </code></pre></div>

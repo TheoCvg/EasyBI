@@ -273,6 +273,8 @@
       
         
       
+        
+      
     
     
     
@@ -597,6 +599,8 @@
       
         
       
+        
+      
     
     
     
@@ -825,6 +829,33 @@
           </nav>
         
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/report-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Columns of the report
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2823,6 +2854,13 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   lists the fields of the related models (<code>FieldList.ShowRelated</code>), a dashboard takes them on its visuals, and an element picked filters the model of each of
   its fields. <code>RelatedSemanticModel</code> does it without WPF, <code>EasyBIContext.WithRelated</code> gives it. See
   <a href="../guide/relations/#fields-of-several-models-in-a-visual">Fields of several models in a visual</a>.</li>
+<li><strong>Columns of the report</strong>: users gather the values of a column in groups (France and Belgium as <em>French-speaking</em>) or cut numbers in bins, from the
+  field list (<strong>⊞</strong>). The new column goes anywhere a column of the model goes: axis, legend, filters, formulas, hierarchies, visuals of a
+  related model. It is computed inside the query, saved in the report (<code>ReportDefinition.Columns</code>, optional; <code>EasyBIContext.Columns</code>) and
+  copied with the visuals using it. Requests carry what they need (<code>VisualDataRequest.Columns</code>, <code>DistinctValuesRequest.Columns</code>, optional): a
+  model of the application that answers requests itself must compute them, or pass them on, and read the distinct values of one with
+  <code>ColumnContext.Apply(Metadata, request.Columns)</code>. See
+  <a href="../guide/report-columns/">Columns of the report</a>.</li>
 <li><strong>Filters on thousands of values</strong> are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column
   cannot hold (a text for a column of numbers) matches no row instead of failing.</li>
 <li><strong>Hierarchies</strong>: users go down a visual level by level, from the years to the quarters of 2024 and their months, with the buttons of the
