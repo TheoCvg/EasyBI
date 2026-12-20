@@ -555,6 +555,33 @@ public class ReportEditorTests
         }
     });
 
+    [Fact]
+    public void A_visual_edited_on_its_own_has_no_page_nor_report_to_filter() => Sta.Run(() =>
+    {
+        var editor = new VisualEditor { Context = Context(), Visual = Sales };
+        Layout(editor);
+        var pane = Descendants(editor).OfType<FiltersPane>().Single();
+        SlotHost Level(string slot) => Descendants(pane).OfType<SlotHost>().Single(h => h.Slot == slot);
+
+        Assert.Equal((Visibility.Collapsed, Visibility.Collapsed), (Level(FiltersPaneSlots.PageFilters).Visibility, Level(FiltersPaneSlots.ReportFilters).Visibility));
+        Assert.Equal(Visibility.Visible, Level(FiltersPaneSlots.VisualFilters).Visibility);
+
+        pane.FilterContext = new FilterContext();
+        Assert.Equal(Visibility.Visible, Level(FiltersPaneSlots.PageFilters).Visibility);
+    });
+
+    [Fact]
+    public void The_dialog_of_a_dashboard_edits_its_visual_in_a_visual_editor() => Sta.Run(() =>
+    {
+        var window = new VisualEditorWindow(Context(), Sales);
+        var editor = (VisualEditor)window.FindName("Editor");
+
+        Assert.Equal("Sales", editor.State!.Title);
+        editor.State.Title = "Revenue";
+        Assert.Equal("Revenue", window.Edited!.Title);
+        window.Close();
+    });
+
     private static void Layout(FrameworkElement element)
     {
         element.Hosted().Measure(new Size(1400, 800));

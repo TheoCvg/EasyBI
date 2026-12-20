@@ -9,8 +9,8 @@ using EasyBI.Wpf.Resources;
 namespace EasyBI.Wpf;
 
 /// <summary>
-/// The fields of a semantic model, ready to be dragged (as <see cref="ModelField"/>, its hierarchies as <see cref="ModelHierarchy"/>): onto the shelves of a
-/// <see cref="Designer.ReportDesigner"/>, or onto a dashboard to make or complete a visual. A model picker lists the
+/// The fields of a semantic model, ready to be dragged (as <see cref="ModelField"/>, its hierarchies as <see cref="ModelHierarchy"/>): onto the wells of a
+/// <see cref="Editor.ReportEditor"/>, or onto a dashboard to make or complete a visual. A model picker lists the
 /// models of the <see cref="Context"/>; double-clicking a field runs <see cref="ActivateCommand"/>.
 /// </summary>
 /// <remarks>

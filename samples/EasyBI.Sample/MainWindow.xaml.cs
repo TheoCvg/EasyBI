@@ -62,7 +62,6 @@ public partial class MainWindow : Window
         RendererPicker.SelectedItem = Context.ActiveRenderer;
         LanguagePicker.ItemsSource = App.Languages;
         LanguagePicker.SelectedItem = App.Languages.FirstOrDefault(l => l.Equals(EasyBILocalization.Culture));
-        SetPublishLabel("AddToDashboard");
         Editor.Report = DefaultDashboard();
     }
 
@@ -79,9 +78,6 @@ public partial class MainWindow : Window
     };
 
     private static string Text(string key) => App.Texts[key];
-
-    private void SetPublishLabel(string key) =>
-        PublishButton.SetBinding(ContentProperty, new Binding($"[{key}]") { Source = App.Texts });
 
     private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -145,32 +141,6 @@ public partial class MainWindow : Window
 
     private void OnRendererChanged(object sender, SelectionChangedEventArgs e) =>
         Context.ActiveRenderer = (IVisualRenderer?)RendererPicker.SelectedItem;
-
-    private void OnNewVisual(object sender, RoutedEventArgs e)
-    {
-        Designer.Visual = null;
-        SetPublishLabel("AddToDashboard");
-    }
-
-    private void OnPublishVisual(object sender, RoutedEventArgs e)
-    {
-        if (Designer.Visual is not { } visual) return;
-        if (VisualValidator.Validate(visual, Context.VisualTypes) is { } problem)
-        {
-            MessageBox.Show(this, problem, Text("IncompleteVisual"), MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        // One change (one undo step): fill an empty item, or add one at the end
-        using (var edit = Dashboard.BeginEdit())
-        {
-            var item = Dashboard.Items.FirstOrDefault(i => i.Kind == DashboardItemKind.Empty) ?? Dashboard.AddItem(Dashboard.Panel.BandCount - 1);
-            Dashboard.SetVisual(item, visual);
-            edit.Commit();
-        }
-        Designer.Visual = null;
-        SetPublishLabel("AddToDashboard");
-        Tabs.SelectedIndex = 0;
-    }
 
     private void OnSave(object sender, RoutedEventArgs e)
     {

@@ -382,13 +382,13 @@
                                                       dnd:DropTarget.Handler="{Binding}" dnd:DropTarget.Key="{x:Static designer:Shelf.Filters}" />
                                     </StackPanel>
                                 </bi:SlotHost>
-                                <bi:SlotHost Slot="{x:Static local:FiltersPaneSlots.PageFilters}" Orientation="Vertical">
+                                <bi:SlotHost x:Name="PageLevel" Slot="{x:Static local:FiltersPaneSlots.PageFilters}" Orientation="Vertical">
                                     <StackPanel>
                                         <TextBlock Text="{bi:Localize FiltersOnPage}" Style="{StaticResource SectionHeader}" />
                                         <ContentControl Content="{Binding PageFilters, RelativeSource={RelativeSource TemplatedParent}}" ContentTemplate="{StaticResource LevelTemplate}" Focusable="False" />
                                     </StackPanel>
                                 </bi:SlotHost>
-                                <bi:SlotHost Slot="{x:Static local:FiltersPaneSlots.ReportFilters}" Orientation="Vertical">
+                                <bi:SlotHost x:Name="ReportLevel" Slot="{x:Static local:FiltersPaneSlots.ReportFilters}" Orientation="Vertical">
                                     <StackPanel>
                                         <TextBlock Text="{bi:Localize FiltersOnAllPages}" Style="{StaticResource SectionHeader}" />
                                         <ContentControl Content="{Binding ReportFilters, RelativeSource={RelativeSource TemplatedParent}}" ContentTemplate="{StaticResource LevelTemplate}" Focusable="False" />
@@ -402,6 +402,11 @@
                             <Setter TargetName="NoVisual" Property="Visibility" Value="Visible" />
                             <Setter TargetName="VisualFilters" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
+                        <!-- A visual edited on its own: there is no page nor report to filter -->
+                        <Trigger Property="FilterContext" Value="{x:Null}">
+                            <Setter TargetName="PageLevel" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="ReportLevel" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -560,6 +565,48 @@
                             <Setter TargetName="AddPage" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                     </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- One visual: a preview of it and, beside it, the panes -->
+    <Style TargetType="local:VisualEditor">
+        <Setter Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.BackgroundBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+        <!-- Focusable for the keyboard shortcuts of the chips; nothing drawn around it when it has the focus -->
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:VisualEditor">
+                    <DockPanel DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}" Background="{TemplateBinding Background}">
+                        <bi:SlotHost x:Name="Panes" Slot="{x:Static local:VisualEditorSlots.Panes}" DockPanel.Dock="Right">
+                            <StackPanel Orientation="Horizontal">
+                                <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.FiltersPane}">
+                                    <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                </bi:SlotHost>
+                                <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.VisualizationsPane}">
+                                    <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                </bi:SlotHost>
+                                <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.DataPane}">
+                                    <local:DataPane State="{Binding}" IsOpen="{Binding IsDataPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                </bi:SlotHost>
+                            </StackPanel>
+                        </bi:SlotHost>
+                        <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.Toolbar}" DockPanel.Dock="Top">
+                            <StackPanel Orientation="Horizontal" Margin="12,8,12,0">
+                                <Button Content="↶" Command="{x:Static ApplicationCommands.Undo}" ToolTip="{bi:Localize DesignerUndo}" Padding="8,4" Margin="0,0,4,0" Cursor="Hand" />
+                                <Button Content="↷" Command="{x:Static ApplicationCommands.Redo}" ToolTip="{bi:Localize DesignerRedo}" Padding="8,4" Cursor="Hand" />
+                            </StackPanel>
+                        </bi:SlotHost>
+                        <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.Preview}" Orientation="Vertical">
+                            <Border Margin="12" Padding="14" Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceBrushKey}}"
+                                    CornerRadius="{DynamicResource {x:Static bi:EasyBITheme.CornerRadiusKey}}"
+                                    BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}" BorderThickness="1">
+                                <bi:VisualView x:Name="Preview" Context="{Binding Context}" Definition="{Binding Visual}" />
+                            </Border>
+                        </bi:SlotHost>
+                    </DockPanel>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

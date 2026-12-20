@@ -101,16 +101,14 @@ the model (in SQL with EF Core), so only the five totals reach the chart.
 
 ## 5. Let your users design
 
-Replace the hard-coded visual with a designer: users drag fields, pick a type, and the visual follows.
+Replace the hard-coded visual with an editor: users drag fields, pick a type, and the visual follows.
 
 ```xml
-<bi:ReportDesigner Context="{Binding Context}" Visual="{Binding RevenueByRegion}" />
+<bi:VisualEditor Context="{Binding Context}" Visual="{Binding RevenueByRegion}" />
 ```
 
-![The designer showing the visual being built](images/designer/overview.png#only-light)
-![The designer showing the visual being built](images/designer/overview-dark.png#only-dark)
-
-`Visual` is two-way: what users build comes back into your property. See [The designer](guide/designer/index.md).
+`Visual` is two-way: what users build comes back into your property. For whole reports, with pages, the `ReportEditor` does the same
+with a `Report`. See [The report editor](guide/editor/index.md).
 
 ## 6. Save and open reports
 

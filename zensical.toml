@@ -15,12 +15,11 @@ nav = [
   { "Getting started" = "getting-started.md" },
   { "Guide" = [
     { "Semantic model" = "guide/semantic-model.md" },
-    { "The report editor" = "guide/editor.md" },
-    { "The designer" = [
-      "guide/designer/index.md",
-      { "Building a visual" = "guide/designer/building-a-visual.md" },
-      { "Rules" = "guide/designer/rules.md" },
-      { "Customizing" = "guide/designer/customizing.md" },
+    { "The report editor" = [
+      "guide/editor/index.md",
+      { "Building a visual" = "guide/editor/building-a-visual.md" },
+      { "Rules" = "guide/editor/rules.md" },
+      { "Customizing" = "guide/editor/customizing.md" },
     ] },
     { "Columns of the report" = "guide/report-columns.md" },
     { "Calculated measures" = "guide/calculated-measures.md" },

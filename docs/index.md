@@ -27,25 +27,23 @@ drag and drop, inside your application.
     Context = EasyBIContext.Create().AddModel(model);
     ```
 
-=== "3. Show the designer"
+=== "3. Show the editor"
 
     ```xml
-    <bi:ReportDesigner Context="{Binding Context}" Visual="{Binding Visual}" />
+    <bi:ReportEditor Context="{Binding Context}" Report="{Binding Report}" />
     ```
 
 ## What your users get
 
 <div class="grid cards" markdown>
 
--   **A designer**
+-   **A report editor**
 
     ---
 
-    ![The designer](images/designer.png)
+    Pages, and the panes of Power BI: fields dragged onto wells, a dozen types of visuals, their format, filters, undo and redo.
 
-    Fields dragged onto wells, a dozen types of visuals, a properties panel, undo and redo.
-
-    [:octicons-arrow-right-24: The designer](guide/designer/index.md)
+    [:octicons-arrow-right-24: The report editor](guide/editor/index.md)
 
 -   **Dashboards**
 
@@ -85,7 +83,7 @@ drag and drop, inside your application.
   with EF Core, one SQL statement per visual, whatever the size of the table.
 - **Plain records and JSON.** Visuals and reports are immutable records, saved in a documented, versioned format
   (`easybi/v2`).
-- **Open everywhere.** Lookless controls made of [slots](customization/slots.md), [rules](guide/designer/rules.md) on
+- **Open everywhere.** Lookless controls made of [slots](customization/slots.md), [rules](guide/editor/rules.md) on
   what users may change, your own [chart connector](customization/connectors.md) and [visual
   types](customization/visual-types.md).
 

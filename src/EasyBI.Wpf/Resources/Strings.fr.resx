@@ -528,15 +528,6 @@
   <data name="Properties" xml:space="preserve">
     <value>Propriétés</value>
   </data>
-  <data name="ToggleFieldPanel" xml:space="preserve">
-    <value>Afficher ou masquer les champs</value>
-  </data>
-  <data name="TogglePropertiesPanel" xml:space="preserve">
-    <value>Afficher ou masquer les propriétés</value>
-  </data>
-  <data name="SelectChipHint" xml:space="preserve">
-    <value>Cliquez sur un champ pour voir ses réglages. Les flèches passent d'un champ à l'autre, Ctrl+flèches le déplacent, Suppr le retire.</value>
-  </data>
   <data name="MarkGroupComparison" xml:space="preserve">
     <value>Comparaison</value>
   </data>
@@ -548,9 +539,6 @@
   </data>
   <data name="MarkGroupIndicators" xml:space="preserve">
     <value>Indicateurs et tableaux</value>
-  </data>
-  <data name="VisualTypeHint" xml:space="preserve">
-    <value>Changer le type de visuel</value>
   </data>
   <data name="WellUnused" xml:space="preserve">
     <value>Non utilisé par ce type de visuel</value>

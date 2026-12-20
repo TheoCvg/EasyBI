@@ -7,6 +7,8 @@ using System.Windows.Threading;
 using EasyBI.Wpf.Dashboard;
 using EasyBI.Wpf.Designer;
 
+using EasyBI.Wpf.Editor;
+
 namespace EasyBI.Wpf.Tests;
 
 /// <summary>The components are lookless: an application replaces their template and keeps their behavior.</summary>
@@ -112,8 +114,8 @@ public class LooklessControlTests
     [Fact]
     public void Designer_template_takes_the_view_model_as_data_context() => Sta.Run(() =>
     {
-        var designer = new ReportDesigner { Context = Context() };
-        Slots.AddTemplate(designer, ReportDesignerSlots.Preview, (DataTemplate)XamlReader.Parse(
+        var designer = new VisualEditor { Context = Context() };
+        Slots.AddTemplate(designer, VisualEditorSlots.Preview, (DataTemplate)XamlReader.Parse(
             """
             <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
                 <TextBlock Tag="probe" Text="{Binding Title}" />

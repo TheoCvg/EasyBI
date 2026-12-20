@@ -51,7 +51,7 @@ Context = EasyBIContext.Create().AddModel(model);
 
 ```xml
 <Window xmlns:bi="https://github.com/TheoCvg/EasyBI">
-    <bi:ReportDesigner Context="{Binding Context}" />
+    <bi:ReportEditor Context="{Binding Context}" />
 </Window>
 ```
 

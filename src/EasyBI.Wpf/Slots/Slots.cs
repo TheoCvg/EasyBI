@@ -5,14 +5,14 @@ namespace EasyBI.Wpf;
 /// <summary>
 /// Declares the <see cref="Slot"/>s of a component, to add content to it, replace or hide some of its parts:
 /// <code>
-/// &lt;bi:ReportDesigner&gt;
+/// &lt;bi:ReportEditor&gt;
 ///     &lt;bi:Slots.Items&gt;
-///         &lt;bi:Slot Name="ReportDesigner.Header"&gt;&lt;Button Content="Export" /&gt;&lt;/bi:Slot&gt;
-///         &lt;bi:Slot Name="ReportDesigner.FiltersShelf" Mode="Hide" /&gt;
+///         &lt;bi:Slot Name="ReportEditor.Toolbar" Mode="After"&gt;&lt;Button Content="Export" /&gt;&lt;/bi:Slot&gt;
+///         &lt;bi:Slot Name="ReportEditor.FiltersPane" Mode="Hide" /&gt;
 ///     &lt;/bi:Slots.Items&gt;
-/// &lt;/bi:ReportDesigner&gt;
+/// &lt;/bi:ReportEditor&gt;
 /// </code>
-/// or in code: <c>Slots.Add(designer, ReportDesignerSlots.Header, button)</c>.
+/// or in code: <c>Slots.Add(editor, ReportEditorSlots.Toolbar, button, SlotMode.After)</c>.
 /// </summary>
 /// <remarks>
 /// The slots are inherited: declared on a window, they apply to every component in it. The nearest declaration

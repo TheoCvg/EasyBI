@@ -4,6 +4,8 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using EasyBI.Wpf.Designer;
 
+using EasyBI.Wpf.Editor;
+
 namespace EasyBI.Wpf.Tests;
 
 public class SlotTests
@@ -206,27 +208,27 @@ public class SlotTests
     [Fact]
     public void Designer_parts_can_be_hidden_and_extended() => Sta.Run(() =>
     {
-        var designer = new ReportDesigner();
+        var designer = new VisualEditor();
         var button = new Button();
-        Slots.Hide(designer, ReportDesignerSlots.FiltersShelf);
-        Slots.Add(designer, ReportDesignerSlots.Header, button);
+        Slots.Hide(designer, VisualEditorSlots.FiltersPane);
+        Slots.Add(designer, VisualEditorSlots.Toolbar, button);
 
         Layout(designer, 1000, 700);
 
-        Assert.True(Host(designer, ReportDesignerSlots.FiltersShelf).IsDefaultContentReplaced);
-        Assert.False(Host(designer, ReportDesignerSlots.AxisShelf).IsDefaultContentReplaced);
+        Assert.True(Host(designer, VisualEditorSlots.FiltersPane).IsDefaultContentReplaced);
+        Assert.False(Host(designer, VisualEditorSlots.DataPane).IsDefaultContentReplaced);
         Assert.True(IsShown(button, designer));
     });
 
     [Fact]
     public void Every_designer_and_filter_bar_slot_has_a_host() => Sta.Run(() =>
     {
-        var designer = new ReportDesigner();
+        var designer = new VisualEditor();
         var bar = new FilterBar();
         Layout(designer);
         Layout(bar);
 
-        foreach (var (type, component) in new (Type, FrameworkElement)[] { (typeof(ReportDesignerSlots), designer), (typeof(FilterBarSlots), bar) })
+        foreach (var (type, component) in new (Type, FrameworkElement)[] { (typeof(VisualEditorSlots), designer), (typeof(FilterBarSlots), bar) })
         {
             // The slicer slot is in the template of each global filter
             foreach (var name in type.GetFields().Select(f => (string)f.GetValue(null)!).Where(n => n != FilterBarSlots.Slicer))

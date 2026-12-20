@@ -5,7 +5,7 @@ using Microsoft.Xaml.Behaviors;
 namespace EasyBI.Wpf.Designer;
 
 /// <summary>
-/// A rule of a <see cref="Editor.ReportEditor"/> or of a <see cref="ReportDesigner"/>, declared in XAML: while attached, it is one of its
+/// A rule of a <see cref="Editor.ReportEditor"/> or of a <see cref="Editor.VisualEditor"/>, declared in XAML: while attached, it is one of its
 /// <see cref="IDesignerRules.Rules"/>. Derive from it to write a rule of the application:
 /// <code>
 /// public sealed class ThreeMeasuresAtMost : DesignerRuleBehavior

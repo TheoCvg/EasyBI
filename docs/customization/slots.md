@@ -1,35 +1,33 @@
 # Customizing the components: slots
 
-The parts of the `ReportDesigner`, `FieldList`, `FilterBar`, `FilterEditor` and `DashboardView` are **slots**: named places
-where an application adds its own content (before or after the default content), replaces it, or hides it.
-
-![The slots of the designer: 1 FieldPanel, 2 Title, 3 VisualTypes, 4 Shelves, 5 Preview, 6 Properties](../images/customization/designer-slots.png)
+The parts of the `ReportEditor`, `VisualEditor`, their panes, the `FieldList`, `FilterBar`, `FilterEditor` and `DashboardView` are **slots**:
+named places where an application adds its own content (before or after the default content), replaces it, or hides it.
 
 ```xml
-<bi:ReportDesigner Context="{Binding Context}">
+<bi:VisualEditor Context="{Binding Context}">
     <bi:Slots.Items>
         <!-- Under the preview -->
-        <bi:Slot Name="{x:Static bi:ReportDesignerSlots.Preview}">
+        <bi:Slot Name="{x:Static bi:VisualEditorSlots.Preview}">
             <Button Content="Publish" Command="{Binding DataContext.PublishCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
         </bi:Slot>
-        <bi:Slot Name="{x:Static bi:ReportDesignerSlots.Title}" Mode="Before"><TextBlock Text="Title:" /></bi:Slot>
-        <bi:Slot Name="{x:Static bi:ReportDesignerSlots.FiltersShelf}" Mode="Hide" />
+        <bi:Slot Name="{x:Static bi:VisualEditorSlots.Toolbar}" Mode="Before"><TextBlock Text="Sales:" /></bi:Slot>
+        <bi:Slot Name="{x:Static bi:VisualizationsPaneSlots.TooltipWell}" Mode="Hide" />
     </bi:Slots.Items>
-</bi:ReportDesigner>
+</bi:VisualEditor>
 ```
 
 ```csharp
-Slots.Add(designer, ReportDesignerSlots.Header, exportButton);              // after the default content
-Slots.Add(designer, ReportDesignerSlots.Fields, help, SlotMode.Before);      // above the field list
+Slots.Add(editor, ReportEditorSlots.Toolbar, exportButton);                  // after the default content
+Slots.Add(editor, DataPaneSlots.Fields, help, SlotMode.Before);             // above the field list
 Slots.Add(filterBar, FilterBarSlots.AddButton, myAddButton, SlotMode.Replace);
-Slots.Hide(designer, ReportDesignerSlots.FieldPanel);
+Slots.Hide(editor, ReportEditorSlots.FiltersPane);
 ```
 
 ## Modes
 
 | `SlotMode` | Your content goes |
 |---|---|
-| `After` (default) | After the default content: on its right, or below it in a vertical slot (`Fields`, `Shelves`, `Preview`) |
+| `After` (default) | After the default content: on its right, or below it in a vertical slot (`Fields`, `Wells`, `Preview`) |
 | `Before` | Before it: on its left, or above it |
 | `Replace` | Instead of it |
 | `Hide` | Nowhere: the part disappears |
@@ -40,7 +38,11 @@ Several slots with the same name show in declaration order; the last `Replace` o
 
 | Component | `...Slots` |
 |---|---|
-| `ReportDesigner` | `FieldPanel`, `Fields`, `Header` (with `Title`, `VisualTypes`), `Shelves` (with `AxisShelf`, `LegendShelf`, `XShelf`, `ValuesShelf`, `SizeShelf`, `TooltipShelf`, `FiltersShelf`), `Preview`, `Properties` |
+| `ReportEditor` | `Toolbar`, `Panes` (with `FiltersPane`, `VisualizationsPane`, `DataPane`), `PageTabs` |
+| `VisualEditor` | `Toolbar`, `Preview`, `Panes` (with `FiltersPane`, `VisualizationsPane`, `DataPane`) |
+| `FiltersPane` | `VisualFilters`, `PageFilters`, `ReportFilters` |
+| `VisualizationsPane` | `VisualTypes`, `Wells` (with `AxisWell`, `LegendWell`, `XWell`, `ValuesWell`, `SizeWell`, `TooltipWell`), `Field`, `Format` |
+| `DataPane` | `Fields` |
 | `FieldList` | `Model`, `Search`, `Columns`, `Measures`, `AddMeasureButton` |
 | `FilterBar` | `Filters`, `Label`, `Slicer`, `AddButton`, `Selection` |
 | `FilterEditor` | `Values`, `Period` |
@@ -85,7 +87,7 @@ yours keeps the slots it hosts. A template works with the components' read-only 
 
 | Component | For templates |
 |---|---|
-| `ReportDesigner` | Its `State` (`DesignerContext`), the template's data context |
+| `ReportEditor`, `VisualEditor`, the panes | Their `State` (`DesignerContext`), the template's data context; `ReportEditor.Pages` (`PageTabs`) |
 | `FieldList` | `ModelOptions`, `Columns`, `Measures`, `CanAddMeasure`, `AddMeasureCommand`, `EditMeasureCommand`, `DeleteMeasureCommand`, `ResetMeasureCommand` (with `ModelField.IsEditable`, `IsReportMeasure`, `IsRedefined`) |
 | `FilterBar` | `Slicers`, `SelectionDescription`, `AddFilterCommand`, `RemoveFilterCommand` (on the slicer of its data context), `ClearSelectionCommand` |
 | `DashboardView` | `Panel`, `DashboardCommands` |

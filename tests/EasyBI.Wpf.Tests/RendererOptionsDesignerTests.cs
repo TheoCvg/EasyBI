@@ -5,6 +5,8 @@ using System.Windows.Threading;
 using EasyBI.Tests;
 using EasyBI.Wpf.Designer;
 
+using EasyBI.Wpf.Editor;
+
 namespace EasyBI.Wpf.Tests;
 
 [Collection(CultureCollection.Name)]
@@ -190,9 +192,9 @@ public class RendererOptionsDesignerTests
     }
 
     [Fact]
-    public void Designer_shows_the_options_in_its_properties_panel() => Sta.Run(() =>
+    public void The_editor_shows_the_options_in_the_format_of_the_visual() => Sta.Run(() =>
     {
-        var designer = new ReportDesigner
+        var designer = new VisualEditor
         {
             Context = EasyBIContext.Create()
                 .AddModel(SemanticModel.For(new[] { new Sale("Nord", 1m) }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount"))
@@ -205,13 +207,15 @@ public class RendererOptionsDesignerTests
         var options = Assert.Single(designer.State!.Properties, s => s.Key == DesignerPropertySections.Options);
         Assert.Equal(["scrollable", "style", "size", "caption"], options.Properties.Select(p => p.Key));
         // One editor per kind of option: a check box, a list, a number box
-        var panel = (FrameworkElement)designer.Template.FindName("PropertiesPanel", designer);
-        Assert.Equal(Visibility.Visible, panel.Visibility);
+        var panel = Descendants<VisualizationsPane>(designer).Single();
+        panel.SelectedTab = VisualizationsTab.Format;
+        designer.UpdateLayout();
+        // A tab control builds the content of the selected tab only
         Assert.Contains(Descendants<CheckBox>(panel), c => Equals(c.Content, "Scrolling"));
         Assert.NotEmpty(Descendants<ComboBox>(panel));
 
-        designer.IsPropertiesPanelOpen = false;
-        Assert.Equal(Visibility.Collapsed, panel.Visibility);
+        designer.IsVisualizationsPaneOpen = false;
+        Assert.False(panel.IsOpen);
     });
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root)

@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace EasyBI.Wpf.Dashboard;
 
-/// <summary>Built-in editor of a dashboard visual: the report designer in a dialog.</summary>
+/// <summary>Built-in editor of a dashboard visual: a <see cref="Editor.VisualEditor"/> in a dialog.</summary>
 public partial class VisualEditorWindow : Window
 {
     private readonly EasyBIContext _context;
@@ -11,15 +11,15 @@ public partial class VisualEditorWindow : Window
     {
         InitializeComponent();
         _context = context;
-        Designer.Context = context;
-        Designer.Visual = visual;
+        Editor.Context = context;
+        Editor.Visual = visual;
     }
 
     /// <summary>The visual confirmed with OK.</summary>
     public VisualDefinition? Visual { get; private set; }
 
-    // The designer keeps the visual it was given until the user changes it: one that lost fields is confirmed as it is shown, without them
-    internal VisualDefinition? Edited => Designer.State is { HasLostFields: true } state ? state.Visual : Designer.Visual;
+    // The editor keeps the visual it was given until the user changes it: one that lost fields is confirmed as it is shown, without them
+    internal VisualDefinition? Edited => Editor.State is { HasLostFields: true } state ? state.Visual : Editor.Visual;
 
     private void OnOk(object sender, RoutedEventArgs e)
     {

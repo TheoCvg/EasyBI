@@ -1,10 +1,12 @@
 using System.Windows.Data;
 using EasyBI.Wpf.Designer;
 
+using EasyBI.Wpf.Editor;
+
 namespace EasyBI.Wpf.Tests;
 
 /// <summary>The control's own properties: a designer used without view-model, in XAML or in code.</summary>
-public class ReportDesignerTests
+public class VisualEditorTests
 {
     private sealed record Sale(string Region, string Channel, decimal Amount);
 
@@ -24,7 +26,7 @@ public class ReportDesignerTests
     [Fact]
     public void Setting_the_visual_loads_it_and_the_changes_of_the_user_come_back_into_it() => Sta.Run(() =>
     {
-        var designer = new ReportDesigner { Context = Context(), Visual = Sales };
+        var designer = new VisualEditor { Context = Context(), Visual = Sales };
         Assert.Same(Sales, designer.Visual);
         Assert.Equal("Sales", designer.State!.Title);
 
@@ -39,7 +41,7 @@ public class ReportDesignerTests
     public void A_visual_set_before_the_context_is_loaded_with_it() => Sta.Run(() =>
     {
         // XAML may set the properties in any order
-        var designer = new ReportDesigner { Visual = Sales };
+        var designer = new VisualEditor { Visual = Sales };
         designer.Context = Context();
 
         Assert.Equal(["Region"], designer.State!.Axis.Select(a => a.Field.Name));
@@ -49,7 +51,7 @@ public class ReportDesignerTests
     [Fact]
     public void A_null_visual_starts_a_new_one() => Sta.Run(() =>
     {
-        var designer = new ReportDesigner { Context = Context(), Visual = Sales };
+        var designer = new VisualEditor { Context = Context(), Visual = Sales };
 
         designer.Visual = null;
 
@@ -61,8 +63,8 @@ public class ReportDesignerTests
     public void A_bound_visual_receives_the_changes_of_the_user() => Sta.Run(() =>
     {
         var holder = new Holder { Visual = Sales };
-        var designer = new ReportDesigner { Context = Context() };
-        designer.SetBinding(ReportDesigner.VisualProperty, new Binding(nameof(Holder.Visual)) { Source = holder });
+        var designer = new VisualEditor { Context = Context() };
+        designer.SetBinding(VisualEditor.VisualProperty, new Binding(nameof(Holder.Visual)) { Source = holder });
         Assert.Equal("Sales", designer.State!.Title);
 
         designer.State.Drop(designer.State.Fields.Single(d => d.Name == "Channel"), Shelf.Legend);
@@ -73,7 +75,7 @@ public class ReportDesignerTests
     [Fact]
     public void The_rules_of_the_control_judge_the_changes_of_the_user() => Sta.Run(() =>
     {
-        var designer = new ReportDesigner { Context = Context(), Visual = Sales };
+        var designer = new VisualEditor { Context = Context(), Visual = Sales };
         designer.Rules.Add(change => change.Changes(v => v.Title) ? "Fixed title" : null);
 
         designer.State!.Title = "Revenue";

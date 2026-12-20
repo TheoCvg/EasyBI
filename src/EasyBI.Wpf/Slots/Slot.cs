@@ -26,7 +26,7 @@ public enum SlotMode
 /// <summary>
 /// Content an application inserts in a named place of an EasyBI component (a <see cref="SlotHost"/>): before or after
 /// the default content, or instead of it. Slots are declared with <see cref="Slots"/>; the names each component offers
-/// are listed by its <c>...Slots</c> class (<see cref="FilterBarSlots"/>, <see cref="Designer.ReportDesignerSlots"/>).
+/// are listed by its <c>...Slots</c> class (<see cref="FilterBarSlots"/>, <see cref="Editor.ReportEditorSlots"/>).
 /// </summary>
 /// <remarks>
 /// The content takes the data context of the place it is shown in (documented by each slot name). An element can only

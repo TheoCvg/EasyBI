@@ -14,7 +14,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   **Filters**, the fields to drag in **Data**. Each change is a step of the history of the page. The panes (`FiltersPane`,
   `VisualizationsPane`, `DataPane`, around a `DesignerContext`) are controls of their own, and `EditorPane` folds a pane of the application
   like them. The properties of the selected field show under the wells, those of the visual in the Format tab: a section added
-  through `DesignerContext.PropertiesBuilding` about the selected field sets `Scope = DesignerPropertyScope.Field`. See [The report editor](guide/editor.md).
+  through `DesignerContext.PropertiesBuilding` about the selected field sets `Scope = DesignerPropertyScope.Field`. See [The report editor](guide/editor/index.md).
+- **Pages in the editor**: tabs under the page show, add, rename (double-click), move (drag), duplicate and delete pages
+  (`ReportEditor.Pages`, a `PageTabs`). `DashboardView.AddPage`, `DuplicatePage`, `RenamePage`, `MovePage` and `RemovePage` do it from code,
+  one change each, and `ReportPages` (EasyBI) on a `ReportDefinition`.
 - **Filters of a page** changed by the user: `FilterContext.SetPageFilter` and `RemovePageFilter`, saved in the page by the dashboard that shows it
   (`PageFiltersEdited`). `FilterList` lists the filters of the report or of the page, as the filter bar and the Filters pane show them.
 - **Pages**: a report has pages (`ReportDefinition.Pages`), each with its title, its visuals, its filters and its layout; measures, columns,
@@ -168,7 +171,6 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Changed
 
-- `ReportDesigner`: choosing another model for a visual without fields keeps its title and settings, as one change.
 - A filter editor is 250 pixels wide at least through its style (`MinWidth`), no longer through its parts: a narrower one fits in a pane.
 - **Category labels** stand upright when that shows more of them than at 45°, and are shortened with an ellipsis
   (« Very long categ… ») rather than skipped when a chart is too low for their whole text; tooltips keep the whole
@@ -183,8 +185,20 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Breaking changes
 
-- `DesignerRuleBehavior` attaches to a `ReportEditor` as to a `ReportDesigner`: its `AssociatedObject` is a `Control`, which implements
-  `IDesignerRules`. `ReportDesigner.OnPreviewKeyDown` is gone: handle `PreviewKeyDown` to add shortcuts.
+- **`ReportDesigner` is replaced by the report editor**: `ReportEditor` for reports, `VisualEditor` for one visual (the same panes around
+  a preview). The ✎ of a visual opens a `VisualEditor` in its dialog. See [The report editor](guide/editor/index.md).
+
+    | Before | Now |
+    |---|---|
+    | `ReportDesigner` (`Context`, `Visual`, `Rules`, `State`) | `VisualEditor`, the same properties |
+    | `IsFieldPanelOpen`, `IsPropertiesPanelOpen` | `IsDataPaneOpen`, `IsVisualizationsPaneOpen` (and `IsFiltersPaneOpen`) |
+    | `ReportDesignerSlots` | `VisualEditorSlots` (`Toolbar`, `Preview`, `Panes`...), and the slots of the panes: `VisualizationsPaneSlots.AxisWell`... |
+    | The properties panel | The Visualizations pane: the settings of a field under the wells, those of the visual in its Format tab |
+    | `ReportDesigner.OnPreviewKeyDown` | `PreviewKeyDown` of the editor |
+    | `Themes/ReportDesigner.xaml` | `Themes/Designer.xaml` (editors of the properties, icons) and `Themes/ReportEditor.xaml` |
+
+- `DesignerRuleBehavior` attaches to a `ReportEditor` or a `VisualEditor`: its `AssociatedObject` is a `Control`, which implements
+  `IDesignerRules`.
 - **A date put on an axis by the user opens on its years**, with its hierarchy, instead of showing its months (in the designer, and for a date dropped
   on a dashboard). Existing reports do not change. The menu of a visual with a hierarchy has entries before
   `EasyBIContext.VisualMenuOpening` is raised, which the application can remove.
