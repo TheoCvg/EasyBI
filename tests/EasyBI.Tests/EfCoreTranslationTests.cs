@@ -218,6 +218,23 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task The_values_of_a_related_column_are_listed_however_many_they_are()
+    {
+        string[] keys = [.. Enumerable.Range(0, 5000).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+        ReportColumn[] columns = [new() { Name = "label", Caption = "Label", Model = "m", From = new("events", "Label", DataType.Text), Values = new("Parcels", keys, [.. keys.Select(k => "Cost " + k)]) }];
+        Task<DistinctValues> List(string? search = null, int limit = 100) => Model().GetDistinctValuesAsync(new("label") { Search = search, Limit = limit, Columns = columns });
+
+        // Those that the rows have
+        var all = await List();
+        Assert.Equal([null, "Cost 0", "Cost 12"], all.Values);
+        Assert.False(all.IsTruncated);
+        Assert.Equal(["Cost 12"], (await List("COST 1")).Values);
+        var first = await List(limit: 1);
+        Assert.True(first.IsTruncated);
+        Assert.Single(first.Values);
+    }
+
+    [Fact]
     public async Task Bins_are_gathered_in_groups_in_the_database()
     {
         var columns = new ColumnContext();

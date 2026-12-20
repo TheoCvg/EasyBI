@@ -35,7 +35,8 @@ public class RelatedColumnTests
         {
             _models = new QuerySemanticModel[]
             {
-                SemanticModel.For(Read().AsQueryable(), "sales", "Sales").Count("Number", "Count").Measure(g => g.Select(s => s.Product).Distinct().Count(), "Products", "Products"),
+                SemanticModel.For(Read().AsQueryable(), "sales", "Sales").Count("Number", "Count").Measure(g => g.Select(s => s.Product).Distinct().Count(), "Products", "Products")
+                    .Measure(g => g.Max(s => s.Date), "Last", "Last"),
                 SemanticModel.For(Customers, "customers", "Customers").Column(c => c.Id).Count("Number", "Count"),
                 SemanticModel.For(Countries, "countries", "Countries").Column(c => c.Code),
             }.ToDictionary(m => m.Metadata.Name);
@@ -153,6 +154,74 @@ public class RelatedColumnTests
     }
 
     [Fact]
+    public async Task The_filters_on_a_column_follow_the_measure_it_comes_from()
+    {
+        var report = new Report(
+            new ReportColumn() { Name = "basket", Caption = "Basket", Model = "customers", From = new("sales", "calc", DataType.Number) },
+            new ReportColumn() { Name = "size", Caption = "Size", Model = "customers", Formula = "IF([basket] >= 40; \"Large\"; \"Small\")" },
+            new ReportColumn() { Name = "half", Caption = "Half", Model = "sales", Formula = "[Amount] / 2" });
+        CalculatedMeasure Calc(string formula) => new() { Name = "calc", Caption = "Basket", Model = "sales", Formula = formula };
+        FilterSpec large = new("size", FilterOperator.In, ["Large"]);
+        async Task<string> Kept()
+        {
+            // The filters of the page, as a visual of the sales alone gets them
+            var filters = await report.Relations.FiltersAsync("sales", m => m == "customers" ? [large] : [], report.Columns.Source!());
+            var alone = await report.Ask("sales", new([], [new("Amount")], filters));
+            // And a visual that has both models
+            Assert.Equal(alone, await report.Ask("sales", new([], [new("Amount")], [large with { Field = "customers.size" }])));
+            return alone;
+        }
+
+        report.Measures.Set(Calc("SUM([half]) * 2"));
+        Assert.Equal("120", await Kept());
+        report.Measures.Set(Calc("SUM([half]) * 4"));
+        Assert.Equal("150", await Kept());
+        // A column of the sales that the measure reads
+        report.Columns.Set(new() { Name = "half", Caption = "Half", Model = "sales", Formula = "[Amount] / 8" });
+        Assert.Equal("80", await Kept());
+    }
+
+    [Fact]
+    public async Task Several_paths_to_the_related_model_are_refused_even_once_it_was_asked()
+    {
+        ReportColumn amount = new() { Name = "amount", Caption = "Amount", Model = "countries", From = new("sales", "Amount", DataType.Number) };
+        var report = new Report(amount, Continent);
+        Assert.Null(report.Columns.ProblemOf(amount));
+        Assert.Equal("DE 40; FR 30; JP 80", await report.Ask("countries", new([new("Code")], [new("amount")])));
+        await report.Ask("sales", new([new("continent")], []));
+
+        // The country of the customer, or the one where the product is made
+        report.Relations.Add(new("sales", "Product", "countries", "Code"));
+        foreach (var column in new[] { amount, Continent })
+        {
+            Assert.Contains("several paths", report.Columns.ProblemOf(column));
+            await Assert.ThrowsAsync<VisualQueryException>(() => report.Ask(column.Model, new([new(column.Name)], [])));
+        }
+    }
+
+    private sealed record Visit(DateTimeOffset Day, double Count);
+
+    private sealed record CalendarDay(DateTime Day, string Season);
+
+    [Fact]
+    public async Task Days_are_the_same_ones_in_every_time_zone()
+    {
+        Visit[] visits = [new(new(2024, 1, 1, 0, 0, 0, TimeSpan.FromHours(2)), 3), new(new(2024, 1, 1, 0, 0, 0, TimeSpan.FromHours(-9)), 4), new(new(2024, 7, 1, 0, 0, 0, TimeSpan.Zero), 5)];
+        CalendarDay[] days = [new(new(2024, 1, 1), "Winter"), new(new(2024, 7, 1), "Summer"), new(new(2024, 7, 2), "Summer")];
+        var relations = new RelationContext();
+        relations.Add(new("visits", "Day", "calendar", "Day"));
+        var columns = new ColumnContext();
+        columns.Load([
+            new() { Name = "visits", Caption = "Visits", Model = "calendar", From = new("visits", "Count", DataType.Number) },
+            new() { Name = "season", Caption = "Season", Model = "visits", From = new("calendar", "Season", DataType.Text) }]);
+        var models = new QuerySemanticModel[] { SemanticModel.For(visits, "visits"), SemanticModel.For(days, "calendar") }.ToDictionary(m => m.Metadata.Name, m => (QuerySemanticModel)columns.Apply(m));
+        columns.Source = () => new SetSource(name => models[name]) { Relations = relations };
+
+        Assert.Equal("Summer 5; Winter 7", Text(await models["calendar"].ExecuteAsync(new([new("Season")], [new("visits")]))));
+        Assert.Equal("Summer 5; Winter 7", Text(await models["visits"].ExecuteAsync(new([new("season")], [new("Count")]))));
+    }
+
+    [Fact]
     public async Task What_cannot_be_computed_is_explained()
     {
         static ReportColumn Column(string model, RelatedValue from) => new() { Name = "c", Caption = "Mine", Model = model, From = from };
@@ -177,6 +246,10 @@ public class RelatedColumnTests
         await Refused(Column("sales", new("customers", "Age", DataType.Number, Aggregation.Sum)), "a single one");
         await Refused(Column("customers", new("sales", "calc", DataType.Number)), "variables");
         await Refused(Column("customers", new("sales", "loop", DataType.Number)), "computed from itself");
+        // A measure in C# says it gives a number: known once it is asked
+        report.Columns.Set(Column("customers", new("sales", "Last", DataType.Number)));
+        Assert.Contains("Last", (await Assert.ThrowsAsync<VisualQueryException>(() => report.Ask("customers", new([new("c")], [])))).Message);
+        report.Columns.Remove("customers", "c");
         Assert.Null(report.Columns.ProblemOf(Column("customers", new("sales", "Amount", DataType.Number))));
         Assert.Equal((RelationSide.One, RelationSide.Many, (RelationSide?)null), (report.Relations.SideOf("sales", "countries"), report.Relations.SideOf("countries", "sales"), report.Relations.SideOf("sales", "stock")));
     }
@@ -228,6 +301,29 @@ public class RelatedColumnTests
         Assert.Equal(2, target.Measures.Measures.Count);
         Assert.Equal("- 1; 0 2; 20 1; 40 1", await target.Ask("customers", new([pasted.Visual.Axis[0]], [new("Count")])));
         Assert.Equal("SUM([Amount])", target.Measures.Find("sales", "calc")!.Formula);
+    }
+
+    [Fact]
+    public void Pasted_visuals_leave_the_measures_that_no_added_column_needs()
+    {
+        var report = new Report(new ReportColumn { Name = "basket", Caption = "Basket", Model = "customers", From = new("sales", "calc", DataType.Number) });
+        CalculatedMeasure Calc(string formula) => new() { Name = "calc", Caption = "Basket", Model = "sales", Formula = formula };
+        report.Measures.Load([Calc("SUM([Amount]) / [Count]")]);
+        VisualDefinition customers = new() { Model = "customers", Axis = [new("Name")], Values = [new("basket")] };
+        VisualDefinition sales = new() { Model = "sales", Axis = [new("Product")], Values = [new("Amount")] };
+        var copied = VisualTransfer.Copy([customers, sales], report.Measures, m => report.Model(m)?.Metadata, columns: report.Columns);
+        Assert.Contains("SUM([Amount]) / [Count]", copied);
+
+        // Without the customers, the measure of the sales has no use
+        var target = new Report();
+        Func<string, ModelMetadata?> metadata = m => target.Model(m)?.Metadata;
+        Assert.Single(VisualTransfer.Paste(copied, target.Measures, m => m == "sales", metadata, columns: target.Columns));
+        Assert.Equal((0, 0), (target.Columns.Columns.Count, target.Measures.Measures.Count));
+
+        // Pasted again where another measure has its name: the column is there, with its measure
+        target.Measures.Load([Calc("SUM([Amount])")]);
+        for (var i = 0; i < 2; i++) VisualTransfer.Paste(copied, target.Measures, _ => true, metadata, columns: target.Columns);
+        Assert.Equal((1, 2), (target.Columns.Columns.Count, target.Measures.Measures.Count));
     }
 
     [Fact]

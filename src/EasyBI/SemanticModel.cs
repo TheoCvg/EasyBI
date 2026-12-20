@@ -287,7 +287,13 @@ public sealed class QueryableSemanticModel<T> : QuerySemanticModel
         RunAsync(source =>
         {
             var (metadata, selectors) = With(request.Columns);
-            return QueryEngine<T>.DistinctValuesAsync(source, selectors[metadata.GetField(request.Field).Name], request, cancellationToken);
+            var name = metadata.GetField(request.Field).Name;
+            return selectors is ColumnSelectors made && made.LookupOf(name) is { } lookup ? FromKeysAsync(lookup)
+                : QueryEngine<T>.DistinctValuesAsync(source, selectors[name], request, cancellationToken);
+
+            // There may be too many of them for the database, which gives the keys
+            async Task<DistinctValues> FromKeysAsync(ColumnLookup values) => values.Of(
+                (await QueryEngine<T>.DistinctValuesAsync(source, values.Keys, new(request.Field) { Limit = int.MaxValue - 1 }, cancellationToken).ConfigureAwait(false)).Values, request);
         }, cancellationToken);
 
     // The fields of a query: those of the model, and the columns of the report it brings

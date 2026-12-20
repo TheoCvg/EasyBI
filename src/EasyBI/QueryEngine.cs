@@ -271,7 +271,7 @@ internal static class QueryEngine<T>
             throw new InvalidOperationException($"A filter on the aggregated values of '{filter.Field}' compares them with numbers, for the groups of a visual.");
         var field = RequireColumn(metadata.GetField(filter.Field));
         if (selectors is ColumnSelectors columns && columns.LookupOf(field.Name) is { } lookup)
-            return OnKeys(metadata, lookup, Rebind(selectors[lookup.Key], parameter), filter);
+            return OnKeys(metadata, lookup, Rebind(lookup.Keys, parameter), filter);
         if (filter.Operator.IsPeriod())
             return InPeriod(field, Rebind(selectors[field.Name], parameter), filter);
         if (filter.Operator.IsComparison())

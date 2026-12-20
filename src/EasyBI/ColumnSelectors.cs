@@ -29,10 +29,11 @@ internal sealed class ColumnSelectors(IReadOnlyDictionary<string, LambdaExpressi
 
     public void Add(string name, string caption, ColumnLookup values) => _lookups[name] = (values, caption);
 
-    // key in (1, 5, 8) ? 100 : key in (2, 3) ? 200 : ...
+    // key in (1, 5, 8) ? 100 : key in (2, 3) ? 200 : ... The keys are written in the query: the groups of a database must read the same text
+    // where they are made and where they are shown, which two parameters are not
     private LambdaExpression Choose(ColumnLookup lookup, string caption)
     {
-        var key = this[lookup.Key];
+        var key = lookup.Keys;
         var values = lookup.Values.Where(v => !Equals(v.Value, lookup.Blank)).GroupBy(v => v.Value, v => v.Key).ToArray();
         if (values.Length > ColumnLookup.MaxValues) throw new VisualQueryException(Strings.Format(Strings.RelatedColumnManyValues, caption));
         return Expression.Lambda(values.Aggregate((Expression)Expression.Constant(lookup.Blank, lookup.Type), (otherwise, value) =>

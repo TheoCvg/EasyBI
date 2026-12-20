@@ -711,4 +711,7 @@
   <data name="RelatedColumnUnavailable" xml:space="preserve">
     <value>« {0} » vient d'un autre modèle, que cette source ne peut pas interroger.</value>
   </data>
+  <data name="RelatedColumnPaths" xml:space="preserve">
+    <value>« {0} » : plusieurs chemins de relations mènent à « {1} », chacun avec ses propres valeurs.</value>
+  </data>
 </root>

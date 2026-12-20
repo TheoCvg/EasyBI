@@ -47,6 +47,9 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
         _ => model,
     };
 
+    private readonly Func<IReadOnlyList<ReportColumn>> columns = columns;
+    private readonly Func<SetSource?>? source = source;
+
     private QuerySemanticModel Source => model;
 
     private IReadOnlyList<ReportColumn> Own => [.. columns().Where(c => c.Model == model.Metadata.Name)];
@@ -79,14 +82,25 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
         return await model.GetDataAsync(request with { Columns = used }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The columns of a model that has those of a report, to tell its answers from those given with other ones.</summary>
+    /// <summary>
+    /// The columns of a model that has those of a report, with what those of a related model come from there, to tell its answers from those given
+    /// with other ones.
+    /// </summary>
     public static string KeyOf(ISemanticModel model) => model switch
     {
-        ColumnSemanticModel extended => JsonSerializer.Serialize(extended.Own, ReportSerializer.Options),
-        ColumnDataModel extended => JsonSerializer.Serialize(extended.Columns, ReportSerializer.Options),
+        ColumnSemanticModel extended => KeyOf(extended.Own, extended.columns(), extended.source),
+        ColumnDataModel extended => KeyOf(extended.Columns, extended.Columns, extended.Related),
         RelatedSemanticModel related => string.Concat(related.Sources.Select(KeyOf)),
         _ => "",
     };
+
+    private static string KeyOf(IReadOnlyList<ReportColumn> own, IReadOnlyList<ReportColumn> all, Func<SetSource?>? source)
+    {
+        var known = JsonSerializer.Serialize(own, ReportSerializer.Options);
+        if (own.All(c => c.From is null) || source?.Invoke() is not { } related) return known;
+        var (columns, measures) = RelatedColumns.Behind(own, all, related.Measures, m => related.Model(m)?.Metadata);
+        return known + JsonSerializer.Serialize(new { columns, measures }, ReportSerializer.Options);
+    }
 }
 
 /// <summary>A model that answers for a whole visual (a server...), with the columns of a report: its requests carry their definitions.</summary>
@@ -99,6 +113,8 @@ internal sealed class ColumnDataModel(ISemanticModel model, Func<IReadOnlyList<R
     public ISemanticModel Source => model;
 
     public IReadOnlyList<ReportColumn> Columns => columns();
+
+    public Func<SetSource?>? Related => source;
 
     public async Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default)
     {

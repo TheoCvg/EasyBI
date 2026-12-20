@@ -630,6 +630,90 @@ public class ColumnUiTests
     });
 
     [Fact]
+    public void The_window_of_a_related_column_shows_how_its_values_are_put_together() => Sta.Run(() =>
+    {
+        var context = Related();
+        var editor = new RelatedColumnEditor(context, context.Models[1]);
+        var window = new RelatedColumnWindow(editor) { Left = -10000, Top = -10000, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        window.Show();
+        try
+        {
+            Pump();
+            var boxes = Descendants(window).OfType<ComboBox>().ToArray();
+            void Choose(string source)
+            {
+                boxes[0].SelectedItem = editor.Sources.Single(s => s.Label == source);
+                Pump();
+            }
+
+            Choose("Sales › Amount");
+            Assert.Equal("Sum", (boxes[1].SelectedItem as Option<Aggregation>)?.Label);
+            boxes[1].SelectedItem = editor.Aggregations.Single(a => a.Value == Aggregation.Average);
+            Pump();
+            Assert.Equal(Aggregation.Average, editor.Aggregation!.Value);
+            // Another field has its own ways
+            Choose("Sales › Country");
+            Assert.Equal((Aggregation.Count, editor.Aggregation), (editor.Aggregation!.Value, boxes[1].SelectedItem));
+            Choose("Sales › Amount");
+            Assert.Equal((Aggregation.Sum, editor.Aggregation), (editor.Aggregation!.Value, boxes[1].SelectedItem));
+            Assert.Equal(Aggregation.Sum, editor.Save()!.From!.Aggregation);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void The_filter_bar_follows_the_measure_that_a_column_comes_from() => Sta.Run(() =>
+    {
+        var context = Related(Revenue with { From = new("sales", "calc_total", DataType.Number) },
+            new() { Name = "size", Caption = "Size", Model = "customers", Formula = "IF([revenue] > 100; \"Large\"; \"Small\")" });
+        CalculatedMeasure Total(string formula) => new() { Name = "calc_total", Caption = "Total", Model = "sales", Formula = formula };
+        context.Measures.Set(Total("SUM([Amount])"));
+        var filters = new FilterContext();
+        filters.Load([new("customers", new("size", FilterOperator.In, ["Large"]))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        Shown(bar, () =>
+        {
+            string Values() => string.Join(", ", bar.Slicers.SelectMany(s => s.Filter.Values).Select(v => v.Label));
+            Wait(() => Values() == "Large, Small");
+            context.Measures.Set(Total("SUM([Amount]) + 1000"));
+            Wait(() => Values() == "Large");
+            Assert.Equal(["Large"], Assert.Single(filters.Filters).Filter.Values);
+        });
+    });
+
+    private sealed class Server(QuerySemanticModel model) : ISemanticModel
+    {
+        public ModelMetadata Metadata => model.Metadata;
+
+        public Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default) => model.GetDataAsync(request, cancellationToken);
+
+        public Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) => model.GetDistinctValuesAsync(request, cancellationToken);
+    }
+
+    [Fact]
+    public async Task A_model_on_a_server_takes_the_totals_of_one_that_runs_queries()
+    {
+        var context = EasyBIContext.Create().AddModel(SemanticModel.For(Sales, "sales", "Sales"))
+            .AddModel(new Server(SemanticModel.For(new Customer[] { new(1, 34), new(2, 51), new(3, 58) }, "customers", "Customers"))).Relate("sales", "Customer", "customers", "Id");
+        Assert.True(RelatedColumnEditor.HasSources(context, context.Models[1]));
+        var editor = new RelatedColumnEditor(context, context.Models[1]);
+        editor.Source = editor.Sources.Single(s => s.Label == "Sales › Amount");
+        var column = editor.Save()!;
+        var visual = new VisualDefinition { Model = "customers", Type = VisualType.Bar, Axis = [new("Age")], Values = [new(column.Name)] };
+        var data = await context.WithRelated(context.Models[1]).GetDataAsync(new(visual));
+        Assert.Equal("65, 120, 480", string.Join(", ", data.Result.Rows.Select(r => r[1])));
+
+        // It cannot be asked for the total of its own rows
+        var turned = EasyBIContext.Create().AddModel(new Server(SemanticModel.For(Sales, "sales", "Sales")))
+            .AddModel(SemanticModel.For(new Customer[] { new(1, 34) }, "customers", "Customers")).Relate("sales", "Customer", "customers", "Id");
+        Assert.All(turned.Models, m => Assert.False(RelatedColumnEditor.HasSources(turned, m)));
+        Assert.Contains("Sales", turned.Columns.ProblemOf(Revenue));
+    }
+
+    [Fact]
     public void A_visual_follows_the_measure_that_its_column_comes_from() => Sta.Run(() =>
     {
         var context = Related(Revenue with { From = new("sales", "calc_total", DataType.Number) });

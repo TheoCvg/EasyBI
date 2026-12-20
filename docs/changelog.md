@@ -31,8 +31,10 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   edited by `CalculatedMeasureEditor.ForColumn`. `FilterSpec.Fits` tells whether a filter still suits a column whose formula changed. See [Calculated columns](guide/report-columns.md#calculated-columns).
 - **Columns from a related model**: the revenue of each customer, the country of the customer of each sale, with **+ From another model** in the
   field list. They ignore the filters of the page, and go anywhere a column goes: bins of revenue, formulas, filters, visuals of the sales.
-  Saved in the report (`ReportColumn.From`, optional); requests carry the values (`ReportColumn.Values`), so servers need no change of their own.
-  `RelationContext.SideOf` tells which way two models are related. See [Columns from another model](guide/report-columns.md#columns-from-another-model).
+  Saved in the report (`ReportColumn.From`, optional); requests carry the values (`ReportColumn.Values`), so a server
+  that hands its requests to its own models needs no change. `RelationContext.SideOf` tells which way two models are related,
+  `ColumnContext.Source` where the models are, `ColumnContext.ProblemOf` why a column cannot be computed and `ColumnContext.Behind` what it comes from;
+  in WPF, `FieldList.AddRelatedColumnCommand` opens the `RelatedColumnWindow`. See [Columns from another model](guide/report-columns.md#columns-from-another-model).
 - **Formulas** of measures have `ISBLANK(value)` and join texts with `&`; `IF` gives texts and dates too, where a formula reads them
   (`DISTINCTCOUNT(IF([Channel] = "Web"; [Customer]))`). A value of a list that the column does not have (`[Status] = "Unknown"`) matches no row instead of failing.
 - **Filters on thousands of values** are looked up instead of read one by one in memory, and sent as one parameter to a database. A value that the column

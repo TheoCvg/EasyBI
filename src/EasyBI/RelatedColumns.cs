@@ -28,7 +28,10 @@ internal static class RelatedColumns
         var related = source.Model(from.Model);
         string Problem(string text) => Strings.Format(text, column.Caption, related?.Metadata.Caption ?? from.Model, from.Field);
         if (related is null || source.Relations?.SideOf(column.Model, from.Model) is not { } side) return Problem(Strings.RelatedColumnNoRelation);
-        if (related is not QuerySemanticModel || source.Model(column.Model) is not QuerySemanticModel) return Strings.Format(Strings.RelatedNotQueryable, related.Metadata.Caption);
+        // The one that is grouped by the keys; the other one only gives them
+        var asked = side == RelationSide.One ? source.Model(column.Model) : related;
+        if (asked is not QuerySemanticModel) return Strings.Format(Strings.RelatedNotQueryable, asked?.Metadata.Caption ?? column.Model);
+        if (side == RelationSide.One ? source.Relations.IsAmbiguous(from.Model, column.Model) : source.Relations.IsAmbiguous(column.Model, from.Model)) return Problem(Strings.RelatedColumnPaths);
         // Its own columns, without those that the related model has from others
         var metadata = RelatedSemanticModel.PartOf(related.Metadata, from.Model);
         var field = MeasureContext.FieldOf(metadata, source.Measures.Where(m => m.Model == from.Model), from.Field);
@@ -86,7 +89,10 @@ internal static class RelatedColumns
         var found = await relations.OnceAsync(asked.Model, identity, async () =>
         {
             var rows = (await asked.ExecuteAsync(query).ConfigureAwait(false)).Rows.Where(r => r[0] is not null && r[1] is not null).ToArray();
-            return [new ColumnValues(key, [.. rows.Select(r => InvariantValue.Format(r[0])!)], [.. rows.Select(r => Written(r[1]!))])];
+            // A measure in C# may give a date
+            if (rows.Any(r => TypeMapping.ToDataType(r[1]!.GetType()) != from.Type))
+                throw new VisualQueryException(Strings.Format(Strings.RelatedColumnNoField, column.Caption, source.Model(from.Model)!.Metadata.Caption, from.Field));
+            return [new ColumnValues(key, [.. rows.Select(r => Written(r[0]!))], [.. rows.Select(r => Written(r[1]!))])];
         }, cancellationToken).ConfigureAwait(false);
         return (ColumnValues)found[0];
     }
@@ -106,10 +112,14 @@ internal sealed class ColumnLookup
 
     private readonly Dictionary<object, object?> _values;
 
-    private ColumnLookup(string key, Type type, Dictionary<object, object?> values, object? blank) => (Key, Type, _values, Blank) = (key, type, values, blank);
+    private ColumnLookup(string key, LambdaExpression keys, Type type, Dictionary<object, object?> values, object? blank) =>
+        (Key, Keys, Type, _values, Blank) = (key, keys, type, values, blank);
 
     /// <summary>The column of the keys.</summary>
     public string Key { get; }
+
+    /// <summary>The key of a row: the value of that column, without its time zone for a date that has one.</summary>
+    public LambdaExpression Keys { get; }
 
     /// <summary>The type of the values, which may be missing.</summary>
     public Type Type { get; }
@@ -119,14 +129,36 @@ internal sealed class ColumnLookup
 
     public IEnumerable<KeyValuePair<object, object?>> Values => _values;
 
-    public static ColumnLookup Read(ColumnValues values, DataType dataType, Type keyType)
+    public static ColumnLookup Read(ColumnValues values, DataType dataType, LambdaExpression column)
     {
+        var keys = Keyed(column);
         var type = dataType switch { DataType.Number => typeof(double?), DataType.Date => typeof(DateTime?), DataType.Boolean => typeof(bool?), _ => typeof(string) };
         var found = new Dictionary<object, object?>();
         for (var i = 0; i < Math.Min(values.Keys.Count, values.Values.Count); i++)
             // A key that the column cannot hold is the one of no row
-            if (InvariantValue.TryParse(values.Keys[i], keyType, out var key) && key is not null && InvariantValue.TryParse(values.Values[i], type, out var value)) found[key] = value;
-        return new(values.Key, type, found, null);
+            if (InvariantValue.TryParse(values.Keys[i], keys.ReturnType, out var key) && key is not null && InvariantValue.TryParse(values.Values[i], type, out var value)) found[key] = value;
+        return new(values.Key, keys, type, found, null);
+    }
+
+    // The same day at two places is one day of a calendar
+    private static LambdaExpression Keyed(LambdaExpression column)
+    {
+        if (column.ReturnType == typeof(DateTimeOffset)) return Expression.Lambda(Expression.Property(column.Body, nameof(DateTimeOffset.DateTime)), column.Parameters);
+        if (column.ReturnType != typeof(DateTimeOffset?)) return column;
+        var date = Expression.Property(Expression.Property(column.Body, nameof(Nullable<DateTimeOffset>.Value)), nameof(DateTimeOffset.DateTime));
+        return Expression.Lambda(Expression.Condition(Expression.Equal(column.Body, Expression.Constant(null, column.ReturnType)),
+            Expression.Constant(null, typeof(DateTime?)), Expression.Convert(date, typeof(DateTime?))), column.Parameters);
+    }
+
+    /// <summary>The different values of the column for the keys that rows have, in order.</summary>
+    public DistinctValues Of(IEnumerable<object?> keys, DistinctValuesRequest request)
+    {
+        var values = keys.Select(Find<object>).Distinct();
+        if (Type == typeof(string) && request.Search?.Trim() is { Length: > 0 } search)
+            values = values.Where(v => v is string text && text.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0);
+        var found = values.OrderBy(v => v, Comparer<object?>.Default).ToArray();
+        var limit = Math.Max(0, request.Limit);
+        return new([.. found.Take(limit)], found.Length > limit);
     }
 
     /// <summary>The value of a key, for the queries in memory.</summary>
@@ -145,6 +177,6 @@ internal sealed class ColumnLookup
             Expression.Convert(Expression.Invoke(body, row), typeof(object)), row).Compile();
         object? Of(object? key) => compute([.. names.Select(n => sources[n].Find<object>(key))]);
         var type = body.ReturnType.IsValueType && Nullable.GetUnderlyingType(body.ReturnType) is null ? typeof(Nullable<>).MakeGenericType(body.ReturnType) : body.ReturnType;
-        return new(sources[names[0]].Key, type, sources.Values.SelectMany(s => s._values.Keys).Distinct().ToDictionary(k => k, Of), Of(null));
+        return new(sources[names[0]].Key, sources[names[0]].Keys, type, sources.Values.SelectMany(s => s._values.Keys).Distinct().ToDictionary(k => k, Of), Of(null));
     }
 }

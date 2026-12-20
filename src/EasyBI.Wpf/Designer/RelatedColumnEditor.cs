@@ -13,6 +13,7 @@ public sealed class RelatedColumnEditor : ObservableObject
     private ReportColumn _edited;
     private string _caption;
     private Option<ModelField>? _source;
+    private IReadOnlyList<Option<Aggregation>> _aggregations = [];
     private Option<Aggregation>? _aggregation;
 
     /// <param name="context">The context of the open report.</param>
@@ -30,17 +31,19 @@ public sealed class RelatedColumnEditor : ObservableObject
                 .Select(f => new Option<ModelField>(f, () => $"{f.Model.Metadata.Caption} › {f.Caption}")),
         ];
         _source = Sources.FirstOrDefault(s => (s.Value.Model.Metadata.Name, s.Value.Field.Name) == (_edited.From?.Model, _edited.From?.Field));
-        _aggregation = DefaultAggregation(_edited.From?.Aggregation);
+        LoadAggregations(_edited.From?.Aggregation);
         // A name made from the field follows it
         _caption = IsNew || column!.Caption == DefaultCaption ? "" : column.Caption;
     }
 
     /// <summary>Whether a model has a related one to take columns from.</summary>
-    public static bool HasSources(EasyBIContext context, ISemanticModel model) => context.RelatedTo(model).Any(m => context.Relations.SideOf(model.Metadata.Name, m.Metadata.Name) is not null);
+    public static bool HasSources(EasyBIContext context, ISemanticModel model) => context.Models.Any(m =>
+        // The one that answers with the values of the other must run queries
+        context.Relations.SideOf(model.Metadata.Name, m.Metadata.Name) is { } side && (side == RelationSide.One ? model : m) is QuerySemanticModel);
 
     // The columns of a model that has one row for each, all the fields of one that has several
     private static IEnumerable<ModelField> SourcesOf(EasyBIContext context, ISemanticModel model) =>
-        from related in context.RelatedTo(model)
+        from related in context.Models
         let side = context.Relations.SideOf(model.Metadata.Name, related.Metadata.Name)
         where side is not null
         from field in context.FieldsOf(related)
@@ -65,7 +68,7 @@ public sealed class RelatedColumnEditor : ObservableObject
         set
         {
             if (!SetProperty(ref _source, value)) return;
-            _aggregation = DefaultAggregation(null);
+            LoadAggregations(null);
             OnPropertyChanged(nameof(Aggregations));
             OnPropertyChanged(nameof(Aggregation));
             OnPropertyChanged(nameof(HasAggregation));
@@ -78,17 +81,20 @@ public sealed class RelatedColumnEditor : ObservableObject
     public bool HasAggregation => _source?.Value is { IsMeasure: false } field && SideOf(field) == RelationSide.Many;
 
     /// <summary>The ways to put the values of the <see cref="Source"/> together.</summary>
-    public IReadOnlyList<Option<Aggregation>> Aggregations =>
-        HasAggregation ? [.. _context.Aggregations.For(_source!.Value.Field.DataType).Select(d => new Option<Aggregation>(new(d.Id), () => d.Caption.ToString()))] : [];
+    public IReadOnlyList<Option<Aggregation>> Aggregations => _aggregations;
 
     public Option<Aggregation>? Aggregation
     {
         get => _aggregation;
-        set { if (SetProperty(ref _aggregation, value)) OnChanged(); }
+        // A list shown with other choices clears its selection
+        set { if ((value is not null || !HasAggregation) && SetProperty(ref _aggregation, value)) OnChanged(); }
     }
 
-    private Option<Aggregation>? DefaultAggregation(Aggregation? chosen) =>
-        !HasAggregation ? null : Aggregations.FirstOrDefault(a => a.Value == (chosen ?? _source!.Value.Field.DefaultAggregation ?? EasyBI.Aggregation.Count)) ?? Aggregations.FirstOrDefault();
+    private void LoadAggregations(Aggregation? chosen)
+    {
+        _aggregations = HasAggregation ? [.. _context.Aggregations.For(_source!.Value.Field.DataType).Select(d => new Option<Aggregation>(new(d.Id), () => d.Caption.ToString()))] : [];
+        _aggregation = _aggregations.FirstOrDefault(a => a.Value == (chosen ?? _source!.Value.Field.DefaultAggregation ?? EasyBI.Aggregation.Count)) ?? _aggregations.FirstOrDefault();
+    }
 
     /// <summary>What users read; left empty, <see cref="DefaultCaption"/>.</summary>
     public string Caption

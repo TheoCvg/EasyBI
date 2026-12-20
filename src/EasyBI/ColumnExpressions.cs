@@ -23,10 +23,9 @@ internal static class ColumnExpressions
             if (column.From is { } from)
             {
                 if (column.Values is null) throw new VisualQueryException(Strings.Format(Strings.RelatedColumnUnavailable, column.Caption));
-                var key = all[column.Values.Key];
-                var values = ColumnLookup.Read(column.Values, from.Type, key.ReturnType);
+                var values = ColumnLookup.Read(column.Values, from.Type, all[column.Values.Key]);
                 if (inMemory)
-                    all[column.Name] = Expression.Lambda(Expression.Call(Expression.Constant(values), nameof(ColumnLookup.Find), [values.Type], Expression.Convert(key.Body, typeof(object))), key.Parameters);
+                    all[column.Name] = Expression.Lambda(Expression.Call(Expression.Constant(values), nameof(ColumnLookup.Find), [values.Type], Expression.Convert(values.Keys.Body, typeof(object))), values.Keys.Parameters);
                 else all.Add(column.Name, column.Caption, values);
                 continue;
             }

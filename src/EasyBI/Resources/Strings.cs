@@ -193,6 +193,7 @@ internal static class Strings
     public static string RelatedColumnOneValue => Get();
     public static string RelatedColumnVariable => Get();
     public static string RelatedColumnLoop => Get();
+    public static string RelatedColumnPaths => Get();
     public static string RelatedColumnManyValues => Get();
     public static string RelatedColumnUnavailable => Get();
     public static string TimeNotAccumulable => Get();

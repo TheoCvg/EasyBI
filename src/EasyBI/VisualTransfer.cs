@@ -114,7 +114,9 @@ public static class VisualTransfer
 
         var pasted = copied.Visuals.Where(v => v.Type.IsContent() || hasModel(v.Model)).ToArray();
         // A variable the target has keeps its own formula, and one it does not take has none
-        var unused = Unused(copied, pasted, name => variables is null || variables.Find(name) is not null, metadata);
+        var (unused, used) = Unused(copied, pasted, name => variables is null || variables.Find(name) is not null, metadata);
+        // Those that only the columns of a related model come from: needed when one of these is added (see below)
+        unused.Measures.UnionWith(RelatedColumns.Behind(copied.Columns, copied.Columns, copied.Measures, metadata).Measures.Except(used.Measures));
         var addedVariables = variables is null ? [] : copied.Variables.Where(v => variables.Find(v.Name) is null && !unused.Variables.Contains(v)).ToArray();
         if (comparisons is not null)
         {
@@ -129,12 +131,12 @@ public static class VisualTransfer
         if (columns is not null)
         {
             var read = ColumnsOf(pasted, copied.Measures.Where(m => !unused.Measures.Contains(m)), addedVariables, copied.Hierarchies, copied.Columns);
-            var behind = RelatedColumns.Behind(read, copied.Columns, copied.Measures, metadata);
+            var missing = copied.Columns.Where(c => hasModel(c.Model) && columns.Find(c.Model, c.Name) is null
+                && (metadata?.Invoke(c.Model) is not { } own || ColumnContext.IsUsable(c, own, copied.Columns))).ToArray();
+            var behind = RelatedColumns.Behind(read.Where(missing.Contains), missing, copied.Measures, metadata);
             unused.Measures.ExceptWith(behind.Measures);
-            foreach (var column in copied.Columns.Where(c => read.Contains(c) || behind.Columns.Contains(c)))
+            foreach (var column in missing.Where(c => read.Contains(c) || behind.Columns.Contains(c)))
             {
-                if (!hasModel(column.Model) || columns.Find(column.Model, column.Name) is not null) continue;
-                if (metadata?.Invoke(column.Model) is { } own && !ColumnContext.IsUsable(column, own, copied.Columns)) continue;
                 columns.Set(column);
                 if (column.From is not null) related.Add(column);
             }
@@ -204,8 +206,8 @@ public static class VisualTransfer
     }
 
     // What was copied only for the visuals left out, or for variables that are not pasted
-    private static (HashSet<CalculatedMeasure> Measures, HashSet<ReportVariable> Variables) Unused(ReportDefinition copied, IReadOnlyList<VisualDefinition> pasted,
-        Func<string, bool> isOwned, Func<string, ModelMetadata?>? metadata)
+    private static ((HashSet<CalculatedMeasure> Measures, HashSet<ReportVariable> Variables) Unused, (HashSet<CalculatedMeasure> Measures, HashSet<ReportVariable> Variables) Used) Unused(
+        ReportDefinition copied, IReadOnlyList<VisualDefinition> pasted, Func<string, bool> isOwned, Func<string, ModelMetadata?>? metadata)
     {
         var measures = new MeasureContext();
         measures.Load(copied.Measures);
@@ -216,7 +218,7 @@ public static class VisualTransfer
         var used = Of(pasted, [], name => isOwned(name) ? null : Find(name));
         unused.Measures.ExceptWith(used.Measures);
         unused.Variables.ExceptWith(used.Variables);
-        return unused;
+        return (unused, used);
     }
 
     private static bool LeavesAggregation(VisualDefinition visual, string column, ModelMetadata? metadata) =>

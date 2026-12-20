@@ -29,6 +29,8 @@ public sealed class RelationContext
         if (_relations.Any(r => r.Model == relation.Model && r.To == relation.To || r.Model == relation.To && r.To == relation.Model))
             throw new ArgumentException($"'{relation.Model}' and '{relation.To}' are already related.", nameof(relation));
         _relations = [.. _relations, relation];
+        // Another path may lead from a model to the other
+        Refresh();
     }
 
     /// <summary>Forgets the keys already asked for: the data of a model changed.</summary>
