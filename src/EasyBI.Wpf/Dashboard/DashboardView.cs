@@ -372,6 +372,60 @@ public class DashboardView : Control
         Commit();
     }
 
+    // --- Pages ---
+
+    /// <summary>Adds a page after the one shown and shows it, as one change.</summary>
+    /// <param name="title">Its title; null for "Page n", n the number of pages it makes (or the next one free).</param>
+    public ReportPage AddPage(string? title = null)
+    {
+        var report = Capture();
+        var page = new ReportPage { Title = title ?? ReportPages.FreeTitle(report, Strings.PageDefaultTitle, report.Pages.Count + 1) };
+        ChangePages(report => ReportPages.Insert(report, page, IndexOfPage(report, _page.Id) + 1), page.Id, _page.Id);
+        return page;
+    }
+
+    /// <summary>Copies a page, its visuals, filters and layout, after it and shows the copy, as one change.</summary>
+    /// <returns>The copy; null when the report has no such page.</returns>
+    public ReportPage? DuplicatePage(string pageId)
+    {
+        var report = Capture();
+        if (report.Pages.FirstOrDefault(p => p.Id == pageId) is not { } page) return null;
+        var title = string.IsNullOrEmpty(page.Title) ? null : page.Title.Replace("{", "{{").Replace("}", "}}");
+        var copy = ReportPages.Copy(page, ReportPages.FreeTitle(report, title is null ? Strings.PageDefaultTitle : Strings.Format(Strings.PageCopyTitle, title, "{0}"), title is null ? 1 : 2));
+        ChangePages(r => ReportPages.Insert(r, copy, IndexOfPage(r, pageId) + 1), copy.Id, _page.Id);
+        return copy;
+    }
+
+    /// <summary>Changes the title of a page, as one change.</summary>
+    public void RenamePage(string pageId, string title) => ChangePages(report => ReportPages.Rename(report, pageId, title), _page.Id, pageId);
+
+    /// <summary>Moves a page to <paramref name="index"/> among the others, as one change.</summary>
+    public void MovePage(string pageId, int index) => ChangePages(report => ReportPages.Move(report, pageId, index), _page.Id, pageId);
+
+    /// <summary>Removes a page, as one change; the next one shows if it was showing. The last page of a report stays.</summary>
+    public void RemovePage(string pageId)
+    {
+        var report = Capture();
+        if (report.Pages.Count < 2 || IndexOfPage(report, pageId) is not (>= 0 and var index)) return;
+        var shown = pageId != _page.Id ? _page.Id : report.Pages[index + 1 < report.Pages.Count ? index + 1 : index - 1].Id;
+        ChangePages(r => ReportPages.Remove(r, pageId), shown, pageId);
+    }
+
+    private static int IndexOfPage(ReportDefinition report, string pageId) => report.Pages.ToList().FindIndex(p => p.Id == pageId);
+
+    // A change of the pages, shown on the page `shown`; undone and redone on the page `changed` (the one the user was on, for a new page)
+    private void ChangePages(Func<ReportDefinition, ReportDefinition> change, string shown, string changed)
+    {
+        if (_editDepth > 0) throw new InvalidOperationException("The pages of a report change outside of an edit (BeginEdit).");
+        var before = Capture();
+        var after = change(before);
+        if (ReportSerializer.Serialize(after) == ReportSerializer.Serialize(before)) return;
+        if (shown != _page.Id) PageChanging?.Invoke(this, EventArgs.Empty);
+        _isBlank = false;
+        Show(after, shown);
+        Changed?.Invoke(this, new DashboardChangedEventArgs(before, _committed, changed));
+    }
+
     /// <summary>The current report, with the page shown as it is now.</summary>
     public ReportDefinition Capture()
     {

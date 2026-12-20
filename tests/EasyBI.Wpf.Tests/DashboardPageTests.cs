@@ -234,4 +234,72 @@ public class DashboardPageTests
         history.Undo();
         Assert.Equal(("details", "c"), (view.PageId, string.Join(" ", Shown(view))));
     });
+
+    private static string Titles(DashboardView view) => string.Join(", ", view.Report!.Pages.Select(p => p.Title));
+
+    [Fact]
+    public void A_new_page_comes_after_the_one_shown_and_shows_and_undoing_it_comes_back() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var history = new UndoRedoBehavior();
+        Interaction.GetBehaviors(view).Add(history);
+        view.Report = Report();
+        var changes = new List<string>();
+        view.Changed += (_, e) => changes.Add(e.PageId);
+
+        var page = view.AddPage();
+
+        Assert.Equal(("Overview, Page 3, Details", page.Id), (Titles(view), view.PageId));
+        Assert.Empty(view.Items.Where(i => i.Visual is not null));
+        Assert.Equal(["overview"], changes);
+        history.Undo();
+        Assert.Equal(("Overview, Details", "overview"), (Titles(view), view.PageId));
+        history.Redo();
+        Assert.Equal("Overview, Page 3, Details", Titles(view));
+    });
+
+    [Fact]
+    public void A_copied_page_shows_its_own_visuals_after_the_page() => Sta.Run(() =>
+    {
+        var view = new DashboardView { Report = Report() };
+        DashboardLayout.Resize(Item(view, "a"), 4, null);
+
+        var copy = view.DuplicatePage("overview")!;
+
+        Assert.Equal(("Overview, Overview (2), Details", copy.Id), (Titles(view), view.PageId));
+        Assert.Equal(["a", "b"], view.Items.Select(i => i.Visual!.Text!.Text));
+        Assert.DoesNotContain("a", Shown(view));
+        Assert.Equal(4, view.Report!.Pages[1].Layout!.Bands[0].Items[0].Children[0].ColumnSpan);
+        Assert.Equal("Overview (3)", view.DuplicatePage("overview")!.Title);
+    });
+
+    [Fact]
+    public void A_page_is_renamed_moved_and_removed_as_one_change_each() => Sta.Run(() =>
+    {
+        var view = new DashboardView { Report = Report(), PageId = "details" };
+        var changes = 0;
+        view.Changed += (_, _) => changes++;
+
+        view.RenamePage("overview", "Summary");
+        view.MovePage("details", 0);
+        Assert.Equal(("Details, Summary", "details"), (Titles(view), view.PageId));
+
+        view.RemovePage("details");
+        Assert.Equal(("Summary", "overview"), (Titles(view), view.PageId));
+        // The last page stays
+        view.RemovePage("overview");
+        Assert.Equal((3, "Summary"), (changes, Titles(view)));
+    });
+
+    [Fact]
+    public void Removing_a_page_that_does_not_show_keeps_the_page_shown() => Sta.Run(() =>
+    {
+        var view = new DashboardView { Report = Report() };
+        view.AddPage("Third");
+        view.PageId = "overview";
+
+        view.RemovePage("details");
+
+        Assert.Equal(("Overview, Third", "overview"), (Titles(view), view.PageId));
+    });
 }

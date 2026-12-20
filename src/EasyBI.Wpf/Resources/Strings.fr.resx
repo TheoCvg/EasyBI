@@ -1299,4 +1299,22 @@
   <data name="DropMeasureFiltersVisual" xml:space="preserve">
     <value>{0} est une mesure : elle ne filtre qu'un visuel</value>
   </data>
+  <data name="PageDefaultTitle" xml:space="preserve">
+    <value>Page {0}</value>
+  </data>
+  <data name="PageCopyTitle" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="PageAdd" xml:space="preserve">
+    <value>Nouvelle page</value>
+  </data>
+  <data name="PageRename" xml:space="preserve">
+    <value>Renommer</value>
+  </data>
+  <data name="PageDuplicate" xml:space="preserve">
+    <value>Dupliquer</value>
+  </data>
+  <data name="PageRemove" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
 </root>

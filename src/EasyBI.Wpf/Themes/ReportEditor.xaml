@@ -432,6 +432,76 @@
 
     <!-- The page and, beside it, the panes; a read-only page has none to show -->
     <Style TargetType="local:ReportEditor">
+        <Style.Resources>
+            <!-- Flat buttons of the bar of the pages: drawn whole, like the chips -->
+            <Style x:Key="PageTabButton" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bg" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bg" Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.HoverBrushKey}}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.DisabledForegroundBrushKey}}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- A tab: click shows its page, double-click renames it, drag moves it; its menu has the rest -->
+            <DataTemplate x:Key="PageTabTemplate" DataType="{x:Type local:PageTab}">
+                <Border x:Name="Tab" Background="Transparent" Cursor="Hand" BorderThickness="0,0,0,2" BorderBrush="Transparent" Padding="12,6"
+                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                        AutomationProperties.Name="{Binding Caption}">
+                    <Border.InputBindings>
+                        <MouseBinding Gesture="LeftClick" Command="{Binding Tag.ShowCommand, ElementName=Tab}" CommandParameter="{Binding}" />
+                        <MouseBinding Gesture="LeftDoubleClick" Command="{Binding Tag.RenameCommand, ElementName=Tab}" CommandParameter="{Binding}" />
+                    </Border.InputBindings>
+                    <Border.ContextMenu>
+                        <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                            <MenuItem Header="{bi:Localize PageRename}" Command="{Binding RenameCommand}"
+                                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            <MenuItem Header="{bi:Localize PageDuplicate}" Command="{Binding DuplicateCommand}"
+                                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            <MenuItem Header="{bi:Localize PageRemove}" Command="{Binding RemoveCommand}"
+                                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                        </ContextMenu>
+                    </Border.ContextMenu>
+                    <Grid>
+                        <TextBlock x:Name="Caption" Text="{Binding Caption}" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                        <TextBox x:Name="Box" Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}" MinWidth="80" Visibility="Collapsed">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding CommitRenameCommand}" />
+                                <KeyBinding Key="Escape" Command="{Binding CancelRenameCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                    </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                        <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                        <Setter TargetName="Tab" Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.SurfaceBrushKey}}" />
+                        <Setter TargetName="Caption" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+                        <Setter TargetName="Caption" Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                        <Setter TargetName="Caption" Property="Visibility" Value="Hidden" />
+                        <Setter TargetName="Box" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <Trigger SourceName="Tab" Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Caption" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+                    </Trigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </Style.Resources>
         <Setter Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.BackgroundBrushKey}}" />
         <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
         <Setter Property="Focusable" Value="False" />
@@ -459,6 +529,27 @@
                                 </bi:SlotHost>
                             </StackPanel>
                         </bi:SlotHost>
+                        <!-- The tabs of the pages, under the page (shown read-only too, to go from page to page) -->
+                        <bi:SlotHost x:Name="PageTabs" Slot="{x:Static local:ReportEditorSlots.PageTabs}" DockPanel.Dock="Bottom"
+                                     DataContext="{Binding Pages, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}"
+                                    Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceAltBrushKey}}">
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                                    <StackPanel Orientation="Horizontal" Margin="8,0">
+                                        <ItemsControl x:Name="Tabs" ItemsSource="{Binding Tabs}" ItemTemplate="{StaticResource PageTabTemplate}" Focusable="False"
+                                                      dnd:DropTarget.Handler="{Binding}" dnd:DragSource.IsEnabled="True" dnd:DragSource.AllowedEffects="Move">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                        <Button x:Name="AddPage" Content="+" Command="{Binding AddCommand}" ToolTip="{bi:Localize PageAdd}"
+                                                Style="{StaticResource PageTabButton}" Padding="12,6" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                        </bi:SlotHost>
                         <ContentPresenter Content="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}" />
                     </DockPanel>
                     <ControlTemplate.Triggers>
@@ -466,6 +557,7 @@
                         <DataTrigger Binding="{Binding Dashboard.(dashboard:DashboardView.IsReadOnly), RelativeSource={RelativeSource TemplatedParent}}" Value="True">
                             <Setter TargetName="Toolbar" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Panes" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="AddPage" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

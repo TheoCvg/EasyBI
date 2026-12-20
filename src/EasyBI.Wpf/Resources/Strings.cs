@@ -203,6 +203,8 @@ internal static class Strings
     public static string FiltersOnPage => Get();
     public static string FiltersOnAllPages => Get();
     public static string DropMeasureFiltersVisual => Get();
+    public static string PageDefaultTitle => Get();
+    public static string PageCopyTitle => Get();
     public static string PropertyAggregation => Get();
     public static string PropertyGrain => Get();
     public static string NewColumn => Get();
