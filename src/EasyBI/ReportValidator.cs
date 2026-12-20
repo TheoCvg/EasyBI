@@ -11,7 +11,8 @@ public static class ReportValidator
     /// <returns>The problems found, worded for the end user (empty when the report is consistent).</returns>
     public static IReadOnlyList<string> Validate(ReportDefinition report, IEnumerable<ModelMetadata> models)
     {
-        var seen = models.ToDictionary(m => m.Name);
+        var declared = models.ToDictionary(m => m.Name);
+        var seen = declared.ToDictionary(m => m.Key, m => ColumnContext.Apply(m.Value, report.Columns));
         // A formula, a hierarchy or a filter of the page only has fields of its own model
         var byName = seen.ToDictionary(m => m.Key, m => RelatedSemanticModel.PartOf(m.Value, m.Key));
         var problems = new List<string>();
@@ -78,6 +79,17 @@ public static class ReportValidator
                 problems.Add(Strings.Format(Strings.ReportUnknownModel, where, measure.Model));
             else if (MeasureFormula.Validate(measure.Formula, model, report.Measures, measure.Name, report.Variables) is { } problem)
                 problems.Add(Strings.Format(Strings.ReportInvalidFormula, where, problem));
+        }
+
+        foreach (var column in report.Columns)
+        {
+            var where = Strings.Format(Strings.ReportColumn, column.Caption.Length > 0 ? column.Caption : column.Name);
+            if (!byName.TryGetValue(column.Model, out var model))
+                problems.Add(Strings.Format(Strings.ReportUnknownModel, where, column.Model));
+            else if (declared[column.Model].Fields.Any(f => f.Name == column.Name) || report.Columns.First(c => (c.Model, c.Name) == (column.Model, column.Name)) != column)
+                problems.Add(Strings.Format(Strings.ReportColumnName, where, column.Name));
+            else if (model.Fields.All(f => f.Name != column.Name) && RequireColumn(model, column.Field, where, problems) is not null)
+                problems.Add(Strings.Format(Strings.ReportColumnInvalid, where, column.Field));
         }
 
         foreach (var hierarchy in report.Hierarchies)

@@ -15,7 +15,19 @@
                 <!-- A column (◆), a value (Σ: a measure, or a column that is aggregated) or a calculated measure of the report (ƒx).
                      Values can be edited from their buttons, shown on hover: the measures of the report can be deleted, and the
                      values of the model it redefines restored -->
-                <DockPanel>
+                <DockPanel ToolTip="{Binding Hint}">
+                    <!-- Any column but a date can be grouped; those made in the report (⊞) are changed and deleted from here -->
+                    <StackPanel x:Name="ColumnActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                        <Button x:Name="Group" Content="⊞" ToolTip="{bi:Localize NewColumn}" Command="{x:Static bi:FieldList.AddColumnCommand}"
+                                Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand" Visibility="Collapsed"
+                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                        <Button x:Name="EditColumn" Content="✎" ToolTip="{bi:Localize EditColumn}" Command="{x:Static bi:FieldList.EditColumnCommand}"
+                                Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand" Visibility="Collapsed"
+                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                        <Button x:Name="DeleteColumn" Content="✕" ToolTip="{bi:Localize DeleteColumn}" Command="{x:Static bi:FieldList.DeleteColumnCommand}"
+                                Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand" Visibility="Collapsed"
+                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                    </StackPanel>
                     <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
                         <Button Content="✎" ToolTip="{bi:Localize EditMeasure}" Command="{x:Static bi:FieldList.EditMeasureCommand}"
                                 Padding="4,0" Background="Transparent" BorderThickness="0" Cursor="Hand"
@@ -31,7 +43,7 @@
                     <TextBlock Text="{Binding Origin}" DockPanel.Dock="Right" Margin="8,0,4,0" FontSize="11" VerticalAlignment="Center"
                                MaxWidth="110" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
-                    <TextBlock Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="FieldCaption" Text="{Binding Caption}" Padding="0,3" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <DataTemplate.Triggers>
                     <DataTrigger Binding="{Binding IsAggregated}" Value="False">
@@ -46,6 +58,21 @@
                     </DataTrigger>
                     <DataTrigger Binding="{Binding IsRedefined}" Value="True">
                         <Setter TargetName="Reset" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding CanGroup}" Value="True">
+                        <Setter TargetName="Group" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsReportColumn}" Value="True">
+                        <Setter TargetName="Glyph" Property="Text" Value="⊞" />
+                        <Setter TargetName="EditColumn" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="DeleteColumn" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsBroken}" Value="True">
+                        <Setter TargetName="FieldCaption" Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                        <Setter TargetName="FieldCaption" Property="TextDecorations" Value="Strikethrough" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                        <Setter TargetName="ColumnActions" Property="Visibility" Value="Visible" />
                     </DataTrigger>
                     <MultiDataTrigger>
                         <MultiDataTrigger.Conditions>

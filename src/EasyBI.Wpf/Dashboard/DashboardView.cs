@@ -228,9 +228,10 @@ public class DashboardView : Control
     /// </summary>
     public void Load(DashboardDocument document)
     {
-        // The report's calculated measures, variables, comparisons and hierarchies become the context's, before its visuals query them
+        // The report's columns, calculated measures, variables, comparisons and hierarchies become the context's, before its visuals query them
         if (Context is { } context)
         {
+            context.Columns.Load(document.Report.Columns);
             context.Measures.Load(document.Report.Measures);
             context.Variables.Load(document.Report.Variables);
             context.Comparisons.Load(document.Report.ComparisonPeriods, document.Report.ComparisonOutputs);
@@ -297,12 +298,13 @@ public class DashboardView : Control
         var variables = Context?.Variables.SavedVariables ?? _pendingVariables ?? _report.Variables;
         var periods = Context?.Comparisons.Periods.ToArray() ?? (_pendingReport ?? _report).ComparisonPeriods;
         var outputs = Context?.Comparisons.Outputs.ToArray() ?? (_pendingReport ?? _report).ComparisonOutputs;
+        var columns = Context?.Columns.Columns.ToArray() ?? (_pendingReport ?? _report).Columns;
         var hierarchies = Context?.Hierarchies.Hierarchies.ToArray() ?? (_pendingReport ?? _report).Hierarchies;
         return new DashboardDocument
         {
             Report = _report with
             {
-                Visuals = visuals, Measures = measures, Variables = variables, Hierarchies = hierarchies, ComparisonPeriods = periods, ComparisonOutputs = outputs,
+                Visuals = visuals, Columns = columns, Measures = measures, Variables = variables, Hierarchies = hierarchies, ComparisonPeriods = periods, ComparisonOutputs = outputs,
             },
             Layout = layout,
         };
@@ -373,6 +375,7 @@ public class DashboardView : Control
         if (context is not null && _pendingReport is { } report)
         {
             _pendingReport = null;
+            context.Columns.Load(report.Columns);
             context.Comparisons.Load(report.ComparisonPeriods, report.ComparisonOutputs);
             context.Hierarchies.Load(report.Hierarchies);
         }
@@ -711,7 +714,7 @@ public class DashboardView : Control
         if (visuals.Length == 0) return null;
         var data = new DataObject();
         data.SetData(VisualTransfer.ClipboardFormat, VisualTransfer.Copy(visuals, Context?.Measures ?? new MeasureContext(),
-            model => Context?.FindModel(model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies));
+            model => Context?.FindModel(model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies, Context?.Columns));
         data.SetText(string.Join(Environment.NewLine, visuals.Select(v => v.Title).Where(t => !string.IsNullOrEmpty(t))));
         // Their arrangement and sizes, so that they are pasted as they were laid out
         var layout = DashboardLayoutEngine.Extract(Capture().Layout ?? new DashboardLayoutDefinition(), visuals.Select(v => v.Id).ToHashSet());
@@ -747,14 +750,14 @@ public class DashboardView : Control
     /// one change, and selects them. Copied with their layout, they keep their arrangement and sizes and go after the
     /// line of the last selected item, or at the end (see <see cref="DashboardLayoutEngine.Insert"/>); otherwise each one
     /// goes to the right of the previous one. Visuals of a model the <see cref="Context"/> does not know are left out;
-    /// the calculated measures, variables and comparisons they use are added (see <see cref="VisualTransfer.Paste"/>). Returns the new items.
+    /// the columns, calculated measures, variables and comparisons they use are added (see <see cref="VisualTransfer.Paste"/>). Returns the new items.
     /// </summary>
     public IReadOnlyList<DashboardItem> Paste(IDataObject? data = null)
     {
         if (IsReadOnly || Copied(data) is not { } json) return [];
         var measures = Context?.Measures ?? new MeasureContext();
         var visuals = VisualTransfer.Paste(json, measures, model => Context?.Models.Any(m => m.Metadata.Name == model) ?? false,
-            model => Context?.FindModel(model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies);
+            model => Context?.FindModel(model)?.Metadata, Context?.Variables, Context?.Comparisons, Context?.Hierarchies, Context?.Columns);
         if (visuals.Count == 0) return [];
         if (CopiedLayout(data) is { } copiedLayout) return PasteWithLayout(visuals, copiedLayout);
 

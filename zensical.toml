@@ -21,6 +21,7 @@ nav = [
       { "Rules" = "guide/designer/rules.md" },
       { "Customizing" = "guide/designer/customizing.md" },
     ] },
+    { "Columns of the report" = "guide/report-columns.md" },
     { "Calculated measures" = "guide/calculated-measures.md" },
     { "Filters" = "guide/filtering.md" },
     { "Variables" = "guide/variables.md" },

@@ -19,7 +19,8 @@ namespace EasyBI.Wpf;
 /// <see cref="FieldListSlots"/> and acts through <see cref="AddMeasureCommand"/>, <see cref="EditMeasureCommand"/>,
 /// <see cref="DeleteMeasureCommand"/>, <see cref="ResetMeasureCommand"/>, <see cref="AddVariableCommand"/>,
 /// <see cref="EditVariableCommand"/>, <see cref="DeleteVariableCommand"/>, <see cref="AddHierarchyCommand"/>,
-/// <see cref="EditHierarchyCommand"/> and <see cref="DeleteHierarchyCommand"/>.
+/// <see cref="EditHierarchyCommand"/>, <see cref="DeleteHierarchyCommand"/>, <see cref="AddColumnCommand"/>,
+/// <see cref="EditColumnCommand"/> and <see cref="DeleteColumnCommand"/>.
 /// </remarks>
 public class FieldList : Control
 {
@@ -99,6 +100,18 @@ public class FieldList : Control
     /// <summary>Deletes a hierarchy of the report after a confirmation; same parameter as <see cref="EditHierarchyCommand"/>.</summary>
     public static RoutedCommand DeleteHierarchyCommand { get; } = new(nameof(DeleteHierarchyCommand), typeof(FieldList));
 
+    /// <summary>
+    /// Opens the editor of a new column of the report, made from another one (groups of values, bins); the parameter (or the data context of
+    /// the source) is its <see cref="ModelField"/>.
+    /// </summary>
+    public static RoutedCommand AddColumnCommand { get; } = new(nameof(AddColumnCommand), typeof(FieldList));
+
+    /// <summary>Edits a column of the report; same parameter as <see cref="AddColumnCommand"/>.</summary>
+    public static RoutedCommand EditColumnCommand { get; } = new(nameof(EditColumnCommand), typeof(FieldList));
+
+    /// <summary>Deletes a column of the report after a confirmation; same parameter as <see cref="AddColumnCommand"/>.</summary>
+    public static RoutedCommand DeleteColumnCommand { get; } = new(nameof(DeleteColumnCommand), typeof(FieldList));
+
     /// <summary>Opens the editor of a new calculated measure of the <see cref="SelectedModel"/>.</summary>
     public static RoutedCommand AddMeasureCommand { get; } = new(nameof(AddMeasureCommand), typeof(FieldList));
 
@@ -153,6 +166,15 @@ public class FieldList : Control
         CommandBindings.Add(new CommandBinding(DeleteHierarchyCommand,
             (_, e) => { if (HierarchyOf(e) is { Definition: { } hierarchy }) DeleteHierarchy(hierarchy); },
             (_, e) => e.CanExecute = Context is not null && HierarchyOf(e) is { IsReportHierarchy: true }));
+        CommandBindings.Add(new CommandBinding(AddColumnCommand,
+            (_, e) => { if (Context is { } context && FieldOf(e) is { CanGroup: true } field) ColumnWindow.Create(context, field.Model, field.Field, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { CanGroup: true }));
+        CommandBindings.Add(new CommandBinding(EditColumnCommand,
+            (_, e) => { if (Context is { } context && FieldOf(e) is { Column: { } column } field) ColumnWindow.Edit(context, field.Model, column, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { IsReportColumn: true }));
+        CommandBindings.Add(new CommandBinding(DeleteColumnCommand,
+            (_, e) => { if (FieldOf(e) is { Column: { } column }) DeleteColumn(column); },
+            (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { IsReportColumn: true }));
         CommandBindings.Add(new CommandBinding(ResetMeasureCommand,
             (_, e) => { if (FieldOf(e) is { IsRedefined: true } field) ResetMeasure(field); },
             (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { IsRedefined: true }));
@@ -247,6 +269,7 @@ public class FieldList : Control
                 WeakEventManager<MeasureContext, EventArgs>.RemoveHandler(_followed.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
                 WeakEventManager<VariableContext, EventArgs>.RemoveHandler(_followed.Variables, nameof(VariableContext.Changed), OnMeasuresChanged);
                 WeakEventManager<HierarchyContext, EventArgs>.RemoveHandler(_followed.Hierarchies, nameof(HierarchyContext.Changed), OnMeasuresChanged);
+                WeakEventManager<ColumnContext, EventArgs>.RemoveHandler(_followed.Columns, nameof(ColumnContext.Changed), OnMeasuresChanged);
             }
             _followed = Context;
             if (_followed is not null)
@@ -254,6 +277,7 @@ public class FieldList : Control
                 WeakEventManager<MeasureContext, EventArgs>.AddHandler(_followed.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
                 WeakEventManager<VariableContext, EventArgs>.AddHandler(_followed.Variables, nameof(VariableContext.Changed), OnMeasuresChanged);
                 WeakEventManager<HierarchyContext, EventArgs>.AddHandler(_followed.Hierarchies, nameof(HierarchyContext.Changed), OnMeasuresChanged);
+                WeakEventManager<ColumnContext, EventArgs>.AddHandler(_followed.Columns, nameof(ColumnContext.Changed), OnMeasuresChanged);
             }
         }
         var models = Context?.Models ?? [];
@@ -269,10 +293,15 @@ public class FieldList : Control
         var measures = Context?.Measures ?? new MeasureContext();
         ISemanticModel[] models = model is null ? [] : [model, .. ShowRelated && Context is { } shared ? shared.RelatedTo(model) : []];
         string? OriginOf(ISemanticModel owner) => owner == model ? null : owner.Metadata.Caption;
+        var made = Context?.Columns ?? new ColumnContext();
+        ReportColumn? ColumnOf(ISemanticModel owner, string name) => owner.Metadata.Fields.Any(f => f.Name == name) ? null : made.Find(owner.Metadata.Name, name);
         ModelField[] fields =
         [
-            .. models.SelectMany(m => measures.FieldsOf(m.Metadata)
-                .Select(f => new ModelField(m, f, f.IsAggregated ? measures.Find(m.Metadata.Name, f.Name) : null) { Origin = OriginOf(m) })
+            .. models.SelectMany(m => measures.FieldsOf(made.Apply(m.Metadata))
+                .Select(f => new ModelField(m, f, f.IsAggregated ? measures.Find(m.Metadata.Name, f.Name) : null) { Origin = OriginOf(m), Column = ColumnOf(m, f.Name) })
+                // Those of the report that the model cannot compute: the user can repair them
+                .Concat(made.Columns.Where(c => c.Model == m.Metadata.Name && !ColumnContext.IsUsable(c, m.Metadata, made.Columns))
+                    .Select(c => new ModelField(m, new(c.Name, c.Caption.Length > 0 ? c.Caption : c.Name, FieldKind.Column, DataType.Text)) { Origin = OriginOf(m), Column = c, IsBroken = true }))
                 .Where(f => TextMatch.Matches(f.Caption, search))),
         ];
         SetValue(ColumnsPropertyKey, fields.Where(f => !f.IsMeasure).ToArray());
@@ -282,7 +311,7 @@ public class FieldList : Control
             .. models.SelectMany(m => m.Metadata.Hierarchies.Where(h => Drilling.OfDate(m.Metadata, h.Name) is null).Select(h => new ModelHierarchy(m, h) { Origin = OriginOf(m) })
                 // Those of the report, even when they no longer fit the model: the user can repair them
                 .Concat((Context?.Hierarchies.Hierarchies ?? []).Where(h => h.Model == m.Metadata.Name)
-                    .Select(h => new ModelHierarchy(m, new(h.Name, h.Caption, h.Levels), h) { IsBroken = !HierarchyContext.IsUsable(h, m.Metadata), Origin = OriginOf(m) }))
+                    .Select(h => new ModelHierarchy(m, new(h.Name, h.Caption, h.Levels), h) { IsBroken = !HierarchyContext.IsUsable(h, made.Apply(m.Metadata)), Origin = OriginOf(m), Metadata = made.Apply(m.Metadata) }))
                 .Where(h => TextMatch.Matches(h.Caption, search))),
         ];
         SetValue(HierarchiesPropertyKey, hierarchies);
@@ -320,7 +349,7 @@ public class FieldList : Control
     {
         if (VariableFormula.Definition(variable).Kind == VariableKind.Parameter) return VariableContext.Display(variable);
         var model = context.Models.FirstOrDefault(m => m.Metadata.Name == variable.Model);
-        return model is null ? variable.Formula : MeasureFormula.ToDisplay(variable.Formula, model.Metadata, context.Measures.For(variable.Model));
+        return model is null ? variable.Formula : MeasureFormula.ToDisplay(variable.Formula, context.Columns.Apply(model.Metadata), context.Measures.For(variable.Model));
     }
 
     private void DeleteVariable(ReportVariable variable)
@@ -336,6 +365,19 @@ public class FieldList : Control
             Strings.DeleteHierarchy, MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (answer == MessageBoxResult.OK) Context?.Hierarchies.Remove(hierarchy.Model, hierarchy.Name);
     }
+
+    private void DeleteColumn(ReportColumn column)
+    {
+        var answer = MessageBox.Show(Window.GetWindow(this)!, DeleteConfirmation(Context?.Columns ?? new ColumnContext(), column),
+            Strings.DeleteColumn, MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.OK) Context?.Columns.Remove(column.Model, column.Name);
+    }
+
+    /// <summary>The question asked before deleting a column, naming the columns made from it.</summary>
+    internal static string DeleteConfirmation(ColumnContext columns, ReportColumn column) =>
+        columns.MadeFrom(column.Model, column.Name) is { Count: > 0 } users
+            ? Strings.Format(Strings.DeleteUsedColumnConfirm, column.Caption, string.Join(", ", users.Select(u => Strings.Format(Strings.QuotedCaption, u.Caption))))
+            : Strings.Format(Strings.DeleteColumnConfirm, column.Caption);
 
     private void DeleteMeasure(CalculatedMeasure measure)
     {

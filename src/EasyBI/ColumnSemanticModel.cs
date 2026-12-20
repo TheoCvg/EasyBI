@@ -1,0 +1,81 @@
+using System.Text.Json;
+
+namespace EasyBI;
+
+/// <summary>The metadata of a model with the columns of a report, made again when one of the two changes.</summary>
+internal sealed class ColumnMetadata(ISemanticModel model, Func<IReadOnlyList<ReportColumn>> columns)
+{
+    private Tuple<ModelMetadata, IReadOnlyList<ReportColumn>, ModelMetadata>? _known;
+
+    public ModelMetadata Value
+    {
+        get
+        {
+            var (metadata, added) = (model.Metadata, columns());
+            if (_known is { } known && ReferenceEquals(known.Item1, metadata) && ReferenceEquals(known.Item2, added)) return known.Item3;
+            var value = ColumnContext.Apply(metadata, added);
+            _known = Tuple.Create(metadata, added, value);
+            return value;
+        }
+    }
+}
+
+/// <summary>A model that runs queries, with the columns of a report: its queries carry their definitions (<see cref="AnalyticQuery.Columns"/>).</summary>
+internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOnlyList<ReportColumn>> columns) : QuerySemanticModel
+{
+    private readonly ColumnMetadata _metadata = new(model, columns);
+
+    public override ModelMetadata Metadata => _metadata.Value;
+
+    public override TimeCatalog Time
+    {
+        get => model.Time;
+        set => model.Time = value;
+    }
+
+    public override AggregationCatalog Aggregations
+    {
+        get => model.Aggregations;
+        set => model.Aggregations = value;
+    }
+
+    private IReadOnlyList<ReportColumn> Own => [.. columns().Where(c => c.Model == model.Metadata.Name)];
+
+    private AnalyticQuery With(AnalyticQuery query) => query with { Columns = Own is { Count: > 0 } own ? own : null };
+
+    public override Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default) => model.ExecuteAsync(With(query), cancellationToken);
+
+    internal override Task<MeasureParts> ExecutePartsAsync(AnalyticQuery query, CancellationToken cancellationToken) => model.ExecutePartsAsync(With(query), cancellationToken);
+
+    public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) =>
+        model.GetDistinctValuesAsync(request with { Columns = ColumnContext.Needed(model.Metadata.Name, [request.Field], columns()) }, cancellationToken);
+
+    // The model may answer for the whole visual
+    public override Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default) =>
+        model.GetDataAsync(request with { Columns = ColumnContext.UsedBy(request.Visual, request.Measures, columns()) }, cancellationToken);
+
+    /// <summary>The columns of a model that has those of a report, to tell its answers from those given with other ones.</summary>
+    public static string KeyOf(ISemanticModel model) => model switch
+    {
+        ColumnSemanticModel extended => JsonSerializer.Serialize(extended.Own, ReportSerializer.Options),
+        ColumnDataModel extended => JsonSerializer.Serialize(extended.Columns, ReportSerializer.Options),
+        RelatedSemanticModel related => string.Concat(related.Sources.Select(KeyOf)),
+        _ => "",
+    };
+}
+
+/// <summary>A model that answers for a whole visual (a server...), with the columns of a report: its requests carry their definitions.</summary>
+internal sealed class ColumnDataModel(ISemanticModel model, Func<IReadOnlyList<ReportColumn>> columns) : ISemanticModel
+{
+    private readonly ColumnMetadata _metadata = new(model, columns);
+
+    public ModelMetadata Metadata => _metadata.Value;
+
+    public IReadOnlyList<ReportColumn> Columns => columns();
+
+    public Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default) =>
+        model.GetDataAsync(request with { Columns = ColumnContext.UsedBy(request.Visual, request.Measures, columns()) }, cancellationToken);
+
+    public Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default) =>
+        model.GetDistinctValuesAsync(request with { Columns = ColumnContext.Needed(model.Metadata.Name, [request.Field], columns()) }, cancellationToken);
+}

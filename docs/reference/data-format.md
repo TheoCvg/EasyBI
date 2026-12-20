@@ -65,7 +65,8 @@ sample's server follows the request's `Accept-Language`).
 
 `visual` is a visual as in the [report format](report-format.md), with the filters of its page and the selections of
 other visuals already applied. The `key` of a field or a measure, which a report does not write, is the one of its column
-in the data: the server returns it as it is. `measures` are the end user's calculated measures it uses. `today` is the user's day
+in the data: the server returns it as it is. `measures` are the end user's calculated measures it uses. `columns`, omitted without any, are the [columns they made](../guide/report-columns.md) that the visual
+uses, written as in the [report format](report-format.md): the server computes them from those of its model. `today` is the user's day
 (`yyyy-MM-dd`, no time zone), on which relative periods and comparisons with a year earlier are computed. The cultures
 are omitted for the server's own.
 
@@ -123,7 +124,9 @@ asks for the values containing a text, ignoring case:
 { "field": "Customer", "search": "dupont", "limit": 10000 }
 ```
 
-The answer lists the values in order, read with the type of their column (`Metadata.GetField(field).DataType`), and
+For a column that the user made in the report, `columns` gives its definition, as in the request of a visual.
+
+The answer lists the values in order, read with the type of their column (`ColumnContext.Apply(Metadata, request.Columns).GetField(field).DataType`), and
 tells whether there were more than the limit:
 
 ```json

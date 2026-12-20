@@ -22,7 +22,7 @@ public class FilterBar : Control
 {
     public static readonly DependencyProperty ContextProperty = DependencyProperty.Register(
         nameof(Context), typeof(EasyBIContext), typeof(FilterBar),
-        new PropertyMetadata(null, (d, _) => ((FilterBar)d).Sync()));
+        new PropertyMetadata(null, (d, _) => ((FilterBar)d).OnContextChanged()));
 
     public static readonly DependencyProperty FilterContextProperty = VisualView.FilterContextProperty.AddOwner(
         typeof(FilterBar),
@@ -44,6 +44,7 @@ public class FilterBar : Control
     public static RoutedCommand ClearSelectionCommand { get; } = new(nameof(ClearSelectionCommand), typeof(FilterBar));
 
     private readonly ObservableCollection<Slicer> _slicers = [];
+    private EasyBIContext? _followed;
 
     static FilterBar() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(FilterBar), new FrameworkPropertyMetadata(typeof(FilterBar)));
@@ -63,12 +64,14 @@ public class FilterBar : Control
         Loaded += (_, _) =>
         {
             if (FilterContext is { } filters) filters.Changed += OnFiltersUpdated;
+            Follow(Context);
             Sync();
         };
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
         Unloaded += (_, _) =>
         {
             if (FilterContext is { } filters) filters.Changed -= OnFiltersUpdated;
+            Follow(null);
         };
     }
 
@@ -99,6 +102,33 @@ public class FilterBar : Control
         }
         Sync();
     }
+
+    private void OnContextChanged()
+    {
+        if (IsLoaded) Follow(Context);
+        Sync();
+    }
+
+    private void Follow(EasyBIContext? context)
+    {
+        if (_followed is not null) _followed.Columns.Changed -= OnColumnsChanged;
+        _followed = context;
+        if (_followed is not null) _followed.Columns.Changed += OnColumnsChanged;
+    }
+
+    // A column of the report has other values, or is gone: its filter goes with it, which nobody could remove any more
+    private void OnColumnsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() =>
+    {
+        if (Context is not { } context) return;
+        foreach (var slicer in _slicers.Where(s => Find(context, s.Model) is { } model && model.Metadata.Fields.All(f => f.Name != s.Filter.Field.Name)).ToArray())
+            Remove(slicer);
+        _slicers.Clear();
+        Sync();
+    });
+
+    // A model of the context, with the columns of the report
+    private static ISemanticModel? Find(EasyBIContext context, string name) =>
+        context.Models.FirstOrDefault(m => m.Metadata.Name == name) is { } model ? context.Columns.Apply(model) : null;
 
     private void OnFiltersUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Sync);
 
@@ -136,7 +166,7 @@ public class FilterBar : Control
         _slicers.Clear();
         foreach (var filter in filters.Filters)
         {
-            if (context.Models.FirstOrDefault(m => m.Metadata.Name == filter.Model) is not { } model
+            if (Find(context, filter.Model) is not { } model
                 || model.Metadata.Fields.FirstOrDefault(f => f.Name == filter.Filter.Field) is not { } field)
                 continue;
             _slicers.Add(CreateSlicer(model, field, filter.Filter.Values, filter.Filter.Operator, filter.Filter.Grain));
@@ -167,7 +197,7 @@ public class FilterBar : Control
     {
         if (Context is not { } context) return;
         var menu = new ContextMenu { PlacementTarget = target };
-        foreach (var model in context.Models)
+        foreach (var model in context.Models.Select(context.Columns.Apply))
         {
             var fields = model.Metadata.Columns
                 .Where(f => !_slicers.Any(s => s.Model == model.Metadata.Name && s.Filter.Field == f));

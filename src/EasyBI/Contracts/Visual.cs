@@ -210,6 +210,9 @@ public sealed record ReportDefinition
     /// <summary>The parameters and sets of values the visuals use, with their current values (see <see cref="ReportVariable"/>).</summary>
     public IReadOnlyList<ReportVariable> Variables { get; init; } = [];
 
+    /// <summary>The columns the end user made from those of the models: groups, bins (see <see cref="ReportColumn"/>).</summary>
+    public IReadOnlyList<ReportColumn> Columns { get; init; } = [];
+
     /// <summary>The hierarchies the end user built (see <see cref="ReportHierarchy"/>).</summary>
     public IReadOnlyList<ReportHierarchy> Hierarchies { get; init; } = [];
 

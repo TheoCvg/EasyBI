@@ -1,0 +1,348 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using EasyBI.Wpf.Dashboard;
+using EasyBI.Wpf.Designer;
+
+namespace EasyBI.Wpf.Tests;
+
+/// <summary>The columns users make in a report: their editor, and where the report offers and follows them.</summary>
+public class ColumnUiTests
+{
+    private sealed record Sale(string? Country, int Customer, decimal Amount, DateTime Date);
+
+    private sealed record Customer(int Id, int Age);
+
+    private static readonly Sale[] Sales =
+    [
+        new("France", 1, 10m, new(2024, 1, 1)), new("Belgium", 2, 120m, new(2024, 2, 1)), new("Germany", 3, 480m, new(2024, 3, 1)), new(null, 1, 55m, new(2024, 4, 1)),
+    ];
+
+    private static readonly ReportColumn Language = new()
+    {
+        Name = "language", Caption = "Language", Model = "sales", Field = "Country",
+        Groups = new() { Groups = [new("French", ["France", "Belgium"])], Others = "Others" },
+    };
+
+    private static EasyBIContext Context(params ReportColumn[] columns)
+    {
+        var context = EasyBIContext.Create().AddModel(SemanticModel.For(Sales, "sales", "Sales"));
+        context.Columns.Load(columns);
+        return context;
+    }
+
+    private static FieldDescriptor Field(EasyBIContext context, string name) => context.GetField(context.Models[0], name);
+
+    private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+
+    private static void Wait(Func<bool> until)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!until() && DateTime.UtcNow < deadline)
+        {
+            Pump();
+            Thread.Sleep(5);
+        }
+        Assert.True(until());
+    }
+
+    // Shows an element away from the screen
+    private static void Shown(UIElement element, Action test)
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var window = new Window { Content = element, Width = 400, Height = 600, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            test();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent) =>
+        Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i)).SelectMany(c => Descendants(c).Prepend(c));
+
+    // --- The editor ---
+
+    [Fact]
+    public async Task The_user_gathers_the_values_of_a_column_in_groups()
+    {
+        var context = Context();
+        var editor = new ColumnEditor(context, context.Models[0], Field(context, "Country"));
+        await editor.LoadTask;
+        GroupedValue Value(string key) => editor.VisibleValues.Single(v => v.Key == key);
+        Assert.Equal((true, false, true, false, null), (editor.IsNew, editor.CanBin, editor.IsGroups, editor.CanSave, editor.Save()));
+        Assert.Equal([null, "Belgium", "France", "Germany"], editor.VisibleValues.Select(v => v.Key));
+
+        editor.Groups[0].Name = "French";
+        Value("France").IsChecked = true;
+        Value("Germany").IsChecked = true;
+        editor.AddGroupCommand.Execute(null);
+        Assert.Equal(("Group 2", false, "French"), (editor.SelectedGroup!.Name, Value("Germany").IsChecked, Value("Germany").Other));
+        // Checked in another group, it leaves the first
+        Value("Germany").IsChecked = true;
+        Assert.Equal(["France"], editor.Groups[0].Keys);
+        editor.Search = "bel";
+        Assert.Equal("Belgium", Assert.Single(editor.VisibleValues).Key);
+        editor.HasOthers = true;
+        Assert.Empty(context.Columns.Columns);
+
+        var saved = editor.Save()!;
+        Assert.Equal(("Country (groups)", "sales", "Country", null), (saved.Caption, saved.Model, saved.Field, saved.Bins));
+        Assert.Equal("French: France; Group 2: Germany; Others", string.Join("; ", saved.Groups!.Groups.Select(g => $"{g.Name}: {string.Join(", ", g.Values)}")) + $"; {saved.Groups.Others}");
+        Assert.Same(saved, Assert.Single(context.Columns.Columns));
+
+        // Changed, it is the same column; an empty group is no group
+        var again = new ColumnEditor(context, context.Models[0], saved);
+        await again.LoadTask;
+        Assert.Equal((false, "", "French"), (again.IsNew, again.Caption, again.SelectedGroup!.Name));
+        Assert.True(again.VisibleValues.Single(v => v.Key == "France").IsChecked);
+        again.Caption = " Language ";
+        again.RemoveGroupCommand.Execute(again.Groups[1]);
+        again.AddGroupCommand.Execute(null);
+        again.HasOthers = false;
+        again.Save();
+        var changed = Assert.Single(context.Columns.Columns);
+        Assert.Equal((saved.Name, "Language", 1, null), (changed.Name, changed.Caption, changed.Groups!.Groups.Count, changed.Groups.Others));
+    }
+
+    [Fact]
+    public async Task The_user_cuts_numbers_in_bins()
+    {
+        var context = Context();
+        var editor = new ColumnEditor(context, context.Models[0], Field(context, "Amount"));
+        await editor.SuggestionTask;
+
+        // From 10 to 480
+        Assert.Equal((true, true, "50", true), (editor.CanBin, editor.IsBins, editor.Width, editor.CanSave));
+        editor.Width = "-1";
+        Assert.Equal((false, "The width is a number greater than 0."), (editor.CanSave, editor.Problem));
+        editor.Width = "2.5";
+        Assert.Null(editor.Problem);
+        // The name of another field
+        editor.Caption = "country";
+        Assert.Equal((false, "“country” is already the name of a field of the model."), (editor.CanSave, editor.Problem));
+        editor.Caption = "";
+        Assert.Equal((2.5m, "Amount (bins)", null), (editor.Save()!.Bins!.Width, context.Columns.Columns[0].Caption, context.Columns.Columns[0].Groups));
+
+        // Numbers make groups too
+        editor.IsGroups = true;
+        await editor.LoadTask;
+        Assert.Equal(("Amount (groups)", false, 4), (editor.DefaultCaption, editor.CanSave, editor.VisibleValues.Count));
+    }
+
+    [Theory]
+    [InlineData(470, 50)]
+    [InlineData(100, 10)]
+    [InlineData(62, 5)]
+    [InlineData(0.9, 0.1)]
+    [InlineData(21_000, 2_000)]
+    public void The_width_suggested_is_round(double range, double width) => Assert.Equal((decimal)width, ColumnEditor.RoundWidth(range));
+
+    [Fact]
+    public void Nothing_is_suggested_without_numbers_to_cut() => Assert.Null(ColumnEditor.RoundWidth(0));
+
+    [Fact]
+    public void A_column_is_not_made_from_itself_nor_from_one_made_from_it()
+    {
+        var groups = new ValueGroups { Groups = [new("A", ["French"])] };
+        var context = Context(Language, new() { Name = "second", Caption = "Second", Model = "sales", Field = "language", Groups = groups });
+
+        Assert.Equal(["Country", "Customer", "Amount"], new ColumnEditor(context, context.Models[0], Language).Sources.Select(s => s.Value.Name));
+        Assert.Contains(new ColumnEditor(context, context.Models[0], context.Columns.Columns[1]).Sources, s => s.Value.Name == "language");
+    }
+
+    [Fact]
+    public void The_window_of_a_column_shows_its_groups_or_its_bins() => Sta.Run(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var context = Context(Language);
+        var editor = new ColumnEditor(context, context.Models[0], Language);
+        var window = new ColumnWindow(editor) { Left = -10000, Top = -10000, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
+        window.Show();
+        try
+        {
+            Wait(() => editor.VisibleValues.Count == 4);
+            Pump();
+            Assert.Equal("Edit the column", window.Title);
+            var boxes = Descendants(window).OfType<CheckBox>().Where(c => c.DataContext is GroupedValue).ToArray();
+            Assert.Equal([false, true, true, false], boxes.Select(b => b.IsChecked));
+            boxes[3].IsChecked = true;
+            Assert.Equal(["France", "Belgium", "Germany"], editor.Groups[0].Keys);
+            Assert.DoesNotContain(Descendants(window).OfType<RadioButton>(), r => r.IsVisible);
+
+            editor.Source = editor.Sources.Single(s => s.Value.Name == "Amount");
+            Pump();
+            Assert.Equal(2, Descendants(window).OfType<RadioButton>().Count(r => r.IsVisible));
+            editor.IsBins = true;
+            Pump();
+            Assert.DoesNotContain(Descendants(window).OfType<ListBox>(), l => l.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    // --- Where the report offers them ---
+
+    [Fact]
+    public void The_field_list_shows_the_columns_of_the_report_after_the_one_they_are_made_from() => Sta.Run(() =>
+    {
+        var context = Context();
+        var list = new FieldList { Context = context };
+        context.Columns.Load([Language, Language with { Name = "broken", Caption = "Broken", Field = "Gone" }]);
+
+        Assert.Equal(["Country", "Language", "Customer", "Amount", "Date", "Broken"], list.Columns.Select(f => f.Caption));
+        var (language, broken) = (list.Columns[1], list.Columns[5]);
+        Assert.Equal((true, false, true, null), (language.IsReportColumn, language.IsBroken, language.CanGroup, language.Hint));
+        Assert.True(FieldList.EditColumnCommand.CanExecute(language, list) && FieldList.DeleteColumnCommand.CanExecute(broken, list));
+        Assert.False(FieldList.EditColumnCommand.CanExecute(list.Columns[0], list) || FieldList.AddColumnCommand.CanExecute(broken, list));
+        // A date has its periods
+        Assert.True(FieldList.AddColumnCommand.CanExecute(list.Columns[0], list));
+        Assert.False(FieldList.AddColumnCommand.CanExecute(list.Columns[4], list));
+
+        var designer = new DesignerContext(context);
+        Assert.Null(designer.RefusalReason(language, Shelf.Axis));
+        Assert.Equal("Broken: this column can no longer be computed from its model. Edit it to repair it.", designer.RefusalReason(broken, Shelf.Axis));
+    });
+
+    [Fact]
+    public void The_question_before_a_deletion_names_the_columns_made_from_it()
+    {
+        var columns = new ColumnContext();
+        columns.Load([Language]);
+        Assert.Equal("Delete the column “Language”? Visuals that show it will display an error.", FieldList.DeleteConfirmation(columns, Language));
+
+        columns.Set(new() { Name = "second", Caption = "Second", Model = "sales", Field = "language", Groups = new() { Groups = [new("A", ["French"])] } });
+        Assert.StartsWith("Delete the column “Language”? “Second” is made from it", FieldList.DeleteConfirmation(columns, Language));
+    }
+
+    [Fact]
+    public void Formulas_and_hierarchies_read_the_columns_of_the_report() => Sta.Run(() =>
+    {
+        var context = Context(Language);
+
+        var formula = new CalculatedMeasureEditor(context, context.Models[0]) { Caption = "French sales", Formula = "SUM([Amount]; [Language] = \"French\")" };
+        Assert.Null(formula.Error);
+        Assert.Contains("[language]", formula.Result!.Formula);
+
+        var editor = new HierarchyEditor(context, context.Models[0]);
+        foreach (var level in new[] { "language", "Country" }) editor.AddCommand.Execute(editor.AvailableColumns.Single(c => c.Value.Field == level));
+        editor.Save();
+        var hierarchy = new FieldList { Context = context }.Hierarchies.Single();
+        Assert.Equal((false, "Language › Country"), (hierarchy.IsBroken, hierarchy.Summary));
+        // It leaves with its column
+        context.Columns.Remove("sales", "language");
+        Assert.True(new FieldList { Context = context }.Hierarchies.Single().IsBroken);
+    });
+
+    [Fact]
+    public void A_visual_follows_the_definition_of_its_columns() => Sta.Run(() =>
+    {
+        var renderer = new RecordingRenderer();
+        var context = Context(Language).UseRenderer(renderer);
+        var view = new VisualView
+        {
+            Context = context, FilterContext = new FilterContext(),
+            Definition = new() { Model = "sales", Type = VisualType.Bar, Axis = [new("language")], Values = [new("Amount")] },
+        };
+        Shown(view, () =>
+        {
+            void Draws(params string[] categories) => Wait(() => renderer.Visual?.X?.Categories.SequenceEqual(categories) == true);
+            Draws("French", "Others");
+            context.Columns.Set(Language with { Groups = new() { Groups = [new("French", ["France"]), new("Dutch", ["Belgium"])], Others = "Others" } });
+            Draws("Dutch", "French", "Others");
+
+            // Through the filters of the page too
+            view.FilterContext!.SetFilter("sales", new("language", FilterOperator.NotIn, ["Dutch"]));
+            Draws("French", "Others");
+            context.Columns.Set(Language with { Groups = new() { Groups = [new("Dutch", ["France"])], Others = "Others" } });
+            Draws("Others");
+        });
+    });
+
+    [Fact]
+    public void The_designer_leaves_the_columns_that_were_deleted() => Sta.Run(() =>
+    {
+        var context = Context(Language);
+        var designer = new DesignerContext(context);
+        designer.Load(new() { Model = "sales", Axis = [new("language"), new("Country")], Values = [new("Amount")], Filters = [new("language", FilterOperator.In, ["French"])] });
+        Assert.Equal(["Language", "Country"], designer.Axis.Select(a => a.Caption));
+
+        context.Columns.Set(Language with { Caption = "Tongue" });
+        Assert.Equal("Tongue", designer.Axis[0].Caption);
+        Assert.Single(designer.Filters);
+
+        context.Columns.Remove("sales", "language");
+        Assert.Equal(["Country"], designer.Visual!.Axis.Select(a => a.Field));
+        Assert.Empty(designer.Visual.Filters);
+    });
+
+    [Fact]
+    public void The_filter_bar_lists_the_values_of_a_column_of_the_report_until_it_is_deleted() => Sta.Run(() =>
+    {
+        var context = Context(Language);
+        var filters = new FilterContext();
+        filters.Load([new("sales", new("language", FilterOperator.In, ["French"])), new("sales", new("Country", FilterOperator.In, ["France"]))]);
+        var bar = new FilterBar { Context = context, FilterContext = filters };
+        Shown(bar, () =>
+        {
+            string Values() => string.Join(", ", bar.Slicers[0].Filter.Values.Select(v => v.Label));
+            Wait(() => bar.Slicers.Count == 2 && Values() == "French, Others");
+
+            context.Columns.Set(Language with { Groups = Language.Groups! with { Others = "Foreign" } });
+            Wait(() => Values() == "Foreign, French");
+
+            context.Columns.Remove("sales", "language");
+            Wait(() => bar.Slicers.Count == 1);
+            Assert.Equal("Country", Assert.Single(filters.Filters).Filter.Field);
+        });
+    });
+
+    [Fact]
+    public void Columns_are_saved_with_the_dashboard_and_copied_with_its_visuals() => Sta.Run(() =>
+    {
+        var visual = new VisualDefinition { Model = "sales", Type = VisualType.Bar, Axis = [new("language")], Values = [new("Amount")] };
+        var document = new DashboardDocument { Report = new() { Visuals = [visual], Columns = [Language] } };
+        var view = new DashboardView();
+        view.Load(document);
+        Assert.Equal([Language], view.Capture().Report.Columns);
+
+        // Given later, the context takes them
+        view.Context = Context();
+        Assert.Equal([Language], view.Context.Columns.Columns);
+        Assert.Empty(view.Context.Validate(view.Capture().Report));
+        // Those of the report to check count, not those of the open one
+        Assert.NotEmpty(view.Context.Validate(new() { Visuals = [visual] }));
+
+        view.SelectAll();
+        var copied = view.CopySelected()!;
+        var other = new DashboardView { Context = Context() };
+        Assert.Single(other.Paste(copied));
+        Assert.Equal("Language", Assert.Single(other.Context!.Columns.Columns).Caption);
+    });
+
+    [Fact]
+    public async Task Visuals_show_the_columns_of_the_report_of_the_related_models()
+    {
+        var context = EasyBIContext.Create().AddModel(SemanticModel.For(Sales, "sales"))
+            .AddModel(SemanticModel.For(new Customer[] { new(1, 34), new(2, 51), new(3, 58) }, "customers")).Relate("sales", "Customer", "customers", "Id");
+        context.Columns.Load([new() { Name = "ages", Caption = "Ages", Model = "customers", Field = "Age", Bins = new(10) }]);
+        var sales = context.WithRelated(context.Models[0]);
+        Assert.Same(sales, context.WithRelated(sales));
+        Assert.Same(context.WithRelated(context.Models[0]), sales);
+
+        var ages = context.FieldIn(context.Models[0], new(context.Models[1], context.GetField(context.Models[1], "ages")))!;
+        Assert.Equal(("customers.ages", "customers"), (ages.Name, ages.Model));
+        var visual = new VisualDefinition { Model = "sales", Axis = [new(ages.Name)], Values = [new("Amount")] };
+        var result = (await sales.GetDataAsync(visual.ToDataRequest(sales.Metadata))).Result;
+
+        Assert.Equal(["30 65", "50 600"], result.Rows.Select(r => $"{r[0]} {r[1]}"));
+        Assert.Empty(context.Validate(new() { Visuals = [visual], Columns = context.Columns.Columns }));
+    }
+}

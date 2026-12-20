@@ -141,4 +141,12 @@ public sealed record AnalyticQuery(
     IReadOnlyList<FilterSpec>? Filters = null,
     IReadOnlyList<SortSpec>? Sort = null,
     int? Top = null,
-    IReadOnlyList<CalculatedMeasure>? Calculations = null);
+    IReadOnlyList<CalculatedMeasure>? Calculations = null)
+{
+    /// <summary>
+    /// The columns of the report that the query may use like those of the model (<see cref="ReportColumn"/>); null for none. A source
+    /// that runs queries itself computes them, or offers no such column to its users.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ReportColumn>? Columns { get; init; }
+}

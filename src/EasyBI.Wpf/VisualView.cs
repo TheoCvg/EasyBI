@@ -217,6 +217,7 @@ public class VisualView : ContentControl
             context.Variables.Changed += OnVariablesUpdated;
             context.Comparisons.Changed += OnMeasuresUpdated;
             context.Hierarchies.Changed += OnHierarchiesUpdated;
+            context.Columns.Changed += OnMeasuresUpdated;
         }
         if (filters is not null) filters.Changed += OnFiltersUpdated;
     }
@@ -231,6 +232,7 @@ public class VisualView : ContentControl
             context.Variables.Changed -= OnVariablesUpdated;
             context.Comparisons.Changed -= OnMeasuresUpdated;
             context.Hierarchies.Changed -= OnHierarchiesUpdated;
+            context.Columns.Changed -= OnMeasuresUpdated;
         }
         if (filters is not null) filters.Changed -= OnFiltersUpdated;
     }
@@ -248,7 +250,7 @@ public class VisualView : ContentControl
 
     private void OnFiltersUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Refresh);
 
-    // A calculated measure or a comparison of the report changed: only the visuals showing it get another query (it is
+    // A calculated measure, a column or a comparison of the report changed: only the visuals showing it get another query (it is
     // part of the query key)
     private void OnMeasuresUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Refresh);
 
@@ -360,6 +362,7 @@ public class VisualView : ContentControl
             // A matrix has the data of its totals too
             IsMatrix = effective.Type == VisualType.Matrix,
             Query = effective.ToQuery(measures, context.FindModel(effective.Model)?.Metadata, context.VisualTypes),
+            Columns = context.Columns.UsedBy(effective, MeasuresOf(context, visual)),
             // A tuple serializes without its fields
             Periods = context.Comparisons.UsedBy(effective).Periods,
             context.Comparisons.UsedBy(effective).Outputs,

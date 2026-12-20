@@ -396,6 +396,78 @@
   <data name="DropSingleHierarchy" xml:space="preserve">
     <value>{0} a déjà une hiérarchie</value>
   </data>
+  <data name="NewColumn" xml:space="preserve">
+    <value>Grouper les valeurs…</value>
+  </data>
+  <data name="EditColumn" xml:space="preserve">
+    <value>Modifier la colonne</value>
+  </data>
+  <data name="DeleteColumn" xml:space="preserve">
+    <value>Supprimer la colonne</value>
+  </data>
+  <data name="DeleteColumnConfirm" xml:space="preserve">
+    <value>Supprimer la colonne « {0} » ? Les visuels qui l’affichent indiqueront une erreur.</value>
+  </data>
+  <data name="DeleteUsedColumnConfirm" xml:space="preserve">
+    <value>Supprimer la colonne « {0} » ? {1} en dépend et ne sera plus calculée, et les visuels qui l’affichent indiqueront une erreur.</value>
+  </data>
+  <data name="ColumnBroken" xml:space="preserve">
+    <value>{0} : cette colonne ne peut plus être calculée à partir de son modèle. Modifiez-la pour la réparer.</value>
+  </data>
+  <data name="ColumnName" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="ColumnSource" xml:space="preserve">
+    <value>À partir de</value>
+  </data>
+  <data name="ColumnGroups" xml:space="preserve">
+    <value>Groupes</value>
+  </data>
+  <data name="ColumnBins" xml:space="preserve">
+    <value>Tranches</value>
+  </data>
+  <data name="ColumnValues" xml:space="preserve">
+    <value>Valeurs du groupe</value>
+  </data>
+  <data name="ColumnSearchValues" xml:space="preserve">
+    <value>Rechercher des valeurs</value>
+  </data>
+  <data name="ColumnGroupName" xml:space="preserve">
+    <value>Groupe {0}</value>
+  </data>
+  <data name="ColumnGroupCaption" xml:space="preserve">
+    <value>Nom du groupe</value>
+  </data>
+  <data name="ColumnAddGroup" xml:space="preserve">
+    <value>Ajouter un groupe</value>
+  </data>
+  <data name="ColumnRemoveGroup" xml:space="preserve">
+    <value>Retirer le groupe</value>
+  </data>
+  <data name="ColumnOthers" xml:space="preserve">
+    <value>Autres</value>
+  </data>
+  <data name="ColumnOthersHint" xml:space="preserve">
+    <value>Regrouper les autres valeurs sous</value>
+  </data>
+  <data name="ColumnWidth" xml:space="preserve">
+    <value>Largeur d’une tranche</value>
+  </data>
+  <data name="ColumnWidthHint" xml:space="preserve">
+    <value>Les tranches partent de 0 et portent le nom de leur borne basse : 0, 100, 200…</value>
+  </data>
+  <data name="ColumnWidthInvalid" xml:space="preserve">
+    <value>La largeur est un nombre supérieur à 0.</value>
+  </data>
+  <data name="ColumnGroupsCaption" xml:space="preserve">
+    <value>{0} (groupes)</value>
+  </data>
+  <data name="ColumnBinsCaption" xml:space="preserve">
+    <value>{0} (tranches)</value>
+  </data>
+  <data name="ColumnCaptionTaken" xml:space="preserve">
+    <value>« {0} » est déjà le nom d’un champ du modèle.</value>
+  </data>
   <data name="DrillInto" xml:space="preserve">
     <value>Voir le détail de {0}</value>
   </data>

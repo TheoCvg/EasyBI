@@ -45,7 +45,7 @@ public abstract class QuerySemanticModel : ISemanticModel
 
     private (MeasureRef[] Refs, AccumulatedValue? Value) PartsOf(MeasureRef measure, AnalyticQuery query)
     {
-        var field = Metadata.Fields.FirstOrDefault(f => f.Name == measure.Measure);
+        var field = ColumnContext.Apply(Metadata, query.Columns ?? []).Fields.FirstOrDefault(f => f.Name == measure.Measure);
         var isFormula = query.Calculations?.Any(c => c.Name == measure.Measure && !MeasureFormula.IsOnly(c.Formula, c.Name)) == true;
         if (field is null || field.IsCalculated || isFormula) return ([], null);
         // A measure that says nothing of its computation may be a rate
@@ -94,6 +94,14 @@ public abstract class QuerySemanticModel : ISemanticModel
     /// presentations of comparisons of the report it brings.
     /// </summary>
     public virtual async Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default)
+    {
+        // The columns of the report are those of a model around this one
+        if (request.Columns.Count > 0)
+            return await new ColumnSemanticModel(this, () => request.Columns).ComputeAsync(request with { Columns = [] }, cancellationToken).ConfigureAwait(false);
+        return await ComputeAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<VisualData> ComputeAsync(VisualDataRequest request, CancellationToken cancellationToken)
     {
         using var cultures = EasyBILocalization.Use(
             request.UICulture is { } ui ? CultureInfo.GetCultureInfo(ui) : EasyBILocalization.UICulture,

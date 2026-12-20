@@ -64,6 +64,6 @@ public sealed class RemoteModel : ISemanticModel
         using var response = await _http.PostAsync("sales/values", content, cancellationToken);
         response.EnsureSuccessStatusCode();
         // The JSON tells a number from a text, the field's type a date from a text
-        return DataSerializer.DeserializeValues(await response.Content.ReadAsStringAsync(cancellationToken), Metadata.GetField(request.Field).DataType);
+        return DataSerializer.DeserializeValues(await response.Content.ReadAsStringAsync(cancellationToken), ColumnContext.Apply(Metadata, request.Columns).GetField(request.Field).DataType);
     }
 }

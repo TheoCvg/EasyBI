@@ -102,6 +102,9 @@ public sealed record DistinctValuesRequest(string Field)
 
     /// <summary>The number of values at most; the others are left out (<see cref="DistinctValues.IsTruncated"/>).</summary>
     public int Limit { get; init; } = DefaultLimit;
+
+    /// <summary>The column itself when the end user made it in the report, with those it is made from.</summary>
+    public IReadOnlyList<ReportColumn> Columns { get; init; } = [];
 }
 
 /// <summary>Distinct values of a column, in order.</summary>
@@ -118,6 +121,9 @@ public sealed record VisualDataRequest(VisualDefinition Visual)
 {
     /// <summary>The end user's calculated measures the visual uses, with those they use.</summary>
     public IReadOnlyList<CalculatedMeasure> Measures { get; init; } = [];
+
+    /// <summary>The columns the end user made in the report that the visual uses, with those they are made from.</summary>
+    public IReadOnlyList<ReportColumn> Columns { get; init; } = [];
 
     /// <summary>The end user's periods of comparison the visual uses (<see cref="ReportComparisonPeriod"/>).</summary>
     public IReadOnlyList<ReportComparisonPeriod> ComparisonPeriods { get; init; } = [];

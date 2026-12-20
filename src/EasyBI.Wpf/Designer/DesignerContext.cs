@@ -135,6 +135,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         WeakEventManager<MeasureContext, EventArgs>.AddHandler(context.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
         WeakEventManager<ComparisonContext, EventArgs>.AddHandler(context.Comparisons, nameof(ComparisonContext.Changed), OnComparisonsChanged);
         WeakEventManager<HierarchyContext, EventArgs>.AddHandler(context.Hierarchies, nameof(HierarchyContext.Changed), OnHierarchiesChanged);
+        WeakEventManager<ColumnContext, EventArgs>.AddHandler(context.Columns, nameof(ColumnContext.Changed), OnColumnsChanged);
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
         foreach (var chips in new[] { Axis, Legend, X, Values, Size, TooltipValues }) chips.CollectionChanged += OnChipsChanged;
         AxisWell = new ShelfWell(this, Shelf.Axis, Axis);
@@ -721,6 +722,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         if (Accepts(item, shelf)) return DropRefusal(item, shelf);
         if (!ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes)) return Strings.Format(Strings.DropNotUsed, WellOf(shelf).Label);
+        if (item is ModelField { IsBroken: true } gone) return gone.Hint;
         if (item is ModelField field && Unwrap(field) is null)
             return Strings.Format(Strings.DropOtherModel, field.Caption, field.Model.Metadata.Caption);
         if (item is ModelHierarchy { IsBroken: true } broken && broken.Model == _selectedModel) return broken.Hint;
@@ -1308,10 +1310,20 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     }
 
     /// <summary>
-    /// A measure was changed or removed, or a column renamed: the visual is loaded again, so that its shelves show the new
-    /// caption, and without the measures that no longer exist.
+    /// A measure or a column of the report was changed or removed, or a column renamed: the visual is loaded again, so that its
+    /// shelves show the new caption, and without the fields that no longer exist.
     /// </summary>
-    private void OnMeasuresChanged(object? sender, EventArgs e)
+    private void OnMeasuresChanged(object? sender, EventArgs e) => FollowFields(hasOtherValues: _ => false);
+
+    private void OnColumnsChanged(object? sender, EventArgs e)
+    {
+        // Changed, the values that a filter lists are others
+        FollowFields(field => Context.Columns.Columns.Any(c => c.Name == field || RelatedSemanticModel.NameOf(c.Model, c.Name) == field));
+        // Levels may be columns of the report
+        OnHierarchiesChanged(sender, e);
+    }
+
+    private void FollowFields(Func<string, bool> hasOtherValues)
     {
         OnPropertyChanged(nameof(Fields));
         OnPropertyChanged(nameof(Columns));
@@ -1323,10 +1335,13 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         // Reloaded when a field it shows changed: deleted, or defined differently (renamed, redefined, restored...)
         bool IsCurrent(FieldDescriptor field, bool isValue) =>
             HasField(field.Name) && field == (isValue ? Context.GetField(model, field.Name) : ColumnOf(model, field.Name));
-        if (ShownChips.Concat(TooltipValues).All(c => IsCurrent(c.Field, !c.IsGroup)) && Filters.All(f => IsCurrent(f.Field, f.IsOnGroups)))
+        if (ShownChips.Concat(TooltipValues).All(c => IsCurrent(c.Field, !c.IsGroup))
+            && Filters.All(f => IsCurrent(f.Field, f.IsOnGroups) && !hasOtherValues(f.Field.Name)))
             return;
         Reload(visual with
         {
+            Axis = visual.Axis.Where(a => HasField(a.Field)).ToArray(),
+            Legend = visual.Legend is { } legend && HasField(legend.Field) ? legend : null,
             Values = visual.Values.Where(Exists).ToArray(),
             X = visual.X is { } x && Exists(x) ? x : null,
             Size = visual.Size is { } size && Exists(size) ? size : null,

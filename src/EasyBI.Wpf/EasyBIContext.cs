@@ -133,6 +133,13 @@ public sealed class EasyBIContext
     /// </summary>
     public HierarchyContext Hierarchies { get; } = new();
 
+    /// <summary>
+    /// The columns the end user made in the open report, from those of the models (<see cref="ReportColumn"/>: groups, bins): field lists,
+    /// filters and the designer offer them like those of the models, and visuals compute them. A <see cref="Dashboard.DashboardView"/> loads
+    /// and saves them with its document.
+    /// </summary>
+    public ColumnContext Columns { get; } = new();
+
     /// <summary>The relations between the models (<see cref="Relate"/>), through which the filters of one reach the visuals of another.</summary>
     public RelationContext Relations { get; } = new();
 
@@ -235,22 +242,26 @@ public sealed class EasyBIContext
     }
 
     /// <summary>
-    /// The fields a user can pick in a model: the model's own, as the report redefines them, then the calculated measures of
-    /// the report.
+    /// The fields a user can pick in a model: the model's own, as the report redefines them, with the columns made from them
+    /// (<see cref="Columns"/>), then the calculated measures of the report.
     /// </summary>
-    public IEnumerable<FieldDescriptor> FieldsOf(ISemanticModel model) => Measures.FieldsOf(model.Metadata);
+    public IEnumerable<FieldDescriptor> FieldsOf(ISemanticModel model) => Measures.FieldsOf(Columns.Apply(model.Metadata));
 
     /// <summary>A field of a model, as the report redefines it, or one of the report's calculated measures on it.</summary>
-    public FieldDescriptor GetField(ISemanticModel model, string name) => Measures.GetField(model.Metadata, name);
+    public FieldDescriptor GetField(ISemanticModel model, string name) => Measures.GetField(Columns.Apply(model.Metadata), name);
 
     /// <summary>
-    /// The model with the fields of those related to it (<see cref="Relate"/>): what a visual of the model can show. The model
-    /// itself when none is, or when it does not run queries (<see cref="QuerySemanticModel"/>).
+    /// The model with the columns of the report (<see cref="Columns"/>) and the fields of the models related to it (<see cref="Relate"/>): what
+    /// a visual of the model can show. A model that does not run queries (<see cref="QuerySemanticModel"/>) has no related one.
     /// </summary>
     public ISemanticModel WithRelated(ISemanticModel model) =>
-        model is QuerySemanticModel own and not RelatedSemanticModel && Relations.Relations.Any(r => r.Model == own.Metadata.Name || r.To == own.Metadata.Name)
-            ? _related.GetOrAdd(own, _ => new RelatedSemanticModel(own, Relations, name => _models.FirstOrDefault(m => m.Metadata.Name == name)))
-            : model;
+        IsRelated(model)
+            ? _related.GetOrAdd(model, m => new RelatedSemanticModel((QuerySemanticModel)Columns.Apply(m), Relations,
+                name => _models.FirstOrDefault(o => o.Metadata.Name == name) is { } other ? Columns.Apply(other) : null))
+            : model is RelatedSemanticModel ? model : Columns.Apply(model);
+
+    private bool IsRelated(ISemanticModel model) =>
+        model is QuerySemanticModel and not RelatedSemanticModel && Relations.Relations.Any(r => r.Model == model.Metadata.Name || r.To == model.Metadata.Name);
 
     /// <summary>The models whose fields a visual of <paramref name="model"/> can show besides its own, the closest first.</summary>
     internal IEnumerable<ISemanticModel> RelatedTo(ISemanticModel model) =>
@@ -262,6 +273,7 @@ public sealed class EasyBIContext
     /// <summary>A field of any model as a visual of <paramref name="model"/> has it; null when the models are not related.</summary>
     internal FieldDescriptor? FieldIn(ISemanticModel model, ModelField field)
     {
+        if (field.IsBroken) return null;
         if (field.Model == model) return field.Field;
         var name = RelatedSemanticModel.NameOf(field.Model.Metadata.Name, field.Field.Name);
         return FieldsOf(WithRelated(model)).FirstOrDefault(f => f.Name == name && f.Model is not null);
@@ -278,7 +290,10 @@ public sealed class EasyBIContext
 
     /// <summary>Checks that a loaded report only references registered models and fields.</summary>
     public IReadOnlyList<string> Validate(ReportDefinition report) =>
-        ReportValidator.Validate(report, _models.Select(m => WithRelated(m).Metadata));
+        // The columns are those of the report to check, not of the open one
+        ReportValidator.Validate(report, _models.Select(m => IsRelated(m)
+            ? new RelatedSemanticModel((QuerySemanticModel)m, Relations, name => _models.FirstOrDefault(o => o.Metadata.Name == name)).Metadata
+            : m.Metadata));
 
     /// <summary>
     /// Capability negotiation: the active renderer if it can draw the type, otherwise another

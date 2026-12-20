@@ -120,6 +120,15 @@
   <data name="ReportUnknownHierarchy" xml:space="preserve">
     <value>{0} : hiérarchie « {1} » inconnue.</value>
   </data>
+  <data name="ReportColumn" xml:space="preserve">
+    <value>Colonne « {0} »</value>
+  </data>
+  <data name="ReportColumnName" xml:space="preserve">
+    <value>{0} : le nom '{1}' est déjà utilisé dans son modèle.</value>
+  </data>
+  <data name="ReportColumnInvalid" xml:space="preserve">
+    <value>{0} : elle ne peut pas être faite à partir de « {1} » (des groupes demandent une colonne de textes, de nombres ou de booléens, des tranches une colonne de nombres et une largeur).</value>
+  </data>
   <data name="ReportHierarchy" xml:space="preserve">
     <value>Hiérarchie « {0} »</value>
   </data>

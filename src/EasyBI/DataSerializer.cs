@@ -42,6 +42,10 @@ public static class DataSerializer
     // A description only has the parts of its type, and the settings that are on
     private static void OmitUnused(JsonTypeInfo type)
     {
+        // A request only mentions the columns of the report when it uses some
+        if (type.Type == typeof(VisualDataRequest) || type.Type == typeof(DistinctValuesRequest))
+            foreach (var property in type.Properties.Where(p => p.Name == "columns"))
+                property.ShouldSerialize = (_, value) => value is not (null or System.Collections.ICollection { Count: 0 });
         if (type.Type != typeof(VisualDescription) && type.Type != typeof(AxisDescription) && type.Type != typeof(TooltipDescription)) return;
         foreach (var property in type.Properties)
             property.ShouldSerialize = (_, value) => value is not (null or false or System.Collections.ICollection { Count: 0 });
