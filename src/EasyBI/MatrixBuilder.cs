@@ -147,7 +147,7 @@ public static class MatrixBuilder
     }
 
     // Members are matched on their invariant values (a period's key, a date...)
-    private static string Key(IEnumerable<object?> values) => string.Join("\u001f", values.Select(InvariantValue.KeyOf));
+    private static string Key(IEnumerable<object?> values) => string.Join("\u001f", values.Select(InvariantValue.GroupKeyOf));
 
     private static double? ToNumber(object? value) => value is null ? null : Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
 }

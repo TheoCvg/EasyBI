@@ -82,6 +82,9 @@ public static class InvariantValue
             date.ToString(date.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm:ss.fffffff", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>The same, where one day at two places (a <see cref="DateTimeOffset"/>) is two values: in the groups of a model.</summary>
+    internal static string GroupKeyOf(object? value) => value is DateTimeOffset date ? Format(date)! : KeyOf(value);
+
     /// <summary>Reads a value that the column can hold; false for another one (a text in a column of numbers), which no row has.</summary>
     internal static bool TryParse(string? text, Type type, out object? value)
     {

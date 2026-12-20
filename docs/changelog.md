@@ -119,6 +119,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 - "This month" on the 28th, 29th or 30th of March, compared with the month before, left out the last day of February.
 - A filter on dates up to 9999-12-31 failed with a comparison or a total over time.
+- A total over time compared with another period was empty on the dates where that period has no row: the total of February 2024 is the one of
+  January when nothing was sold in February.
 - A calculated measure using a computed variable (`[Amount] - [@Average]`) closed the application. A variable that needs itself,
   through a measure or a filter of the report, now shows a message instead, and a measure that fails no longer breaks the variables that do not use it.
 - A calculated measure that a visual only uses in a filter or in its tooltips is copied, and renamed if needed, with the visual; a

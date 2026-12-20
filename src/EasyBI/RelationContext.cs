@@ -108,10 +108,11 @@ public sealed class RelationContext
     }
 
     // Whether a filter lists the values of the column in common. Neither model has one row for each of them when the filters go to the
-    // one side: their columns are the same one, its missing values and its periods included
+    // one side: their columns are the same one, its missing values included
     private static bool GivesKeys(FilterSpec filter, string field, bool isOne) => filter.Operator switch
     {
-        FilterOperator.In => filter.Field == field && (!isOne || (filter.Grain == DateGrain.None && !filter.Values.Contains(null))),
+        // A year is not the days that have sales
+        FilterOperator.In => filter.Field == field && filter.Grain == DateGrain.None && (!isOne || !filter.Values.Contains(null)),
         FilterOperator.AnyOf => !isOne && (filter.Alternatives ?? []).All(group => group.All(f => GivesKeys(f, field, isOne))),
         _ => false,
     };

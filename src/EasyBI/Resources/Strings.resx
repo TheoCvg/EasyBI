@@ -621,6 +621,9 @@
   <data name="RelatedNotQueryable" xml:space="preserve">
     <value>“{0}” cannot be shown with another model: its source only answers whole visuals.</value>
   </data>
+  <data name="RelatedSameKey" xml:space="preserve">
+    <value>“{0}” and “{1}” cannot be in the same visual: the results name them both “{2}”. Give the column or the model another name.</value>
+  </data>
   <data name="RelatedNotUnique" xml:space="preserve">
     <value>“{0}” has several rows with different values for {1} = {2}: what is related to it cannot be shown by its columns.</value>
   </data>

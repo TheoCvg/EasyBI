@@ -75,6 +75,9 @@ queries (a server answering for a whole visual) only shows its own fields. A for
 Compared with another period, a value moves the dates of its own model: the page filter *Signed up in 2024* keeps the same customers a year
 earlier, and a value that no date reaches (the budget, when only the sales are filtered by date) has no other period.
 
+A total to date (since the start of the year) starts before the dates kept by the filters, but keeps the other conditions: with *Days worked* of a
+calendar, it only adds up the days worked. On a date where its model has no row, it stays at its last value.
+
 When several paths of relations lead from a model to another (a sale has the country of its customer and the one of its store), a visual
 cannot group the first by the columns of the second: it says so. A filter on these countries keeps the sales that match by every path.
 
@@ -91,7 +94,8 @@ column itself.
     A filter that keeps 100,000 customers sends their 100,000 identifiers to the model of the sales. When both are in the same
     database, a column of the sales (`s => s.Customer.Country`) is faster: the join stays in SQL.
 
-Two models are related once, on columns holding the same type of values; `Relate` throws otherwise.
+Two models are related once, on columns holding the same type of values; `Relate` throws otherwise. The values must be written the same way on both
+sides, case included: a customer of `fr` has no country when the countries have `FR`, even when their database ignores case.
 
 ??? info "In code"
     `context.Relations` holds the relations (`ModelRelation`, data only). Without WPF, `RelationContext` gives the filters to add to a visual:

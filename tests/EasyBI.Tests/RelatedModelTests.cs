@@ -478,7 +478,172 @@ public class RelatedModelTests
 
         var result = await model.ExecuteWithTimeAsync(new([new("calendar.Date")], [new("Amount"), new("plans.Amount"), toDate], [PeriodFilters.Between("calendar.Date", new(2025, 1, 1), new(2025, 2, 28))]));
 
-        Assert.Equal("20 100 100; 40 60 160; 80 50 210; 5 - -", string.Join("; ", result.Rows.Select(r => string.Join(" ", r.Skip(1).Select(v => v is null ? "-" : Convert.ToString(v, CultureInfo.InvariantCulture))))));
+        // The total of the plans stands where only the sales have a day
+        Assert.Equal("20 100 100; 40 60 160; 80 50 210; 5 - 210", string.Join("; ", result.Rows.Select(r => string.Join(" ", r.Skip(1).Select(v => v is null ? "-" : Convert.ToString(v, CultureInfo.InvariantCulture))))));
+    }
+
+    private sealed record WorkDay(DateTime Date, int Year, int Quarter, DateTime MonthStart, bool IsWorked);
+
+    // A sale of 1 each day of two years
+    private static RelatedSemanticModel WithCalendar(params (string Model, string Field, ISemanticModel To, string ToField)[] more)
+    {
+        var days = Enumerable.Range(0, 731).Select(i => new DateTime(2024, 1, 1).AddDays(i)).ToArray();
+        var relations = new RelationContext();
+        relations.Add(new("sales", "Date", "calendar", "Date"));
+        foreach (var (from, field, to, toField) in more) relations.Add(new(from, field, to.Metadata.Name, toField));
+        return Over(relations,
+        [
+            SemanticModel.For(days.Select(d => new Sale(1, "Bike", d, 1m)), "sales"),
+            SemanticModel.For(days.Select(d => new WorkDay(d, d.Year, (d.Month + 2) / 3, new(d.Year, d.Month, 1), d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))), "calendar")
+                .Column(d => d.Year, aggregation: Aggregation.None).Column(d => d.Quarter, aggregation: Aggregation.None),
+            .. more.Select(m => m.To),
+        ]);
+    }
+
+    private static readonly MeasureRef ToDate = new("Amount") { Time = MeasureTime.YearToDate };
+
+    [Theory]
+    [InlineData("calendar.Date")]
+    [InlineData("Date")]
+    public async Task A_total_to_date_keeps_the_days_of_a_calendar_that_make_no_period(string axis)
+    {
+        var model = WithCalendar();
+        foreach (var worked in new[] { In("calendar.IsWorked", "true"), In("calendar.IsWorked", "false") with { Operator = FilterOperator.NotIn } })
+        {
+            // 23 days worked in January 2025, 20 in February
+            Assert.Equal("23 23; 20 43", await Months(model, axis, [worked, PeriodFilters.Between(axis, new(2025, 1, 1), new(2025, 2, 28))]));
+            Assert.Equal("20 43", await Months(model, axis, [worked, PeriodFilters.Between(axis, new(2025, 2, 1), new(2025, 2, 28))]));
+        }
+        // The same from the page, for a visual with fields of the sales only
+        var visual = new VisualDefinition { Model = "sales", Type = VisualType.Table, Axis = [new("Date", DateGrain.Month)], Values = [new("Amount"), ToDate], Filters = [PeriodFilters.Between("Date", new(2025, 2, 1), new(2025, 2, 28))] };
+        visual = await model.FilterAsync(visual, m => m == "calendar" ? [In("IsWorked", "true")] : [], new SetSource(_ => null));
+        Assert.Equal("20 43", Values((await model.GetDataAsync(visual.ToDataRequest(model.Metadata))).Result));
+    }
+
+    [Fact]
+    public async Task A_total_to_date_starts_with_its_year_whatever_the_period_of_the_calendar()
+    {
+        var model = WithCalendar();
+
+        Assert.Equal("30 120; 31 151; 30 181", await Months(model, "calendar.Date", [In("calendar.Year", "2025"), In("calendar.Quarter", "2")]));
+        Assert.Equal("30 120", await Months(model, "calendar.Date", [PeriodFilters.Between("calendar.Date", new(2025, 4, 1), new(2025, 4, 30))]));
+        Assert.Equal("30 120", await Months(model, "calendar.Date", [PeriodFilters.Between("Date", new(2025, 4, 1), new(2025, 4, 30))]));
+        Assert.Equal("30 120", await Months(model, "Date", [PeriodFilters.Between("calendar.Date", new(2025, 4, 1), new(2025, 4, 30))]));
+    }
+
+    private static async Task<string> Months(RelatedSemanticModel model, string axis, FilterSpec[] filters) =>
+        Values(await model.ExecuteWithTimeAsync(new([new(axis, DateGrain.Month)], [new("Amount"), ToDate], filters), new DateOnly(2025, 12, 31), CancellationToken.None));
+
+    private static string Values(ResultSet result) =>
+        string.Join("; ", result.Rows.Select(r => string.Join(" ", r.Skip(1).Select(v => v is null ? "-" : Convert.ToString(v, CultureInfo.InvariantCulture)))));
+
+    [Fact]
+    public async Task A_total_to_date_is_compared_where_the_other_period_has_no_row()
+    {
+        Plan[] plans = [new("FR", new(2024, 1, 5), 100m), new("FR", new(2025, 1, 6), 60m), new("FR", new(2025, 2, 7), 50m)];
+        var toDate = new MeasureRef("Amount") { Time = MeasureTime.YearToDate };
+        var before = new MeasureRef("Amount") { Time = MeasureTime.PreviousYear with { Accumulation = MeasureTime.YearToDate.Accumulation } };
+
+        var result = await SemanticModel.For(plans, "plans").ExecuteWithTimeAsync(
+            new([new("Day", DateGrain.Month)], [toDate, before], [In("Day", "2025") with { Grain = DateGrain.Year }]), new DateOnly(2025, 12, 31), CancellationToken.None);
+
+        Assert.Equal("60 100; 110 100", Values(result));
+    }
+
+    [Fact]
+    public async Task A_calendar_grouped_by_its_months_is_compared_with_the_other_year()
+    {
+        var model = WithCalendar();
+        MeasureRef[] measures = [new("Amount"), Before("Amount")];
+        FilterSpec[][] filters =
+        [
+            [In("calendar.MonthStart", "2025") with { Grain = DateGrain.Year }, In("calendar.Year", "2025")],
+            [In("calendar.MonthStart", "2025") with { Grain = DateGrain.Year }, In("Date", "2025") with { Grain = DateGrain.Year }],
+            [In("calendar.Year", "2025")],
+        ];
+
+        foreach (var kept in filters)
+        {
+            Assert.Equal("365 366", Values(await model.ExecuteWithTimeAsync(new([new("calendar.MonthStart", DateGrain.Year)], measures, kept), new DateOnly(2025, 12, 31), CancellationToken.None)));
+            Assert.StartsWith("31 31; 28 29; 31 31", Values(await model.ExecuteWithTimeAsync(new([new("calendar.MonthStart")], measures, kept), new DateOnly(2025, 12, 31), CancellationToken.None)));
+        }
+    }
+
+    [Fact]
+    public async Task Two_models_related_on_the_same_column_have_unknown_values_of_their_own()
+    {
+        var holidays = SemanticModel.For(new Day[] { new(new(2024, 1, 1), 1), new(new(2026, 1, 1), 1) }, "holidays");
+        var model = WithCalendar(("sales", "Date", holidays, "Date"));
+        FilterSpec[] days = [PeriodFilters.Between("Date", new(2024, 1, 1), new(2024, 1, 3))];
+
+        // One of the three days is a holiday. The calendar has them all, then none
+        Assert.Equal("2024-01-01 2024-01-01 1; 2024-01-02 - 1; 2024-01-03 - 1", Dates(await model.ExecuteAsync(new([new("calendar.Date"), new("holidays.Date")], [new("Amount")], days))));
+
+        var relations = new RelationContext();
+        relations.Add(new("sales", "Date", "calendar", "Date"));
+        relations.Add(new("sales", "Date", "holidays", "Date"));
+        var late = Over(relations, model.Model, SemanticModel.For(new Day[] { new(new(2024, 1, 2), 1) }, "calendar"), holidays);
+        Assert.Equal("- 2024-01-01 1; 2024-01-02 - 1; - - 1", Dates(await late.ExecuteAsync(new([new("calendar.Date"), new("holidays.Date")], [new("Amount")], days, [new("holidays.Date"), new("calendar.Date")]))));
+
+        static string Dates(ResultSet result) => string.Join("; ", result.Rows.Select(r => string.Join(" ", r.Select(v => v switch { null => "-", DateTime d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), _ => Convert.ToString(v, CultureInfo.InvariantCulture) }))));
+    }
+
+    [Fact]
+    public async Task A_period_of_the_sales_keeps_the_days_with_sales()
+    {
+        var days = Enumerable.Range(0, 731).Select(i => new DateTime(2024, 1, 1).AddDays(i)).Select(d => new Day(d, d.Year));
+        var relations = new RelationContext();
+        relations.Add(new("sales", "Date", "calendar", "Date") { BothWays = true });
+        var model = Over(relations, SemanticModel.For(days, "calendar").Count("Days", "Days"), SalesModel);
+
+        foreach (var filter in new[] { In("sales.Date", "2025") with { Grain = DateGrain.Year }, PeriodFilters.Between("sales.Date", new(2025, 1, 1), new(2025, 12, 31)) })
+            Assert.Equal("6", Text(await model.ExecuteAsync(new([], [new("Days")], [filter]))));
+    }
+
+    private sealed record Moment(DateTimeOffset Date, string Product, int Amount);
+
+    [Fact]
+    public async Task The_same_day_at_two_places_loses_no_row()
+    {
+        Moment[] moments = [new(new(2025, 1, 1, 0, 0, 0, TimeSpan.FromHours(1)), "Bike", 1), new(new(2025, 1, 1, 0, 0, 0, TimeSpan.FromHours(2)), "Bike", 2)];
+        var relations = new RelationContext();
+        relations.Add(new("moments", "Date", "calendar", "Date"));
+        var model = Over(relations, SemanticModel.For(moments, "moments"), SemanticModel.For(new Day[] { new(new(2025, 1, 1), 2025) }, "calendar"));
+
+        Assert.Equal(3m, (await model.ExecuteAsync(new([new("calendar.Date")], [new("Amount")]))).Rows.Sum(r => Convert.ToDecimal(r[1])));
+        var error = await Assert.ThrowsAsync<VisualQueryException>(() => model.ExecuteAsync(new([new("calendar.Date")], [new("Product", Aggregation.DistinctCount)])));
+        Assert.Contains("cannot be shown by the columns of another model", error.Message);
+        var visual = new VisualDefinition { Model = "moments", Type = VisualType.Matrix, Axis = [new("Date")], Legend = new("Product"), Values = [new("Amount")] };
+        var matrix = (await model.GetDataAsync(visual.ToDataRequest(model.Metadata))).Matrix!;
+        Assert.Equal((3d, 2), (matrix.GrandTotals[0], matrix.RowTotals.Count));
+        Assert.Equal(3d, matrix.RowTotals.Sum(r => r[0]));
+    }
+
+    private sealed record Period(DateTime Day, int Year);
+
+    [Fact]
+    public async Task Two_fields_that_read_the_same_are_not_mistaken_for_each_other()
+    {
+        var relations = new RelationContext();
+        relations.Add(new("sales", "Date", "Date", "Day"));
+        var model = Over(relations, SalesModel, SemanticModel.For(new Period[] { new(new(2025, 1, 5), 25) }, "Date").Column(d => d.Year, aggregation: Aggregation.None));
+        var visual = new VisualDefinition { Model = "sales", Type = VisualType.Table, Axis = [new("Date", DateGrain.Year), new("Date.Year")], Values = [new("Amount")] };
+
+        var error = await Assert.ThrowsAsync<VisualQueryException>(() => model.GetDataAsync(visual.ToDataRequest(model.Metadata)));
+
+        Assert.Contains("Date.Year", error.Message);
+    }
+
+    [Fact]
+    public async Task The_catalogs_are_those_of_the_model()
+    {
+        var sales = SemanticModel.For(Sales, "sales");
+        sales.Time = new TimeCatalog();
+        var model = Over(Relations(), [sales, .. Models.Skip(1)]);
+
+        Assert.Same(sales.Time, model.Time);
+        Assert.Same(sales.Aggregations, model.Aggregations);
+        await Task.CompletedTask;
     }
 
     [Fact]

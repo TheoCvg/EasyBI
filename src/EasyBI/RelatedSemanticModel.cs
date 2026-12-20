@@ -20,6 +20,20 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
 
     private string Own => model.Metadata.Name;
 
+    /// <summary>The catalog of the model.</summary>
+    public override TimeCatalog Time
+    {
+        get => model.Time;
+        set => model.Time = value;
+    }
+
+    /// <summary>The catalog of the model.</summary>
+    public override AggregationCatalog Aggregations
+    {
+        get => model.Aggregations;
+        set => model.Aggregations = value;
+    }
+
     /// <summary>The name that a visual gives to a field of another model than its own.</summary>
     public static string NameOf(string model, string field) => $"{model}.{field}";
 
@@ -103,8 +117,21 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     public override Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default)
     {
         if (UsedBy(request.Visual).All(m => m == Own)) return model.GetDataAsync(request, cancellationToken);
-        (Time, Aggregations) = (model.Time, model.Aggregations);
+        CheckKeys(request.Visual);
         return base.GetDataAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// The results name a column by its field: the year of the dates of the sales (<c>Date</c> by year) and the column Year of a model
+    /// called Date are both <c>Date.Year</c>, and one would be shown for the other.
+    /// </summary>
+    private void CheckKeys(VisualDefinition visual)
+    {
+        var columns = visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(f => (f.Key, f.Field))
+            .Concat(visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(m => (m.Key, Field: m.Measure)));
+        if (columns.GroupBy(c => c.Key).FirstOrDefault(g => g.Select(c => c.Field).Distinct().Count() > 1) is not { } same) return;
+        var captions = same.Select(c => c.Field).Distinct().Select(f => Metadata.Fields.FirstOrDefault(m => m.Name == f)?.Caption ?? f).ToArray();
+        throw new VisualQueryException(Strings.Format(Strings.RelatedSameKey, captions[0], captions[1], same.Key));
     }
 
     public override Task<DistinctValues> GetDistinctValuesAsync(DistinctValuesRequest request, CancellationToken cancellationToken = default)
@@ -204,13 +231,26 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             // groups. Once they are customers, it is too late
             var far = dates.Where(d => d.Place?.Through is not null).ToDictionary(d => d.Field, d => d.Place!.Column.Field);
             var near = dates.FirstOrDefault(d => d.Field == axis && !far.ContainsKey(d.Field)).Place?.Column.Field;
-            var before = filters.Select(f => move.Apply(f, metadata, far.ContainsKey, axis is not null && far.ContainsKey(axis) ? axis : null)).ToArray();
-            // Moved there, the days they leave here are not moved again
-            var moved = filters.SelectMany(FieldsOf).Where(far.ContainsKey).Select(f => far[f]).ToHashSet();
-            var reaching = await FiltersForAsync(name, before, cancellationToken).ConfigureAwait(false);
-            var after = reaching.Select(f => move.Apply(f, local, field => !moved.Contains(field), near)).ToArray();
-            result.Add(new(name, after,
-                [.. before.Where(f => FieldsOf(f).Any(far.ContainsKey)), .. after.Where(f => TimeCalculations.FiltersDates(local, f))]));
+            // The dates of the axis move as the user wrote them, whichever model has them: once they are the days of a calendar, nothing
+            // tells them from the days worked
+            var early = filters.SelectMany(FieldsOf).Distinct().Where(f => far.ContainsKey(f) || IsAxis(f)).ToHashSet();
+            var moved = filters.Where(f => FieldsOf(f).Any(early.Contains))
+                .Select(f => (IsWhole: FieldsOf(f).All(early.Contains), Filter: early.Aggregate(f, (filter, field) =>
+                    move.Apply(filter, metadata, other => other == field, field == axis || IsAxis(field) ? field : null)))).ToArray();
+            var reached = await FiltersForAsync(name, [.. moved.Where(f => f.IsWhole).Select(f => f.Filter)], cancellationToken).ConfigureAwait(false);
+            // With other conditions in the same filter, only these are still to move
+            var places = early.Select(f => far.TryGetValue(f, out var column) ? column : near).ToHashSet();
+            var mixed = (await FiltersForAsync(name, [.. moved.Where(f => !f.IsWhole).Select(f => f.Filter)], cancellationToken).ConfigureAwait(false))
+                .Select(f => move.Apply(f, local, field => !places.Contains(field), null));
+            // The other filters apart: a filter on the year 2025 of the calendar and one on its months, moved to 2024, have no day in common
+            var rest = (await FiltersForAsync(name, [.. filters.Where(f => !FieldsOf(f).Any(early.Contains))], cancellationToken).ConfigureAwait(false))
+                .Select(f => move.Apply(f, local, null, TimeCalculations.IsPeriods(f) ? near : null));
+            FilterSpec[] after = [.. reached, .. mixed, .. rest];
+            result.Add(new(name, after, [.. moved.Select(f => f.Filter), .. after.Where(f => TimeCalculations.FiltersDates(local, f))]));
+
+            // Whether a field has the dates of the axis: the column in common of the calendar, when the axis is the date of the sales
+            bool IsAxis(string field) => near is not null && TimeCalculations.IsDate(metadata, field)
+                && Place(name, new FieldRef(field)) is { Through: null } place && place.Column.Field == near && !IsAmbiguous(name, new FieldRef(field));
         }
         return result;
     }
@@ -231,8 +271,15 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             asked.Add(query.GroupBy.Select(g => Split(g.Field).Model).Append(Own).Distinct().FirstOrDefault(m => query.GroupBy.All(g => Place(m, g) is not null && !IsAmbiguous(m, g))) ?? Own);
 
         var results = new Dictionary<string, MeasureParts>();
-        foreach (var name in asked) 
-            results[name] = await RunAsync(name, query, given?[name] ?? await FiltersForAsync(name, query.Filters ?? [], cancellationToken).ConfigureAwait(false), inParts, cancellationToken).ConfigureAwait(false);
+        foreach (var name in asked)
+        {
+            var filters = given?[name] ?? await FiltersForAsync(name, query.Filters ?? [], cancellationToken).ConfigureAwait(false);
+            var read = await RunAsync(name, query, filters, inParts, cancellationToken).ConfigureAwait(false);
+            // The same day at two places (a DateTimeOffset) makes two groups of the model, and one here: put together, as several customers are
+            if (read.Rows.Select(row => KeyOf(row.Take(query.GroupBy.Count))).Distinct().Count() < read.Rows.Count)
+                read = await RunAsync(name, query, filters, inParts: true, cancellationToken).ConfigureAwait(false);
+            results[name] = read;
+        }
         // Each model has its measures in the order of the query
         var measures = owners.Select((owner, i) => results[owner].Measures[owners.Take(i).Count(o => o == owner)]).ToArray();
         // Refused by the caller, with the name of the measure
@@ -322,14 +369,16 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         // column in common: asked apart
         async Task<MeasureParts> WholeAsync()
         {
-            var strays = places.Where(p => p.Direct is not null).GroupBy(p => p.Column.Field).Select(g => (Field: g.Key, Values: (string?[])[.. g.First().Strays, null])).ToArray();
+            // Each related model has its own: a day that is in the calendar may not be a holiday
+            var strays = places.Where(p => p.Direct is not null).GroupBy(p => (p.Column.Field, p.Through!.Model))
+                .Select(g => (g.Key, g.Key.Field, Values: (string?[])[.. g.First().Strays, null])).ToArray();
             var rows = new List<object?[]>();
             for (var blanks = 0; blanks < 1 << strays.Length; blanks++)
             {
                 bool IsBlank(int stray) => (blanks >> stray & 1) == 1;
-                FieldRef? ColumnOf(Location place) => place.Direct is null ? place.Column : IsBlank(Array.FindIndex(strays, s => s.Field == place.Column.Field)) ? null : place.Direct;
+                FieldRef? ColumnOf(Location place) => place.Direct is null ? place.Column : IsBlank(Array.FindIndex(strays, s => s.Key == (place.Column.Field, place.Through!.Model))) ? null : place.Direct;
                 var groups = places.Select(ColumnOf).OfType<FieldRef>()
-                    .Concat(strays.Where((_, i) => IsBlank(i)).Select(s => new FieldRef(s.Field) { Set = "blank", SetMembers = s.Values })).DistinctBy(c => c.Key).ToArray();
+                    .Concat(strays.Select((s, i) => (s.Field, s.Values, Index: i)).Where(s => IsBlank(s.Index)).Select(s => new FieldRef(s.Field) { Set = $"blank{s.Index}", SetMembers = s.Values })).DistinctBy(c => c.Key).ToArray();
                 var values = await source.ExecuteAsync(asked with
                 {
                     GroupBy = groups,
@@ -473,7 +522,9 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     {
         var used = UsedBy(visual);
         var added = new List<FilterSpec>();
-        if (used.All(m => m == Own))
+        // A total to date starts before the days kept, but keeps the other conditions of a calendar: they stay as they are too
+        var isToDate = visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(m => m.Time?.Accumulation is not null);
+        if (used.All(m => m == Own) && !isToDate)
             added.AddRange(await relations.FiltersAsync(Own, filters, source, variables, cancellationToken).ConfigureAwait(false));
         else
         {

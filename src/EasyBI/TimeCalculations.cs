@@ -108,8 +108,8 @@ public static class TimeCalculations
             parts[compared[s]] = await PartsAsync(s).ConfigureAwait(false);
         }
 
-        var totals = new Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, object?[]>((measure, result, start) =>
-            Accumulate(query.GroupBy, result, parts[result][measure.Time!.Accumulation!], accumulated, measure, DateColumn(metadata, query.GroupBy)!.Value, start));
+        var totals = new Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, Func<object?[], object?>>((measure, result, start) =>
+            Accumulate(query.GroupBy, parts[result][measure.Time!.Accumulation!], accumulated, measure, DateColumn(metadata, query.GroupBy)!.Value, start));
         var result = Combine(metadata, catalog, query, ContextOf, current, shifts, compared, totals);
         return sortsOnTime ? SortAndLimit(result, query.Sort!, query.Top) : result;
     }
@@ -222,6 +222,32 @@ public static class TimeCalculations
     private const int PickedDays = 7;
 
     /// <summary>
+    /// Whether a filter keeps periods, such as the days of a year or of a quarter that a calendar gives, rather than some of the days of
+    /// each of them (the days worked).
+    /// </summary>
+    internal static bool IsPeriods(FilterSpec filter)
+    {
+        if (filter.Operator != FilterOperator.In || filter.Grain is not (DateGrain.None or DateGrain.Day)) return false;
+        var days = new SortedSet<DateTime>();
+        foreach (var text in filter.Values.OfType<string>())
+        {
+            if (!InvariantValue.TryParse(text, typeof(DateTime), out var day)) return false;
+            days.Add(((DateTime)day!).Date);
+        }
+        var (previous, inRow) = ((DateTime?)null, 0);
+        foreach (var day in days)
+        {
+            if (previous is { } before && (day - before).Days > 1)
+            {
+                if (inRow <= PickedDays) return false;
+                inRow = 0;
+            }
+            (previous, inRow) = (day, inRow + 1);
+        }
+        return inRow > PickedDays;
+    }
+
+    /// <summary>
     /// The days of a list moved by <paramref name="shift"/>. Days in a row move as a period does: the 29th of February is between the
     /// 28th and the 1st of March, whatever the year they come from, and the month before February ends on the 31st. A list under way
     /// stops at today (before <paramref name="tomorrow"/>), as in <see cref="ShiftedRange"/>. A filter on a calendar reaches the models
@@ -286,7 +312,7 @@ public static class TimeCalculations
 
     private static ResultSet Combine(ModelMetadata metadata, TimeCatalog catalog, AnalyticQuery query, Func<MeasureRef, TimeComparisonContext> context,
         ResultSet current, IReadOnlyDictionary<MeasureRef, TimeShift?> shifts, IReadOnlyDictionary<TimeShift, ResultSet> compared,
-        Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, object?[]> totals)
+        Func<MeasureRef, ResultSet, Func<DateTime, DateTime>, Func<object?[], object?>> totals)
     {
         var groups = query.GroupBy.Count;
         var dateColumn = DateColumn(metadata, query.GroupBy);
@@ -304,10 +330,9 @@ public static class TimeCalculations
             var accumulation = time?.Accumulation is { } accumulationId ? catalog.Accumulation(accumulationId) : null;
             var caption = accumulation is null ? baseColumn.Caption
                 : Strings.Format(accumulation.ColumnCaption?.ToString() ?? "{0}, " + accumulation.Caption, baseColumn.Caption);
-            object?[] Values(ResultSet result) => accumulation?.Start is { } start && dateColumn is not null
-                ? totals(measure, result, start)
-                : [.. result.Rows.Select(r => r[source])];
-            var values = Values(current);
+            Func<object?[], object?>? TotalIn(ResultSet result) => accumulation?.Start is { } start && dateColumn is not null ? totals(measure, result, start) : null;
+            var total = TotalIn(current);
+            object?[] values = [.. current.Rows.Select(r => total is null ? r[source] : total(r))];
 
             // An entry the catalog does not have, or has without its code: empty rather than the plain value under the calculation's name
             var known = time?.Accumulation is null || accumulation?.Start is not null;
@@ -334,14 +359,16 @@ public static class TimeCalculations
                 cells.Add((_, _) => null);
                 continue;
             }
-            var otherValues = Values(other);
+            var otherTotal = TotalIn(other);
             var lookup = lookups[s];
             cells.Add((row, index) =>
             {
                 // A missing date has no other period: its group is not the missing dates of another period
                 var before = dateColumn is { } date && row[date] is null
                     ? null
-                    : lookup.TryGetValue(KeyOf(row, groups, s), out var match) ? otherValues[match] : null;
+                    // A total stands on a date without rows too
+                    : otherTotal is not null ? otherTotal([.. row.Take(groups).Select(v => Shifted(v, s))])
+                    : lookup.TryGetValue(KeyOf(row, groups, s), out var match) ? other.Rows[match][source] : null;
                 return compute(Number(values[index]), Number(before));
             });
         }
@@ -363,11 +390,11 @@ public static class TimeCalculations
     }
 
     /// <summary>
-    /// The value of a measure for each row since the start of its period (<paramref name="start"/>), along the date column:
+    /// The value of a measure since the start of its period (<paramref name="start"/>), along the date column, for the groups of a row:
     /// over all the rows of these dates together, whatever the measure (the average of a year to date is not the sum of the
-    /// averages of its months).
+    /// averages of its months). On a date without rows, it is the one of the last date before that has some: nothing was added since.
     /// </summary>
-    private static object?[] Accumulate(IReadOnlyList<FieldRef> groupBy, ResultSet result, MeasureParts parts, MeasureRef[] measures, MeasureRef measure,
+    private static Func<object?[], object?> Accumulate(IReadOnlyList<FieldRef> groupBy, MeasureParts parts, MeasureRef[] measures, MeasureRef measure,
         int date, Func<DateTime, DateTime> start)
     {
         var index = Array.FindIndex(measures, m => m.Key == (measure with { Time = null }).Key);
@@ -375,18 +402,39 @@ public static class TimeCalculations
         var offset = groupBy.Count + parts.Measures.Take(index).Sum(m => m?.PartCount ?? 0);
         // The same date at a wider granularity is not another series: January is in the year to date of February
         var series = Enumerable.Range(0, groupBy.Count).Where(g => groupBy[g].Field != groupBy[date].Field || groupBy[g].Set is not null).ToArray();
-        var totals = new Dictionary<string, double?>();
-        foreach (var period in parts.Rows.GroupBy(row => string.Join("\u001f", series.Select(g => KeyPart(row[g])))
-                     + "\u001f" + (DateOf(row[date]) is { } d ? start(d).Ticks.ToString(CultureInfo.InvariantCulture) : "")))
+        string PeriodOf(object?[] row) => string.Join("\u001f", series.Select(g => KeyPart(row[g])))
+            + "\u001f" + (DateOf(row[date]) is { } d ? start(d).Ticks.ToString(CultureInfo.InvariantCulture) : "");
+        var totals = new Dictionary<string, (List<DateTime> Dates, List<double?> Values)>();
+        foreach (var period in parts.Rows.GroupBy(PeriodOf))
         {
             object?[]? total = null;
-            foreach (var row in period.OrderBy(row => SortKey(row[date])))
+            var (dates, values) = totals[period.Key] = ([], []);
+            foreach (var row in period.OrderBy(row => DateOf(row[date]) ?? default))
             {
                 total = value.Add(total, row.Skip(offset).Take(value.PartCount));
-                totals[KeyOf(row, groupBy.Count, null)] = value.Read(total);
+                dates.Add(DateOf(row[date]) ?? default);
+                values.Add(value.Read(total));
             }
         }
-        return [.. result.Rows.Select(row => (object?)(totals.TryGetValue(KeyOf(row, groupBy.Count, null), out var total) ? total : null))];
+        return row =>
+        {
+            if (!totals.TryGetValue(PeriodOf(row), out var found)) return null;
+            var last = UpTo(found.Dates, DateOf(row[date]) ?? default);
+            return last < 0 ? null : found.Values[last];
+        };
+
+        // The place of the last date up to this one, -1 before all of them
+        static int UpTo(List<DateTime> dates, DateTime day)
+        {
+            var (low, high) = (0, dates.Count);
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (dates[middle] <= day) low = middle + 1;
+                else high = middle;
+            }
+            return low - 1;
+        }
     }
 
     internal static ResultSet SortAndLimit(ResultSet result, IReadOnlyList<SortSpec> sort, int? top)
@@ -456,15 +504,6 @@ public static class TimeCalculations
         _ => null,
     };
 
-    private static long SortKey(object? date) => date switch
-    {
-        DatePeriod p => p.Key,
-        DateTime d => d.Ticks,
-        DateOnly d => d.ToDateTime(TimeOnly.MinValue).Ticks,
-        DateTimeOffset d => d.UtcTicks,
-        _ => 0,
-    };
-
     // The groups of a row, its dates moved by the shift (null: as they are)
     private static string KeyOf(object?[] row, int groups, TimeShift? shift) =>
         string.Join("\u001f", row.Take(groups).Select(v => KeyPart(shift is { } s ? Shifted(v, s) : v)));
@@ -481,7 +520,7 @@ public static class TimeCalculations
     private static string KeyPart(object? value) => value switch
     {
         DatePeriod p => $"{p.Grain}:{p.Key}",
-        _ => InvariantValue.KeyOf(value),
+        _ => InvariantValue.GroupKeyOf(value),
     };
 }
 
