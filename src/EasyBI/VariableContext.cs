@@ -408,12 +408,17 @@ public sealed class VariableContext
         foreach (var filter in source.Filters(variable.Model).Where(f => CanFilter(f, source)
                      && !MeasuresOf(f).SelectMany(m => MeasureFormula.Variables(m.Formula)).Any(n => Needs(n, source))))
             filters.Add(await ResolveValuesAsync(filter, source, cancellationToken).ConfigureAwait(false));
-        if (source.Relations is { } relations)
-            filters.AddRange(await relations.FiltersAsync(variable.Model, source.Filters, source, this, cancellationToken).ConfigureAwait(false));
-
         // Only the measures it uses: another one may read this variable, or one that fails
-        CalculatedMeasure[] usedMeasures = [.. MeasureContext.Needed(variable.Model,
-            MeasureFormula.MeasuresOfVariable(variable.Formula).Concat(filters.SelectMany(MeasuresOf).Select(m => RelatedSemanticModel.NameIn(variable.Model, m.Model, m.Name))), source.Measures, metadata)];
+        string[] read = [.. MeasureFormula.MeasuresOfVariable(variable.Formula), .. filters.SelectMany(MeasuresOf).Select(m => RelatedSemanticModel.NameIn(variable.Model, m.Model, m.Name))];
+        CalculatedMeasure[] usedMeasures = [.. MeasureContext.Needed(variable.Model, read, source.Measures, metadata)];
+        // Those of the related models, for each of the models that these measures read
+        if (source.Relations is not null && model is RelatedSemanticModel several)
+        {
+            var reading = new VisualDefinition { Model = variable.Model, Values = [.. read.Select(r => new MeasureRef(r))] };
+            filters.AddRange((await several.FilterAsync(reading, source.Filters, source, this, cancellationToken).ConfigureAwait(false)).Filters);
+        }
+        else if (source.Relations is { } relations)
+            filters.AddRange(await relations.FiltersAsync(variable.Model, source.Filters, source, this, cancellationToken).ConfigureAwait(false));
         VisualDefinition visual;
         List<CalculatedMeasure> extra = [];
         CalculatedMeasure Measure(string measureName, string formula) =>

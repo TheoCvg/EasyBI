@@ -39,6 +39,17 @@ internal static class RelatedColumns
         if (side == RelationSide.One && (field.Kind == FieldKind.Measure || from.Aggregation is not null)) return Problem(Strings.RelatedColumnOneValue);
         if (side == RelationSide.One ? from.Type != field.DataType : from.Type != DataType.Number) return Problem(Strings.RelatedColumnNoField);
         var (columns, measures) = Behind([column], [.. all.Where(c => (c.Model, c.Name) != (column.Model, column.Name)), column], source.Measures, m => source.Model(m)?.Metadata);
+        // The measures of several models: each of them must have a value for each key
+        string[] names = [from.Model, .. RelatedSemanticModel.OthersIn(related.Metadata)];
+        foreach (var name in measures.SelectMany(m => MeasureFormula.References(m.Formula).Select(r => RelatedSemanticModel.Locate(m.Model, r, names,
+                     n => source.Model(m.Model)?.Metadata.Fields.Any(f => f.Name == n && f.Model is null) == true).Model)).Distinct().Where(n => n != from.Model))
+        {
+            var read = source.Model(name);
+            if (read is not QuerySemanticModel) return Strings.Format(Strings.RelatedNotQueryable, read?.Metadata.Caption ?? name);
+            if (name == column.Model) continue;
+            if (!source.Relations.Reaches(column.Model, name)) return Strings.Format(Strings.RelatedColumnNoRelation, column.Caption, read.Metadata.Caption, from.Field);
+            if (source.Relations.IsAmbiguous(column.Model, name)) return Strings.Format(Strings.RelatedColumnPaths, column.Caption, read.Metadata.Caption, from.Field);
+        }
         // The variables follow the filters of the page, which the column ignores
         if (measures.Any(m => MeasureFormula.Variables(m.Formula).Count > 0)) return Problem(Strings.RelatedColumnVariable);
         return columns.Any(c => (c.Model, c.Name) == (column.Model, column.Name)) ? Problem(Strings.RelatedColumnLoop) : null;

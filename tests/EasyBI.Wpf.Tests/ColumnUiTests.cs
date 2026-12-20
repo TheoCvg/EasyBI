@@ -700,12 +700,12 @@ public class ColumnUiTests
         var editor = new CalculatedMeasureEditor(context, context.Models[0]);
         Assert.Contains("[Age]", editor.InsertableColumns);
         // A caption that the sales have too tells its model
-        Assert.Contains("[Amount (customers)]", editor.Insertable);
+        Assert.Contains("[Amount (Customers)]", editor.Insertable);
 
         editor.Caption = "Per customer";
         editor.Formula = "SUM([Amount] * [Age])";
         Assert.Contains("several models", editor.Error);
-        editor.Formula = "[Amount] / [Amount (customers)] + SUM([Age])";
+        editor.Formula = "[Amount] / [Amount (Customers)] + SUM([Age])";
         await editor.PreviewTask;
         // 665 / 3 + 143
         Assert.Equal((null, "364.67"), (editor.Error, editor.Preview));
@@ -714,7 +714,7 @@ public class ColumnUiTests
         Assert.Equal(("sales", "[Amount] / [customers.calc_count] + SUM([customers.Age])"), (saved.Model, saved.Formula));
 
         // Read again with the captions
-        Assert.Equal("[Amount] / [Amount (customers)] + SUM([Age])", new CalculatedMeasureEditor(context, context.Models[0], saved).Formula);
+        Assert.Equal("[Amount] / [Amount (Customers)] + SUM([Age])", new CalculatedMeasureEditor(context, context.Models[0], saved).Formula);
         // A variable and a column only read their own model
         Assert.DoesNotContain("[Age]", CalculatedMeasureEditor.ForVariable(context, context.Models[0]).InsertableColumns);
         Assert.DoesNotContain("[Age]", CalculatedMeasureEditor.ForColumn(context, context.Models[0]).InsertableColumns);

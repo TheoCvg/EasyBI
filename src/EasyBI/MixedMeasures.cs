@@ -54,15 +54,15 @@ internal sealed class MixedMeasures(string own, IReadOnlyList<CalculatedMeasure>
         string Expand(string model, string name, bool isDeclared, List<int> used, IReadOnlyList<(string, string, bool)> path)
         {
             if (path.Contains((model, name, isDeclared))) throw new VisualQueryException(Strings.Format(Strings.FormulaCycle, string.Join(" → ", path.Select(p => p.Item2).Append(name))));
-            var (formula, isReport) = FormulaOf(model, name, isDeclared)!.Value;
+            var formula = FormulaOf(model, name, isDeclared)!;
             return MeasureFormula.ReplaceValues(formula, (field, text) =>
             {
                 MeasureRef value;
                 if (field is not null)
                 {
                     var (owner, read) = Locate(model, field);
-                    // Under its own name, a redefinition reads the measure of the model
-                    var reads = isReport && (owner, read) == (model, name);
+                    // Under its own name, a redefinition reads the measure of the model; through others too
+                    var reads = IsDeclared(owner, read) && ((owner, read) == (model, name) || path.Any(p => (p.Item1, p.Item2) == (owner, read)));
                     if (IsMixed(owner, read, reads)) return "(" + Expand(owner, read, reads, used, [.. path, (model, name, isDeclared)]) + ")";
                     value = new(RelatedSemanticModel.NameIn(own, owner, read));
                 }
@@ -86,29 +86,31 @@ internal sealed class MixedMeasures(string own, IReadOnlyList<CalculatedMeasure>
 
     private bool IsMixed(string model, string name, bool isDeclared)
     {
-        var key = (model, name, isDeclared);
-        if (_known.TryGetValue(key, out var known)) return known;
-        // A loop is none by itself
-        _known[key] = false;
-        if (FormulaOf(model, name, isDeclared) is not { } found) return false;
-        var values = MeasureFormula.MeasuresOf(found.Formula);
-        return _known[key] = MeasureFormula.References(found.Formula).Any(reference =>
+        if (_known.TryGetValue((model, name, isDeclared), out var known)) return known;
+        // Every measure it uses, once each: a loop is none by itself
+        var (seen, pending) = (new HashSet<(string, string, bool)>(), new Queue<(string Model, string Name, bool IsDeclared)>([(model, name, isDeclared)]));
+        var isMixed = false;
+        while (!isMixed && pending.Count > 0)
         {
-            var (owner, read) = Locate(model, reference);
-            return owner != model || values.Contains(reference) && IsMixed(owner, read, found.IsReport && read == name);
-        });
+            var next = pending.Dequeue();
+            if (!seen.Add(next) || FormulaOf(next.Model, next.Name, next.IsDeclared) is not { } formula) continue;
+            isMixed = MeasureFormula.References(formula).Any(r => Locate(next.Model, r).Model != next.Model);
+            foreach (var read in MeasureFormula.MeasuresOf(formula)) pending.Enqueue((next.Model, read, read == next.Name));
+        }
+        return _known[(model, name, isDeclared)] = isMixed;
     }
 
+    private bool IsDeclared(string model, string name) => models.FirstOrDefault(m => m.Name == model)?.Fields.Any(f => f.Name == name) == true;
+
     // What computes a measure: the report, unless it only renames the one of the model (isDeclared: the model in any case)
-    private (string Formula, bool IsReport)? FormulaOf(string model, string name, bool isDeclared)
+    private string? FormulaOf(string model, string name, bool isDeclared)
     {
         var declared = models.FirstOrDefault(m => m.Name == model)?.Fields.FirstOrDefault(f => f.Name == name);
-        if (!isDeclared && Find(model, name) is { } measure && (declared is null || !MeasureFormula.IsOnly(measure.Formula, name))) return (measure.Formula, true);
-        return declared?.Formula is { } formula ? (formula, false) : null;
+        return !isDeclared && Find(model, name) is { } measure && (declared is null || !MeasureFormula.IsOnly(measure.Formula, name)) ? measure.Formula : declared?.Formula;
     }
 
     private CalculatedMeasure? Find(string model, string name) => calculations.FirstOrDefault(c => c.Model == model && c.Name == RelatedSemanticModel.NameIn(own, model, name));
 
     private (string Model, string Name) Locate(string model, string name) =>
-        RelatedSemanticModel.Locate(model, name, models.Select(m => m.Name), n => Find(model, n) is not null || models.FirstOrDefault(m => m.Name == model)?.Fields.Any(f => f.Name == n) == true);
+        RelatedSemanticModel.Locate(model, name, models.Select(m => m.Name), n => Find(model, n) is not null || IsDeclared(model, n));
 }

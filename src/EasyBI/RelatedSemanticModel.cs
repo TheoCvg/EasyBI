@@ -104,6 +104,7 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         var shared = own.Fields.Concat(others.SelectMany(o => o.Fields)).GroupBy(f => f.Caption).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
         return own with
         {
+            OtherCaptions = others.ToDictionary(o => o.Name, o => o.Caption),
             Fields =
             [
                 .. own.Fields,
@@ -660,7 +661,7 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     public async Task<VisualDefinition> FilterAsync(VisualDefinition visual, Func<string, IEnumerable<FilterSpec>> filters, SetSource source,
         VariableContext? variables = null, CancellationToken cancellationToken = default)
     {
-        var used = UsedBy(visual);
+        var used = UsedBy(visual, source.Measures);
         var added = new List<FilterSpec>();
         // A total to date starts before the days kept, but keeps the other conditions of a calendar: they stay as they are too
         var isToDate = visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(m => m.Time?.Accumulation is not null);
@@ -705,6 +706,18 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
             .Concat(visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(m => m.Measure)).Select(f => Split(f).Model),
         .. visual.Filters.SelectMany(OwnersOf),
     ];
+
+    // With the models that its measures read, in their formulas: their filters count for it too
+    private HashSet<string> UsedBy(VisualDefinition visual, IEnumerable<CalculatedMeasure> measures)
+    {
+        var used = UsedBy(visual);
+        string[] names = [.. visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(m => m.Measure).Concat(visual.Filters.Select(f => f.Field))];
+        CalculatedMeasure[] needed = [.. MeasureContext.Needed(Own, names, measures, Metadata).Select(m => m with { Name = NameIn(Own, m.Model, m.Name) })];
+        if (MixedIn(needed) is not { } mixed) return used;
+        var values = mixed.Separate(new([], [.. names.Where(mixed.IsMixed).Distinct().Select(n => new MeasureRef(n))])).Query.Measures;
+        used.UnionWith(values.Select(v => Split(v.Measure).Model));
+        return used;
+    }
 
     /// <summary>The filters of the query for one of the models: those on its own columns, and those that reach it through the relations.</summary>
     private async Task<IReadOnlyList<FilterSpec>> FiltersForAsync(string name, IReadOnlyList<FilterSpec> filters, CancellationToken cancellationToken)

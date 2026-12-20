@@ -284,11 +284,8 @@ public static partial class MeasureFormula
             var others = RelatedSemanticModel.OthersIn(metadata);
             string[] models = [metadata.Name, .. others];
             _measures = (measures ?? []).Where(m => m.Model == metadata.Name ? m.Name != name : others.Contains(m.Model))
-                .Select(m => m.Model == metadata.Name ? m : m with
-                {
-                    Name = m.Name.StartsWith(RelatedSemanticModel.NameOf(m.Model, ""), StringComparison.Ordinal) ? m.Name : RelatedSemanticModel.NameOf(m.Model, m.Name),
-                    Formula = Seen(m.Model, m.Formula),
-                }).ToArray();
+                .Select(m => m.Model == metadata.Name || m.Name.StartsWith(RelatedSemanticModel.NameOf(m.Model, ""), StringComparison.Ordinal) ? m
+                    : m with { Name = RelatedSemanticModel.NameOf(m.Model, m.Name) }).ToArray();
             _seen = Seen;
             FieldDescriptor[] fields =
             [
@@ -299,7 +296,7 @@ public static partial class MeasureFormula
             ];
             // "Margin (budgets)": a caption that another field has too would not tell which one is meant
             var shared = fields.GroupBy(f => f.Caption, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).SelectMany(g => g).Where(f => f.Model is not null).ToHashSet();
-            Fields = [.. fields.Select(f => shared.Contains(f) ? f with { Caption = $"{f.Caption} ({f.Model})" } : f)];
+            Fields = [.. fields.Select(f => shared.Contains(f) ? f with { Caption = $"{f.Caption} ({(metadata.OtherCaptions.TryGetValue(f.Model!, out var caption) ? caption : f.Model)})" } : f)];
 
             string Seen(string model, string formula) => model == metadata.Name ? formula : Rename(formula, reference =>
             {
@@ -356,8 +353,8 @@ public static partial class MeasureFormula
         {
             if (path.Contains(current))
                 return IsModelField(current) ? null : [.. path.SkipWhile(p => p != current), current];
-            var formula = _measures.FirstOrDefault(m => m.Name == current)?.Formula
-                ?? (_metadata.Fields.FirstOrDefault(f => f.Name == current) is { Formula: { } declared } field ? _seen(field.Model ?? _metadata.Name, declared) : null);
+            var formula = _measures.FirstOrDefault(m => m.Name == current) is { } measure ? _seen(measure.Model, measure.Formula)
+                : _metadata.Fields.FirstOrDefault(f => f.Name == current) is { Formula: { } declared } field ? _seen(field.Model ?? _metadata.Name, declared) : null;
             if (formula is null) return null;
             path.Add(current);
             foreach (var next in MeasureFormula.References(formula))

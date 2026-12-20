@@ -128,6 +128,107 @@ public class MixedMeasureTests
         Assert.Equal(150d / 207, matrix.GrandTotals[0]!.Value, 9);
     }
 
+    // As a visual of a dashboard is asked, with the filters of the page on each model
+    private async Task<string> AskFiltered(RelatedSemanticModel model, VisualDefinition visual, params (string Model, FilterSpec Filter)[] page)
+    {
+        var filtered = await model.FilterAsync(visual, m => page.Where(p => p.Model == m).Select(p => p.Filter), new SetSource(n => Models.FirstOrDefault(m => m.Metadata.Name == n)) { Measures = _measures.Measures }, new VariableContext());
+        return Text((await model.GetDataAsync(filtered.ToDataRequest(model.Metadata, _measures.Measures))).Result);
+    }
+
+    [Fact]
+    public async Task The_filters_of_the_page_reach_every_model_a_measure_reads()
+    {
+        _measures.Load([Measure("done", "[Amount] / [budgets.Amount]"), Measure("twice", "[done] * 2"), Measure("plain", "[Amount] * 2")]);
+        VisualDefinition Kpi(params string[] values) => new() { Model = "sales", Type = VisualType.Kpi, Values = [.. values.Select(v => new MeasureRef(v))] };
+        var europe = ("countries", new FilterSpec("Continent", FilterOperator.In, ["Europe"]));
+        var year = ("budgets", new FilterSpec("Month", FilterOperator.In, ["2025"], DateGrain.Year));
+
+        Assert.Equal("0.35", await AskFiltered(Of("sales"), Kpi("done"), europe));
+        Assert.Equal("0.7", await AskFiltered(Of("sales"), Kpi("twice"), europe));
+        Assert.Equal("140", await AskFiltered(Of("sales"), Kpi("plain"), europe));
+        // Those of the budget alone: 150 / 157, the sales as they are
+        Assert.Equal("0.955", await AskFiltered(Of("sales"), Kpi("done"), year));
+        Assert.Equal("DE 0.8; FR 0.3; JP -; US -", await AskFiltered(Of("sales"), By("countries.Code", "done"), year));
+        // Only in a condition on the groups: France has done 30 / 100 of 2025, and 30 / 150 of both years
+        var most = By("countries.Code", "Amount") with { Filters = [new("done", FilterOperator.GreaterThan, ["0.25"])] };
+        Assert.Equal("DE 40", await AskFiltered(Of("sales"), most));
+        Assert.Equal("DE 40; FR 30", await AskFiltered(Of("sales"), most, year));
+        // Only in the tooltip
+        var tip = By("countries.Code", "Amount") with { Tooltip = new() { Values = [new("done")] } };
+        Assert.Contains("FR 30 0.3", await AskFiltered(Of("sales"), tip, year));
+    }
+
+    [Fact]
+    public async Task A_year_of_the_calendar_filters_the_sales_and_their_budget()
+    {
+        _measures.Load([Measure("done", "[Amount] / [budgets.Amount]")]);
+        var kpi = new VisualDefinition { Model = "sales", Type = VisualType.Kpi, Values = [new("done")] };
+        // 140 / 157
+        Assert.Equal("0.892", await AskFiltered(OverCalendar(Dated(Sales, Budgets)), kpi, ("calendar", new("Year", FilterOperator.In, ["2025"]))));
+    }
+
+    [Fact]
+    public async Task Variables_follow_the_filters_of_the_page_in_every_model()
+    {
+        _measures.Load([Measure("done", "[Amount] / [budgets.Amount]")]);
+        async Task<double> Ratio(string model, FilterSpec filter)
+        {
+            var variables = new VariableContext();
+            variables.Load([new() { Name = "Ratio", Model = "sales", Formula = "[done] + 1" }]);
+            var source = new SetSource(n => Models.Any(m => m.Metadata.Name == n) ? Of(n) : null) { Measures = _measures.Measures, Relations = Relations(), Filters = m => m == model ? [filter] : [] };
+            return Math.Round(double.Parse((await variables.ValueAsync("Ratio", source))!, CultureInfo.InvariantCulture), 3);
+        }
+
+        Assert.Equal(1.35, await Ratio("countries", new("Continent", FilterOperator.In, ["Europe"])));
+        Assert.Equal(1.955, await Ratio("budgets", new("Month", FilterOperator.In, ["2025"], DateGrain.Year)));
+        // Of the sales: 40 / 207
+        Assert.Equal(1.242, await Ratio("sales", new("Product", FilterOperator.In, ["Bike"])));
+    }
+
+    [Fact]
+    public async Task Redefined_measures_that_read_each_other_end_with_those_of_the_models()
+    {
+        _measures.Load([Measure("Amount", "[Amount] + [budgets.Amount]"), Measure("Amount", "[Amount] + [sales.Amount]", "budgets")]);
+        var kpi = new VisualDefinition { Model = "sales", Type = VisualType.Kpi, Values = [new("Amount")] };
+        Assert.Empty(ReportValidator.Validate(new() { Measures = _measures.Measures }, [Of("sales").Metadata, Of("budgets").Metadata]));
+        // 150 + (207 + 150)
+        Assert.Equal("507", await Ask(kpi));
+
+        // The price of the model reads an amount that reads it: (150 / 15) * 207 / 15
+        foreach (var formula in new[] { "[Price] * [budgets.Amount]", "[budgets.Amount] * [Price]" })
+        {
+            _measures.Load([Measure("Amount", formula)]);
+            Assert.Equal("138", await Ask(kpi with { Values = [new("Price")] }));
+        }
+    }
+
+    [Fact]
+    public void A_column_of_a_mixed_measure_needs_a_relation_with_every_model()
+    {
+        _measures.Load([Measure("done", "[Amount] / [budgets.Amount]")]);
+        var column = new ReportColumn { Name = "done", Caption = "Done", Model = "countries", From = new("sales", "done", DataType.Number) };
+        string? Problem(Func<string, ISemanticModel?> model, RelationContext relations)
+        {
+            var columns = new ColumnContext { Source = () => new SetSource(model) { Measures = _measures.Measures, Relations = relations } };
+            return columns.ProblemOf(column);
+        }
+
+        Assert.Null(Problem(Of, Relations()));
+        var without = new RelationContext();
+        without.Add(new("sales", "Country", "countries", "Code"));
+        Assert.Contains("Budget", Problem(Of, without));
+    }
+
+    [Fact]
+    public void A_renamed_column_of_another_model_stays_a_column()
+    {
+        _measures.Load([Measure("Amount", "[Amount]", "budgets") with { Caption = "Planned" }, Measure("margin", "[Amount] / 2", "budgets") with { Caption = "Amount" }]);
+        var fields = MeasureFormula.FieldsOf(Of("sales").Metadata, _measures.Measures, "done");
+        Assert.Equal((FieldKind.Column, "Planned"), fields.Where(f => f.Name == "budgets.Amount").Select(f => (f.Kind, f.Caption)).Single());
+        // With the caption of its model, not its technical name
+        Assert.Equal("Amount (Budget)", fields.Single(f => f.Name == "budgets.margin").Caption);
+    }
+
     private sealed record Day(DateTime Date, int Year, DateTime Month);
 
     private static QuerySemanticModel[] Dated(IEnumerable<Sale> sales, IEnumerable<Budget> budgets)
