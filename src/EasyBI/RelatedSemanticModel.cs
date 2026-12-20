@@ -332,7 +332,7 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
     private async Task<IReadOnlyList<DateTime>> DaysAsync(string name, string field, string calendar, CancellationToken cancellationToken)
     {
         var days = await relations.ValuesAsync(Source(calendar), DayOf(name, field, calendar), [], cancellationToken).ConfigureAwait(false);
-        return [.. days.Select(TimeCalculations.DateOf).OfType<DateTime>().OrderBy(d => d)];
+        return [.. days.Select(TimeCalculations.DateOf).OfType<DateTime>().Distinct().OrderBy(d => d)];
     }
 
     private string DayOf(string name, string field, string calendar) =>

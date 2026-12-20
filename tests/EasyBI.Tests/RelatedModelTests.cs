@@ -596,6 +596,11 @@ public class RelatedModelTests
 
         // 22, 23 and 20 working days in 2024, after the 65 of the first quarter
         Assert.Equal("22 22 87; 22 23 110; 21 20 130", await Compared(weekdays, null, second, year));
+        // March 2025 starts and November ends on a week-end
+        Assert.Equal("21 21 65", await Compared(weekdays, null, year, In("calendar.MonthStart", "202503") with { Grain = DateGrain.Month }));
+        Assert.Equal("20 21 240", await Compared(weekdays, null, year, In("calendar.MonthStart", "202511") with { Grain = DateGrain.Month }));
+        // An empty one
+        Assert.Equal("", await Compared([], null, second, year));
         // A calendar that does not go back to 2024
         Assert.Equal("30 30 121; 31 31 152; 30 30 182", await Compared(days.Skip(366), null, second));
         // The holidays of 2025: the same dates in 2024

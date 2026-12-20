@@ -253,6 +253,14 @@ public static class TimeCalculations
             foreach (var run in kept.Select((day, index) => (day, Run: places[day] - index)).GroupBy(d => d.Run, d => d.day))
             {
                 var (first, last) = (run.First(), run.Last());
+                if ((last - first).Days >= PickedDays)
+                {
+                    // March starts on the 1st, even when the calendar leaves out this Saturday
+                    var (previous, next) = (places[first] - 1, places[last] + 1);
+                    var (monthStart, monthEnd) = (new DateTime(first.Year, first.Month, 1), new DateTime(last.Year, last.Month, DateTime.DaysInMonth(last.Year, last.Month)));
+                    first = previous >= 0 && days[previous] >= monthStart ? days[previous].AddDays(1) : monthStart;
+                    last = next < days.Count && days[next] <= monthEnd ? days[next].AddDays(-1) : monthEnd;
+                }
                 var end = shift.Apply(last);
                 if ((last - first).Days >= PickedDays && shift.Apply(last.AddDays(1)).AddDays(-1) is var before && before > end) end = before;
                 result.UnionWith(Between(shift.Apply(first), end, run));

@@ -172,8 +172,9 @@ public sealed class RelationContext
             Id = "key", Model = model.Metadata.Name, Type = VisualType.Kpi,
             Values = [new(field, Aggregation.Count), new(field, Aggregation.DistinctCount)],
         };
-        var counts = await AskAsync(model, visual, result => [.. result.Rows[0].Select(v => (object)Convert.ToDouble(v ?? 0, CultureInfo.InvariantCulture))], cancellationToken).ConfigureAwait(false);
-        return Equals(counts[0], counts[1]);
+        var counts = await AskAsync(model, visual, result => [.. (result.Rows.FirstOrDefault() ?? []).Select(v => (object)Convert.ToDouble(v ?? 0, CultureInfo.InvariantCulture))], cancellationToken).ConfigureAwait(false);
+        // Without rows, there is nothing to count
+        return counts.Distinct().Count() <= 1;
     }
 
     private async Task<IReadOnlyList<object>> AskAsync(ISemanticModel model, VisualDefinition visual, Func<ResultSet, IReadOnlyList<object>> read, CancellationToken cancellationToken)
