@@ -15,13 +15,16 @@ public enum FormulaSlot
     /// <summary>A value of the group: a measure, a function.</summary>
     Value,
 
-    /// <summary>A number read on each row, inside an aggregation: a measure or a number dimension, IF.</summary>
+    /// <summary>
+    /// A value read on each row: inside an aggregation, a number (a measure or a number dimension, IF); in the formula of a column, any of
+    /// its columns.
+    /// </summary>
     RowValue,
 
     /// <summary>A condition on the rows: a comparison of a dimension or a measure, NOT.</summary>
     Condition,
 
-    /// <summary>The field whose different values DISTINCTCOUNT counts.</summary>
+    /// <summary>The field whose different values DISTINCTCOUNT counts, or which ISBLANK reads on each row.</summary>
     DistinctField,
 
     /// <summary>After a complete value: an operator; in a condition, AND or OR.</summary>
@@ -118,7 +121,7 @@ public static class FormulaEditing
                 if (c is '<' or '>' && i < text.Length && (text[i] == '=' || (c == '<' && text[i] == '>'))) i++;
                 kind = c switch
                 {
-                    '+' or '-' or '*' or '/' or '=' or '<' or '>' => FormulaTokenKind.Operator,
+                    '+' or '-' or '*' or '/' or '&' or '=' or '<' or '>' => FormulaTokenKind.Operator,
                     '(' or ')' or ';' or ',' => FormulaTokenKind.Punctuation,
                     _ => FormulaTokenKind.Unknown,
                 };
@@ -168,9 +171,9 @@ public static class FormulaEditing
 
     /// <summary>
     /// What can be written at <paramref name="position"/>, from the functions around it and what precedes it: what a
-    /// smart completion offers.
+    /// smart completion offers. <paramref name="ofColumn"/> tells the formula of a column (<see cref="ColumnFormula"/>), read row by row.
     /// </summary>
-    public static FormulaContext ContextAt(string text, int position)
+    public static FormulaContext ContextAt(string text, int position, bool ofColumn = false)
     {
         position = Compat.Clamp(position, 0, text.Length);
         var tokens = Tokenize(text);
@@ -182,7 +185,7 @@ public static class FormulaEditing
             : typed != default ? (typed.Start, typed.Length, text[typed.Start..position].TrimStart('"'))
             : (position, 0, "");
 
-        var (slot, inCondition) = Role(Calls(text, start));
+        var (slot, inCondition) = Role(Calls(text, start), ofColumn);
         var before = tokens.Where(t => t.Start + t.Length <= start).ToArray();
         if (before.Length > 0)
         {
@@ -209,9 +212,9 @@ public static class FormulaEditing
 
     // The slot an argument is, from the innermost function: the value of an aggregation is read on each row, its last
     // argument is a condition, and IF gives values of the place it is in
-    private static (FormulaSlot Slot, bool InCondition) Role(IReadOnlyList<FormulaCall> calls)
+    private static (FormulaSlot Slot, bool InCondition) Role(IReadOnlyList<FormulaCall> calls, bool ofColumn)
     {
-        var inRow = calls.Any(c => c.Function.Name != "IF");
+        var inRow = ofColumn || calls.Any(c => c.Function.IsAggregation);
         foreach (var call in calls)
         {
             switch (call.Function.Name, call.Argument)
@@ -220,6 +223,8 @@ public static class FormulaEditing
                     return (FormulaSlot.Condition, true);
                 case ("IF", _):
                     return (inRow ? FormulaSlot.RowValue : FormulaSlot.Value, false);
+                case ("ISBLANK", _):
+                    return (inRow ? FormulaSlot.DistinctField : FormulaSlot.Value, false);
                 case ("COUNT", _):
                     return (FormulaSlot.Condition, true);
                 case ("DISTINCTCOUNT", 0):
@@ -230,7 +235,7 @@ public static class FormulaEditing
                     return (FormulaSlot.Condition, true);
             }
         }
-        return (FormulaSlot.Value, false);
+        return (ofColumn ? FormulaSlot.RowValue : FormulaSlot.Value, false);
     }
 
     private static bool IsClosedText(string text, FormulaToken token) =>

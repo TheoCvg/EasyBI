@@ -20,7 +20,7 @@ namespace EasyBI.Wpf;
 /// <see cref="DeleteMeasureCommand"/>, <see cref="ResetMeasureCommand"/>, <see cref="AddVariableCommand"/>,
 /// <see cref="EditVariableCommand"/>, <see cref="DeleteVariableCommand"/>, <see cref="AddHierarchyCommand"/>,
 /// <see cref="EditHierarchyCommand"/>, <see cref="DeleteHierarchyCommand"/>, <see cref="AddColumnCommand"/>,
-/// <see cref="EditColumnCommand"/> and <see cref="DeleteColumnCommand"/>.
+/// <see cref="AddCalculatedColumnCommand"/>, <see cref="EditColumnCommand"/> and <see cref="DeleteColumnCommand"/>.
 /// </remarks>
 public class FieldList : Control
 {
@@ -106,6 +106,9 @@ public class FieldList : Control
     /// </summary>
     public static RoutedCommand AddColumnCommand { get; } = new(nameof(AddColumnCommand), typeof(FieldList));
 
+    /// <summary>Opens the editor of a new column of the <see cref="SelectedModel"/>, computed by a formula on each row.</summary>
+    public static RoutedCommand AddCalculatedColumnCommand { get; } = new(nameof(AddCalculatedColumnCommand), typeof(FieldList));
+
     /// <summary>Edits a column of the report; same parameter as <see cref="AddColumnCommand"/>.</summary>
     public static RoutedCommand EditColumnCommand { get; } = new(nameof(EditColumnCommand), typeof(FieldList));
 
@@ -169,8 +172,16 @@ public class FieldList : Control
         CommandBindings.Add(new CommandBinding(AddColumnCommand,
             (_, e) => { if (Context is { } context && FieldOf(e) is { CanGroup: true } field) ColumnWindow.Create(context, field.Model, field.Field, Window.GetWindow(this)); },
             (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { CanGroup: true }));
+        CommandBindings.Add(new CommandBinding(AddCalculatedColumnCommand,
+            (_, _) => { if (Context is { } context && SelectedModel is { } model) CalculatedMeasureWindow.EditColumn(context, model, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = CanAddMeasure));
         CommandBindings.Add(new CommandBinding(EditColumnCommand,
-            (_, e) => { if (Context is { } context && FieldOf(e) is { Column: { } column } field) ColumnWindow.Edit(context, field.Model, column, Window.GetWindow(this)); },
+            (_, e) =>
+            {
+                if (Context is not { } context || FieldOf(e) is not { Column: { } column } field) return;
+                if (column.Formula is null) ColumnWindow.Edit(context, field.Model, column, Window.GetWindow(this));
+                else CalculatedMeasureWindow.EditColumn(context, field.Model, Window.GetWindow(this), column);
+            },
             (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { IsReportColumn: true }));
         CommandBindings.Add(new CommandBinding(DeleteColumnCommand,
             (_, e) => { if (FieldOf(e) is { Column: { } column }) DeleteColumn(column); },

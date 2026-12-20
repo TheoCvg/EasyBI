@@ -414,6 +414,33 @@
   <data name="ColumnBroken" xml:space="preserve">
     <value>{0}: this column can no longer be computed from its model. Edit it to repair it.</value>
   </data>
+  <data name="NewCalculatedColumnButton" xml:space="preserve">
+    <value>+ Calculated column</value>
+  </data>
+  <data name="CalculatedColumnTitle" xml:space="preserve">
+    <value>Calculated column</value>
+  </data>
+  <data name="ColumnCaptionRequired" xml:space="preserve">
+    <value>Give the column a name.</value>
+  </data>
+  <data name="ColumnFormulaHint" xml:space="preserve">
+    <value>The formula is computed on each row, from its columns: [Quantity] * [Price], IF([Revenue] &gt; 1000; "Large"; "Small"), [First name] &amp; " " &amp; [Last name], IF(ISBLANK([Region]); "Unknown"; [Region]). Texts and dates go in double quotes ("2024-12-31"), decimals take a point, arguments are separated by “;”. For a total, write a calculated measure.</value>
+  </data>
+  <data name="ColumnFormulaPlaceholder" xml:space="preserve">
+    <value>Type a formula, such as [Quantity] * [Price], or pick items on the right</value>
+  </data>
+  <data name="ColumnPreview" xml:space="preserve">
+    <value>Valid formula. First values: {0}</value>
+  </data>
+  <data name="FormulaRowColumnHelp" xml:space="preserve">
+    <value>Its value on each row.</value>
+  </data>
+  <data name="OperatorJoin" xml:space="preserve">
+    <value>Join texts</value>
+  </data>
+  <data name="OperatorJoinHelp" xml:space="preserve">
+    <value>Put texts one after the other; a missing one adds nothing.</value>
+  </data>
   <data name="ColumnName" xml:space="preserve">
     <value>Name</value>
   </data>

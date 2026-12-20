@@ -37,8 +37,8 @@ public sealed class ColumnContext
     public ModelMetadata Apply(ModelMetadata metadata) => Apply(metadata, _columns);
 
     /// <summary>
-    /// The metadata of a model with those of <paramref name="columns"/> made from its columns, each after the one it is made from. Those that
-    /// cannot be computed are left out (see <see cref="IsUsable"/>).
+    /// The metadata of a model with those of <paramref name="columns"/> made from its columns, each after the one it is made from, those computed by
+    /// a formula after all the columns. Those that cannot be computed are left out (see <see cref="IsUsable"/>).
     /// </summary>
     public static ModelMetadata Apply(ModelMetadata metadata, IEnumerable<ReportColumn> columns)
     {
@@ -51,10 +51,15 @@ public sealed class ColumnContext
             found = false;
             foreach (var column in pending.ToArray())
             {
-                var (source, name) = (NameIn(metadata.Name, column, column.Field), NameIn(metadata.Name, column, column.Name));
-                var index = fields.FindIndex(f => f.Name == source && (f.Model ?? metadata.Name) == column.Model);
-                if (index < 0 || fields.Any(f => f.Name == name) || !IsMadeFrom(column, fields[index])) continue;
-                var made = new FieldDescriptor(name, column.Caption.Length > 0 ? column.Caption : column.Name, FieldKind.Column, column.Bins is null ? DataType.Text : DataType.Number)
+                var name = NameIn(metadata.Name, column, column.Name);
+                if (fields.Any(f => f.Name == name) || TypeOf(column, RelatedSemanticModel.PartOf(metadata with { Fields = fields }, column.Model)) is not { } type) continue;
+                var source = NameIn(metadata.Name, column, column.Field);
+                var index = column.Formula is null
+                    ? fields.FindIndex(f => f.Name == source)
+                    : fields.FindLastIndex(f => f.Kind == FieldKind.Column && (f.Model ?? metadata.Name) == column.Model);
+                // Numbers computed are added up, like those of the model; the bound of a bin is a name
+                var made = new FieldDescriptor(name, column.Caption.Length > 0 ? column.Caption : column.Name, FieldKind.Column, type,
+                    column.Formula is not null && type == DataType.Number ? Aggregation.Sum : null, column.Format)
                 {
                     Model = fields[index].Model,
                 };
@@ -68,8 +73,8 @@ public sealed class ColumnContext
 
     /// <summary>
     /// Whether a column can be computed in its model: it is made from a column that the model has, of texts, numbers or booleans for
-    /// groups and of numbers for bins, and the model does not use its name. Another one stays in the report, for the user to repair or
-    /// delete it.
+    /// groups and of numbers for bins, or by a valid formula, and the model does not use its name. Another one stays in the report, for
+    /// the user to repair or delete it.
     /// </summary>
     /// <param name="column">The column.</param>
     /// <param name="metadata">Its model, without the columns of the report.</param>
@@ -78,13 +83,23 @@ public sealed class ColumnContext
         metadata.Fields.All(f => f.Name != column.Name)
         && Apply(metadata, [.. (others ?? []).Where(c => (c.Model, c.Name) != (column.Model, column.Name)), column]).Fields.Any(f => f.Name == column.Name);
 
-    internal static bool IsMadeFrom(ReportColumn column, FieldDescriptor source) => source.Kind == FieldKind.Column && (column.Groups, column.Bins) switch
+    /// <summary>What a column holds, made from those of its model; null when they cannot make it.</summary>
+    internal static DataType? TypeOf(ReportColumn column, ModelMetadata model)
     {
-        // A date has its periods
-        ({ Groups.Count: > 0 }, null) => source.DataType != DataType.Date,
-        (null, { Width: > 0 }) => source.DataType == DataType.Number,
-        _ => false,
-    };
+        if (column.Formula is { } formula)
+            return column is { Field: "", Groups: null, Bins: null } ? ColumnFormula.TypeOf(formula, model) : null;
+        if (model.Fields.FirstOrDefault(f => f.Name == column.Field) is not { Kind: FieldKind.Column } source) return null;
+        return (column.Groups, column.Bins) switch
+        {
+            // A date has its periods
+            ({ Groups.Count: > 0 }, null) when source.DataType != DataType.Date => DataType.Text,
+            (null, { Width: > 0 }) when source.DataType == DataType.Number => DataType.Number,
+            _ => null,
+        };
+    }
+
+    /// <summary>The names of the columns of its model that a column is made from: one, or those its formula reads.</summary>
+    public static IReadOnlyList<string> SourcesOf(ReportColumn column) => column.Formula is { } formula ? MeasureFormula.References(formula) : [column.Field];
 
     /// <summary>The columns of the report that a visual uses, with those they are made from.</summary>
     /// <param name="visual">The visual, with the filters of its page.</param>
@@ -122,13 +137,14 @@ public sealed class ColumnContext
         {
             var name = pending.Dequeue();
             // Of two with the same name, which one can be computed is the model's business
-            foreach (var column in columns.Where(c => NameIn(model, c, c.Name) == name && needed.Add(c))) pending.Enqueue(NameIn(model, column, column.Field));
+            foreach (var column in columns.Where(c => NameIn(model, c, c.Name) == name && needed.Add(c)))
+                foreach (var source in SourcesOf(column)) pending.Enqueue(NameIn(model, column, source));
         }
         return [.. columns.Where(needed.Contains)];
     }
 
     /// <summary>The columns of the report made from a column of a model, the direct ones.</summary>
-    public IReadOnlyList<ReportColumn> MadeFrom(string model, string field) => [.. _columns.Where(c => c.Model == model && c.Field == field)];
+    public IReadOnlyList<ReportColumn> MadeFrom(string model, string field) => [.. _columns.Where(c => c.Model == model && SourcesOf(c).Contains(field))];
 
     public ReportColumn? Find(string model, string name) => _columns.FirstOrDefault(c => c.Model == model && c.Name == name);
 

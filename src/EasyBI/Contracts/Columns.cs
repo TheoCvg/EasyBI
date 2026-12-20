@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 namespace EasyBI;
 
 /// <summary>
-/// A column the end user makes from another one and saves in the report: its values gathered in <see cref="Groups"/>, or its
-/// numbers cut in <see cref="Bins"/>. It is used like a column of its model, by its <see cref="Name"/>: to group by, to filter on,
-/// as a level of a hierarchy. See <see cref="ColumnContext"/>.
+/// A column the end user makes from others and saves in the report: the values of one gathered in <see cref="Groups"/>, its
+/// numbers cut in <see cref="Bins"/>, or a <see cref="Formula"/> over the columns of each row. It is used like a column of its model,
+/// by its <see cref="Name"/>: to group by, to filter on, as a level of a hierarchy. See <see cref="ColumnContext"/>.
 /// </summary>
 public sealed record ReportColumn
 {
@@ -15,7 +15,7 @@ public sealed record ReportColumn
 
     public string Model { get; init; } = "";
 
-    /// <summary>The column it is made from: one of the model, or another one of the report.</summary>
+    /// <summary>The column whose values are gathered or cut: one of the model, or another one of the report. Empty with a <see cref="Formula"/>.</summary>
     public string Field { get; init; } = "";
 
     /// <summary>The groups its values are gathered in; null for a column made otherwise.</summary>
@@ -25,6 +25,17 @@ public sealed record ReportColumn
     /// <summary>The bins its numbers are cut in; null for a column made otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NumberBins? Bins { get; init; }
+
+    /// <summary>
+    /// What computes its value on each row, with the names of the columns: <c>[Price] * [Quantity]</c> (see <see cref="ColumnFormula"/>);
+    /// null for a column made otherwise.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Formula { get; init; }
+
+    /// <summary>.NET format of the numbers of a <see cref="Formula"/> once aggregated ("N0"); null for the one of any number.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Format { get; init; }
 }
 
 /// <summary>Values of a column gathered under a name: France, Belgium and Switzerland as "French-speaking".</summary>

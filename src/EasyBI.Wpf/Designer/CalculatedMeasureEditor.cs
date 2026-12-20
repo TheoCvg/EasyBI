@@ -19,6 +19,10 @@ namespace EasyBI.Wpf.Designer;
 /// (<c>10 BETWEEN 3 AND 25</c>, <c>SELECT TOP [@N] [Client] ORDER BY [CA] DESC</c>, see <see cref="VariableFormula"/>),
 /// previewed as its value or the values of its set.
 /// </para>
+/// <para>
+/// And the columns of the report computed by a formula (<see cref="ForColumn"/>), read row by row over the other columns
+/// (<c>[Prix] * [Quantité]</c>, see <see cref="ColumnFormula"/>), previewed as their first values.
+/// </para>
 /// </summary>
 public sealed class CalculatedMeasureEditor : ObservableObject
 {
@@ -53,30 +57,44 @@ public sealed class CalculatedMeasureEditor : ObservableObject
     private IReadOnlyList<FormulaItem> _suggestions = [];
     // The variable edited, as it was
     private readonly ReportVariable? _variable;
+    // The column edited, as it was or new
+    private readonly ReportColumn? _column;
 
     /// <summary>
     /// Edits <c>measure</c>, or a new measure of <c>model</c> when it is null. A measure named like a measure of the
     /// model (see <see cref="MeasureContext.Definition"/>) redefines it.
     /// </summary>
     public CalculatedMeasureEditor(EasyBIContext context, ISemanticModel model, CalculatedMeasure? measure = null)
-        : this(context, model, measure, null, isVariable: false)
+        : this(context, model, measure, null, null)
     {
     }
 
     /// <summary>Edits a variable of the report (see <see cref="VariableFormula"/>), or a new one over <paramref name="model"/> when it is null.</summary>
     public static CalculatedMeasureEditor ForVariable(EasyBIContext context, ISemanticModel model, ReportVariable? variable = null) =>
-        new(context, model, null, variable, isVariable: true);
+        new(context, model, null, variable, null, isVariable: true);
 
-    private CalculatedMeasureEditor(EasyBIContext context, ISemanticModel model, CalculatedMeasure? measure, ReportVariable? variable, bool isVariable)
+    /// <summary>Edits a column of the report computed by a formula (see <see cref="ColumnFormula"/>), or a new one over <paramref name="model"/> when it is null.</summary>
+    public static CalculatedMeasureEditor ForColumn(EasyBIContext context, ISemanticModel model, ReportColumn? column = null) =>
+        new(context, model, null, null, column ?? new() { Name = ColumnContext.NewName(), Model = model.Metadata.Name, Formula = "" }, isNew: column is null);
+
+    private CalculatedMeasureEditor(EasyBIContext context, ISemanticModel model, CalculatedMeasure? measure, ReportVariable? variable, ReportColumn? column,
+        bool isVariable = false, bool? isNew = null)
     {
         _context = context;
-        // Formulas read the columns of the report too
-        Model = model = context.Columns.Apply(model);
+        // Formulas read the columns of the report too; the one of a column, neither itself nor those made from it
+        var columns = context.Columns;
+        if (column is not null)
+        {
+            columns = new();
+            columns.Load(context.Columns.Columns.Where(c => (c.Model, c.Name) != (column.Model, column.Name)));
+        }
+        Model = model = columns.Apply(model);
         IsVariable = isVariable;
         _variable = variable;
-        _name = isVariable ? variable?.Name ?? "" : measure?.Name ?? MeasureContext.NewName();
-        _declared = isVariable ? null : model.Metadata.Fields.FirstOrDefault(f => f.IsAggregated && f.Name == _name);
-        IsNew = isVariable ? variable is null : measure is null;
+        _column = column;
+        _name = isVariable ? variable?.Name ?? "" : column?.Name ?? measure?.Name ?? MeasureContext.NewName();
+        _declared = isVariable || IsColumn ? null : model.Metadata.Fields.FirstOrDefault(f => f.IsAggregated && f.Name == _name);
+        IsNew = isNew ?? (isVariable ? variable is null : measure is null);
         FormatOptions =
         [
             new(null, () => Strings.FormatNumber),
@@ -85,43 +103,46 @@ public sealed class CalculatedMeasureEditor : ObservableObject
             new("C2", () => Strings.FormatCurrency),
         ];
         // A format set by the developer ("#,##0 €") is kept as an option of its own
-        var initialFormat = measure?.Format ?? variable?.Format;
+        var initialFormat = measure?.Format ?? variable?.Format ?? column?.Format;
         if (initialFormat is { } format && FormatOptions.All(o => o.Value != format))
             FormatOptions = [.. FormatOptions, new(format, () => Strings.Format(Strings.FormatCustom, format))];
         _format = FormatOptions.FirstOrDefault(o => o.Value == initialFormat) ?? FormatOptions[0];
-        _caption = isVariable ? _name : measure is null ? "" : measure.Caption.Length > 0 ? measure.Caption : _declared?.Caption ?? "";
+        _caption = isVariable ? _name : column is not null ? column.Caption : measure is null ? "" : measure.Caption.Length > 0 ? measure.Caption : _declared?.Caption ?? "";
         // A variable may use every measure of the report
-        _others = context.Measures.For(model.Metadata.Name).Where(m => isVariable || m.Name != _name).ToArray();
+        _others = IsColumn ? [] : context.Measures.For(model.Metadata.Name).Where(m => isVariable || m.Name != _name).ToArray();
         _formula = isVariable ? variable is null ? "" : MeasureFormula.ToDisplay(variable.Formula, model.Metadata, _others)
+            : column?.Formula is { } computed ? MeasureFormula.ToDisplay(computed, model.Metadata)
             : measure is null ? "" : MeasureFormula.ToDisplay(measure.Formula, model.Metadata, _others, _name);
         // Formulas use the model's fields and the report's other measures; under its own name, a redefinition reads the
         // model's measure
         var fields = model.Metadata.Fields
             .Select(f => f.IsAggregated && _others.FirstOrDefault(m => m.Name == f.Name) is { } redefined ? MeasureContext.ToField(redefined, f) : f)
             .ToArray();
-        var measures = fields.Where(f => f.Kind == FieldKind.Measure).Select(FormulaItem.For)
+        var measures = fields.Where(f => f.Kind == FieldKind.Measure && !IsColumn).Select(FormulaItem.For)
             .Concat(_others.Where(m => !model.Metadata.Fields.Any(f => f.Name == m.Name))
                 .Select(m => FormulaItem.For(MeasureContext.ToField(m)) with { IsReportMeasure = true, Description = Strings.FormulaReportMeasureHelp, Example = null }))
             .ToArray();
-        var columns = fields.Where(f => f.Kind == FieldKind.Column).Select(FormulaItem.For).ToArray();
-        Insertable = [.. columns.Where(c => c.Field!.IsAggregated).Concat(measures).Select(m => m.Text)];
-        InsertableColumns = [.. columns.Select(c => c.Text)];
+        var read = fields.Where(f => f.Kind == FieldKind.Column).Select(FormulaItem.For)
+            .Select(c => IsColumn ? c with { Description = Strings.FormulaRowColumnHelp, Example = null } : c).ToArray();
+        Insertable = [.. read.Where(c => c.Field!.IsAggregated).Concat(measures).Select(m => m.Text)];
+        InsertableColumns = [.. read.Select(c => c.Text)];
         // The report's values (a variable does not use itself)
-        var values = context.Variables.Values.Where(v => !isVariable || v.Name != _name).Select(FormulaItem.ForVariable).ToArray();
+        var values = context.Variables.Values.Where(v => !IsColumn && (!isVariable || v.Name != _name)).Select(FormulaItem.ForVariable).ToArray();
         var keywords = isVariable ? FormulaItem.VariableKeywords() : [];
-        _items = [.. keywords, .. MeasureFormula.Functions.Select(FormulaItem.For), .. columns, .. measures, .. values];
+        _items = [.. keywords, .. Functions.Select(FormulaItem.For), .. read, .. measures, .. values];
         _catalog = _items;
         Tabs =
         [
             .. keywords.Count > 0 ? [new FormulaCatalogTab(FormulaItemKind.Keyword, Strings.FormulaTabKeywords, "≡", keywords)] : Array.Empty<FormulaCatalogTab>(),
             new(FormulaItemKind.Function, Strings.FormulaTabFunctions, "ƒ", _items.Where(i => i.Kind == FormulaItemKind.Function).ToArray()),
-            new(FormulaItemKind.Column, Strings.FormulaTabColumns, "Aa", columns),
-            new(FormulaItemKind.Measure, Strings.FormulaTabMeasures, "Σ", measures),
+            new(FormulaItemKind.Column, Strings.FormulaTabColumns, "Aa", read),
+            .. IsColumn ? Array.Empty<FormulaCatalogTab>() : [new FormulaCatalogTab(FormulaItemKind.Measure, Strings.FormulaTabMeasures, "Σ", measures)],
             // The report's variables, when it has some
             .. values.Length > 0 ? [new FormulaCatalogTab(FormulaItemKind.Variable, Strings.FormulaTabVariables, "@", values)] : Array.Empty<FormulaCatalogTab>(),
         ];
-        _selectedTab = Tabs[0];
-        OperatorGroups = FormulaItem.OperatorGroups();
+        // The formula of a column is mostly made of columns
+        _selectedTab = IsColumn ? Tabs.First(t => t.Kind == FormulaItemKind.Column) : Tabs[0];
+        OperatorGroups = FormulaItem.OperatorGroups(joinsTexts: IsColumn);
         Check();
     }
 
@@ -129,6 +150,9 @@ public sealed class CalculatedMeasureEditor : ObservableObject
 
     /// <summary>Whether the editor writes a variable of the report rather than a measure (see <see cref="ForVariable"/>).</summary>
     public bool IsVariable { get; }
+
+    /// <summary>Whether the editor writes a column of the report rather than a measure (see <see cref="ForColumn"/>).</summary>
+    public bool IsColumn => _column is not null;
 
     public bool IsNew { get; }
 
@@ -153,7 +177,7 @@ public sealed class CalculatedMeasureEditor : ObservableObject
     public IReadOnlyList<string> InsertableColumns { get; }
 
     /// <summary>The functions of the formulas, with their usage and description.</summary>
-    public IReadOnlyList<FormulaFunction> Functions => MeasureFormula.Functions;
+    public IReadOnlyList<FormulaFunction> Functions => IsColumn ? ColumnFormula.Functions : MeasureFormula.Functions;
 
     /// <summary>The operators of the keypad, by group.</summary>
     public IReadOnlyList<FormulaOperatorGroup> OperatorGroups { get; }
@@ -264,7 +288,7 @@ public sealed class CalculatedMeasureEditor : ObservableObject
     public void Suggest(int caretIndex, bool all = false)
     {
         caretIndex = Compat.Clamp(caretIndex, 0, Formula.Length);
-        var context = FormulaEditing.ContextAt(Formula, caretIndex);
+        var context = FormulaEditing.ContextAt(Formula, caretIndex, IsColumn);
         var opened = Formula[..context.Start].TrimEnd() is { Length: > 0 } before && before[^1] is '(' or ';' or ',';
         if (!all && !context.IsField && context.Prefix.Length == 0 && context.Slot != FormulaSlot.ComparedValue && !opened)
         {
@@ -310,12 +334,15 @@ public sealed class CalculatedMeasureEditor : ObservableObject
         bool RowValue(FormulaItem item) => IsValue(item) && item.Field?.IsCalculated != true;
         bool IsGroup(FormulaItem item) => Of(item, FormulaItemKind.Column) && !IsValue(item);
         var parameters = _items.Where(i => Of(i, FormulaItemKind.Variable));
+        var isBlank = _items.Where(i => i.Caption == "ISBLANK");
         var items = context.Slot switch
         {
-            FormulaSlot.Value => _items.Where(i => Of(i, FormulaItemKind.Function) || IsValue(i)).Concat(parameters),
+            // Any column, read on its row
+            FormulaSlot.RowValue when IsColumn => _items.Where(i => i.Field is not null || Of(i, FormulaItemKind.Function)),
+            FormulaSlot.Value => _items.Where(i => (Of(i, FormulaItemKind.Function) && i.Caption != "ISBLANK") || IsValue(i)).Concat(parameters),
             FormulaSlot.RowValue => [.. _items.Where(RowValue), .. _items.Where(i => IsGroup(i) && i.Field?.DataType == DataType.Number),
                 .. _items.Where(i => i.Caption == "IF"), .. parameters],
-            FormulaSlot.Condition => [.. _items.Where(IsGroup), .. _items.Where(RowValue), FormulaItem.ForKeyword("NOT"), .. parameters],
+            FormulaSlot.Condition => [.. _items.Where(IsGroup), .. _items.Where(RowValue), FormulaItem.ForKeyword("NOT"), .. isBlank, .. parameters],
             FormulaSlot.DistinctField => [.. _items.Where(IsGroup), .. _items.Where(RowValue)],
             FormulaSlot.AfterOperand when context.InCondition => [FormulaItem.ForKeyword("AND"), FormulaItem.ForKeyword("OR")],
             _ => [],
@@ -434,6 +461,9 @@ public sealed class CalculatedMeasureEditor : ObservableObject
     /// <summary>The variable as edited, in its stored form; null while it cannot be saved (see <see cref="ForVariable"/>).</summary>
     public ReportVariable? VariableResult { get; private set; }
 
+    /// <summary>The column as edited, in its stored form; null while it cannot be saved (see <see cref="ForColumn"/>).</summary>
+    public ReportColumn? ColumnResult { get; private set; }
+
     /// <summary>The preview being computed (tests wait for it).</summary>
     public Task PreviewTask { get; private set; } = Task.CompletedTask;
 
@@ -447,6 +477,7 @@ public sealed class CalculatedMeasureEditor : ObservableObject
     public bool Save()
     {
         if (IsVariable) return SaveVariable();
+        if (IsColumn) return SaveColumn();
         if (Result is null) return false;
         if (_declared is not null && Result == MeasureContext.Definition(_declared, Model.Metadata.Name)) Reset();
         else _context.Measures.Set(Result);
@@ -455,6 +486,19 @@ public sealed class CalculatedMeasureEditor : ObservableObject
 
     /// <summary>Restores the model's measure: the report no longer redefines it.</summary>
     public void Reset() => _context.Measures.Remove(Model.Metadata.Name, _name);
+
+    private bool SaveColumn()
+    {
+        if (ColumnResult is not { } column) return false;
+        // A name its model took since: another one, or it could not be computed
+        if (Model.Metadata.Fields.Any(f => f.Name == column.Name))
+        {
+            _context.Columns.Remove(column.Model, column.Name);
+            ColumnResult = column = column with { Name = ColumnContext.NewName() };
+        }
+        _context.Columns.Set(column);
+        return true;
+    }
 
     // Adds or replaces the variable; renamed, the formulas using it follow
     private bool SaveVariable()
@@ -500,8 +544,30 @@ public sealed class CalculatedMeasureEditor : ObservableObject
         if (stored is not null && stored != _computed && !_previewing) PreviewTask = ComputePreviewsAsync();
     }
 
+    private void CheckColumn()
+    {
+        ColumnResult = null;
+        var caption = Caption.Trim();
+        var problem = ColumnFormula.Check(Formula, Model.Metadata, out var stored, out var type);
+        Problem = Formula.Trim().Length == 0 ? null : problem;
+        Error = caption.Length == 0 ? Strings.ColumnCaptionRequired
+            : IsTaken(caption) ? Strings.Format(Strings.ColumnCaptionTaken, caption)
+            : problem?.Message;
+        CurrentCall = FormulaEditing.CallAt(Formula, Math.Min(CaretIndex, Formula.Length));
+        _wanted = stored;
+        if (stored is not null && Error is null)
+            ColumnResult = _column! with { Caption = caption, Field = "", Groups = null, Bins = null, Formula = stored, Format = type == DataType.Number ? Format.Value : null };
+        ShowPreview();
+        if (stored is not null && stored != _computed && !_previewing) PreviewTask = ComputePreviewsAsync();
+    }
+
     private void Check()
     {
+        if (IsColumn)
+        {
+            CheckColumn();
+            return;
+        }
         if (IsVariable)
         {
             CheckVariable();
@@ -530,6 +596,9 @@ public sealed class CalculatedMeasureEditor : ObservableObject
             : _total is null ? "—"
             : _total is IReadOnlyList<string> members ? members.Count == 0 ? Strings.SetEmpty
                 : Strings.Format(Strings.SetPreview, string.Join(", ", members.Take(PreviewMembers)) + (members.Count > PreviewMembers ? ", …" : ""), members.Count)
+            : _total is DistinctValues first ? string.Join(", ", first.Values.Select(v => v is null or "" ? "—"
+                : ColumnResult?.Format is { } format ? ValueFormatter.Format(Convert.ToDouble(v, EasyBILocalization.FormatCulture), format) : ValueFormatter.Display(v)))
+                + (first.IsTruncated ? ", …" : "")
             : _total is ValuePreview value ? VariableContext.Display(value.Value, value.Type, Format.Value) is { Length: > 0 } shown ? shown : "—"
             : ValueFormatter.Format(Convert.ToDouble(_total, EasyBILocalization.FormatCulture), Format.Value);
 
@@ -550,6 +619,16 @@ public sealed class CalculatedMeasureEditor : ObservableObject
         if (definition.Kind != VariableKind.Set) return new ValuePreview(await variables.ValueAsync(name, source), definition.DataType);
         var members = await variables.MembersAsync(name, source);
         return members.Select(m => VariableContext.DisplayMember(m, variable, Model.Metadata)).ToArray();
+    }
+
+    // The first values of the column, computed under a name that no other one has
+    private Task<DistinctValues> PreviewColumnAsync(string formula)
+    {
+        var column = new ReportColumn { Name = ColumnContext.NewName(), Model = Model.Metadata.Name, Formula = formula };
+        var columns = new ColumnContext();
+        columns.Load([.. _context.Columns.Columns.Where(c => (c.Model, c.Name) != (_column!.Model, _column.Name)), column]);
+        var source = _context.Models.FirstOrDefault(m => m.Metadata.Name == column.Model) ?? Model;
+        return columns.Apply(source).GetDistinctValuesAsync(new DistinctValuesRequest(column.Name) { Limit = PreviewMembers });
     }
 
     private async Task LoadValuesAsync(FieldDescriptor field, Action loaded)
@@ -585,6 +664,7 @@ public sealed class CalculatedMeasureEditor : ObservableObject
                 try
                 {
                     if (IsVariable) total = await PreviewVariableAsync(formula);
+                    else if (IsColumn) total = await PreviewColumnAsync(formula);
                     else
                     {
                         // Its total, as a KPI would show it, with the measures it uses

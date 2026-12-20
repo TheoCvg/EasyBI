@@ -304,7 +304,7 @@
     <value>Écrivez {0}.</value>
   </data>
   <data name="FormulaUnknownFunction" xml:space="preserve">
-    <value>Fonction inconnue : « {0} ». Les fonctions sont SUM, AVERAGE, MIN, MAX, COUNT, DISTINCTCOUNT et IF.</value>
+    <value>Fonction inconnue : « {0} ». Les fonctions sont SUM, AVERAGE, MIN, MAX, COUNT, DISTINCTCOUNT, IF et ISBLANK.</value>
   </data>
   <data name="FormulaMismatch" xml:space="preserve">
     <value>« {0} » et « {1} » ne peuvent pas être comparés.</value>
@@ -383,6 +383,36 @@
   </data>
   <data name="FormulaSummaryIF" xml:space="preserve">
     <value>Si … alors … sinon</value>
+  </data>
+  <data name="FormulaNotAText" xml:space="preserve">
+    <value>« {0} » ne donne pas un texte : &amp; assemble des textes.</value>
+  </data>
+  <data name="FormulaResults" xml:space="preserve">
+    <value>IF donne « {0} » ou « {1} » : les deux doivent être de même nature (nombres, textes, dates).</value>
+  </data>
+  <data name="FormulaMeasureInColumn" xml:space="preserve">
+    <value>{0} est calculée pour chaque groupe : la formule d’une colonne ne lit que les colonnes de sa ligne.</value>
+  </data>
+  <data name="FormulaAggregationInColumn" xml:space="preserve">
+    <value>{0}(...) calcule une valeur pour plusieurs lignes : la formule d’une colonne est calculée sur chaque ligne. Utilisez-la dans une mesure calculée.</value>
+  </data>
+  <data name="FormulaVariableInColumn" xml:space="preserve">
+    <value>La formule d’une colonne n’utilise pas les variables du rapport.</value>
+  </data>
+  <data name="FormulaColumnReadsNothing" xml:space="preserve">
+    <value>La formule ne lit aucune colonne : sa valeur serait la même sur chaque ligne.</value>
+  </data>
+  <data name="FormulaUsageISBLANK" xml:space="preserve">
+    <value>ISBLANK(valeur)</value>
+  </data>
+  <data name="FormulaDescriptionISBLANK" xml:space="preserve">
+    <value>Indique si une valeur est absente, par exemple IF(ISBLANK([Région]); "Inconnue"; [Région]).</value>
+  </data>
+  <data name="FormulaSummaryISBLANK" xml:space="preserve">
+    <value>Est absente</value>
+  </data>
+  <data name="FormulaDatesDiffer" xml:space="preserve">
+    <value>La formule réunit des dates avec une heure et des dates sans heure, qui ne peuvent pas être comparées.</value>
   </data>
   <data name="FormulaCycle" xml:space="preserve">
     <value>Une mesure ne peut pas s’utiliser elle-même : {0}.</value>

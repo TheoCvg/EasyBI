@@ -14,11 +14,14 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
     /// <summary>The caption of its model, when it is listed with the fields of another one (<see cref="FieldList.ShowRelated"/>).</summary>
     public string? Origin { get; init; }
 
-    /// <summary>The definition of a column that the end user made in the report (groups, bins); null for a column of the model.</summary>
+    /// <summary>The definition of a column that the end user made in the report (groups, bins, a formula); null for a column of the model.</summary>
     public ReportColumn? Column { get; init; }
 
     /// <summary>Made in the report: the user can change and delete it.</summary>
     public bool IsReportColumn => Column is not null;
+
+    /// <summary>A column of the report computed by a formula on each row.</summary>
+    public bool IsCalculatedColumn => Column?.Formula is not null;
 
     /// <summary>A column of the report that its model cannot compute (it was made from a column that left it): the user can change or delete it.</summary>
     public bool IsBroken { get; init; }
@@ -34,8 +37,8 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
     /// <summary>Whether the field is a value unless a visual groups by it (Σ): a measure, or a column with an aggregation.</summary>
     public bool IsAggregated => Field.IsAggregated;
 
-    /// <summary>Whether the user can edit what it computes: any value, the model's ones being redefined in the report.</summary>
-    public bool IsEditable => IsAggregated;
+    /// <summary>Whether the user can edit what it computes: any value, the model's ones being redefined in the report. A column of the report has its own editor.</summary>
+    public bool IsEditable => IsAggregated && !IsReportColumn;
 
     /// <summary>A calculated measure created in the report (ƒx), which the user can delete.</summary>
     public bool IsReportMeasure => Measure is not null && !IsDeclared;
@@ -45,7 +48,7 @@ public sealed record ModelField(ISemanticModel Model, FieldDescriptor Field, Cal
 
     /// <summary>What the editor starts from: the report's definition, or the model's field as declared.</summary>
     public CalculatedMeasure? Definition =>
-        Measure ?? (IsAggregated ? MeasureContext.Definition(Model.Metadata.GetField(Field.Name), Model.Metadata.Name) : null);
+        Measure ?? (IsEditable ? MeasureContext.Definition(Model.Metadata.GetField(Field.Name), Model.Metadata.Name) : null);
 
     private bool IsDeclared => Model.Metadata.Fields.Any(f => f.Name == Field.Name);
 }

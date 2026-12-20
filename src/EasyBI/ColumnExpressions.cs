@@ -14,12 +14,21 @@ internal static class ColumnExpressions
         var all = selectors.ToDictionary(s => s.Key, s => s.Value);
         var whole = new HashSet<string>();
         var pending = columns.Where(c => c.Model == metadata.Name && !all.ContainsKey(c.Name) && metadata.Fields.Any(f => f.Name == c.Name)).ToList();
-        // Each has a source (see ColumnContext.Apply), maybe another one of them
-        while (pending.FirstOrDefault(c => all.ContainsKey(c.Field)) is { } column)
+        // Each has its sources (see ColumnContext.Apply), maybe another one of them
+        while (pending.FirstOrDefault(c => ColumnContext.SourcesOf(c).All(all.ContainsKey)) is { } column)
         {
             pending.Remove(column);
             // Of two with the same name, the one that the metadata has
-            if (all.ContainsKey(column.Name) || !ColumnContext.IsMadeFrom(column, metadata.GetField(column.Field))) continue;
+            if (all.ContainsKey(column.Name) || ColumnContext.TypeOf(column, metadata) is null) continue;
+            if (column.Formula is { } formula)
+            {
+                var computed = ColumnFormula.Build(formula, name => all[name]);
+                // 240, not the 240.0 that 480 * 0.5 gives: divided by such a one, a decimal loses the zeros that end it
+                all[column.Name] = inMemory && computed.ReturnType == typeof(decimal?)
+                    ? Expression.Lambda(Expression.Divide(computed.Body, Expression.Constant(1.0000000000000000000000000000m, typeof(decimal?))), computed.Parameters)
+                    : computed;
+                continue;
+            }
             var source = all[column.Field];
             all[column.Name] = Expression.Lambda(column.Bins is { } bins ? Bin(source.Body, bins, inMemory) : Group(source.Body, column, inMemory, whole.Contains(column.Field)), source.Parameters);
             if (column.Bins is { } cut && cut.Width == decimal.Truncate(cut.Width)) whole.Add(column.Name);
@@ -55,6 +64,14 @@ internal static class ColumnExpressions
         if (isWhole) return Present(value, v => Expression.Call(Expression.Convert(v, typeof(long)), typeof(long).GetMethod(nameof(ToString), Type.EmptyTypes)!));
         // SQL Server writes them with 6 digits: 1234567 and 1234568 would be one value
         if (type == typeof(double) || type == typeof(float)) throw new VisualQueryException(Strings.Format(Strings.ReportColumnKeepsNumbers, column.Caption));
+        return TextOf(value);
+    }
+
+    /// <summary>A value as a text, which a database can write too: the same as <see cref="InvariantValue.Format"/> for all but numbers.</summary>
+    internal static Expression TextOf(Expression value)
+    {
+        var type = Nullable.GetUnderlyingType(value.Type) ?? value.Type;
+        if (type == typeof(string)) return value;
         // Providers do not all write the names of an enum, which the database may hold as numbers
         if (type.IsEnum)
             return Present(value, v => Enum.GetValues(type).Cast<object>().Distinct().Aggregate((Expression)Expression.Constant(null, typeof(string)),
@@ -98,7 +115,7 @@ internal static class ColumnExpressions
     }
 
     // Missing as the value is
-    private static Expression Present(Expression value, Func<Expression, Expression> compute)
+    internal static Expression Present(Expression value, Func<Expression, Expression> compute)
     {
         if (value.Type.IsValueType && Nullable.GetUnderlyingType(value.Type) is null) return compute(value);
         var computed = compute(value.Type.IsValueType ? Expression.Property(value, nameof(Nullable<int>.Value)) : value);

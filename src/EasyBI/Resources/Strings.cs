@@ -108,6 +108,13 @@ internal static class Strings
     public static string FormulaNotADate => Get();
     public static string FormulaNotANumber => Get();
     public static string FormulaNotACondition => Get();
+    public static string FormulaNotAText => Get();
+    public static string FormulaResults => Get();
+    public static string FormulaMeasureInColumn => Get();
+    public static string FormulaAggregationInColumn => Get();
+    public static string FormulaVariableInColumn => Get();
+    public static string FormulaColumnReadsNothing => Get();
+    public static string FormulaDatesDiffer => Get();
     public static string FormulaCycle => Get();
     public static string FormulaThisMeasure => Get();
     public static string FormulaAmbiguous => Get();

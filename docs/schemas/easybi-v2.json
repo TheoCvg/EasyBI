@@ -44,7 +44,7 @@
       "items": {
         "$ref": "#/$defs/ReportColumn"
       },
-      "description": "The columns the end user made from those of the models: groups, bins (see ReportColumn)."
+      "description": "The columns the end user made from those of the models: groups, bins, formulas (see ReportColumn)."
     },
     "hierarchies": {
       "type": "array",
@@ -465,7 +465,7 @@
       ]
     },
     "ReportColumn": {
-      "description": "A column the end user makes from another one and saves in the report: its values gathered in groups, or its numbers cut in bins. It is used like a column of its model, by its name: to group by, to filter on, as a level of a hierarchy. See ColumnContext.",
+      "description": "A column the end user makes from others and saves in the report: the values of one gathered in groups, its numbers cut in bins, or a formula over the columns of each row. It is used like a column of its model, by its name: to group by, to filter on, as a level of a hierarchy. See ColumnContext.",
       "type": "object",
       "properties": {
         "name": {
@@ -479,7 +479,7 @@
         },
         "field": {
           "type": "string",
-          "description": "The column it is made from: one of the model, or another one of the report."
+          "description": "The column whose values are gathered or cut: one of the model, or another one of the report. Empty with a formula."
         },
         "groups": {
           "$ref": "#/$defs/ValueGroups",
@@ -488,6 +488,14 @@
         "bins": {
           "$ref": "#/$defs/NumberBins",
           "description": "The bins its numbers are cut in; null for a column made otherwise."
+        },
+        "formula": {
+          "type": "string",
+          "description": "What computes its value on each row, with the names of the columns: [Price] * [Quantity] (see ColumnFormula); null for a column made otherwise."
+        },
+        "format": {
+          "type": "string",
+          "description": ".NET format of the numbers of a formula once aggregated (\"N0\"); null for the one of any number."
         }
       }
     },

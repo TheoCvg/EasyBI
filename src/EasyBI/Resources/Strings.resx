@@ -304,7 +304,7 @@
     <value>Write {0}.</value>
   </data>
   <data name="FormulaUnknownFunction" xml:space="preserve">
-    <value>Unknown function: “{0}”. The functions are SUM, AVERAGE, MIN, MAX, COUNT, DISTINCTCOUNT and IF.</value>
+    <value>Unknown function: “{0}”. The functions are SUM, AVERAGE, MIN, MAX, COUNT, DISTINCTCOUNT, IF and ISBLANK.</value>
   </data>
   <data name="FormulaMismatch" xml:space="preserve">
     <value>“{0}” and “{1}” cannot be compared.</value>
@@ -383,6 +383,36 @@
   </data>
   <data name="FormulaSummaryIF" xml:space="preserve">
     <value>If … then … otherwise</value>
+  </data>
+  <data name="FormulaNotAText" xml:space="preserve">
+    <value>“{0}” does not give a text: &amp; joins texts.</value>
+  </data>
+  <data name="FormulaResults" xml:space="preserve">
+    <value>IF gives “{0}” or “{1}”: they must be of the same kind (numbers, texts, dates).</value>
+  </data>
+  <data name="FormulaMeasureInColumn" xml:space="preserve">
+    <value>{0} is computed for each group: the formula of a column only reads the columns of its row.</value>
+  </data>
+  <data name="FormulaAggregationInColumn" xml:space="preserve">
+    <value>{0}(...) computes one value for several rows: the formula of a column is computed on each row. Use it in a calculated measure.</value>
+  </data>
+  <data name="FormulaVariableInColumn" xml:space="preserve">
+    <value>The formula of a column does not use the variables of the report.</value>
+  </data>
+  <data name="FormulaColumnReadsNothing" xml:space="preserve">
+    <value>The formula reads no column: its value would be the same on every row.</value>
+  </data>
+  <data name="FormulaUsageISBLANK" xml:space="preserve">
+    <value>ISBLANK(value)</value>
+  </data>
+  <data name="FormulaDescriptionISBLANK" xml:space="preserve">
+    <value>Whether a value is missing, such as IF(ISBLANK([Region]); "Unknown"; [Region]).</value>
+  </data>
+  <data name="FormulaSummaryISBLANK" xml:space="preserve">
+    <value>Is missing</value>
+  </data>
+  <data name="FormulaDatesDiffer" xml:space="preserve">
+    <value>The formula puts together dates with a time and dates without one, which cannot be compared.</value>
   </data>
   <data name="FormulaCycle" xml:space="preserve">
     <value>A measure cannot use itself: {0}.</value>

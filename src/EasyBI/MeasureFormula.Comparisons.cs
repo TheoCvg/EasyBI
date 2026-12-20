@@ -53,6 +53,8 @@ public static partial class MeasureFormula
                 return number
                     ? Not(Strings.FormulaNotANumber)
                     : CheckComparison(logical.Left, text, resolve, number: false) ?? CheckComparison(logical.Right, text, resolve, number: false);
+            case BinaryNode { Operator: "&" }:
+                return Not(number ? Strings.FormulaNotANumber : Strings.FormulaNotACondition);
             case BinaryNode comparison:
                 return number
                     ? Not(Strings.FormulaNotANumber)
