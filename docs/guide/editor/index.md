@@ -1,0 +1,128 @@
+# The report editor
+
+The `ReportEditor` is where end users build a report, as in Power BI: a page of the report in the middle, the panes that change it beside
+it, and the tabs of the pages under it. They select a visual on the page and change it in place; what they change shows at once.
+
+| | Part | What the end user does there |
+|---|---|---|
+| **1** | Filters | Filters the selected visual, the page, or all the pages. A filter is a card that unfolds into its editor. |
+| **2** | Visualizations | Picks the type of the visual, drops fields in its wells (**Build**), sets its look (**Format**). See [Building a visual](building-a-visual.md). |
+| **3** | Data | Finds a field and drags it onto a well, a filter or the page; a double-click adds it to the visual. |
+| **4** | Pages | Shows a page, adds one (**+**), renames it (double-click), moves it (drag), duplicates or deletes it (right click). |
+
+Nothing selected, the first type picked or field added makes a new visual on the page. **+ New visual** adds an empty place
+and selects it.
+
+## Show it
+
+The editor needs an `EasyBIContext` (your models and renderers). `Report` is two-way: bind it to keep what the end user builds.
+
+=== "XAML"
+
+    ```xml
+    <bi:ReportEditor Context="{Binding Context}"
+                     Report="{Binding Report}" /> <!-- (1)! -->
+    ```
+
+    1. Two-way by default: every change of the end user comes back into `Report`, its filters and pages included.
+
+=== "Code-behind"
+
+    ```csharp
+    editor.Context = context;
+    editor.Report = report;              // (1)!
+    // ...
+    var edited = editor.Report;          // (2)!
+    ```
+
+    1. Opens the report, with a new history of changes. Its filters apply at once.
+    2. The report as the end user sees it, after every change.
+
+Every change is a step of one history, whatever the end user changed: a field in a well, a filter, the size of a visual, a page.
+Ctrl+Z and Ctrl+Y undo and redo it from the page and from the panes; `Undo` and `Redo` are WPF commands of the control.
+
+| Property | |
+|---|---|
+| `Context` | The models and renderers the editor offers. |
+| `Report` | The report being edited (two-way). |
+| `PageId` | The page shown (two-way). |
+| `Rules` | What the end user may change in a visual: see [Rules](rules.md). |
+| `IsFiltersPaneOpen`, `IsVisualizationsPaneOpen`, `IsDataPaneOpen` | Whether each pane is open (two-way). A folded pane keeps a strip with its title. |
+| `Dashboard` | The page: a `DashboardView`, with its events, its selection and its [behaviors](../../dashboard/customizing.md). |
+| `Pages` | The tabs of the pages (`PageTabs`): their commands, for buttons of your own. |
+| `State` | The visual selected, as the panes change it (`DesignerContext`, read-only). |
+| `FilterContext` | The filters around the visuals: inherited, as by every visual, or made by the editor. |
+
+!!! note "The filters"
+    The filters of the page are saved in the page (`ReportPage.Filters`), those of all the pages in the report
+    (`ReportDefinition.Filters`): the editor puts them in its `FilterContext` when it opens a report, and saves what the end user
+    changes. A visual's own filters are saved with it.
+
+!!! tip "Pages from code"
+    `DashboardView` changes the pages as the tabs do, one change each: `AddPage`, `DuplicatePage`, `RenamePage`, `MovePage`,
+    `RemovePage` (the last page stays). `ReportPages` (EasyBI, without WPF) does the same on a `ReportDefinition`.
+
+## Edit one visual
+
+`VisualEditor` edits a single visual, outside of a page: the same panes around a preview of it. The ✎ of a visual of a dashboard
+opens one in a dialog when the application does not handle `EditVisualRequested` itself.
+
+=== "XAML"
+
+    ```xml
+    <bi:VisualEditor Context="{Binding Context}"
+                     Visual="{Binding EditedVisual}" /> <!-- (1)! -->
+    ```
+
+    1. Two-way by default: every change of the end user comes back into `EditedVisual`. `null` starts a new visual.
+
+=== "Code-behind"
+
+    ```csharp
+    editor.Context = context;
+    editor.Visual = visual;              // (1)!
+    // ...
+    if (VisualValidator.Validate(editor.Visual!, context.VisualTypes) is { } problem)
+        MessageBox.Show(problem);        // (2)!
+    ```
+
+    1. Loads the visual, with a history of its own.
+    2. A visual can be incomplete while it is built: a pie without a category, a chart without a value...
+
+It has the `Context`, `Rules`, `State` and `Is...PaneOpen` of the report editor; its filters pane shows the filters of the visual only.
+The sample's **XAML only** tab shows one declared without any code, its visual bound to a `VisualView`.
+
+## The panes on their own
+
+The panes are controls of their own, which share the visual being changed: their `State`. Compose them as you need:
+
+```xml
+<DockPanel>
+    <bi:DataPane DockPanel.Dock="Right" State="{Binding Designer}" />
+    <bi:VisualizationsPane DockPanel.Dock="Right" State="{Binding Designer}" />
+    <bi:VisualView Context="{Binding Context}" Definition="{Binding Designer.Visual}" /> <!-- (1)! -->
+</DockPanel>
+```
+
+1. `Designer` is a `DesignerContext` of the application: `new DesignerContext(context)`, then `Load(visual)` to change one.
+
+A pane of the application goes beside them in an `EditorPane`, which gives it a title and folds it like the others. See
+[Customizing](customizing.md).
+
+## Next
+
+<div class="grid cards" markdown>
+
+- **[Building a visual](building-a-visual.md)**
+
+    What end users do: the gallery, the wells, the chips, the keyboard.
+
+- **[Rules](rules.md)**
+
+    Lock the type, the fields, or anything of the visual.
+
+- **[Customizing](customizing.md)**
+
+    Your own buttons, panes, properties, editors and icons.
+
+</div>

@@ -1,75 +1,91 @@
-# Customizing the designer
+# Customizing the editor
 
-Every part of the designer can be changed without rewriting it: add your buttons, hide a part, add your own settings to
-the properties panel, restyle an editor, draw your own icons.
+Every part of the editor can be changed without rewriting it: add your buttons or a pane of your own, hide a part, add your own settings,
+restyle an editor of a setting, draw your own icons.
 
 | To... | Use |
 |---|---|
 | [Add your own buttons](#add-your-own-buttons) | A slot |
+| [Add a pane](#add-a-pane) | An `EditorPane` in the `Panes` slot |
 | [Hide a part](#hide-a-part) | A slot in `Hide` mode |
-| [Add settings to the properties panel](#add-settings-to-the-properties-panel) | `PropertiesBuilding` |
-| [Restyle an editor of the panel](#restyle-an-editor-of-the-panel) | A `DataTemplate` with a `DesignerPropertyTemplates` key |
+| [Add settings](#add-settings) | `PropertiesBuilding` |
+| [Restyle an editor of a setting](#restyle-an-editor-of-a-setting) | A `DataTemplate` with a `DesignerPropertyTemplates` key |
 | [Change the icon of a type](#change-the-icon-of-a-type) | A `Geometry` with a `VisualTypeIconKey` |
-| [Fold the side panels](#fold-the-side-panels) | `IsFieldPanelOpen`, `IsPropertiesPanelOpen` |
+| [Fold the panes](#fold-the-panes) | `IsFiltersPaneOpen`, `IsVisualizationsPaneOpen`, `IsDataPaneOpen` |
 
 ## Add your own buttons
 
-The designer is made of named **slots**: put your content before, after or instead of each one. The sample puts its
-*New visual* and *Add to dashboard* buttons under the preview:
+The editor is made of named **slots**: put your content before, after or instead of each one. Here, an *Export* button in the toolbar:
 
 ```xml
-<bi:ReportDesigner x:Name="Designer" Context="{Binding Context}">
+<bi:ReportEditor Context="{Binding Context}" Report="{Binding Report}">
     <bi:Slots.Items>
-        <bi:Slot Name="{x:Static bi:ReportDesignerSlots.Preview}"> <!-- (1)! -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                <Button Content="New visual" Click="OnNewVisual" />
-                <Button Content="Add to dashboard" Click="OnPublish" Margin="6,0,0,0" />
-            </StackPanel>
+        <bi:Slot Name="{x:Static bi:ReportEditorSlots.Toolbar}" Mode="After"> <!-- (1)! -->
+            <Button Content="Export" Click="OnExport" />
         </bi:Slot>
     </bi:Slots.Items>
-</bi:ReportDesigner>
+</bi:ReportEditor>
 ```
 
-1. `Mode="After"` by default: below the preview, since this slot is vertical. `Before`, `Replace` and `Hide` are the
-   other modes.
+1. After the toolbar's own buttons (new visual, undo, redo). `Before`, `Replace` and `Hide` are the other modes.
 
-The slots of the designer:
+The slots of the editor, and of its panes:
 
 ```
-FieldPanel ─ Fields               Header ─ Title, VisualTypes          Properties
-                                  Shelves ─ AxisShelf, LegendShelf, XShelf,
-                                            ValuesShelf, SizeShelf, TooltipShelf,
-                                            FiltersShelf
-                                  Preview
+ReportEditor   Toolbar, Panes ─ FiltersPane, VisualizationsPane, DataPane; PageTabs
+VisualEditor   Toolbar, Preview, Panes ─ FiltersPane, VisualizationsPane, DataPane
+FiltersPane         VisualFilters, PageFilters, ReportFilters
+VisualizationsPane  VisualTypes, Wells ─ AxisWell, LegendWell, XWell, ValuesWell, SizeWell, TooltipWell; Field; Format
+DataPane            Fields
 ```
+
+`Slots.Items` is inherited: the slots of the panes are declared on the editor too, `<bi:Slot Name="{x:Static bi:VisualizationsPaneSlots.TooltipWell}" Mode="Hide" />`.
 
 !!! info "Data context of a slot"
-    The content of a designer slot takes the designer's `State` as data context: `{Binding Visual.Title}` works in
-    it. To bind to your window's view-model, go through the window:
-    `{Binding DataContext.PublishCommand, RelativeSource={RelativeSource AncestorType=Window}}`.
+    The content of a slot takes the `DesignerContext` of the visual being changed as data context (`PageTabs` takes the
+    `PageTabs`): `{Binding Visual.Title}` works in it. To bind to your window's view-model, go through the window:
+    `{Binding DataContext.ExportCommand, RelativeSource={RelativeSource AncestorType=Window}}`.
 
 See [Slots](../../customization/slots.md) for the modes, inheritance and templates.
+
+## Add a pane
+
+A pane of the application goes beside the others in an `EditorPane`, which gives it a title and folds it like them:
+
+```xml
+<bi:ReportEditor Context="{Binding Context}" Report="{Binding Report}">
+    <bi:Slots.Items>
+        <bi:Slot Name="{x:Static bi:ReportEditorSlots.Panes}" Mode="After">
+            <bi:EditorPane Header="Comments">
+                <TextBox Text="{Binding Comments}" AcceptsReturn="True" />
+            </bi:EditorPane>
+        </bi:Slot>
+    </bi:Slots.Items>
+</bi:ReportEditor>
+```
+
+`IsOpen` (two-way) and `OpenWidth` set whether it is open and its width.
 
 ## Hide a part
 
 ```xml
-<bi:Slot Name="{x:Static bi:ReportDesignerSlots.FiltersShelf}" Mode="Hide" />
-<bi:Slot Name="{x:Static bi:ReportDesignerSlots.TooltipShelf}" Mode="Hide" />
+<bi:Slot Name="{x:Static bi:ReportEditorSlots.FiltersPane}" Mode="Hide" />
+<bi:Slot Name="{x:Static bi:ReportEditorSlots.PageTabs}" Mode="Hide" />
 ```
 
 ```csharp
-Slots.Hide(designer, ReportDesignerSlots.VisualTypes);   // no type button
+Slots.Hide(editor, ReportEditorSlots.Toolbar);
 ```
 
 Hiding a part does not forbid what it does: to forbid a change, add a [rule](rules.md).
 
-## Add settings to the properties panel
+## Add settings
 
-The panel is rebuilt from **sections** of **properties** each time the selection changes. `PropertiesBuilding` lets you
-add, remove or reorder them. Here, a *Notes* section for the measures:
+The settings of the Visualizations pane are **sections** of **properties**, rebuilt each time the selection changes.
+`DesignerContext.PropertiesBuilding` lets you add, remove or reorder them. Here, a *Notes* section for the measures:
 
 ```csharp
-designer.State!.PropertiesBuilding += (_, e) =>
+editor.State!.PropertiesBuilding += (_, e) =>
 {
     if (e.Selection is ShelfItem { IsValue: true } chip)
         e.Sections.Insert(0, new DesignerPropertySection(
@@ -79,7 +95,7 @@ designer.State!.PropertiesBuilding += (_, e) =>
                     "Comment", () => "Comment",
                     get: () => comments.Get(chip.Field.Name),
                     set: text => comments.Set(chip.Field.Name, text)),
-            ]));
+            ]) { Scope = DesignerPropertyScope.Field });   // (1)!
 };
 ```
 
@@ -96,8 +112,8 @@ DesignerProperty.Text("Comment", () => "Comment",
 
 In the application, `visual.GetRendererOption<string>("notes", "comment")` (EasyBI) reads it back.
 
-![A Notes section with a Comment box, above the settings of the Revenue measure](../../images/designer/custom-section.png#only-light){ width="300" }
-![A Notes section with a Comment box, above the settings of the Revenue measure](../../images/designer/custom-section-dark.png#only-dark){ width="300" }
+
+1. Under the wells, with the settings of the chip. A section of the default `Visual` scope shows in the Format tab.
 
 | `e.Selection` | Selected |
 |---|---|
@@ -129,7 +145,7 @@ if (tooltips is not null) e.Sections.Remove(tooltips);
 
 `Field`, `Formatting`, `Filter`, `ValueLabels`, `Visual`, `Tooltips`, `Options` (the renderer's options).
 
-## Restyle an editor of the panel
+## Restyle an editor of a setting
 
 Each kind of property is drawn by a `DataTemplate` whose data context is the `DesignerProperty`. Define one with the
 same key in your resources to replace EasyBI's:
@@ -165,14 +181,14 @@ your own types or to replace one of EasyBI's:
 
 A type without an icon shows the one under `VisualTypeIcons.DefaultKey`.
 
-## Fold the side panels
+## Fold the panes
 
-Both side panels fold, from the header's buttons or from your code. Both properties are two-way:
+Each pane folds into a strip with its title, from the strip or from your code. The properties are two-way:
 
 ```xml
-<bi:ReportDesigner Context="{Binding Context}"
-                   IsFieldPanelOpen="{Binding ShowFields}"
-                   IsPropertiesPanelOpen="False" />
+<bi:ReportEditor Context="{Binding Context}" Report="{Binding Report}"
+                 IsDataPaneOpen="{Binding ShowFields}"
+                 IsFiltersPaneOpen="False" />
 ```
 
-Selecting a chip opens the properties panel, so that its settings show.
+Editing a visual, or selecting a chip, opens the Visualizations pane, so that its settings show.

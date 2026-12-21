@@ -122,7 +122,7 @@ types.Replace(types.Get(VisualType.Bar) with { Caption = "Columns" });
         context.VisualTypes.Hide(type);
     ```
 
-    For a single designer, a [rule](../guide/designer/rules.md) greys the other types instead.
+    For a single editor, a [rule](../guide/editor/rules.md) greys the other types instead.
 
 A report written by another application can hold a type this one does not declare: it opens, and the visual says
 that no renderer draws it.

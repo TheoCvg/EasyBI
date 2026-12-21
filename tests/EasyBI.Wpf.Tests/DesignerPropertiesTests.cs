@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using EasyBI.Wpf.Designer;
 
+using EasyBI.Wpf.Editor;
+
 namespace EasyBI.Wpf.Tests;
 
 /// <summary>The properties panel shows the settings of the selected chip, then the visual's.</summary>
@@ -413,7 +415,7 @@ public class DesignerPropertiesTests
     {
         // The preview queries: its continuations come back to the dispatcher, as in an application
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
-        var control = new ReportDesigner { Context = EasyBIContext.Create().AddModel(
+        var control = new VisualEditor { Context = EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount")) };
         var window = new System.Windows.Window { Content = control, Width = 1200, Height = 800, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
         window.Show();
@@ -461,18 +463,18 @@ public class DesignerPropertiesTests
     }
 
     [Fact]
-    public void Selecting_a_chip_opens_the_folded_properties_panel() => Sta.Run(() =>
+    public void Selecting_a_chip_opens_the_folded_pane_of_the_visual() => Sta.Run(() =>
     {
-        var control = new ReportDesigner { Context = EasyBIContext.Create().AddModel(
+        var control = new VisualEditor { Context = EasyBIContext.Create().AddModel(
             SemanticModel.For(new[] { new Sale("Nord", new(2024, 1, 1), 1m) }, "sales").Column(s => s.Region, "Region").Column(s => s.Amount, "Amount")) };
         var designer = control.State!;
         designer.Drop(designer.Fields.Last(), Shelf.Values);
-        control.IsPropertiesPanelOpen = false;
+        control.IsVisualizationsPaneOpen = false;
 
-        designer.SelectedItem = null; // the visual itself: the panel stays as the user left it
-        Assert.False(control.IsPropertiesPanelOpen);
+        designer.SelectedItem = null; // the visual itself: the pane stays as the user left it
+        Assert.False(control.IsVisualizationsPaneOpen);
 
         designer.SelectedItem = designer.Values.Single();
-        Assert.True(control.IsPropertiesPanelOpen);
+        Assert.True(control.IsVisualizationsPaneOpen);
     });
 }

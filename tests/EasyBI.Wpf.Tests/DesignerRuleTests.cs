@@ -2,6 +2,8 @@ using System.ComponentModel;
 using EasyBI.Wpf.Designer;
 using Microsoft.Xaml.Behaviors;
 
+using EasyBI.Wpf.Editor;
+
 namespace EasyBI.Wpf.Tests;
 
 /// <summary>The rules of the designer: every change of the visual passes them, whatever the action.</summary>
@@ -22,7 +24,7 @@ public class DesignerRuleTests
         return designer;
     }
 
-    private static ReportDesigner Control() => new()
+    private static VisualEditor Control() => new()
     {
         Context = Designer().Context,
         Visual = new VisualDefinition { Model = "sales", Title = "Sales", Axis = [new("Region")], Values = [new("Amount")] },

@@ -28,7 +28,7 @@ public enum PropertyKind
 /// <summary>
 /// A setting shown in the designer's properties panel: its value is read and written through delegates, so that a
 /// property can edit anything (a chip, the visual, a renderer option). Build one with the factory methods; the panel
-/// picks the editor of its <see cref="Kind"/> (one <c>DataTemplate</c> per kind, see <see cref="ReportDesigner"/>).
+/// picks the editor of its <see cref="Kind"/> (one <c>DataTemplate</c> per kind, in <c>Themes/Designer.xaml</c>).
 /// </summary>
 public sealed class DesignerProperty : ObservableObject
 {

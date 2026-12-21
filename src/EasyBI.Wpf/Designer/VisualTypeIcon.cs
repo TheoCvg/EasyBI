@@ -29,7 +29,7 @@ public sealed class VisualTypeIconKey : ComponentResourceKey
     }
 }
 
-/// <summary>The icon of a visual type (see <see cref="VisualTypeIcons"/>); lookless, its default style is in <c>Themes/ReportDesigner.xaml</c>.</summary>
+/// <summary>The icon of a visual type (see <see cref="VisualTypeIcons"/>); lookless, its default style is in <c>Themes/Designer.xaml</c>.</summary>
 public class VisualTypeIcon : Control
 {
     public static readonly DependencyProperty TypeProperty = DependencyProperty.Register(

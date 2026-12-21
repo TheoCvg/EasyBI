@@ -89,6 +89,13 @@ public class ReportEditor : Control, IDesignerRules
         Dashboard.SetBinding(DashboardView.ContextProperty, new Binding(nameof(Context)) { Source = this });
         Dashboard.SetBinding(DashboardView.PageIdProperty, new Binding(nameof(PageId)) { Source = this, Mode = BindingMode.TwoWay });
         Dashboard.SetBinding(DashboardView.ReportProperty, new Binding(nameof(Report)) { Source = this, Mode = BindingMode.TwoWay });
+        Pages = new PageTabs(Dashboard);
+        Pages.RenameStarted += (_, tab) => Dispatcher.InvokeAsync(() => FocusTitle(tab), DispatcherPriority.Loaded);
+        // Leaving the box of a title gives it to the page
+        AddHandler(LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
+        {
+            if (e.OriginalSource is TextBox { DataContext: PageTab { IsRenaming: true } tab }) tab.EndRename(true);
+        }), true);
         Dashboard.SelectionChanged += (_, _) => Follow();
         Dashboard.Updated += (_, _) =>
         {
@@ -115,6 +122,26 @@ public class ReportEditor : Control, IDesignerRules
 
     /// <summary>The page being edited: its events, its selection, its behaviors (<c>Interaction.GetBehaviors(editor.Dashboard)</c>)...</summary>
     public DashboardView Dashboard { get; }
+
+    /// <summary>The tabs of the pages of the report, under the page.</summary>
+    public PageTabs Pages { get; }
+
+    private void FocusTitle(PageTab tab)
+    {
+        if (Descendants(this).OfType<TextBox>().FirstOrDefault(t => t.DataContext == tab && t.IsVisible) is not { } box) return;
+        box.Focus();
+        box.SelectAll();
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var descendant in Descendants(child)) yield return descendant;
+        }
+    }
 
     protected override IEnumerator LogicalChildren => new[] { Dashboard }.GetEnumerator();
 
@@ -352,4 +379,7 @@ public static class ReportEditorSlots
 
     /// <summary>The pane of the data.</summary>
     public const string DataPane = "ReportEditor.DataPane";
+
+    /// <summary>The tabs of the pages, under the page. Its content takes the <see cref="PageTabs"/> as data context.</summary>
+    public const string PageTabs = "ReportEditor.PageTabs";
 }

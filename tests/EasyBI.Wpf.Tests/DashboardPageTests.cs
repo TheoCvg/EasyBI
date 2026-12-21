@@ -234,4 +234,134 @@ public class DashboardPageTests
         history.Undo();
         Assert.Equal(("details", "c"), (view.PageId, string.Join(" ", Shown(view))));
     });
+
+    private static string Titles(DashboardView view) => string.Join(", ", view.Report!.Pages.Select(p => p.Title));
+
+    [Fact]
+    public void A_new_page_comes_after_the_one_shown_and_shows_and_undoing_it_comes_back() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var history = new UndoRedoBehavior();
+        Interaction.GetBehaviors(view).Add(history);
+        view.Report = Report();
+        var changes = new List<string>();
+        view.Changed += (_, e) => changes.Add(e.PageId);
+
+        var page = view.AddPage();
+
+        Assert.Equal(("Overview, Page 2, Details", page.Id), (Titles(view), view.PageId));
+        Assert.Empty(view.Items.Where(i => i.Visual is not null));
+        Assert.Equal(["overview"], changes);
+        history.Undo();
+        Assert.Equal(("Overview, Details", "overview"), (Titles(view), view.PageId));
+        history.Redo();
+        Assert.Equal(("Overview, Page 2, Details", page.Id), (Titles(view), view.PageId));
+    });
+
+    [Fact]
+    public void A_new_page_takes_a_title_no_tab_shows() => Sta.Run(() =>
+    {
+        // Pages without a title show "Page n", n their position
+        var view = new DashboardView { Report = new() { Pages = [new() { Id = "one" }, new() { Id = "two" }] } };
+
+        // Page 1, Page 2 (new), Page 3 (moved)
+        Assert.Equal("Page 2", view.AddPage().Title);
+        view.PageId = "one";
+        // Page 1, Page 3 (copy), Page 2, Page 4 (moved)
+        Assert.Equal("Page 3", view.DuplicatePage("one")!.Title);
+    });
+
+    [Fact]
+    public void A_text_being_typed_stays_on_its_page_when_pages_change() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var (typing, history) = (new TextEditBehavior(), new UndoRedoBehavior());
+        Interaction.GetBehaviors(view).Add(typing);
+        Interaction.GetBehaviors(view).Add(history);
+        view.Report = Report();
+        typing.Begin(Item(view, "a"));
+        typing.Editor.Text = "typed";
+
+        view.DuplicatePage("overview");
+
+        Assert.Equal(["typed", "typed"], view.Report!.Pages.Take(2).Select(p => p.Visuals[0].Text!.Text));
+        history.Undo();
+        Assert.Equal(("overview", "typed"), (view.PageId, Item(view, "a").Visual!.Text!.Text));
+        typing.Begin(Item(view, "b"));
+        typing.Editor.Text = "also typed";
+        view.AddPage();
+        Assert.Equal("also typed", view.Report.Pages[0].Visuals[1].Text!.Text);
+    });
+
+    [Fact]
+    public void Undoing_and_redoing_a_change_of_the_pages_shows_the_page_it_left() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var history = new UndoRedoBehavior();
+        Interaction.GetBehaviors(view).Add(history);
+        view.Report = Report();
+        view.AddPage("Third");
+        view.PageId = "details";
+
+        // Removed while it showed: the next page shows, undone it shows again, redone the next one shows again
+        view.RemovePage("details");
+        Assert.Equal("Third", view.Report!.Pages.Single(p => p.Id == view.PageId).Title);
+        history.Undo();
+        Assert.Equal("details", view.PageId);
+        history.Redo();
+        Assert.Equal("Third", view.Report.Pages.Single(p => p.Id == view.PageId).Title);
+
+        // A tab renamed or moved without showing its page: undoing stays on the page shown
+        var third = view.PageId;
+        view.RenamePage("overview", "Summary");
+        view.MovePage("overview", 1);
+        history.Undo();
+        history.Undo();
+        Assert.Equal(("Overview, Third", third), (Titles(view), view.PageId));
+    });
+
+    [Fact]
+    public void A_copied_page_shows_its_own_visuals_after_the_page() => Sta.Run(() =>
+    {
+        var view = new DashboardView { Report = Report() };
+        DashboardLayout.Resize(Item(view, "a"), 4, null);
+
+        var copy = view.DuplicatePage("overview")!;
+
+        Assert.Equal(("Overview, Overview (2), Details", copy.Id), (Titles(view), view.PageId));
+        Assert.Equal(["a", "b"], view.Items.Select(i => i.Visual!.Text!.Text));
+        Assert.DoesNotContain("a", Shown(view));
+        Assert.Equal(4, view.Report!.Pages[1].Layout!.Bands[0].Items[0].Children[0].ColumnSpan);
+        Assert.Equal("Overview (3)", view.DuplicatePage("overview")!.Title);
+    });
+
+    [Fact]
+    public void A_page_is_renamed_moved_and_removed_as_one_change_each() => Sta.Run(() =>
+    {
+        var view = new DashboardView { Report = Report(), PageId = "details" };
+        var changes = 0;
+        view.Changed += (_, _) => changes++;
+
+        view.RenamePage("overview", "Summary");
+        view.MovePage("details", 0);
+        Assert.Equal(("Details, Summary", "details"), (Titles(view), view.PageId));
+
+        view.RemovePage("details");
+        Assert.Equal(("Summary", "overview"), (Titles(view), view.PageId));
+        // The last page stays
+        view.RemovePage("overview");
+        Assert.Equal((3, "Summary"), (changes, Titles(view)));
+    });
+
+    [Fact]
+    public void Removing_a_page_that_does_not_show_keeps_the_page_shown() => Sta.Run(() =>
+    {
+        var view = new DashboardView { Report = Report() };
+        view.AddPage("Third");
+        view.PageId = "overview";
+
+        view.RemovePage("details");
+
+        Assert.Equal(("Overview, Third", "overview"), (Titles(view), view.PageId));
+    });
 }

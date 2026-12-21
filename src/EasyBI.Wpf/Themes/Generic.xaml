@@ -12,7 +12,7 @@
         <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/Light.xaml" />
         <!-- Default templates of the lookless controls -->
         <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/DashboardView.xaml" />
-        <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/ReportDesigner.xaml" />
+        <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/Designer.xaml" />
         <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/ReportEditor.xaml" />
         <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/FieldList.xaml" />
         <ResourceDictionary Source="/EasyBI.Wpf;component/Themes/FilterBar.xaml" />

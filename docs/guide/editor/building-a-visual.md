@@ -1,13 +1,11 @@
 # Building a visual
 
-What the end user does in the designer, step by step. Everything here works out of the box: this page is also a base for
-your application's user help.
-
-![Building a visual: Region dropped on the axis, Revenue on the values, Channel on the legend, a title typed, then Lines picked in the gallery](../../images/designer/build-animated.png)
+What the end user does in the **Visualizations** pane, step by step, in the report editor as in the `VisualEditor`. Everything here works
+out of the box: this page is also a base for your application's user help.
 
 ## Add fields
 
-Drag a field from the list onto a well, or **double-click** it: what the model adds up (Σ)
+Drag a field from the **Data** pane onto a well, or **double-click** it: what the model adds up (Σ)
 and measures go to the values, the other columns to the axis.
 
 While a field is dragged, the wells tell whether they take it. A column goes
@@ -26,10 +24,7 @@ A well that refuses a field says why, in the end user's language:
 
 ## Pick a visual type
 
-The type button opens a gallery grouped by use. A type that the active renderer cannot draw is greyed.
-
-![The gallery of visual types: comparison, trend, composition, indicators and tables](../../images/designer/gallery.png#only-light){ width="380" }
-![The gallery of visual types: comparison, trend, composition, indicators and tables](../../images/designer/gallery-dark.png#only-dark){ width="380" }
+The icons at the top of the pane are the types; hovering one shows its name. A type that the active renderer cannot draw is greyed.
 
 The **wells follow the type**: their names and limits change, and the wells a type does not use disappear.
 
@@ -56,34 +51,27 @@ A field in a well is a **chip**. Its badges sum its settings up: `Σ` or `avg` (
 - **Move** a chip by dragging it, within its well (the order of the axis or of the series) or to another well: a column
   moved from the axis to the values is aggregated instead of grouped by.
 - **Remove** it with its `×`, or with ++delete++ once selected.
-- **Select** it with a click: the properties panel shows its settings.
-
-![Chips: Channel moved before Region, Region moved to the legend, Margin removed](../../images/designer/chips-animated.png)
+- **Select** it with a click: its settings show under the wells.
 
 ## Set the details
 
-The properties panel shows the settings of the selected chip, in sections:
-
-<div class="grid" markdown>
-
-![The properties of the Revenue chip: aggregation, over time, chart type, secondary axis, sort, formatting](../../images/designer/chip-properties.png#only-light){ width="300" }
-![The properties of the Revenue chip: aggregation, over time, chart type, secondary axis, sort, formatting](../../images/designer/chip-properties-dark.png#only-dark){ width="300" }
+The **Build** tab shows the settings of the selected chip under the wells; the **Format** tab those of the visual. A filter is set in the
+**Filters** pane, on its card.
 
 | Selection | Sections |
 |---|---|
 | A value | Aggregation (of a column), [chart type and secondary axis](../../visuals/combined-charts.md), sort; [over time](../../visuals/time-comparisons.md) (added up, compared, favorable direction); [formatting](../../visuals/conditional-formatting.md) |
 | A field of the axis or the legend | Grain (dates), sort, [value labels](../../visuals/value-labels.md) |
-| A filter | Its values, or a period for a date |
-| Nothing (Escape) | Title, sort, Top N, [legend](../../visuals/legends.md), [horizontal axis](../../visuals/axis-scale.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
-
-</div>
+| A filter (Filters pane) | Its values, or a period for a date |
+| The visual (Format tab) | Title, sort, Top N, [legend](../../visuals/legends.md), [horizontal axis](../../visuals/axis-scale.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
 
 ## Undo, redo, keyboard
 
-Every change of the visual can be undone: **Ctrl+Z**, **Ctrl+Y** (or Ctrl+Shift+Z), or the header's arrows. The history
-keeps 100 steps and starts over when another visual is loaded.
+Every change can be undone: **Ctrl+Z**, **Ctrl+Y** (or Ctrl+Shift+Z), or the arrows of the toolbar. In the report editor, the history is
+the page's: a change of a visual is a step of it, as a move on the page. In the `VisualEditor`, it keeps 100 steps and starts over when
+another visual is loaded.
 
-Once a chip is selected, the keyboard drives the wells:
+Once a chip is selected, the keyboard drives the wells (in the report editor, while the keyboard is in the Visualizations pane):
 
 | Keys | Action |
 |---|---|

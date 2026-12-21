@@ -195,14 +195,12 @@ internal static class Strings
     public static string MarkGroupTrend => Get();
     public static string MarkGroupComposition => Get();
     public static string MarkGroupIndicators => Get();
-    public static string VisualTypeHint => Get();
     public static string Properties => Get();
-    public static string ToggleFieldPanel => Get();
-    public static string TogglePropertiesPanel => Get();
-    public static string SelectChipHint => Get();
     public static string FiltersOnPage => Get();
     public static string FiltersOnAllPages => Get();
     public static string DropMeasureFiltersVisual => Get();
+    public static string PageDefaultTitle => Get();
+    public static string PageCopyTitle => Get();
     public static string PropertyAggregation => Get();
     public static string PropertyGrain => Get();
     public static string NewColumn => Get();

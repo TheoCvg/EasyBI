@@ -56,7 +56,7 @@ On hover or selection, an item shows its toolbar:
 | Text | Size, bold, alignment; double-click edits the text in place |
 | Image | Fit: contain, cover, stretch |
 
-✎ on a visual opens the [designer](../guide/designer/index.md) in a dialog.
+✎ on a visual opens a [visual editor](../guide/editor/index.md#edit-one-visual) in a dialog; in the report editor, it selects the visual and opens its pane.
 
 ## Select
 

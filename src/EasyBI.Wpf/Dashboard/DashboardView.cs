@@ -372,6 +372,88 @@ public class DashboardView : Control
         Commit();
     }
 
+    // --- Pages ---
+
+    /// <summary>Adds a page after the one shown and shows it, as one change.</summary>
+    /// <param name="title">Its title; null for "Page n", n its position (or the next number no tab shows).</param>
+    public ReportPage AddPage(string? title = null)
+    {
+        EndTyping();
+        var report = Capture();
+        var index = IndexOfPage(report, _page.Id) + 1;
+        var page = new ReportPage { Title = title ?? FreeTitle(report, index, Strings.PageDefaultTitle, index + 1) };
+        ChangePages(report => ReportPages.Insert(report, page, index), page.Id, _page.Id);
+        return page;
+    }
+
+    /// <summary>Copies a page, its visuals, filters and layout, after it and shows the copy, as one change.</summary>
+    /// <returns>The copy; null when the report has no such page.</returns>
+    public ReportPage? DuplicatePage(string pageId)
+    {
+        EndTyping();
+        var report = Capture();
+        if (report.Pages.FirstOrDefault(p => p.Id == pageId) is not { } page) return null;
+        var index = IndexOfPage(report, pageId) + 1;
+        var title = string.IsNullOrEmpty(page.Title) ? null : page.Title.Replace("{", "{{").Replace("}", "}}");
+        var copy = ReportPages.Copy(page, FreeTitle(report, index, title is null ? Strings.PageDefaultTitle : Strings.Format(Strings.PageCopyTitle, title, "{0}"), title is null ? 1 : 2));
+        ChangePages(r => ReportPages.Insert(r, copy, index), copy.Id, _page.Id);
+        return copy;
+    }
+
+    /// <summary>Changes the title of a page, as one change.</summary>
+    public void RenamePage(string pageId, string title)
+    {
+        EndTyping();
+        ChangePages(report => ReportPages.Rename(report, pageId, title), _page.Id, _page.Id);
+    }
+
+    /// <summary>Moves a page to <paramref name="index"/> among the others, as one change.</summary>
+    public void MovePage(string pageId, int index)
+    {
+        EndTyping();
+        ChangePages(report => ReportPages.Move(report, pageId, index), _page.Id, _page.Id);
+    }
+
+    /// <summary>Removes a page, as one change; the next one shows if it was showing. The last page of a report stays.</summary>
+    public void RemovePage(string pageId)
+    {
+        EndTyping();
+        var report = Capture();
+        if (report.Pages.Count < 2 || IndexOfPage(report, pageId) is not (>= 0 and var index)) return;
+        var shown = pageId != _page.Id ? _page.Id : report.Pages[index + 1 < report.Pages.Count ? index + 1 : index - 1].Id;
+        ChangePages(r => ReportPages.Remove(r, pageId), shown, pageId);
+    }
+
+    private static int IndexOfPage(ReportDefinition report, string pageId) => report.Pages.ToList().FindIndex(p => p.Id == pageId);
+
+    // A title no tab shows once a page is at `index`: those without one show "Page n", n their position then
+    private static string FreeTitle(ReportDefinition report, int index, string format, int first)
+    {
+        var shown = report.Pages.Select((p, i) => string.IsNullOrEmpty(p.Title)
+            ? Strings.Format(Strings.PageDefaultTitle, i < index ? i + 1 : i + 2)
+            : p.Title);
+        return ReportPages.FreeTitle(shown, format, first);
+    }
+
+    // A text being typed belongs to the page as it is: it becomes a change before the pages change
+    private void EndTyping()
+    {
+        foreach (var typing in Interaction.GetBehaviors(this).OfType<TextEditBehavior>()) typing.End(commit: true);
+    }
+
+    // A change of the pages, shown on the page `shown`; undone and redone on the page `changed` (the one the user was on, for a new page)
+    private void ChangePages(Func<ReportDefinition, ReportDefinition> change, string shown, string changed)
+    {
+        if (_editDepth > 0) throw new InvalidOperationException("The pages of a report change outside of an edit (BeginEdit).");
+        var before = Capture();
+        var after = change(before);
+        if (ReportSerializer.Serialize(after) == ReportSerializer.Serialize(before)) return;
+        if (shown != _page.Id) PageChanging?.Invoke(this, EventArgs.Empty);
+        _isBlank = false;
+        Show(after, shown);
+        Changed?.Invoke(this, new DashboardChangedEventArgs(before, _committed, changed) { PageIdAfter = shown });
+    }
+
     /// <summary>The current report, with the page shown as it is now.</summary>
     public ReportDefinition Capture()
     {

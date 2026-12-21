@@ -447,6 +447,185 @@ public class ReportEditorTests
         Assert.Equal("Sales", editor.State.Title);
     });
 
+    private static ReportDefinition Pages() => new()
+    {
+        Pages = [new() { Id = "one", Title = "Overview", Visuals = [Sales] }, new() { Id = "two" }, new() { Id = "three", Title = "Products" }],
+    };
+
+    [Fact]
+    public void The_tabs_follow_the_pages_and_show_the_page_clicked() => Sta.Run(() =>
+    {
+        var (editor, _) = Editor(Pages());
+        var tabs = editor.Pages.Tabs;
+        Assert.Equal(["Overview", "Page 2", "Products"], tabs.Select(t => t.Caption));
+        Assert.Equal([true, false, false], tabs.Select(t => t.IsSelected));
+
+        editor.Pages.ShowCommand.Execute(tabs[2]);
+        Assert.Equal(("three", true), (editor.PageId, tabs[2].IsSelected));
+
+        editor.Pages.AddCommand.Execute(null);
+        Assert.Equal(["Overview", "Page 2", "Products", "Page 4"], tabs.Select(t => t.Caption));
+        Assert.True(tabs[3].IsSelected);
+    });
+
+    [Fact]
+    public void A_tab_renamed_in_place_gives_its_title_to_the_page_unless_cancelled_or_empty() => Sta.Run(() =>
+    {
+        var (editor, history) = Editor(Pages());
+        var tab = editor.Pages.Tabs[1];
+
+        editor.Pages.RenameCommand.Execute(tab);
+        Assert.Equal((true, "Page 2"), (tab.IsRenaming, tab.Draft));
+        tab.Draft = "  Customers ";
+        tab.CommitRenameCommand.Execute(null);
+        Assert.Equal(("Customers", false), (editor.Report!.Pages[1].Title, tab.IsRenaming));
+        Assert.Same(tab, editor.Pages.Tabs[1]);
+
+        tab.IsRenaming = true;
+        tab.Draft = "Other";
+        tab.CancelRenameCommand.Execute(null);
+        tab.IsRenaming = true;
+        tab.Draft = " ";
+        tab.EndRename(true);
+        Assert.Equal("Customers", editor.Report.Pages[1].Title);
+
+        history.Undo();
+        Assert.Equal("Page 2", tab.Caption);
+    });
+
+    [Fact]
+    public void A_tab_without_a_title_left_as_it_shows_keeps_no_title() => Sta.Run(() =>
+    {
+        var (editor, history) = Editor(Pages());
+        var tab = editor.Pages.Tabs[1];
+
+        tab.IsRenaming = true;
+        tab.EndRename(true);
+
+        Assert.Equal(("", false), (editor.Report!.Pages[1].Title, history.CanUndo));
+    });
+
+    [Fact]
+    public void A_tab_dragged_moves_its_page_and_the_last_page_cannot_be_removed() => Sta.Run(() =>
+    {
+        var (editor, _) = Editor(Pages());
+        IDropHandler drop = editor.Pages;
+        var tabs = editor.Pages.Tabs;
+
+        // Dropped before the third tab, after the second
+        drop.Drop(new DropInfo { Item = tabs[0], Index = 2 });
+        Assert.Equal(["two", "one", "three"], editor.Report!.Pages.Select(p => p.Id));
+        drop.Drop(new DropInfo { Item = tabs[2], Index = 0 });
+        Assert.Equal(["three", "two", "one"], editor.Report.Pages.Select(p => p.Id));
+        Assert.Equal(["Products", "Page 2", "Overview"], tabs.Select(t => t.Caption));
+
+        editor.Pages.DuplicateCommand.Execute(tabs[0]);
+        Assert.Equal("Products (2)", tabs[1].Caption);
+        foreach (var tab in tabs.ToArray()) editor.Pages.RemoveCommand.Execute(tab);
+        Assert.Single(editor.Report.Pages);
+        Assert.False(editor.Pages.RemoveCommand.CanExecute(tabs[0]));
+    });
+
+    [Fact]
+    public void Read_only_the_tabs_show_the_pages_without_changing_them() => Sta.Run(() =>
+    {
+        var (editor, _) = Editor(Pages());
+        editor.Dashboard.IsReadOnly = true;
+        var tab = editor.Pages.Tabs[1];
+
+        Assert.False(editor.Pages.AddCommand.CanExecute(null));
+        Assert.False(editor.Pages.RenameCommand.CanExecute(tab));
+        Assert.False(editor.Pages.RemoveCommand.CanExecute(tab));
+        Assert.Equal(DragDropEffects.None, ((IDropHandler)editor.Pages).DragOver(new DropInfo { Item = tab, Index = 0 }));
+        editor.Pages.ShowCommand.Execute(tab);
+        Assert.Equal("two", editor.PageId);
+
+        tab.IsRenaming = true;
+        ((IDropHandler)editor.Pages).Drop(new DropInfo { Item = tab, Index = 0 });
+        Assert.False(tab.IsRenaming);
+        Assert.Equal(["one", "two", "three"], editor.Report!.Pages.Select(p => p.Id));
+    });
+
+    [Fact]
+    public void A_tab_being_renamed_when_the_report_turns_read_only_keeps_its_title() => Sta.Run(() =>
+    {
+        var (editor, _) = Editor(Pages());
+        var tab = editor.Pages.Tabs[0];
+        tab.IsRenaming = true;
+        tab.Draft = "Summary";
+
+        editor.Dashboard.IsReadOnly = true;
+        tab.EndRename(true);
+
+        Assert.Equal("Overview", editor.Report!.Pages[0].Title);
+    });
+
+    [Fact]
+    public void Renaming_a_tab_puts_the_keyboard_in_its_title() => Sta.Run(() =>
+    {
+        var (editor, _) = Editor(Pages());
+        var window = new Window { Content = editor, Width = 1200, Height = 700, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Left = -3000 };
+        window.Show();
+        try
+        {
+            var tab = editor.Pages.Tabs[0];
+            editor.Pages.RenameCommand.Execute(tab);
+            Pump();
+
+            var box = Descendants(editor).OfType<TextBox>().Single(t => t.DataContext == tab);
+            // The window is not active: the focus is the logical one
+            Assert.Same(box, FocusManager.GetFocusedElement(window));
+            Assert.Equal("Overview", box.SelectedText);
+            box.SelectedText = "Summary";
+            box.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, box, editor.Dashboard) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+            Assert.Equal("Summary", editor.Report!.Pages[0].Title);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void A_visual_edited_on_its_own_has_no_page_nor_report_to_filter() => Sta.Run(() =>
+    {
+        var editor = new VisualEditor { Context = Context(), Visual = Sales };
+        Layout(editor);
+        var pane = Descendants(editor).OfType<FiltersPane>().Single();
+        SlotHost Level(string slot) => Descendants(pane).OfType<SlotHost>().Single(h => h.Slot == slot);
+
+        Assert.Equal((Visibility.Collapsed, Visibility.Collapsed), (Level(FiltersPaneSlots.PageFilters).Visibility, Level(FiltersPaneSlots.ReportFilters).Visibility));
+        Assert.Equal(Visibility.Visible, Level(FiltersPaneSlots.VisualFilters).Visibility);
+
+        pane.FilterContext = new FilterContext();
+        Assert.Equal(Visibility.Visible, Level(FiltersPaneSlots.PageFilters).Visibility);
+    });
+
+    [Fact]
+    public void A_visual_editor_under_the_filters_of_the_application_shows_the_filters_of_its_visual_only() => Sta.Run(() =>
+    {
+        var editor = new VisualEditor { Context = Context(), Visual = Sales };
+        var host = new Border { Child = editor };
+        VisualView.SetFilterContext(host, new FilterContext());
+        Layout(host);
+        var pane = Descendants(editor).OfType<FiltersPane>().Single();
+
+        Assert.Null(pane.FilterContext);
+        Assert.Equal(Visibility.Collapsed, Descendants(pane).OfType<SlotHost>().Single(h => h.Slot == FiltersPaneSlots.PageFilters).Visibility);
+    });
+
+    [Fact]
+    public void The_dialog_of_a_dashboard_edits_its_visual_in_a_visual_editor() => Sta.Run(() =>
+    {
+        var window = new VisualEditorWindow(Context(), Sales);
+        var editor = (VisualEditor)window.FindName("Editor");
+
+        Assert.Equal("Sales", editor.State!.Title);
+        editor.State.Title = "Revenue";
+        Assert.Equal("Revenue", window.Edited!.Title);
+        window.Close();
+    });
+
     private static void Layout(FrameworkElement element)
     {
         element.Hosted().Measure(new Size(1400, 800));
