@@ -561,7 +561,8 @@ public sealed class ShelfItem : ObservableObject
         Time = Time,
         Favorable = Favorable,
         Caption = _visualCaption,
-        ShowAs = IsValue ? _showAs : null,
+        // A tooltip keeps the one of its report, which the editor does not offer
+        ShowAs = IsValue || Shelf == Shelf.Tooltip ? _showAs : null,
         Format = _format?.ToFormat(),
     };
 }

@@ -26,7 +26,8 @@ a value filter of the visual) apply to the total too.
 **In a matrix**, the rows are the axis and the columns the legend. Showing the cells as a % of the row total, the totals of the rows are
 100% and those of the columns their share of the grand total, as in Power BI.
 
-A share can be of a value compared over time: *Revenue Y-1 (% of grand total)* is the share of each region in last year's revenue.
+A share can be of a value compared over time: *Revenue Y-1 (% of grand total)* is the share of each region in last year's revenue
+(see the [limits](#limits)).
 
 ## In the report
 
@@ -51,3 +52,12 @@ ShowAsCatalog.Default.Remove(ShowAsIds.PercentOfColumnTotal);                   
 
 The editor offers the entries of `EasyBIContext.ShowAs`, and a model computes with its own `ShowAs`: both are `ShowAsCatalog.Default`
 unless you give them another one. A visual that uses an entry the catalog no longer offers still shows it, when it is one of EasyBI's.
+
+## Limits
+
+- **A share of a value compared over time needs a period**: the total of *Revenue Y-1* is the one of the year before the filtered
+  period. Without a date filter (a slicer, a filter of the page or of the visual), a total with no date on the axis has no period to
+  compare with, and the shares stay blank.
+- **The total of a value added up over time** (since the start of the year, running total) is the total of the period, not added up.
+- With a remote model, the entries an application adds travel with `DataSerializer.Serialize(ShowAsCatalog)`: the client offers
+  them, the server computes them.

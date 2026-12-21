@@ -59,6 +59,19 @@ public class VisualTransferTests
         Assert.Equal(new SortSpec(added.Name + ".Sum", Descending: true), pasted.Sort);
     }
 
+    [Fact]
+    public void A_sort_on_a_share_of_a_renamed_measure_follows_it()
+    {
+        var share = new MeasureRef("calc_rate") { ShowAs = ShowAsIds.PercentOfGrandTotal };
+        var json = VisualTransfer.Copy([Chart("a", "calc_rate") with { Values = [share], Sort = new(share.Key) }], Measures(Rate));
+        var other = Rate with { Formula = "[Amount] * 2" };
+
+        var pasted = Assert.Single(VisualTransfer.Paste(json, Measures(other), Sales)).Visual;
+
+        Assert.Equal(pasted.Values.Single().Key, pasted.Sort!.Key);
+        Assert.NotEqual(share.Key, pasted.Sort.Key);
+    }
+
     [Theory]
     [InlineData("Amount", false)]
     [InlineData("Amount.Sum", true)]

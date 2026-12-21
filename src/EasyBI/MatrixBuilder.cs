@@ -55,9 +55,10 @@ public static class MatrixBuilder
             Sort = query.Sort?.Where(s => rowKeys.Contains(s.Key)).ToArray() is { Length: > 0 } sort ? sort : null,
         };
         var allRows = rowFilters.ToArray();
-        // A share is of everything the filters on rows keep, not of the rows shown
+        // A share is of everything the filters on rows keep, not of the rows shown; a total serves every level
+        var totals = new Dictionary<string, ResultSet>();
         Task<ResultSet> RunAsync(AnalyticQuery level) =>
-            ValueShares.ExecuteAsync(model, level, visual.Axis, today, time, cancellationToken, totalFilters: allRows);
+            ValueShares.ExecuteAsync(model, level, visual.Axis, today, time, cancellationToken, totalFilters: allRows, ran: totals);
         var rows = visual.Axis.Count > 0 ? await RunAsync(rowsQuery).ConfigureAwait(false) : null;
         if (rows is not null && (query.Top is not null || rowFilters.Count < (query.Filters?.Count ?? 0)))
             rowFilters.Add(RowsFilter(visual.Axis, rows));

@@ -18,7 +18,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **Show value as**: a value of a visual is shown as a % of the grand total, of its row's or of its column's (`MeasureRef.ShowAs`,
   optional in `easybi/v2`), from the menu of its field or its settings. A total is the measure over everything the filters on rows keep,
   whatever the Top N and the filters on values leave out; in a matrix, the totals are shown against theirs as in Power BI. The entries
-  come from `ShowAsCatalog` (`EasyBIContext.ShowAs`, `QuerySemanticModel.ShowAs`), which an application extends. See
+  come from `ShowAsCatalog` (`EasyBIContext.ShowAs`, `QuerySemanticModel.ShowAs`), which an application extends and a server sends to
+  its clients (`DataSerializer.Serialize(ShowAsCatalog)`, `DeserializeShowAs`). See
   [Show value as](visuals/show-value-as.md).
 - **The menu of a field**: `▾` on a chip of the wells, or a right click, opens its menu as in Power BI: remove, rename for this visual,
   move, aggregation, over time (accumulation, comparison with a period), granularity, hierarchy, sort, more settings. `DesignerContext.FieldMenu`

@@ -1,4 +1,5 @@
 using EasyBI.Resources;
+using System.Text.Json;
 
 namespace EasyBI;
 
@@ -16,7 +17,7 @@ internal static class ValueShares
     /// filters of the query that bear on rows.
     /// </summary>
     public static async Task<ResultSet> ExecuteAsync(QuerySemanticModel model, AnalyticQuery query, IReadOnlyList<FieldRef> axis, DateOnly today,
-        TimeCatalog time, CancellationToken cancellationToken, IReadOnlyList<FilterSpec>? totalFilters = null)
+        TimeCatalog time, CancellationToken cancellationToken, IReadOnlyList<FilterSpec>? totalFilters = null, Dictionary<string, ResultSet>? ran = null)
     {
         var shown = query.Measures.Where(m => m.ShowAs is not null).ToArray();
         if (shown.Length == 0) return await model.ExecuteWithTimeAsync(query, today, time, cancellationToken).ConfigureAwait(false);
@@ -25,7 +26,7 @@ internal static class ValueShares
         foreach (var measure in shown)
         {
             definitions[measure.ShowAs!] = model.ShowAs.Describe(measure.ShowAs!)
-                ?? throw new VisualQueryException(Strings.Format(Strings.ShowAsUnknown, measure.Measure, measure.ShowAs!));
+                ?? throw new VisualQueryException(Strings.Format(Strings.ShowAsUnknown, CaptionOf(model, query, measure), measure.ShowAs!));
         }
 
         // The values themselves first; a sort on a share is applied once the shares exist
@@ -37,7 +38,7 @@ internal static class ValueShares
             Sort = sortsOnShare ? null : query.Sort,
             Top = sortsOnShare ? null : query.Top,
         };
-        var result = await model.ExecuteWithTimeAsync(plainQuery, today, time, cancellationToken).ConfigureAwait(false);
+        var values = await model.ExecuteWithTimeAsync(plainQuery, today, time, cancellationToken).ConfigureAwait(false);
 
         var totalQuery = plainQuery with
         {
@@ -53,20 +54,27 @@ internal static class ValueShares
             ShowAsTotal.Row => [.. query.GroupBy.Where(g => axisKeys.Contains(g.Key))],
             _ => [.. query.GroupBy.Where(g => !axisKeys.Contains(g.Key))],
         };
+        // The same total may serve several values, and several queries (the levels of a matrix)
+        ran ??= [];
         var totals = new Dictionary<ShowAsTotal, Total>();
-        var ran = new Dictionary<string, Total>();
         foreach (var kind in definitions.Values.Select(d => d.Total).Distinct())
         {
             var fields = FieldsOf(kind);
-            var key = string.Join("\u001f", fields.Select(f => f.Key));
-            if (!ran.TryGetValue(key, out var total))
-                ran[key] = total = new Total(fields, await model.ExecuteWithTimeAsync(totalQuery with { GroupBy = fields }, today, time, cancellationToken).ConfigureAwait(false));
-            totals[kind] = total;
+            var grouped = totalQuery with { GroupBy = fields };
+            var key = JsonSerializer.Serialize(grouped, ReportSerializer.Options);
+            if (!ran.TryGetValue(key, out var result))
+                ran[key] = result = await model.ExecuteWithTimeAsync(grouped, today, time, cancellationToken).ConfigureAwait(false);
+            totals[kind] = new Total(fields, result);
         }
 
-        var combined = Combine(query, result, definitions, totals, model.ShowAs);
+        var combined = Combine(query, values, definitions, totals, model.ShowAs);
         return sortsOnShare ? TimeCalculations.SortAndLimit(combined, query.Sort!, query.Top) : combined;
     }
+
+    // The name the user knows the value by
+    private static string CaptionOf(QuerySemanticModel model, AnalyticQuery query, MeasureRef measure) =>
+        query.Calculations?.FirstOrDefault(c => c.Name == measure.Measure)?.Caption is { Length: > 0 } own ? own
+            : model.Metadata.Fields.FirstOrDefault(f => f.Name == measure.Measure)?.Caption ?? measure.Measure;
 
     private static MeasureRef Plain(MeasureRef measure) => measure.ShowAs is null ? measure : measure with { ShowAs = null };
 
@@ -97,7 +105,7 @@ internal static class ValueShares
             var totalIndex = total.Result.IndexOf(Plain(measure).Key);
             var groups = total.Fields.Select(f => result.IndexOf(f.Key)).ToArray();
             var compute = definition.Compute ?? ((value, all) => all == 0 ? null : value / all);
-            columns.Add(new ResultColumn(measure.Key, $"{column.Caption} ({catalog.Caption(id)})", ResultRole.Measure, DataType.Number,
+            columns.Add(new ResultColumn(measure.Key, Strings.Format(Strings.ShowAsColumnCaption, column.Caption, catalog.Caption(id)), ResultRole.Measure, DataType.Number,
                 definition.Format ?? column.Format) { Change = column.Change });
             values.Add(row =>
                 TimeCalculations.Number(row[plain]) is { } value
@@ -121,6 +129,7 @@ internal static class ValueShares
 
         public object?[]? Find(IEnumerable<object?> values) => _rows.TryGetValue(KeyOf(values), out var row) ? row : null;
 
-        private static string KeyOf(IEnumerable<object?> values) => string.Join("\u001f", values.Select(v => InvariantValue.Format(v) ?? "\u0000"));
+        // As the matrix tells its members apart: 1 and 1.0 are the same group
+        private static string KeyOf(IEnumerable<object?> values) => string.Join("\u001f", values.Select(InvariantValue.GroupKeyOf));
     }
 }

@@ -25,6 +25,7 @@ public enum ShowAsTotal
 /// </summary>
 /// <param name="Id">What the visual saves: EasyBI's ids (<see cref="ShowAsIds"/>), or an application's with a prefix (<c>acme.index</c>).</param>
 /// <param name="Caption">Shown in the designer, and after the name of the value ("Amount (% of grand total)").</param>
+[method: JsonConstructor]
 public sealed record ShowAsDefinition(string Id, LocalizedText Caption)
 {
     /// <param name="id"><see cref="Id"/></param>
@@ -39,8 +40,8 @@ public sealed record ShowAsDefinition(string Id, LocalizedText Caption)
 
     /// <summary>
     /// The number shown from the value and its total, both known: <c>(value, total) => value / total</c>. It runs on the results of the
-    /// queries. Null for EasyBI's own, which divide the value by the total (none when the total is zero), and for one received from a
-    /// server, which computes it.
+    /// queries. Null for EasyBI's own, and for one received from a server, which computes it: without code, the value is divided by the
+    /// total (none when the total is zero).
     /// </summary>
     [JsonIgnore]
     public Func<double, double, double?>? Compute { get; init; }

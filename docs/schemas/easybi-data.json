@@ -1723,6 +1723,44 @@
         "points"
       ]
     },
+    "ShowAsDefinition": {
+      "description": "A way of showing a value against a total (showAs), such as Power BI's \"Show value as\": a percentage of the grand total, of its row's or of its column's. The total is the measure computed over everything the filters keep, ignoring the Top and the filters on measures, so that an average stays an average.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "What the visual saves: EasyBI's ids (ShowAsIds), or an application's with a prefix (acme.index)."
+        },
+        "caption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Shown in the designer, and after the name of the value (\"Amount (% of grand total)\")."
+        },
+        "total": {
+          "$ref": "#/$defs/ShowAsTotal",
+          "description": "The total the value is shown against."
+        },
+        "format": {
+          "type": "string",
+          "description": ".NET format of its results: \"P1\" (a percentage) unless it says otherwise."
+        },
+        "badge": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "What stands for it on a chip of the designer (\"% GT\"); the caption when null."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "ShowAsTotal": {
+      "description": "The total a value is shown against (total). In a matrix, the rows are the axis and the columns the legend; in a chart, a row is a category of the axis and a column a value of the legend.",
+      "type": "string",
+      "enum": [
+        "Grand",
+        "Row",
+        "Column"
+      ]
+    },
     "SortSpec": {
       "type": "object",
       "properties": {

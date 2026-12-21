@@ -125,6 +125,72 @@ public class ShowAsTests
     }
 
     [Fact]
+    public async Task A_matrix_shows_its_cells_and_totals_against_the_totals_of_their_column()
+    {
+        var share = Share(ShowAsIds.PercentOfColumnTotal);
+        var matrix = (await VisualPipeline.DescribeAsync(Model(), Table(share) with { Type = VisualType.Matrix, Legend = new("Channel"), Sort = null })).Matrix!.Data;
+
+        var north = matrix.Rows.ToList().FindIndex(r => r.Labels[0] == "North");
+        var web = matrix.Columns.ToList().FindIndex(c => c.Labels[0] == "Web");
+        // The web sold 150, 100 of them in the North; the North sold 400 of the 1000
+        Assert.Equal(100 / 150.0, matrix.Cells[north][web][0]!.Value, 6);
+        Assert.Equal(0.4, matrix.RowTotals[north][0]!.Value, 6);
+        Assert.Equal(1.0, matrix.ColumnTotals[web][0]);
+        Assert.Equal(1.0, matrix.GrandTotals[0]);
+    }
+
+    [Fact]
+    public async Task A_value_against_a_total_of_zero_shows_nothing()
+    {
+        var model = SemanticModel.For(new Sale[] { new("North", "Web", 0m), new("South", "Web", 0m) }, "sales")
+            .Column(s => s.Region, "Region")
+            .Column(s => s.Channel, "Channel")
+            .Column(s => s.Amount, "Amount");
+        var share = Share(ShowAsIds.PercentOfGrandTotal);
+
+        Assert.Equal([null, null], Column(await DataAsync(Table(share), model), share.Key));
+    }
+
+    [Fact]
+    public async Task A_sort_and_a_top_on_a_share_keep_the_largest_shares_of_their_row()
+    {
+        var share = Share(ShowAsIds.PercentOfRowTotal);
+        var visual = Table(share) with { Legend = new("Channel"), Sort = new(share.Key, Descending: true), Top = 2 };
+
+        var result = await DataAsync(visual);
+
+        // East-Shop 100%, North-Shop 75%
+        Assert.Equal([1.0, 0.75], Column(result, share.Key));
+        Assert.Equal(["East", "North"], Column(result, "Region"));
+    }
+
+    [Fact]
+    public async Task A_model_extended_with_report_columns_computes_with_the_entries_of_its_own()
+    {
+        var model = Model();
+        model.ShowAs = new ShowAsCatalog().Add(new("acme.perThousand", "per thousand", ShowAsTotal.Grand, (value, total) => value / total * 1000));
+        var share = Share("acme.perThousand");
+        var extended = (QuerySemanticModel)ColumnContext.Extend(model, () => [new ReportColumn { Name = "Big", Model = "sales", Formula = "[Amount] > 200" }]);
+
+        Assert.Same(model.ShowAs, extended.ShowAs);
+        Assert.Equal([500.0, 400.0, 100.0], Column(await DataAsync(Table(share), extended), share.Key));
+    }
+
+    [Fact]
+    public void The_ways_of_showing_a_value_travel_to_a_client_without_their_code()
+    {
+        var catalog = new ShowAsCatalog().Add(new("acme.perThousand", new("Per thousand", ("fr", "Pour mille")), ShowAsTotal.Row, (v, t) => v / t * 1000) { Format = "N1" });
+
+        var read = DataSerializer.DeserializeShowAs(DataSerializer.Serialize(catalog));
+
+        var entry = Assert.Single(read.Definitions, d => d.Id == "acme.perThousand");
+        Assert.Equal((ShowAsTotal.Row, "N1", null), (entry.Total, entry.Format, entry.Compute));
+        Assert.Equal("Pour mille", entry.Caption.In(new("fr")));
+        Assert.Equal("a.b", DataSerializer.DeserializeShowAs("""[{"id":"a.b"}]""").Caption("a.b"));
+        Assert.Throws<System.Text.Json.JsonException>(() => DataSerializer.DeserializeShowAs("""[{"caption":"x"}]"""));
+    }
+
+    [Fact]
     public void An_application_entry_has_a_prefix_and_code()
     {
         var catalog = new ShowAsCatalog();

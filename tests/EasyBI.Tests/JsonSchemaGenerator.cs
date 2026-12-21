@@ -49,7 +49,7 @@ internal sealed class JsonSchemaGenerator
         foreach (var type in new[]
                  {
                      typeof(VisualDataRequest), typeof(VisualData), typeof(ModelMetadata), typeof(DistinctValuesRequest), typeof(DistinctValues),
-                     typeof(VisualDescription), typeof(DataSelection), typeof(InteractionContext), typeof(VisualTypeDefinition), typeof(TimeCatalog), typeof(AggregationDefinition),
+                     typeof(VisualDescription), typeof(DataSelection), typeof(InteractionContext), typeof(VisualTypeDefinition), typeof(TimeCatalog), typeof(AggregationDefinition), typeof(ShowAsDefinition),
                  })
             generator.Reference(type);
         return generator.Document("easybi-data.json", "EasyBI data exchange", new JsonObject

@@ -244,8 +244,9 @@ public static class VisualTransfer
         string NameOf(string measure, Aggregation? aggregation) =>
             aggregation is not null && columns.Contains(measure) ? measure : names.GetValueOrDefault(measure, measure);
         var sort = visual.Sort;
-        // A sort key starts with the measure's name ("calc_x", "calc_x.Sum"...), unless the visual is sorted on a column it groups by
-        if (sort is not null && visual.Axis.Append(visual.Legend).All(g => g?.Key != sort.Key) && names.FirstOrDefault(r => (sort.Key == r.Key || sort.Key.StartsWith(r.Key + "."))
+        // A sort key starts with the measure's name ("calc_x", "calc_x.Sum", "calc_x%PercentOfGrandTotal"...), unless the visual is sorted on a
+        // column it groups by
+        if (sort is not null && visual.Axis.Append(visual.Legend).All(g => g?.Key != sort.Key) && names.FirstOrDefault(r => (sort.Key == r.Key || sort.Key.StartsWith(r.Key + ".") || sort.Key.StartsWith(r.Key + "%"))
                 && !visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(m => m.Key == sort.Key && NameOf(m.Measure, m.Aggregation) == r.Key)) is { Value: { } name } match)
             sort = sort with { Key = name + sort.Key[match.Key.Length..] };
         MeasureRef Renamed(MeasureRef measure) => measure with { Measure = NameOf(measure.Measure, measure.Aggregation) };

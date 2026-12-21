@@ -33,6 +33,23 @@ public sealed class ShowAsCatalog
     /// <summary>The catalog of the application, used unless a context or a model is given another one: add your entries to it at startup.</summary>
     public static ShowAsCatalog Default { get; } = new();
 
+    /// <summary>
+    /// A catalog of these entries only, such as those of a server (<see cref="DataSerializer.DeserializeShowAs"/>): the designer offers
+    /// them, and the server computes them, since their code does not travel.
+    /// </summary>
+    /// <exception cref="ArgumentException">An id is there twice.</exception>
+    public static ShowAsCatalog From(IEnumerable<ShowAsDefinition> definitions)
+    {
+        var catalog = new ShowAsCatalog([]);
+        foreach (var definition in definitions)
+        {
+            if (catalog.Find(definition.Id) is not null)
+                throw new ArgumentException($"The way of showing a value '{definition.Id}' is declared twice.", nameof(definitions));
+            catalog._definitions.Add(definition);
+        }
+        return catalog;
+    }
+
     public IReadOnlyList<ShowAsDefinition> Definitions => _definitions;
 
     public ShowAsDefinition? Find(string id) => _definitions.Find(d => d.Id == id);

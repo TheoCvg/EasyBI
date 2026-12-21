@@ -1004,7 +1004,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         }
         foreach (var t in visual.Tooltip?.Values ?? [])
         {
-            var chip = new ShelfItem(Context.GetField(model, t.Measure), Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? DefaultAggregationOf(model, t.Measure) };
+            var chip = new ShelfItem(Context.GetField(model, t.Measure), Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? DefaultAggregationOf(model, t.Measure), ShowAs = t.ShowAs };
             chip.LoadCaption(t.Caption);
             TooltipValues.Add(chip);
         }

@@ -750,4 +750,7 @@
   <data name="ShowAsUnknown" xml:space="preserve">
     <value>« {0} » est affiché en « {1} », que le modèle ne connaît pas.</value>
   </data>
+  <data name="ShowAsColumnCaption" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
 </root>

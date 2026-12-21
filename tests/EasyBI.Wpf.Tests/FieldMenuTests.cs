@@ -164,6 +164,21 @@ public class FieldMenuTests
     }
 
     [Fact]
+    public void How_a_value_is_shown_is_reloaded_and_kept_when_it_moves()
+    {
+        var designer = new DesignerContext(Context());
+        designer.Load(Visual with { Values = [new("Amount") { ShowAs = ShowAsIds.PercentOfRowTotal }, new("Channel", Aggregation.DistinctCount)] });
+        Assert.Equal(ShowAsIds.PercentOfRowTotal, designer.Values[0].ShowAs);
+
+        designer.Drop(designer.Values[0], Shelf.Values, 2);
+        Assert.Equal(ShowAsIds.PercentOfRowTotal, designer.Visual!.Values[1].ShowAs);
+
+        designer.Load(Visual with { Tooltip = new() { Values = [new("Amount") { ShowAs = ShowAsIds.PercentOfGrandTotal }] } });
+        Assert.Equal(ShowAsIds.PercentOfGrandTotal, designer.TooltipValues[0].ShowAs);
+        Assert.Equal(ShowAsIds.PercentOfGrandTotal, designer.Visual!.Tooltip!.Values[0].ShowAs);
+    }
+
+    [Fact]
     public void A_comparison_picked_in_the_menu_keeps_what_the_menu_does_not_show()
     {
         var designer = Designer();

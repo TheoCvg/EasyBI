@@ -14,6 +14,7 @@ internal static class Strings
     public static string GrainMonth => Get();
     public static string GrainDay => Get();
     public static string AggregationSum => Get();
+    public static string ShowAsColumnCaption => Get();
     public static string ShowAsPercentOfGrandTotal => Get();
     public static string ShowAsPercentOfGrandTotalBadge => Get();
     public static string ShowAsPercentOfRowTotal => Get();
