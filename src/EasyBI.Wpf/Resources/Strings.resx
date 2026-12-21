@@ -1305,4 +1305,34 @@
   <data name="PageRemove" xml:space="preserve">
     <value>Delete</value>
   </data>
+  <data name="FieldMenuRemove" xml:space="preserve">
+    <value>Remove field</value>
+  </data>
+  <data name="FieldMenuRename" xml:space="preserve">
+    <value>Rename for this visual</value>
+  </data>
+  <data name="FieldMenuMove" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="FieldMenuMoveUp" xml:space="preserve">
+    <value>Up</value>
+  </data>
+  <data name="FieldMenuMoveDown" xml:space="preserve">
+    <value>Down</value>
+  </data>
+  <data name="FieldMenuMoveTop" xml:space="preserve">
+    <value>To the top</value>
+  </data>
+  <data name="FieldMenuMoveBottom" xml:space="preserve">
+    <value>To the bottom</value>
+  </data>
+  <data name="FieldMenuNoTime" xml:space="preserve">
+    <value>No calculation</value>
+  </data>
+  <data name="FieldMenuSettings" xml:space="preserve">
+    <value>More settings…</value>
+  </data>
+  <data name="FieldMenuOpen" xml:space="preserve">
+    <value>Menu of the field</value>
+  </data>
 </root>

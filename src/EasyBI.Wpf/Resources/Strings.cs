@@ -200,6 +200,16 @@ internal static class Strings
     public static string FiltersOnAllPages => Get();
     public static string DropMeasureFiltersVisual => Get();
     public static string PageDefaultTitle => Get();
+    public static string FieldMenuRemove => Get();
+    public static string FieldMenuRename => Get();
+    public static string FieldMenuMove => Get();
+    public static string FieldMenuMoveUp => Get();
+    public static string FieldMenuMoveDown => Get();
+    public static string FieldMenuMoveTop => Get();
+    public static string FieldMenuMoveBottom => Get();
+    public static string FieldMenuNoTime => Get();
+    public static string FieldMenuSettings => Get();
+    public static string FieldMenuOpen => Get();
     public static string PageCopyTitle => Get();
     public static string PropertyAggregation => Get();
     public static string PropertyGrain => Get();

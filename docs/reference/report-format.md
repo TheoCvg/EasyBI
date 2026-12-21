@@ -47,6 +47,9 @@ A visual's `type` is the id of its visual type: one of EasyBI's (`Bar`, `Stacked
 `Donut`, `Waterfall`, `Kpi`, `Gauge`, `Table`, `Matrix`, `Text`, `Image`, `Variable`, read whatever their case) or one an application
 declares. A measure's `seriesType` draws its series with another cartesian type than the visual's.
 
+`"caption": "Zone"` on a field of the `axis` or the `legend`, or on a value, is the name this visual shows for it ("Rename for this
+visual"); without it, the visual shows the field's own. Only the visual shows it: queries, filters and selections use the field.
+
 `"hierarchy": "Date"` on a field of the `axis` names the [hierarchy](../visuals/hierarchies.md) that users go down from
 this field: one of the model, or of the report, which lists its own:
 

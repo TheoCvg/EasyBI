@@ -15,6 +15,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `VisualizationsPane`, `DataPane`, around a `DesignerContext`) are controls of their own, and `EditorPane` folds a pane of the application
   like them. The properties of the selected field show under the wells, those of the visual in the Format tab: a section added
   through `DesignerContext.PropertiesBuilding` about the selected field sets `Scope = DesignerPropertyScope.Field`. See [The report editor](guide/editor/index.md).
+- **The menu of a field**: `▾` on a chip of the wells, or a right click, opens its menu as in Power BI: remove, rename for this visual,
+  move, aggregation, over time (accumulation, comparison with a period), granularity, hierarchy, sort, more settings. `DesignerContext.FieldMenu`
+  builds it and `FieldMenuBuilding` lets the application change it. See [The menu of a field](guide/editor/building-a-visual.md#the-menu-of-a-field).
+- **A field renamed for one visual**: `FieldRef.Caption` and `MeasureRef.Caption` (optional in `easybi/v2`) name a field in its visual only
+  (axis, legend, series, headers, tooltips), without changing its query (`ShelfItem.VisualCaption` in the editor).
 - **Pages in the editor**: tabs under the page show, add, rename (double-click), move (drag), duplicate and delete pages
   (`ReportEditor.Pages`, a `PageTabs`). `DashboardView.AddPage`, `DuplicatePage`, `RenamePage`, `MovePage` and `RemovePage` do it from code,
   one change each, and `ReportPages` (EasyBI) on a `ReportDefinition`.

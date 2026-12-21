@@ -8,6 +8,7 @@ internal static class VisualDescriber
 {
     public static VisualDescription Describe(VisualDefinition visual, VisualData data)
     {
+        data = FieldCaptions.Apply(visual, data);
         var description = new VisualDescription(visual.Type)
         {
             Id = visual.Id,

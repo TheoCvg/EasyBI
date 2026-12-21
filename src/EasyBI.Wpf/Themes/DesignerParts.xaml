@@ -145,6 +145,15 @@
         </Setter>
     </Style>
 
+    <!-- Opens the menu of a field (as a right click does) -->
+    <Style x:Key="ChipMenuButton" TargetType="Button" BasedOn="{StaticResource ChipButton}">
+        <Setter Property="Content" Value="▾" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Command" Value="{x:Null}" />
+        <Setter Property="ToolTip" Value="{bi:Localize FieldMenuOpen}" />
+        <Setter Property="local:ChipMenu.Opens" Value="True" />
+    </Style>
+
     <!-- A short mark of a chip's setting (aggregation, granularity...) -->
     <DataTemplate x:Key="BadgeTemplate">
         <Border Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceBrushKey}}" CornerRadius="6" Padding="5,0" Margin="4,0,0,0" VerticalAlignment="Center">
@@ -152,15 +161,17 @@
         </Border>
     </DataTemplate>
 
-    <!-- A chip: its caption and the marks of its settings; a click selects it (its settings are in the properties panel) -->
+    <!-- A chip: its caption and the marks of its settings; a click selects it (its settings are in the properties panel), ▾ or a right
+         click opens its menu, where it is renamed in place -->
     <DataTemplate DataType="{x:Type local:ShelfItem}">
         <Border x:Name="Chip" Background="{DynamicResource {x:Static bi:EasyBITheme.AccentSoftBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.AccentSoftBorderBrushKey}}"
-                BorderThickness="1" CornerRadius="13" Padding="10,3,4,3" Margin="3" Cursor="Hand">
+                BorderThickness="1" CornerRadius="13" Padding="10,3,4,3" Margin="3" Cursor="Hand" local:ChipMenu.IsEnabled="True">
             <Border.InputBindings>
                 <MouseBinding MouseAction="LeftClick" Command="{Binding SelectCommand}" />
             </Border.InputBindings>
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource ChipButton}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource ChipMenuButton}" />
                 <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Badges}" ItemTemplate="{StaticResource BadgeTemplate}" Focusable="False" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -168,12 +179,25 @@
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
-                <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Grid>
+                    <TextBlock x:Name="Caption" Text="{Binding Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBox x:Name="NameBox" Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}" Visibility="Collapsed" MinWidth="80"
+                             VerticalAlignment="Center" local:ChipMenu.IsNameBox="True">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding CommitRenameCommand}" />
+                            <KeyBinding Key="Escape" Command="{Binding CancelRenameCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </Grid>
             </DockPanel>
         </Border>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                 <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                <Setter TargetName="Caption" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="NameBox" Property="Visibility" Value="Visible" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
