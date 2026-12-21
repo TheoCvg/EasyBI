@@ -249,13 +249,75 @@ public class DashboardPageTests
 
         var page = view.AddPage();
 
-        Assert.Equal(("Overview, Page 3, Details", page.Id), (Titles(view), view.PageId));
+        Assert.Equal(("Overview, Page 2, Details", page.Id), (Titles(view), view.PageId));
         Assert.Empty(view.Items.Where(i => i.Visual is not null));
         Assert.Equal(["overview"], changes);
         history.Undo();
         Assert.Equal(("Overview, Details", "overview"), (Titles(view), view.PageId));
         history.Redo();
-        Assert.Equal("Overview, Page 3, Details", Titles(view));
+        Assert.Equal(("Overview, Page 2, Details", page.Id), (Titles(view), view.PageId));
+    });
+
+    [Fact]
+    public void A_new_page_takes_a_title_no_tab_shows() => Sta.Run(() =>
+    {
+        // Pages without a title show "Page n", n their position
+        var view = new DashboardView { Report = new() { Pages = [new() { Id = "one" }, new() { Id = "two" }] } };
+
+        // Page 1, Page 2 (new), Page 3 (moved)
+        Assert.Equal("Page 2", view.AddPage().Title);
+        view.PageId = "one";
+        // Page 1, Page 3 (copy), Page 2, Page 4 (moved)
+        Assert.Equal("Page 3", view.DuplicatePage("one")!.Title);
+    });
+
+    [Fact]
+    public void A_text_being_typed_stays_on_its_page_when_pages_change() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var (typing, history) = (new TextEditBehavior(), new UndoRedoBehavior());
+        Interaction.GetBehaviors(view).Add(typing);
+        Interaction.GetBehaviors(view).Add(history);
+        view.Report = Report();
+        typing.Begin(Item(view, "a"));
+        typing.Editor.Text = "typed";
+
+        view.DuplicatePage("overview");
+
+        Assert.Equal(["typed", "typed"], view.Report!.Pages.Take(2).Select(p => p.Visuals[0].Text!.Text));
+        history.Undo();
+        Assert.Equal(("overview", "typed"), (view.PageId, Item(view, "a").Visual!.Text!.Text));
+        typing.Begin(Item(view, "b"));
+        typing.Editor.Text = "also typed";
+        view.AddPage();
+        Assert.Equal("also typed", view.Report.Pages[0].Visuals[1].Text!.Text);
+    });
+
+    [Fact]
+    public void Undoing_and_redoing_a_change_of_the_pages_shows_the_page_it_left() => Sta.Run(() =>
+    {
+        var view = new DashboardView { UseDefaultBehaviors = false };
+        var history = new UndoRedoBehavior();
+        Interaction.GetBehaviors(view).Add(history);
+        view.Report = Report();
+        view.AddPage("Third");
+        view.PageId = "details";
+
+        // Removed while it showed: the next page shows, undone it shows again, redone the next one shows again
+        view.RemovePage("details");
+        Assert.Equal("Third", view.Report!.Pages.Single(p => p.Id == view.PageId).Title);
+        history.Undo();
+        Assert.Equal("details", view.PageId);
+        history.Redo();
+        Assert.Equal("Third", view.Report.Pages.Single(p => p.Id == view.PageId).Title);
+
+        // A tab renamed or moved without showing its page: undoing stays on the page shown
+        var third = view.PageId;
+        view.RenamePage("overview", "Summary");
+        view.MovePage("overview", 1);
+        history.Undo();
+        history.Undo();
+        Assert.Equal(("Overview, Third", third), (Titles(view), view.PageId));
     });
 
     [Fact]

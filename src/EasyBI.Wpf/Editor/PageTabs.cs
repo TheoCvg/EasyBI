@@ -47,7 +47,7 @@ public sealed class PageTabs : ObservableObject, IDropHandler
     /// <summary>Removes the page of a tab; the last page stays.</summary>
     public ICommand RemoveCommand { get; }
 
-    private bool CanEdit => !_dashboard.IsReadOnly;
+    internal bool CanEdit => !_dashboard.IsReadOnly;
 
     // For whoever shows the tabs: the box of the title takes the keyboard
     internal event EventHandler<PageTab>? RenameStarted;
@@ -75,8 +75,9 @@ public sealed class PageTabs : ObservableObject, IDropHandler
     internal void Rename(PageTab tab, string title)
     {
         title = title.Trim();
-        // An empty title would show "Page n" again: the title stays as it was
-        if (title.Length > 0 && title != tab.Title) _dashboard.RenamePage(tab.Id, title);
+        // An empty title would show "Page n" again: the title stays as it was. Left as shown, an untitled page keeps
+        // no title (its "Page n" follows its position and the language). Made read-only meanwhile, the report stays.
+        if (CanEdit && title.Length > 0 && title != tab.Caption) _dashboard.RenamePage(tab.Id, title);
     }
 
     DragDropEffects IDropHandler.DragOver(DropInfo drop) =>
@@ -84,7 +85,7 @@ public sealed class PageTabs : ObservableObject, IDropHandler
 
     void IDropHandler.Drop(DropInfo drop)
     {
-        if (drop.Item is not PageTab tab || Tabs.IndexOf(tab) is not (>= 0 and var from)) return;
+        if (!CanEdit || drop.Item is not PageTab tab || Tabs.IndexOf(tab) is not (>= 0 and var from)) return;
         // The index counts the tab dragged when it comes after it
         _dashboard.MovePage(tab.Id, drop.Index > from ? drop.Index - 1 : drop.Index);
     }
@@ -137,6 +138,7 @@ public sealed class PageTab : ObservableObject
         set
         {
             var starts = value && !_isRenaming;
+            if (starts && !_owner.CanEdit) return;
             if (starts) Draft = Caption;
             SetProperty(ref _isRenaming, value);
             if (starts) _owner.OnRenameStarted(this);

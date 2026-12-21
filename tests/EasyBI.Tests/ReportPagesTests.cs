@@ -70,5 +70,7 @@ public class ReportPagesTests
         Assert.Equal("Page 3", ReportPages.FreeTitle(report, "Page {0}"));
         Assert.Equal("Overview (2)", ReportPages.FreeTitle(report, "Overview ({0})", 2));
         Assert.Equal("Products {x} 1", ReportPages.FreeTitle(report, "Products {{x}} {0}"));
+        // The titles shown, such as "Page n" for pages without one
+        Assert.Equal("Page 2", ReportPages.FreeTitle(["page 1", "Page 3"], "Page {0}"));
     }
 }

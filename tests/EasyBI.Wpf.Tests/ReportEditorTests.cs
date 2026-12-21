@@ -494,6 +494,18 @@ public class ReportEditorTests
     });
 
     [Fact]
+    public void A_tab_without_a_title_left_as_it_shows_keeps_no_title() => Sta.Run(() =>
+    {
+        var (editor, history) = Editor(Pages());
+        var tab = editor.Pages.Tabs[1];
+
+        tab.IsRenaming = true;
+        tab.EndRename(true);
+
+        Assert.Equal(("", false), (editor.Report!.Pages[1].Title, history.CanUndo));
+    });
+
+    [Fact]
     public void A_tab_dragged_moves_its_page_and_the_last_page_cannot_be_removed() => Sta.Run(() =>
     {
         var (editor, _) = Editor(Pages());
@@ -527,6 +539,25 @@ public class ReportEditorTests
         Assert.Equal(DragDropEffects.None, ((IDropHandler)editor.Pages).DragOver(new DropInfo { Item = tab, Index = 0 }));
         editor.Pages.ShowCommand.Execute(tab);
         Assert.Equal("two", editor.PageId);
+
+        tab.IsRenaming = true;
+        ((IDropHandler)editor.Pages).Drop(new DropInfo { Item = tab, Index = 0 });
+        Assert.False(tab.IsRenaming);
+        Assert.Equal(["one", "two", "three"], editor.Report!.Pages.Select(p => p.Id));
+    });
+
+    [Fact]
+    public void A_tab_being_renamed_when_the_report_turns_read_only_keeps_its_title() => Sta.Run(() =>
+    {
+        var (editor, _) = Editor(Pages());
+        var tab = editor.Pages.Tabs[0];
+        tab.IsRenaming = true;
+        tab.Draft = "Summary";
+
+        editor.Dashboard.IsReadOnly = true;
+        tab.EndRename(true);
+
+        Assert.Equal("Overview", editor.Report!.Pages[0].Title);
     });
 
     [Fact]
@@ -568,6 +599,19 @@ public class ReportEditorTests
 
         pane.FilterContext = new FilterContext();
         Assert.Equal(Visibility.Visible, Level(FiltersPaneSlots.PageFilters).Visibility);
+    });
+
+    [Fact]
+    public void A_visual_editor_under_the_filters_of_the_application_shows_the_filters_of_its_visual_only() => Sta.Run(() =>
+    {
+        var editor = new VisualEditor { Context = Context(), Visual = Sales };
+        var host = new Border { Child = editor };
+        VisualView.SetFilterContext(host, new FilterContext());
+        Layout(host);
+        var pane = Descendants(editor).OfType<FiltersPane>().Single();
+
+        Assert.Null(pane.FilterContext);
+        Assert.Equal(Visibility.Collapsed, Descendants(pane).OfType<SlotHost>().Single(h => h.Slot == FiltersPaneSlots.PageFilters).Visibility);
     });
 
     [Fact]

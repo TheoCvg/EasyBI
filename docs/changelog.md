@@ -171,6 +171,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Changed
 
+- Choosing another model for a visual without fields (`DesignerContext.SelectedModel`, the model list of the Data pane) keeps its title
+  and settings, as one change.
 - A filter editor is 250 pixels wide at least through its style (`MinWidth`), no longer through its parts: a narrower one fits in a pane.
 - **Category labels** stand upright when that shows more of them than at 45°, and are shortened with an ellipsis
   (« Very long categ… ») rather than skipped when a chart is too low for their whole text; tooltips keep the whole

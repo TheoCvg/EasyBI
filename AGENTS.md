@@ -21,7 +21,7 @@ Source (IQueryable) ─▶ Semantic model ─▶ AnalyticQuery ─▶ ResultSet 
 | Project | Role | May depend on |
 |---|---|---|
 | `src/EasyBI` | The contracts (`Contracts/`: model, query, result, visual and report definitions), the query engine (expression trees), pivot, filtering, JSON, validation | nothing |
-| `src/EasyBI.Wpf` | `VisualView`, `ReportDesigner`, `FilterBar`, built-in KPI/Table renderers, the default chart connector (`LiveCharts2Renderer`), theme mappings following control libraries (no dependency on them) | EasyBI + LiveCharts2 |
+| `src/EasyBI.Wpf` | `VisualView`, `DashboardView`, `ReportEditor` and its panes, `FilterBar`, built-in KPI/Table renderers, the default chart connector (`LiveCharts2Renderer`), theme mappings following control libraries (no dependency on them) | EasyBI + LiveCharts2 |
 | `src/EasyBI.Wpf.OxyPlot` | The OxyPlot connector; another charting library gets a package of its own the same way | Wpf + that library |
 | `samples/EasyBI.Sample` | Demo application | everything |
 | `tests/EasyBI.Tests` | Engine, filtering, serialization tests (`net8.0`, `net48`) | EasyBI |

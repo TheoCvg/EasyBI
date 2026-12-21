@@ -29,9 +29,7 @@ and dashboards by drag-and-drop, and rendering is delegated to interchangeable *
   English and French, switched at runtime.
 - **Open**: lookless controls with slots, your own chart connector, a JSON report format.
 
-| The designer | The formula editor |
-|---|---|
-| ![The designer](https://raw.githubusercontent.com/TheoCvg/EasyBI/develop/docs/images/designer.png) | ![The calculated measure editor](https://raw.githubusercontent.com/TheoCvg/EasyBI/develop/docs/images/measure-editor.png) |
+![The formula editor of calculated measures](https://raw.githubusercontent.com/TheoCvg/EasyBI/develop/docs/images/measure-editor.png)
 
 ## Get started
 

@@ -542,7 +542,8 @@
                                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
                                     <StackPanel Orientation="Horizontal" Margin="8,0">
                                         <ItemsControl x:Name="Tabs" ItemsSource="{Binding Tabs}" ItemTemplate="{StaticResource PageTabTemplate}" Focusable="False"
-                                                      dnd:DropTarget.Handler="{Binding}" dnd:DragSource.IsEnabled="True" dnd:DragSource.AllowedEffects="Move">
+                                                      dnd:DropTarget.Handler="{Binding}" dnd:DragSource.AllowedEffects="Move"
+                                                      dnd:DragSource.IsEnabled="{Binding (dashboard:DashboardView.IsReadOnly), RelativeSource={RelativeSource Self}, Converter={x:Static designer:InverseBooleanConverter.Instance}}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <StackPanel Orientation="Horizontal" />
@@ -583,7 +584,8 @@
                         <bi:SlotHost x:Name="Panes" Slot="{x:Static local:VisualEditorSlots.Panes}" DockPanel.Dock="Right">
                             <StackPanel Orientation="Horizontal">
                                 <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.FiltersPane}">
-                                    <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                    <!-- The filters of the visual only: not those of the application's page or report, inherited -->
+                                    <local:FiltersPane State="{Binding}" FilterContext="{x:Null}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
                                 </bi:SlotHost>
                                 <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.VisualizationsPane}">
                                     <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />

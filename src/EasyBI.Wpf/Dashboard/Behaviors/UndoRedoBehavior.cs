@@ -12,9 +12,9 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 /// </summary>
 public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
 {
-    // Reports to go back to, with the page the change was made on
-    private readonly LinkedList<(ReportDefinition Report, string PageId)> _undo = new();
-    private readonly Stack<(ReportDefinition Report, string PageId)> _redo = new();
+    // Reports to go back to, with the page the change was made on (shown on undo) and the page shown after it (shown on redo)
+    private readonly LinkedList<Step> _undo = new();
+    private readonly Stack<Step> _redo = new();
     private readonly List<CommandBinding> _bindings = [];
     private bool _restoring;
 
@@ -51,10 +51,10 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     {
         KeepTyping();
         if (!CanUndo) return;
-        var (previous, page) = _undo.Last!.Value;
+        var step = _undo.Last!.Value;
         _undo.RemoveLast();
-        _redo.Push((View.Capture(), page));
-        Restore(previous, page);
+        _redo.Push(step with { Report = View.Capture() });
+        Restore(step.Report, step.PageId);
     }
 
     /// <summary>Redoes the last undone change.</summary>
@@ -62,9 +62,10 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     {
         KeepTyping();
         if (!CanRedo) return;
-        var (next, page) = _redo.Pop();
-        _undo.AddLast((View.Capture(), page));
-        Restore(next, page);
+        var step = _redo.Pop();
+        _undo.AddLast(step with { Report = View.Capture() });
+        // A removed page that showed is not there any more: the page shown after the change is
+        Restore(step.Report, step.PageIdAfter);
     }
 
     // A text being typed becomes a change before the history moves: undoing then undoes it
@@ -80,7 +81,7 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
         OnHistoryChanged();
     }
 
-    private void Restore(ReportDefinition report, string pageId)
+    private void Restore(ReportDefinition report, string? pageId)
     {
         _restoring = true;
         try
@@ -98,7 +99,7 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     {
         if (_restoring) return;
         // Reports are immutable: the history is simply the previous ones
-        _undo.AddLast((e.Before, e.PageId));
+        _undo.AddLast(new Step(e.Before, e.PageId, e.PageIdAfter ?? e.PageId));
         while (_undo.Count > Math.Max(1, MaxHistory)) _undo.RemoveFirst();
         _redo.Clear();
         OnHistoryChanged();
@@ -121,4 +122,6 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     }
 
     private void Notify([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    private readonly record struct Step(ReportDefinition Report, string PageId, string PageIdAfter);
 }

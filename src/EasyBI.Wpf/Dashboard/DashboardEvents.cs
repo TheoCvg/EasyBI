@@ -52,6 +52,9 @@ public sealed class DashboardChangedEventArgs(ReportDefinition before, ReportDef
     /// <summary>The page the change was made on.</summary>
     public string PageId { get; } = pageId;
 
+    // The page shown once the pages changed (a new one, the next of one removed), when it is not PageId: redone on it
+    internal string? PageIdAfter { get; init; }
+
     public ReportDefinition Before { get; } = before;
 
     public ReportDefinition After { get; } = after;

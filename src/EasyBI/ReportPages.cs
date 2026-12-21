@@ -59,9 +59,16 @@ public static class ReportPages
     /// The first of <c>string.Format(<paramref name="format"/>, n)</c>, n from <paramref name="first"/> up, that no page of the report is
     /// titled: "Page 3" for a third page, "Sales (2)" for a second copy.
     /// </summary>
-    public static string FreeTitle(ReportDefinition report, string format, int first = 1)
+    public static string FreeTitle(ReportDefinition report, string format, int first = 1) =>
+        FreeTitle(report.Pages.Select(p => p.Title), format, first);
+
+    /// <summary>
+    /// The first of <c>string.Format(<paramref name="format"/>, n)</c>, n from <paramref name="first"/> up, that is not among
+    /// <paramref name="taken"/> (case ignored): such as the titles the pages show, "Page n" for those without one.
+    /// </summary>
+    public static string FreeTitle(IEnumerable<string> taken, string format, int first = 1)
     {
-        var titles = new HashSet<string>(report.Pages.Select(p => p.Title), StringComparer.CurrentCultureIgnoreCase);
+        var titles = new HashSet<string>(taken, StringComparer.Create(EasyBILocalization.FormatCulture, ignoreCase: true));
         for (var n = first; ; n++)
         {
             var title = string.Format(EasyBILocalization.FormatCulture, format, n);
