@@ -79,6 +79,26 @@ public class FieldMenuTests
     }
 
     [Fact]
+    public void A_value_is_shown_against_a_total_from_its_menu_or_its_settings()
+    {
+        var designer = Designer();
+        var amount = designer.Values[0];
+
+        Entry(Entry(amount.Menu, FieldMenuIds.ShowAs).Items, ShowAsIds.PercentOfGrandTotal).Execute();
+
+        Assert.Equal(ShowAsIds.PercentOfGrandTotal, designer.Visual!.Values[0].ShowAs);
+        Assert.Contains("% GT", amount.Badges);
+        Assert.True(Entry(Entry(amount.Menu, FieldMenuIds.ShowAs).Items, ShowAsIds.PercentOfGrandTotal).IsChecked);
+        Assert.DoesNotContain(designer.Axis[1].Menu, i => i.Id == FieldMenuIds.ShowAs);
+
+        designer.SelectedItem = amount;
+        var property = designer.Properties.SelectMany(s => s.Properties).Single(p => p.Key == "ShowAs");
+        Assert.True(property.IsAvailable);
+        Entry(Entry(amount.Menu, FieldMenuIds.ShowAs).Items, "none").Execute();
+        Assert.Null(designer.Visual!.Values[0].ShowAs);
+    }
+
+    [Fact]
     public void A_field_moves_within_its_well_from_its_menu()
     {
         var designer = Designer();

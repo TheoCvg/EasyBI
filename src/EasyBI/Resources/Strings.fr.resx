@@ -729,4 +729,25 @@
   <data name="FormulaSeveralModels" xml:space="preserve">
     <value>{0} lit les lignes de plusieurs modèles : agrégez celles de chacun à part, par exemple SUM([Montant]) - SUM([Montant (Budget)]).</value>
   </data>
+  <data name="ShowAsPercentOfGrandTotal" xml:space="preserve">
+    <value>% du total général</value>
+  </data>
+  <data name="ShowAsPercentOfGrandTotalBadge" xml:space="preserve">
+    <value>% TG</value>
+  </data>
+  <data name="ShowAsPercentOfRowTotal" xml:space="preserve">
+    <value>% du total de la ligne</value>
+  </data>
+  <data name="ShowAsPercentOfRowTotalBadge" xml:space="preserve">
+    <value>% ligne</value>
+  </data>
+  <data name="ShowAsPercentOfColumnTotal" xml:space="preserve">
+    <value>% du total de la colonne</value>
+  </data>
+  <data name="ShowAsPercentOfColumnTotalBadge" xml:space="preserve">
+    <value>% col</value>
+  </data>
+  <data name="ShowAsUnknown" xml:space="preserve">
+    <value>« {0} » est affiché en « {1} », que le modèle ne connaît pas.</value>
+  </data>
 </root>

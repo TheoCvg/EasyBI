@@ -65,7 +65,8 @@ public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = Js
 public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
 {
     /// <summary>The key of its column in the result, as the one of a <see cref="FieldRef"/>.</summary>
-    public string Key => (Aggregation is null ? Measure : $"{Measure}.{Aggregation}") + (Time is { } time ? $".{time.Key}" : "");
+    public string Key => (Aggregation is null ? Measure : $"{Measure}.{Aggregation}") + (Time is { } time ? $".{time.Key}" : "")
+        + (ShowAs is { } showAs ? $"%{showAs}" : "");
 
     /// <summary>
     /// How the measure is seen through time (see <see cref="MeasureTime"/>): added up along the dates, compared with
@@ -78,6 +79,13 @@ public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
     /// <summary>Which way a change of the measure is good; null for the model's (<see cref="FieldDescriptor.Favorable"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Favorable? Favorable { get; init; }
+
+    /// <summary>
+    /// The id of a way of showing the value against a total (<see cref="ShowAsDefinition"/>, in the model's <see cref="ShowAsCatalog"/>):
+    /// <see cref="ShowAsIds.PercentOfGrandTotal"/> for its share of the grand total. Null for the value itself.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ShowAs { get; init; }
 
     /// <summary>
     /// The name the visual shows for the value (its series, headers, tooltips) instead of the model's; null for the model's.

@@ -37,6 +37,7 @@ nav = [
     { "Dates and numbers on the axis" = "visuals/axis-scale.md" },
     { "Matrix" = "visuals/matrix.md" },
     { "Comparisons over time" = "visuals/time-comparisons.md" },
+    { "Show value as" = "visuals/show-value-as.md" },
     { "Conditional formatting" = "visuals/conditional-formatting.md" },
     { "Tooltips" = "visuals/tooltips.md" },
     { "Legends" = "visuals/legends.md" },

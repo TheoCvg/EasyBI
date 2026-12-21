@@ -63,6 +63,8 @@ public static class FieldMenuIds
     public const string Move = "move";
     /// <summary>An aggregation of a column used as a value: <c>aggregation:</c> and the id of the aggregation.</summary>
     public const string AggregationPrefix = "aggregation:";
+    /// <summary>The submenu showing a value against a total ("Show value as": a percentage of the grand total...).</summary>
+    public const string ShowAs = "showAs";
     /// <summary>The submenu of the calculations over time (accumulations, comparisons with a period).</summary>
     public const string Time = "time";
     /// <summary>The submenu of the granularity of a date the visual groups by.</summary>

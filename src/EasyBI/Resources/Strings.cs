@@ -14,6 +14,13 @@ internal static class Strings
     public static string GrainMonth => Get();
     public static string GrainDay => Get();
     public static string AggregationSum => Get();
+    public static string ShowAsPercentOfGrandTotal => Get();
+    public static string ShowAsPercentOfGrandTotalBadge => Get();
+    public static string ShowAsPercentOfRowTotal => Get();
+    public static string ShowAsPercentOfRowTotalBadge => Get();
+    public static string ShowAsPercentOfColumnTotal => Get();
+    public static string ShowAsPercentOfColumnTotalBadge => Get();
+    public static string ShowAsUnknown => Get();
     public static string AggregationAverage => Get();
     public static string AggregationMin => Get();
     public static string AggregationMax => Get();

@@ -510,6 +510,10 @@
           "$ref": "#/$defs/Favorable",
           "description": "Which way a change of the measure is good; null for the model's (favorable)."
         },
+        "showAs": {
+          "type": "string",
+          "description": "The id of a way of showing the value against a total (ShowAsDefinition, in the model's ShowAsCatalog): PercentOfGrandTotal for its share of the grand total. Null for the value itself."
+        },
         "caption": {
           "type": "string",
           "description": "The name the visual shows for the value (its series, headers, tooltips) instead of the model's; null for the model's. Display only: it does not change the query."

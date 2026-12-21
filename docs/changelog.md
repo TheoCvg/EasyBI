@@ -15,6 +15,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `VisualizationsPane`, `DataPane`, around a `DesignerContext`) are controls of their own, and `EditorPane` folds a pane of the application
   like them. The properties of the selected field show under the wells, those of the visual in the Format tab: a section added
   through `DesignerContext.PropertiesBuilding` about the selected field sets `Scope = DesignerPropertyScope.Field`. See [The report editor](guide/editor/index.md).
+- **Show value as**: a value of a visual is shown as a % of the grand total, of its row's or of its column's (`MeasureRef.ShowAs`,
+  optional in `easybi/v2`), from the menu of its field or its settings. A total is the measure over everything the filters on rows keep,
+  whatever the Top N and the filters on values leave out; in a matrix, the totals are shown against theirs as in Power BI. The entries
+  come from `ShowAsCatalog` (`EasyBIContext.ShowAs`, `QuerySemanticModel.ShowAs`), which an application extends. See
+  [Show value as](visuals/show-value-as.md).
 - **The menu of a field**: `▾` on a chip of the wells, or a right click, opens its menu as in Power BI: remove, rename for this visual,
   move, aggregation, over time (accumulation, comparison with a period), granularity, hierarchy, sort, more settings. `DesignerContext.FieldMenu`
   builds it and `FieldMenuBuilding` lets the application change it. See [The menu of a field](guide/editor/building-a-visual.md#the-menu-of-a-field).

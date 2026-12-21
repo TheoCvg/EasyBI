@@ -34,6 +34,12 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         set => model.Aggregations = value;
     }
 
+    public override ShowAsCatalog ShowAs
+    {
+        get => model.ShowAs;
+        set => model.ShowAs = value;
+    }
+
     /// <summary>The model and those related to it.</summary>
     internal IEnumerable<ISemanticModel> Sources => Others().Prepend(model);
 

@@ -123,6 +123,12 @@ public sealed class EasyBIContext
     public AggregationCatalog Aggregations { get; set; } = AggregationCatalog.Default;
 
     /// <summary>
+    /// The ways the designer offers to show a value against a total (see <see cref="ShowAsCatalog"/>): <see cref="ShowAsCatalog.Default"/>,
+    /// the one models compute with, unless the application gives another one.
+    /// </summary>
+    public ShowAsCatalog ShowAs { get; set; } = ShowAsCatalog.Default;
+
+    /// <summary>
     /// The periods of comparison and the presentations the end user added to the open report: the designer offers them
     /// after those of <see cref="Time"/>, and visuals send those they use to their model. A
     /// <see cref="Dashboard.DashboardView"/> loads and saves them with its document.

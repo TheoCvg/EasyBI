@@ -23,6 +23,12 @@ public abstract class QuerySemanticModel : ISemanticModel
     /// </summary>
     public virtual AggregationCatalog Aggregations { get; set; } = AggregationCatalog.Default;
 
+    /// <summary>
+    /// How a value can be shown against a total (<see cref="MeasureRef.ShowAs"/>): <see cref="ShowAsCatalog.Default"/> unless the
+    /// application gives the model its own.
+    /// </summary>
+    public virtual ShowAsCatalog ShowAs { get; set; } = ShowAsCatalog.Default;
+
     /// <summary>Runs a query: its filters, groups, aggregates, sort and Top, and the calculated measures it defines.</summary>
     public abstract Task<ResultSet> ExecuteAsync(AnalyticQuery query, CancellationToken cancellationToken = default);
 
@@ -114,7 +120,7 @@ public abstract class QuerySemanticModel : ISemanticModel
             return new VisualData(cells) { Matrix = matrix };
         }
         var query = visual.ToQuery(request.Measures, Metadata, request.HasTooltips);
-        return new VisualData(await this.ExecuteWithTimeAsync(query, today, time, cancellationToken).ConfigureAwait(false));
+        return new VisualData(await ValueShares.ExecuteAsync(this, query, visual.Axis, today, time, cancellationToken).ConfigureAwait(false));
     }
 }
 

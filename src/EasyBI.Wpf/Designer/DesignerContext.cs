@@ -708,6 +708,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             moved.SecondaryAxis = chip.SecondaryAxis;
             moved.Time = chip.Time;
             moved.Favorable = chip.Favorable;
+            moved.ShowAs = chip.ShowAs;
             moved.LoadFormat(chip.ToMeasureRef().Format);
         }
         _suspended = suspended;
@@ -994,6 +995,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 SecondaryAxis = v.SecondaryAxis,
                 Time = v.Time,
                 Favorable = v.Favorable,
+                ShowAs = v.ShowAs,
             };
             chip.LoadFormat(v.Format);
             chip.LoadCaption(v.Caption);
@@ -1238,6 +1240,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 [
                     DesignerProperty.Choice("Aggregation", () => Strings.PropertyAggregation, chip.AggregationOptions,
                         () => chip.Aggregation, v => chip.Aggregation = v, () => chip.HasAggregation),
+                    DesignerProperty.Choice("ShowAs", () => Strings.PropertyShowAs, chip.ShowAsOptions,
+                        () => chip.ShowAs, v => chip.ShowAs = v, () => chip.IsValue, () => Strings.ShowAsHint),
                     DesignerProperty.Choice("Hierarchy", () => Strings.PropertyHierarchy, chip.HierarchyOptions,
                         () => chip.Hierarchy, v => chip.Hierarchy = v,
                         // Only one is explored: another can only be taken off
@@ -1326,6 +1330,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             chip.MenuBuilding = FieldMenu;
             chip.TimeCatalog = Context.ReportTime;
             chip.Aggregations = Context.Aggregations;
+            chip.ShowAsCatalog = Context.ShowAs;
         }
         foreach (var chip in e.OldItems?.OfType<ShelfItem>() ?? []) chip.PropertyChanged -= OnChipPropertyChanged;
     }

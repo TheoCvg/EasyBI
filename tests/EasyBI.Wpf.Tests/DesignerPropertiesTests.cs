@@ -92,7 +92,7 @@ public class DesignerPropertiesTests
         Assert.Equal([DesignerPropertySections.Field, DesignerPropertySections.Time, DesignerPropertySections.Formatting, DesignerPropertySections.Visual, DesignerPropertySections.Tooltips], designer.Properties.Select(s => s.Key));
         var field = designer.Properties[0];
         Assert.Equal("Amount", field.Header);
-        Assert.Equal(["Aggregation", "SeriesType", "SecondaryAxis", "Sort"], Keys(field));
+        Assert.Equal(["Aggregation", "ShowAs", "SeriesType", "SecondaryAxis", "Sort"], Keys(field));
 
         var aggregation = field["Aggregation"]!;
         aggregation.SelectedChoice = aggregation.Choices.Single(c => Equals(c.Value, Aggregation.Average));

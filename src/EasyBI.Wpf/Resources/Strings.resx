@@ -1335,4 +1335,13 @@
   <data name="FieldMenuOpen" xml:space="preserve">
     <value>Menu of the field</value>
   </data>
+  <data name="PropertyShowAs" xml:space="preserve">
+    <value>Show value as</value>
+  </data>
+  <data name="ShowAsNone" xml:space="preserve">
+    <value>No calculation</value>
+  </data>
+  <data name="ShowAsHint" xml:space="preserve">
+    <value>The value against a total of everything the filters keep, whatever the Top and the filters on values leave out: a row is a category of the axis, a column a value of the legend.</value>
+  </data>
 </root>

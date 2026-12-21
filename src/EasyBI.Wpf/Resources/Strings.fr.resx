@@ -1335,4 +1335,13 @@
   <data name="FieldMenuOpen" xml:space="preserve">
     <value>Menu du champ</value>
   </data>
+  <data name="PropertyShowAs" xml:space="preserve">
+    <value>Afficher la valeur en</value>
+  </data>
+  <data name="ShowAsNone" xml:space="preserve">
+    <value>Aucun calcul</value>
+  </data>
+  <data name="ShowAsHint" xml:space="preserve">
+    <value>La valeur rapportée à un total de tout ce que les filtres gardent, quoi que laissent de côté le Top et les filtres sur les valeurs : une ligne est une catégorie de l'axe, une colonne une valeur de la légende.</value>
+  </data>
 </root>
