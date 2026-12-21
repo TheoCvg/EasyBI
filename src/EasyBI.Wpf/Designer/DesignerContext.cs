@@ -692,6 +692,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         var field = chip.IsGroup && IsValueShelf(shelf) ? Context.GetField(Model!, chip.Field.Name) : chip.Field;
         var moved = NewChip(field, shelf, Rebuild);
         moved.SortDirection = chip.SortDirection;
+        // Its name for the visual goes with it
+        moved.LoadCaption(chip.VisualCaption);
         // The settings of what is grouped by mean nothing to what is aggregated
         if (chip.IsGroup && moved.IsGroup)
         {

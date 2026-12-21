@@ -67,7 +67,8 @@ internal static class ChipMenu
     private static Control ToElement(FieldMenuItem entry)
     {
         if (entry.IsSeparator) return new Separator();
-        var item = new MenuItem { Header = entry.Header, IsChecked = entry.IsChecked, Tag = entry.Id };
+        // An underscore is shown, not taken for an access key
+        var item = new MenuItem { Header = entry.Header.Replace("_", "__"), IsChecked = entry.IsChecked, Tag = entry.Id };
         if (entry.Command is { } command) item.Command = command;
         else item.IsEnabled = entry.IsEnabled && entry.Items.Count > 0;
         foreach (var child in entry.Items) item.Items.Add(ToElement(child));
@@ -95,9 +96,18 @@ internal static class ChipMenu
                 box.SelectAll();
             }, DispatcherPriority.ContextIdle);
         };
-        box.LostKeyboardFocus += (_, _) =>
+        box.LostKeyboardFocus += (_, e) =>
         {
-            if (box.DataContext is ShelfItem { IsRenaming: true } item) item.EndRename(true);
+            // The box's own menu (cut, copy, paste) keeps it open
+            if (box.DataContext is ShelfItem { IsRenaming: true } item && !IsMenuOf(box, e.NewFocus as DependencyObject)) item.EndRename(true);
         };
+    }
+
+    private static bool IsMenuOf(TextBox box, DependencyObject? focused)
+    {
+        for (var element = focused; element is not null;
+             element = (element is Visual ? VisualTreeHelper.GetParent(element) : null) ?? LogicalTreeHelper.GetParent(element))
+            if (element is ContextMenu menu) return menu.PlacementTarget == box;
+        return false;
     }
 }

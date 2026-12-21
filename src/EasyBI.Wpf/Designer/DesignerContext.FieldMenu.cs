@@ -21,7 +21,8 @@ public sealed partial class DesignerContext
         var items = new List<FieldMenuItem>
         {
             new(FieldMenuIds.Remove, () => Strings.FieldMenuRemove, () => Remove(chip), isEnabled: RemoveRefusal(chip) is null),
-            new(FieldMenuIds.Rename, () => Strings.FieldMenuRename, () => chip.IsRenaming = true),
+            // A hierarchy shows the names of its levels: a name would only be the one of the level it opens on
+            new(FieldMenuIds.Rename, () => Strings.FieldMenuRename, () => chip.IsRenaming = true, isEnabled: !chip.IsExplored),
         };
         if (MoveMenu(chip) is { } move) items.Add(move);
 
@@ -89,9 +90,12 @@ public sealed partial class DesignerContext
                 () => chip.Time = new MeasureTime { Accumulation = a.Id }, current is { Accumulation: var id, Period: null } && id == a.Id)),
             .. time.Periods.Select(p => new FieldMenuItem("period:" + p.Id, () => PeriodCaption(p), items:
             [
+                // What the menu does not show (how far back, an accumulation added up before comparing) is kept
                 .. time.Outputs.Select(o => new FieldMenuItem(o.Id, () => OutputCaption(o),
-                    () => chip.Time = new MeasureTime { Period = p.Id, Show = o.Id },
-                    current is { Accumulation: null } && current.Period == p.Id && current.Show == o.Id)),
+                    () => chip.Time = current?.Period == p.Id
+                        ? current with { Show = o.Id }
+                        : new MeasureTime { Accumulation = current?.Accumulation, Period = p.Id, Show = o.Id },
+                    current is not null && current.Period == p.Id && current.Show == o.Id)),
             ])),
         ]);
     }

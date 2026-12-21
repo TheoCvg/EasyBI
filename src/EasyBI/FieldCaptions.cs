@@ -8,8 +8,11 @@ internal static class FieldCaptions
         var captions = new Dictionary<string, string>();
         foreach (var group in visual.Axis.Append(visual.Legend).OfType<FieldRef>())
             if (group.Caption is { Length: > 0 } caption) captions[group.Key] = caption;
-        foreach (var value in visual.Measures.Concat(visual.Tooltip?.Values ?? []))
+        foreach (var value in visual.Measures)
             if (value.Caption is { Length: > 0 } caption) captions[value.Key] = caption;
+        // A value drawn and also in the tooltip keeps the name of the one drawn
+        foreach (var value in visual.Tooltip?.Values ?? [])
+            if (value.Caption is { Length: > 0 } caption && !visual.Measures.Any(m => m.Key == value.Key)) captions[value.Key] = caption;
         if (captions.Count == 0) return data;
 
         string Named(string key, string caption) => captions.TryGetValue(key, out var own) ? own : caption;

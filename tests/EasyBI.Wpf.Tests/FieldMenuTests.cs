@@ -6,7 +6,11 @@ using EasyBI.Wpf.Editor;
 
 namespace EasyBI.Wpf.Tests;
 
-/// <summary>The menu of a field in a well (▾ or a right click on its chip), as Power BI's.</summary>
+/// <summary>
+/// The menu of a field in a well (▾ or a right click on its chip), as Power BI's. Its name is typed in a box that gives it to the field when
+/// the keyboard leaves it, which the windows of other tests can cause: the tests run alone.
+/// </summary>
+[Collection(OpenListCollection.Name)]
 public class FieldMenuTests
 {
     private sealed record Sale(string Region, string Channel, DateTime Date, decimal Amount);
@@ -126,6 +130,41 @@ public class FieldMenuTests
         Assert.Equal("Zone", designer.Axis[0].Caption);
         Assert.Equal("Zone", designer.Visual!.Axis[0].Caption);
         Assert.Equal("Sold", designer.Visual.Tooltip!.Values[0].Caption);
+    }
+
+    [Fact]
+    public void A_field_renamed_for_the_visual_keeps_its_name_when_moved_to_another_well()
+    {
+        var designer = Designer();
+        designer.Axis[1].VisualCaption = "Zone";
+
+        designer.Drop(designer.Axis[1], Shelf.Legend);
+
+        Assert.Equal(("Zone", "Zone"), (designer.Legend[0].Caption, designer.Visual!.Legend!.Caption));
+    }
+
+    [Fact]
+    public void A_comparison_picked_in_the_menu_keeps_what_the_menu_does_not_show()
+    {
+        var designer = Designer();
+        var amount = designer.Values[0];
+        amount.Time = new MeasureTime { Accumulation = TimeIds.YearToDate, Period = TimeIds.Offset, Count = 3, Unit = TimeUnit.Month };
+
+        var offset = Entry(Entry(amount.Menu, FieldMenuIds.Time).Items, "period:" + TimeIds.Offset);
+        Assert.True(Entry(offset.Items, TimeIds.Value).IsChecked);
+        Entry(offset.Items, TimeIds.Change).Execute();
+
+        Assert.Equal(new MeasureTime { Accumulation = TimeIds.YearToDate, Period = TimeIds.Offset, Count = 3, Unit = TimeUnit.Month, Show = TimeIds.Change },
+            designer.Visual!.Values[0].Time);
+    }
+
+    [Fact]
+    public void A_field_opening_a_hierarchy_is_not_renamed()
+    {
+        var designer = new DesignerContext(Context());
+        designer.Load(Visual with { Axis = [new("Date", DateGrain.Year) { Hierarchy = "Date" }] });
+
+        Assert.False(Entry(designer.Axis[0].Menu, FieldMenuIds.Rename).IsEnabled);
     }
 
     [Fact]

@@ -60,7 +60,7 @@ A field in a well is a **chip**. Its badges sum its settings up: `Σ` or `avg` (
 | Entry | What it does |
 |---|---|
 | Remove field | Takes it out of the visual. |
-| Rename for this visual | Types another name in place (++enter++ keeps it, ++escape++ cancels). The axis, legend, series, headers and tooltips of this visual show it; the model and the other visuals keep the field's own. A blank name gives it back. |
+| Rename for this visual | Types another name in place (++enter++ keeps it, ++escape++ cancels). The axis, legend, series, headers and tooltips of this visual show it instead of the whole name, a time calculation's included (*Revenue* for *Amount Δ% Y-1*); the model and the other visuals keep the field's own. A blank name gives it back. Not for a field that opens a hierarchy, which shows the names of its levels. |
 | Move | Up, down, to the top or to the bottom of its well. |
 | Sum, Average, Count... | The aggregation of a column used as a value. |
 | Over time | No calculation, an accumulation (year to date...), or a comparison with a period (last year...) shown as its value, its difference or its difference in %. How far back, and the periods of the report, are set under the wells. |

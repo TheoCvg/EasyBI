@@ -44,6 +44,24 @@ public class FieldCaptionTests
     }
 
     [Fact]
+    public async Task A_value_also_in_the_tooltip_keeps_the_name_of_the_one_drawn()
+    {
+        var visual = Renamed with { Legend = null, Values = [new("Amount")], Tooltip = new() { Values = [new("Amount") { Caption = "Sold" }] } };
+        var chart = await VisualPipeline.DescribeAsync(Model(), visual);
+
+        Assert.Equal(["Amount"], chart.Series.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task A_name_given_to_a_value_compared_over_time_replaces_its_whole_name()
+    {
+        var visual = Renamed with { Legend = null, Values = [new("Amount") { Caption = "Growth", Time = new() { Period = TimeIds.LastYear, Show = TimeIds.PercentChange } }] };
+        var chart = await VisualPipeline.DescribeAsync(Model(), visual);
+
+        Assert.Equal(["Growth"], chart.Series.Select(s => s.Name));
+    }
+
+    [Fact]
     public void A_name_given_to_a_field_does_not_change_the_query_nor_the_field()
     {
         var plain = Renamed with { Axis = [new("Region")], Legend = new("Channel"), Values = [new("Amount")] };
