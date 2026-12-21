@@ -978,6 +978,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             var chip = new ShelfItem(ColumnOf(model, a.Field), shelf, Rebuild) { Hierarchies = HierarchiesOf(model), ReportHierarchy = ReportHierarchyOf(model), Grain = a.Grain, Labels = a.Labels, Set = a.Set };
             // Deleted since (undo): the field alone
             chip.LoadHierarchy(Context.Clean(visual with { Axis = [a] }).Axis[0].Hierarchy);
+            chip.LoadCaption(a.Caption);
             Collection(shelf).Add(chip);
             keys[chip] = a.Key;
         }
@@ -993,11 +994,16 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
                 Favorable = v.Favorable,
             };
             chip.LoadFormat(v.Format);
+            chip.LoadCaption(v.Caption);
             Collection(shelf).Add(chip);
             keys[chip] = v.Key;
         }
         foreach (var t in visual.Tooltip?.Values ?? [])
-            TooltipValues.Add(new ShelfItem(Context.GetField(model, t.Measure), Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? DefaultAggregationOf(model, t.Measure) });
+        {
+            var chip = new ShelfItem(Context.GetField(model, t.Measure), Shelf.Tooltip, Rebuild) { Aggregation = t.Aggregation ?? DefaultAggregationOf(model, t.Measure) };
+            chip.LoadCaption(t.Caption);
+            TooltipValues.Add(chip);
+        }
         // A sort on a column that is not displayed is dropped, as the query could not sort on it
         if (visual.Sort is { } sort && ShownChips.FirstOrDefault(c => keys[c] == sort.Key) is { } sorted)
             sorted.SortDirection = sort.Descending ? ListSortDirection.Descending : ListSortDirection.Ascending;
@@ -1315,6 +1321,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         {
             chip.PropertyChanged += OnChipPropertyChanged;
             chip.Selecting = item => SelectedItem = item;
+            chip.MenuBuilding = FieldMenu;
             chip.TimeCatalog = Context.ReportTime;
             chip.Aggregations = Context.Aggregations;
         }

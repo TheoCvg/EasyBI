@@ -9,6 +9,7 @@ restyle an editor of a setting, draw your own icons.
 | [Add a pane](#add-a-pane) | An `EditorPane` in the `Panes` slot |
 | [Hide a part](#hide-a-part) | A slot in `Hide` mode |
 | [Add settings](#add-settings) | `PropertiesBuilding` |
+| [Add entries to the menu of a field](#add-entries-to-the-menu-of-a-field) | `FieldMenuBuilding` |
 | [Restyle an editor of a setting](#restyle-an-editor-of-a-setting) | A `DataTemplate` with a `DesignerPropertyTemplates` key |
 | [Change the icon of a type](#change-the-icon-of-a-type) | A `Geometry` with a `VisualTypeIconKey` |
 | [Fold the panes](#fold-the-panes) | `IsFiltersPaneOpen`, `IsVisualizationsPaneOpen`, `IsDataPaneOpen` |
@@ -144,6 +145,26 @@ if (tooltips is not null) e.Sections.Remove(tooltips);
 ```
 
 `Field`, `Formatting`, `Filter`, `ValueLabels`, `Visual`, `Tooltips`, `Options` (the renderer's options).
+
+## Add entries to the menu of a field
+
+The menu of a chip (`▾`, or a right click) is built each time it opens. `DesignerContext.FieldMenuBuilding` lets you add entries,
+remove EasyBI's (their ids are in `FieldMenuIds`) or reorder them:
+
+```csharp
+editor.State!.FieldMenuBuilding += (_, e) =>
+{
+    e.Items.Remove(e.Items.First(i => i.Id == FieldMenuIds.Rename));                  // no renaming
+    e.Items.Add(FieldMenuItem.Separator);
+    e.Items.Add(new FieldMenuItem("explain", () => $"Explain {e.Item.Caption}",
+        () => ShowExplanation(e.Item.Field)));                                         // (1)!
+};
+```
+
+1. A `FieldMenuItem` has an id, a header (a function, to follow the language), what it does, whether it `isChecked` (the current choice) or
+   `isEnabled`, and the `items` of its submenu.
+
+`ShelfItem.Menu` gives the menu of a chip as it is now, for a menu of your own.
 
 ## Restyle an editor of a setting
 

@@ -41,8 +41,8 @@ public static class VisualPipeline
     /// <summary>The query of a visual, with the measures of its tooltips when it <paramref name="hasTooltips"/>.</summary>
     public static AnalyticQuery ToQuery(this VisualDefinition visual, IEnumerable<CalculatedMeasure>? measures, ModelMetadata? metadata, bool hasTooltips)
     {
-        // The levels are asked for, not the hierarchy they come from
-        FieldRef[] groupBy = [.. visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(g => g.Hierarchy is null ? g : g with { Hierarchy = null })];
+        // The levels are asked for, not the hierarchy they come from; the names the visual gives them are only shown
+        FieldRef[] groupBy = [.. visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(g => g is { Hierarchy: null, Caption: null } ? g : g with { Hierarchy = null, Caption = null })];
         // A chart's tooltips may show other measures: they are queried with it, not drawn
         IEnumerable<MeasureRef> tooltip = hasTooltips ? visual.Tooltip?.Values ?? [] : [];
         var used = measures is null ? [] : UsedMeasures(visual, measures, metadata, hasTooltips)
@@ -52,7 +52,7 @@ public static class VisualPipeline
             groupBy,
             // Chart types, axes and formats only change the drawing: changing them must not query again
             visual.Measures.Concat(tooltip)
-                .Select(v => v with { SeriesType = null, SecondaryAxis = false, Format = null })
+                .Select(v => v with { SeriesType = null, SecondaryAxis = false, Format = null, Caption = null })
                 .DistinctBy(v => v.Key)
                 .ToArray(),
             visual.Filters,

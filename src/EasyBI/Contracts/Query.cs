@@ -40,7 +40,15 @@ public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = Js
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Hierarchy { get; init; }
 
-    // Labels compare by content: two references to the same field with the same texts are the same field
+    /// <summary>
+    /// The name the visual shows for the field (its axis, legend, headers, tooltips) instead of the model's; null for the
+    /// model's. Only what is shown changes: the query, filters and selections do not see it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Caption { get; init; }
+
+    // Labels compare by content: two references to the same field with the same texts are the same field. A caption
+    // only names it: renamed, it is still the same field
     public bool Equals(FieldRef? other) =>
         other is not null && Field == other.Field && Grain == other.Grain && Set == other.Set && Hierarchy == other.Hierarchy
         && (Labels?.Count ?? 0) == (other.Labels?.Count ?? 0)
@@ -70,6 +78,13 @@ public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
     /// <summary>Which way a change of the measure is good; null for the model's (<see cref="FieldDescriptor.Favorable"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Favorable? Favorable { get; init; }
+
+    /// <summary>
+    /// The name the visual shows for the value (its series, headers, tooltips) instead of the model's; null for the model's.
+    /// Display only: it does not change the query.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Caption { get; init; }
 
     /// <summary>
     /// Chart type of this measure's series in a cartesian chart (bars, stacked bars, line, area, points); null follows

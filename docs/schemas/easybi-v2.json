@@ -288,6 +288,10 @@
         "hierarchy": {
           "type": "string",
           "description": "The name of the hierarchy of the model (HierarchyDescriptor) that the end user explores from this field, the level the visual opens on. Null for the field alone. Only the axis of a visual is explored; a request carries the levels shown, without it."
+        },
+        "caption": {
+          "type": "string",
+          "description": "The name the visual shows for the field (its axis, legend, headers, tooltips) instead of the model's; null for the model's. Only what is shown changes: the query, filters and selections do not see it."
         }
       },
       "required": [
@@ -505,6 +509,10 @@
         "favorable": {
           "$ref": "#/$defs/Favorable",
           "description": "Which way a change of the measure is good; null for the model's (favorable)."
+        },
+        "caption": {
+          "type": "string",
+          "description": "The name the visual shows for the value (its series, headers, tooltips) instead of the model's; null for the model's. Display only: it does not change the query."
         },
         "seriesType": {
           "$ref": "#/$defs/VisualType",

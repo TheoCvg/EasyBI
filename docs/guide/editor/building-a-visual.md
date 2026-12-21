@@ -53,6 +53,24 @@ A field in a well is a **chip**. Its badges sum its settings up: `Σ` or `avg` (
 - **Remove** it with its `×`, or with ++delete++ once selected.
 - **Select** it with a click: its settings show under the wells.
 
+## The menu of a field
+
+`▾` on a chip, or a right click, opens its menu, as in Power BI:
+
+| Entry | What it does |
+|---|---|
+| Remove field | Takes it out of the visual. |
+| Rename for this visual | Types another name in place (++enter++ keeps it, ++escape++ cancels). The axis, legend, series, headers and tooltips of this visual show it; the model and the other visuals keep the field's own. A blank name gives it back. |
+| Move | Up, down, to the top or to the bottom of its well. |
+| Sum, Average, Count... | The aggregation of a column used as a value. |
+| Over time | No calculation, an accumulation (year to date...), or a comparison with a period (last year...) shown as its value, its difference or its difference in %. How far back, and the periods of the report, are set under the wells. |
+| Granularity, Hierarchy | For a date on the axis: its level; for a field of the axis, the hierarchy users go down from it. |
+| Sort | Sorts the visual on the field. |
+| More settings… | Selects the chip: all its settings show under the wells. |
+
+Each choice is a change of the visual like the others: it can be undone, and a [rule](rules.md) can refuse it. The application adds its own
+entries with [`FieldMenuBuilding`](customizing.md#add-entries-to-the-menu-of-a-field).
+
 ## Set the details
 
 The **Build** tab shows the settings of the selected chip under the wells; the **Format** tab those of the visual. A filter is set in the

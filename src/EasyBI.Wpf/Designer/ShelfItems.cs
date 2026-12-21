@@ -64,6 +64,9 @@ public sealed class ShelfItem : ObservableObject
     private bool _showSeriesType;
     private string? _set;
     private string? _hierarchy;
+    private string? _visualCaption;
+    private bool _isRenaming;
+    private string _draft = "";
 
     public ShelfItem(FieldDescriptor field, Shelf shelf, Action changed)
     {
@@ -74,6 +77,8 @@ public sealed class ShelfItem : ObservableObject
         _aggregation = DefaultAggregation;
         SortCommand = new RelayCommand<ListSortDirection?>(direction => SortDirection = direction);
         SelectCommand = new RelayCommand<object?>(_ => Selecting?.Invoke(this));
+        CommitRenameCommand = new RelayCommand(() => EndRename(true), () => IsRenaming);
+        CancelRenameCommand = new RelayCommand(() => EndRename(false), () => IsRenaming);
         // The badges sum the settings up: they follow them, and the language
         PropertyChanged += (_, e) =>
         {
@@ -86,6 +91,11 @@ public sealed class ShelfItem : ObservableObject
     public ICommand SelectCommand { get; }
 
     internal Action<object>? Selecting { get; set; }
+
+    /// <summary>The menu of the field as it is now (see <see cref="DesignerContext.FieldMenu"/>); empty outside of a designer.</summary>
+    public IReadOnlyList<FieldMenuItem> Menu => MenuBuilding?.Invoke(this) ?? [];
+
+    internal Func<ShelfItem, IReadOnlyList<FieldMenuItem>>? MenuBuilding { get; set; }
 
     /// <summary>
     /// Short marks of the chip's settings, shown on it (the settings themselves are in the properties panel):
@@ -112,8 +122,65 @@ public sealed class ShelfItem : ObservableObject
 
     public Shelf Shelf { get; }
 
-    /// <summary>The field's caption, the one of the hierarchy it opens, or the name of the set grouping it.</summary>
-    public string Caption => Set ?? Hierarchies.FirstOrDefault(h => h.Name == Hierarchy)?.Caption ?? Field.Caption;
+    /// <summary>
+    /// The name the visual shows: the one it gives the field (<see cref="VisualCaption"/>), else the field's, the one of the
+    /// hierarchy it opens, or the name of the set grouping it.
+    /// </summary>
+    public string Caption => _visualCaption ?? OwnCaption;
+
+    private string OwnCaption => Set ?? Hierarchies.FirstOrDefault(h => h.Name == Hierarchy)?.Caption ?? Field.Caption;
+
+    /// <summary>
+    /// The name this visual gives the field (<see cref="FieldRef.Caption"/>, <see cref="MeasureRef.Caption"/>); null for its own. A blank
+    /// name, or its own, gives it back its own.
+    /// </summary>
+    public string? VisualCaption
+    {
+        get => _visualCaption;
+        set
+        {
+            value = value?.Trim();
+            if (string.IsNullOrEmpty(value) || value == OwnCaption) value = null;
+            if (!SetProperty(ref _visualCaption, value)) return;
+            OnPropertyChanged(nameof(Caption));
+            _changed();
+        }
+    }
+
+    /// <summary>Whether the name of the field is being typed in place, in <see cref="Draft"/> ("Rename for this visual").</summary>
+    public bool IsRenaming
+    {
+        get => _isRenaming;
+        set
+        {
+            if (value && !_isRenaming) Draft = Caption;
+            SetProperty(ref _isRenaming, value);
+        }
+    }
+
+    /// <summary>The name being typed.</summary>
+    public string Draft
+    {
+        get => _draft;
+        set => SetProperty(ref _draft, value);
+    }
+
+    /// <summary>Gives the field the name typed (Enter, or the keyboard leaving the box).</summary>
+    public ICommand CommitRenameCommand { get; }
+
+    /// <summary>Leaves the name as it was (Escape).</summary>
+    public ICommand CancelRenameCommand { get; }
+
+    /// <summary>Ends renaming: with <paramref name="commit"/>, the field takes the name typed.</summary>
+    public void EndRename(bool commit)
+    {
+        if (!_isRenaming) return;
+        IsRenaming = false;
+        if (commit) VisualCaption = Draft;
+    }
+
+    /// <summary>Starts from the name a visual gives the field, without changing the visual.</summary>
+    internal void LoadCaption(string? caption) => _visualCaption = string.IsNullOrWhiteSpace(caption) ? null : caption;
 
     /// <summary>The visual groups by the field (Axis or Legend shelf); on the other shelves, it is a value.</summary>
     public bool IsGroup => Shelf is Shelf.Axis or Shelf.Legend;
@@ -393,7 +460,7 @@ public sealed class ShelfItem : ObservableObject
         internal set => SetProperty(ref _showSeriesOptions, value);
     }
 
-    public FieldRef ToFieldRef() => new(Field.Name, Grain) { Labels = _labels, Set = _set, Hierarchy = _hierarchy };
+    public FieldRef ToFieldRef() => new(Field.Name, Grain) { Labels = _labels, Set = _set, Hierarchy = _hierarchy, Caption = _visualCaption };
 
     /// <summary>
     /// A set of the report grouping the values of this dimension in two, the set's and the others (see
@@ -457,6 +524,7 @@ public sealed class ShelfItem : ObservableObject
         SecondaryAxis = SecondaryAxis,
         Time = Time,
         Favorable = Favorable,
+        Caption = _visualCaption,
         Format = _format?.ToFormat(),
     };
 }
