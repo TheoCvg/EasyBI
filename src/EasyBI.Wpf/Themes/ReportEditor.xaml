@@ -558,6 +558,10 @@
                                 <Button Content="{bi:Localize NewVisual}" Command="{x:Static local:ReportEditor.NewVisualCommand}" Padding="10,4" Margin="0,0,10,0" Cursor="Hand" />
                                 <Button Content="↶" Command="{x:Static ApplicationCommands.Undo}" ToolTip="{bi:Localize DesignerUndo}" Padding="8,4" Margin="0,0,4,0" Cursor="Hand" />
                                 <Button Content="↷" Command="{x:Static ApplicationCommands.Redo}" ToolTip="{bi:Localize DesignerRedo}" Padding="8,4" Cursor="Hand" />
+                                <Button Content="{bi:Localize PageMenu}" Command="{x:Static dashboard:DashboardCommands.ShowPageMenu}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
+                                        CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{bi:Localize PageOptions}" Padding="10,4" Margin="10,0,4,0" Cursor="Hand" />
+                                <Button x:Name="Arrange" Content="{bi:Localize ArrangeMenu}" Command="{x:Static dashboard:DashboardCommands.ShowArrangeMenu}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
+                                        CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{bi:Localize ArrangeItems}" Padding="10,4" Cursor="Hand" />
                             </StackPanel>
                         </bi:SlotHost>
                         <bi:SlotHost x:Name="Panes" Slot="{x:Static local:ReportEditorSlots.Panes}" DockPanel.Dock="Right">
@@ -598,6 +602,10 @@
                         <ContentPresenter Content="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}" />
                     </DockPanel>
                     <ControlTemplate.Triggers>
+                        <!-- The items of a grid are not arranged by hand -->
+                        <DataTrigger Binding="{Binding Dashboard.LayoutKind, RelativeSource={RelativeSource TemplatedParent}}" Value="Grid">
+                            <Setter TargetName="Arrange" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
                         <!-- Set on the editor or on its page: inherited downwards only -->
                         <DataTrigger Binding="{Binding Dashboard.(dashboard:DashboardView.IsReadOnly), RelativeSource={RelativeSource TemplatedParent}}" Value="True">
                             <Setter TargetName="Toolbar" Property="Visibility" Value="Collapsed" />
