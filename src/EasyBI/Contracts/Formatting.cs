@@ -102,4 +102,15 @@ public static class ThemeColors
     public const string Warning = "warning";
     public const string Error = "error";
     public const string Muted = "muted";
+
+    private const string SeriesPrefix = "series";
+
+    /// <summary>A color of the palette of the charts, by its place from 1: <c>series1</c> is the one of the first series.</summary>
+    public static string Series(int number) => SeriesPrefix + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The index in the palette a <see cref="Series"/> color stands for; null for another color.</summary>
+    internal static int? SeriesIndex(string color) =>
+        color.StartsWith(SeriesPrefix, StringComparison.Ordinal)
+        && int.TryParse(color.Substring(SeriesPrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
+        && number > 0 ? number - 1 : null;
 }

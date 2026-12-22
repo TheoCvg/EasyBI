@@ -78,6 +78,20 @@ A scatter chart can have a measure on `x` and one for the `size` of its points, 
 `"x": { "measure": "Amount" }`. `"axisScale"` is `Categories` or `Continuous`, omitted when the chart
 [decides](../visuals/axis-scale.md).
 
+`format` is the [look of the visual](../visuals/format.md); each part and each property is optional:
+
+```json
+"format": {
+  "title": { "subtitle": "In euros", "fontSize": 18, "alignment": "Center", "color": "accent" },
+  "frame": { "background": "#FFF8E7", "borderColor": "series2", "borderWidth": 2, "cornerRadius": 8 },
+  "xAxis": { "hideTitle": true, "showGridLines": true },
+  "yAxis": { "title": "Euros", "minimum": 0, "maximum": 100, "numberFormat": "#,##0,K" },
+  "secondaryAxis": { "isHidden": true },
+  "dataLabels": { "isShown": true, "position": "InsideEnd", "numberFormat": "N0" },
+  "colors": [ { "field": "Region", "value": "North", "color": "#D64550" }, { "field": "Amount", "color": "accent" } ]
+}
+```
+
 `extensions` holds settings the format does not know, by owner: the [options of a connector](../customization/connectors.md#renderer-options)
 under its name, those of a visual type under its id, those of your application. Each one is an object, or a text.
 

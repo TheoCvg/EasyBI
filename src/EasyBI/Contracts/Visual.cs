@@ -179,6 +179,10 @@ public sealed record VisualDefinition
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public GaugeSettings? Gauge { get; init; }
 
+    /// <summary>The look of the visual: title, frame, axes, data labels, colors; null for EasyBI's.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VisualFormat? Format { get; init; }
+
     /// <summary>
     /// Settings the contract does not know, by owner: a renderer (its options, under its name), a visual type, the
     /// application. Each one is the text of a JSON object, written as an object in the report.

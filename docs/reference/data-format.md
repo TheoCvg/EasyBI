@@ -231,6 +231,9 @@ A visual ready to draw, as a [connector](../customization/connectors.md#the-desc
 }
 ```
 
+The [look of the visual](../visuals/format.md) is applied to it: `titleFormat` and `frame` as in the report, `isHidden` and
+`hasGridLines` on an axis, `color` and `labelPosition` on a series, `label` (the text to write) on a point.
+
 - The n-th point of a series is the one of the n-th category. A part that does not concern the visual is missing: a table
   has only its `table`, a KPI its `values`.
 - `categoryValues` holds the values behind the texts, `legendValue` the one behind a series: a click filters on them. No `dataType` goes

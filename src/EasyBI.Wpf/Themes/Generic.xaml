@@ -33,7 +33,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="local:DashboardItem">
                     <Grid>
-                        <Border x:Name="Card" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        <!-- The format of the visual may ask for another background, border and corners -->
+                        <bi:VisualFrame x:Name="Card" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                Format="{Binding Visual.Format.Frame, RelativeSource={RelativeSource TemplatedParent}}" Context="{TemplateBinding Context}"
                                 BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource {x:Static bi:EasyBITheme.CornerRadiusKey}}"
                                 Padding="{TemplateBinding Padding}" ClipToBounds="True">
                             <Grid>
@@ -41,7 +43,7 @@
                                 <bi:SlotHost x:Name="Content" Slot="{x:Static local:DashboardSlots.ItemContent}" Orientation="Vertical"
                                              DataContext="{Binding RelativeSource={RelativeSource TemplatedParent}}">
                                     <Grid>
-                                        <bi:VisualView x:Name="View" Definition="{TemplateBinding Visual}" Context="{TemplateBinding Context}" IsActive="{TemplateBinding IsInViewport}" />
+                                        <bi:VisualView x:Name="View" ShowFrame="False" Definition="{TemplateBinding Visual}" Context="{TemplateBinding Context}" IsActive="{TemplateBinding IsInViewport}" />
                                         <TextBlock x:Name="TextPlaceholder" Visibility="Collapsed" Text="{bi:Localize TextPlaceholder}"
                                                    Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" FontStyle="Italic" IsHitTestVisible="False" />
                                     </Grid>
@@ -65,11 +67,11 @@
                                     </WrapPanel>
                                 </bi:SlotHost>
                             </Grid>
-                        </Border>
+                        </bi:VisualFrame>
                         <!-- Selected item (DashboardView.SelectedItems): a ring over the card's border, inside the item (the panel
                              clips what goes beyond its edges) -->
                         <Border x:Name="SelectionRing" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed"
-                                BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" CornerRadius="{DynamicResource {x:Static bi:EasyBITheme.CornerRadiusKey}}" />
+                                BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" CornerRadius="{Binding CornerRadius, ElementName=Card}" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Kind" Value="Empty">

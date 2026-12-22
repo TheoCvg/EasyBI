@@ -58,9 +58,9 @@ nothing else.
 | Part | What it holds |
 |---|---|
 | `X` | The horizontal axis: its `Caption`, its `Kind` (`Category`, or `Date` and `Number` for a [scale](../visuals/axis-scale.md)), the text of each category (`Categories`), and their `Levels` when it has several fields |
-| `Y` | The value axes: the left one, then the right one when a series uses it, with their `Format` and the bound to hold (`Minimum`, `Maximum`; null leaves it to the library) |
-| `Series` | Each with its `Name`, its own `Type` (one chart can mix bars, lines, areas and points), its `Format`, whether it uses the `SecondaryAxis`, and a point per category |
-| `Series[].Points` | The `Value` (null when missing), the `Color` of a conditional format, and for a waterfall where the bar starts (`Start`, `End`) and which one is the total (`IsTotal`, not to be selected); on a scale, where it stands (`X`); its `Size` |
+| `Y` | The value axes: the left one, then the right one when a series uses it, with their `Caption`, their `Format` and the bound to hold (`Minimum`, `Maximum`; null leaves it to the library). Any axis can be hidden (`IsHidden`) and says whether it draws grid lines (`HasGridLines`) |
+| `Series` | Each with its `Name`, its own `Type` (one chart can mix bars, lines, areas and points), its `Format`, whether it uses the `SecondaryAxis`, the `Color` chosen for it, where its data labels stand (`LabelPosition`, null for none), and a point per category |
+| `Series[].Points` | The `Value` (null when missing), the `Color` of a conditional format or of its category, the `Label` to write, and for a waterfall where the bar starts (`Start`, `End`) and which one is the total (`IsTotal`, not to be selected); on a scale, where it stands (`X`); its `Size` |
 | `Size` | What the size of the points stands for, when they have one |
 | `Legend` | The side the visual wants |
 | `Bands`, `Outlines` | The zones to shade and the stacks to frame |
@@ -74,9 +74,17 @@ var visual = await VisualPipeline.DescribeAsync(model, definition);
 var chart = new MyRenderer().Render(visual, new VisualHost(visual, theme) { Selected = element => ... });
 ```
 
+### Look
+
+A connector says in `Capabilities.Features` which parts of the [look of a visual](../visuals/format.md) it draws (`FormatFeature.Axes`,
+`DataLabels`, `Colors`): the editor greys the settings of the others. The title and the frame are drawn around it.
+
+`ChartFitting` says when there is no room for the titles of the value axes (`ShowValueAxisTitles`) and which data labels to write so
+that they do not cover each other (`DataLabelStep`: those of every n-th category). `BiTheme.TextOn(color)` is a text color readable on a bar.
+
 ### Colors
 
-Colors come from `host.Theme`: series take `ColorAt(index)`, text `Foreground`, axis labels `MutedForeground`, grid
+Colors come from `host.Theme`: series take `ColorOf(series, index)`, the color chosen for them or that of the palette, text `Foreground`, axis labels `MutedForeground`, grid
 lines `GridLine`, tooltips `Background` (each one null when the theme does not set it: keep the library's default).
 Draw on a transparent background, so that the chart sits on the theme's surface.
 

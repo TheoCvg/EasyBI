@@ -60,6 +60,23 @@ public class VisualTransferTests
     }
 
     [Fact]
+    public void The_colors_of_a_renamed_measure_follow_it()
+    {
+        var value = new MeasureRef("calc_rate") { ShowAs = ShowAsIds.PercentOfGrandTotal };
+        var json = VisualTransfer.Copy([Chart("a") with
+        {
+            Values = [value],
+            Format = new() { Colors = [new(value.Key, "accent"), new("Channel", "#D64550") { Value = "Web", Measure = value.Key }, new("Region", "muted") { Value = "North" }] },
+        }], Measures(Rate));
+
+        var pasted = Assert.Single(VisualTransfer.Paste(json, Measures(Rate with { Formula = "[Amount] * 2" }), Sales)).Visual;
+
+        var key = pasted.Values.Single().Key;
+        Assert.NotEqual(value.Key, key);
+        Assert.Equal([(key, null), ("Channel", key), ("Region", null)], pasted.Format!.Colors!.Select(c => (c.Field, c.Measure)));
+    }
+
+    [Fact]
     public void A_sort_on_a_share_of_a_renamed_measure_follows_it()
     {
         var share = new MeasureRef("calc_rate") { ShowAs = ShowAsIds.PercentOfGrandTotal };

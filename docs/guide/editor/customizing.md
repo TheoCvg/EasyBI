@@ -144,7 +144,10 @@ var tooltips = e.Sections.FirstOrDefault(s => s.Key == DesignerPropertySections.
 if (tooltips is not null) e.Sections.Remove(tooltips);
 ```
 
-`Field`, `Formatting`, `Filter`, `ValueLabels`, `Visual`, `Tooltips`, `Options` (the renderer's options).
+`Field`, `Formatting`, `Filter`, `ValueLabels`, `Title`, `Visual`, `XAxis`, `YAxis`, `SecondaryAxis`, `Legend`, `DataLabels`, `Colors`, `Tooltips`, `Frame`, `Options` (the renderer's options).
+
+A section with a `Reset` action shows a button giving its settings their default values back, while `IsChanged` says there is
+something to restore. `DesignerProperty.Color` edits a color, and `DisabledReason` greys a setting and says why.
 
 ## Add entries to the menu of a field
 

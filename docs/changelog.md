@@ -18,6 +18,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **The tree of the Data pane**: every model with its fields under it, those that the selected visual shows checked. Checking a field adds it to the
   visual, unchecking it removes it (`DesignerContext.Toggle`, `IsUsed`), and the **+** of a model adds a measure, a column or a hierarchy to it. The first field of a
   visual gives it its model. `FieldList` does it anywhere with `IsTree` and `State`. See [Add fields](guide/editor/building-a-visual.md#add-fields).
+- **The look of a visual**: the Format tab has cards for the title and its subtitle, the axes (show, title, bounds, number format, grid
+  lines), the data labels, the colors, the background and the border, with a search box and a button giving a card its default settings
+  back. A color goes with its value: "North" keeps it whatever the sort and the filters. All of it is `VisualDefinition.Format`
+  (optional in `easybi/v2`), which `VisualDescription` hands to the connectors; one says what it draws in
+  `RendererCapabilities.Features`, and the editor greys the rest. `ThemeColors.Series(n)` names the colors of the charts, also in
+  conditional formats. See [Look of a visual](visuals/format.md).
 - **Show value as**: a value of a visual is shown as a % of the grand total, of its row's or of its column's (`MeasureRef.ShowAs`,
   optional in `easybi/v2`), from the menu of its field or its settings. A total is the measure over everything the filters on rows keep,
   whatever the Top N and the filters on values leave out; in a matrix, the totals are shown against theirs as in Power BI. The entries
@@ -166,6 +172,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Fixed
 
+- The total of a LiveCharts2 waterfall was drawn hollow.
 - "This month" on the 28th, 29th or 30th of March, compared with the month before, left out the last day of February.
 - A filter on dates up to 9999-12-31 failed with a comparison or a total over time.
 - A total over time compared with another period was empty on the dates where that period has no row: the total of February 2024 is the one of
@@ -204,6 +211,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Breaking changes
 
+- The properties of the visual are split into cards: those of `DesignerPropertySections.Visual` about the title, the horizontal axis and
+  the legend are in `Title`, `XAxis` and `Legend`. Code of `PropertiesBuilding` looking for them there has to look in these sections.
 - **`ReportDesigner` is replaced by the report editor**: `ReportEditor` for reports, `VisualEditor` for one visual (the same panes around
   a preview). The ✎ of a visual opens a `VisualEditor` in its dialog. See [The report editor](guide/editor/index.md).
 

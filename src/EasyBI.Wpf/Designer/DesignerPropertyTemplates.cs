@@ -13,6 +13,7 @@ public static class DesignerPropertyTemplates
     public static ComponentResourceKey ChoiceTemplateKey { get; } = new(typeof(DesignerPropertyTemplates), nameof(PropertyKind.Choice));
     public static ComponentResourceKey NumberTemplateKey { get; } = new(typeof(DesignerPropertyTemplates), nameof(PropertyKind.Number));
     public static ComponentResourceKey TextTemplateKey { get; } = new(typeof(DesignerPropertyTemplates), nameof(PropertyKind.Text));
+    public static ComponentResourceKey ColorTemplateKey { get; } = new(typeof(DesignerPropertyTemplates), nameof(PropertyKind.Color));
     public static ComponentResourceKey InfoTemplateKey { get; } = new(typeof(DesignerPropertyTemplates), nameof(PropertyKind.Info));
     public static ComponentResourceKey CustomTemplateKey { get; } = new(typeof(DesignerPropertyTemplates), nameof(PropertyKind.Custom));
 
@@ -22,6 +23,7 @@ public static class DesignerPropertyTemplates
         PropertyKind.Choice => ChoiceTemplateKey,
         PropertyKind.Number => NumberTemplateKey,
         PropertyKind.Text => TextTemplateKey,
+        PropertyKind.Color => ColorTemplateKey,
         PropertyKind.Info => InfoTemplateKey,
         _ => CustomTemplateKey,
     };

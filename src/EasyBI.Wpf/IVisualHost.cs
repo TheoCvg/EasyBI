@@ -7,7 +7,7 @@ namespace EasyBI.Wpf;
 /// </summary>
 public interface IVisualHost
 {
-    /// <summary>The colors to draw with: <see cref="BiTheme.ColorOf"/> gives those the description names.</summary>
+    /// <summary>The colors to draw with: <see cref="BiTheme.ColorOf(ColorRef)"/> gives those the description names.</summary>
     BiTheme Theme { get; }
 
     /// <summary>

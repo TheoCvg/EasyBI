@@ -135,6 +135,16 @@ public class JsonSchemaTests
         LegendPosition = ChartLegend.Bottom,
         Tooltip = new TooltipSettings { ShowPercent = true, Values = [new("Cost")], Template = "{category}" },
         Gauge = new GaugeSettings { Minimum = 0, Target = 5 },
+        Format = new VisualFormat
+        {
+            Title = new() { Subtitle = "In euros", FontSize = 18, Alignment = TextAlign.Center, Color = "accent" },
+            Frame = new() { Background = "#FFF8E7", BorderColor = "series2", BorderWidth = 2, CornerRadius = 8 },
+            XAxis = new() { HideTitle = true, ShowGridLines = true },
+            YAxis = new() { Title = "Euros", Minimum = 0, Maximum = 100, NumberFormat = "#,##0,K" },
+            SecondaryAxis = new() { IsHidden = true },
+            DataLabels = new() { IsShown = true, Position = DataLabelPosition.InsideEnd, NumberFormat = "N0" },
+            Colors = [new("Region", "#D64550") { Value = "North", Measure = "Amount" }],
+        },
         Extensions = new Dictionary<string, string> { ["LiveCharts2"] = """{"scrollable":true}""", ["notes"] = "to check" },
     };
 
@@ -204,6 +214,15 @@ public class JsonSchemaTests
         new VisualDefinition { Type = VisualType.Scatter, Axis = [new("Region")], X = new("Amount"), Values = [new("Cost")], Size = new("Amount") },
         new VisualDefinition { Type = VisualType.Waterfall, Axis = [new("Region")], Values = [new("Amount")] },
         new VisualDefinition { Type = VisualType.Pie, Axis = [new("Region")], Values = [new("Amount")] },
+        new VisualDefinition
+        {
+            Type = VisualType.Bar, Axis = [new("Region")], Values = [new("Amount")],
+            Format = new()
+            {
+                Title = new() { Subtitle = "In euros" }, Frame = new() { Background = "#FFF8E7" }, XAxis = new() { IsHidden = true }, YAxis = new() { ShowGridLines = false },
+                DataLabels = new() { IsShown = true }, Colors = [new("Amount", "accent"), new("Region", "#D64550") { Value = "North" }],
+            },
+        },
         new VisualDefinition { Type = VisualType.Kpi, Values = [new("Amount") { Format = new() { Icons = new() } }, new("Cost")] },
         new VisualDefinition { Type = VisualType.Gauge, Values = [new("Amount")], Gauge = new() { Target = 50 } },
         new VisualDefinition { Type = VisualType.Table, Axis = [new("Region")], Values = [new("Amount") { Format = new() { Bar = new(), Scale = new() } }] },

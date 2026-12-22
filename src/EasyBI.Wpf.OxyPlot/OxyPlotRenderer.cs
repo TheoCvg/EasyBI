@@ -16,7 +16,10 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     public RendererCapabilities Capabilities { get; } = new(new HashSet<VisualType>
     {
         VisualType.Bar, VisualType.StackedBar, VisualType.Line, VisualType.Area, VisualType.Scatter, VisualType.Pie, VisualType.Donut, VisualType.Waterfall,
-    });
+    })
+    {
+        Features = [FormatFeature.Axes, FormatFeature.DataLabels, FormatFeature.Colors],
+    };
 
     public FrameworkElement Render(VisualDescription visual, IVisualHost host)
     {
@@ -86,6 +89,13 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         var fit = ChartFitting.Cartesian(visual, width, height - groupAxes.Length * GroupRowHeight, LegendSize);
 
         var changed = FitLegend(model, visual, fit, pager);
+        foreach (var label in model.Annotations.OfType<DataLabel>()) changed |= label.Fit(fit.DataLabelStep);
+        for (var i = 0; i < visual.Y.Count; i++)
+        {
+            var values = model.Axes.First(a => a.Key == (i == 0 ? PrimaryAxisKey : SecondaryAxisKey));
+            var name = fit.ShowValueAxisTitles ? visual.Y[i].Caption : null;
+            if (values.Title != name) (values.Title, changed) = (name, true);
+        }
         if (model.Axes.First(a => a.Key == CategoryAxisKey) is ScaleAxis scale)
         {
             // Its labels are dates or numbers of the scale, as many as fit
@@ -108,7 +118,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         if (levels is not null)
         {
             // Fewer than two labels a group would repeat one name: the groups' labels say enough
-            var hidden = (double)levels.Labels.Count / levels.Groups[0].Count / fit.LabelStep < 2;
+            var hidden = x.IsHidden || (double)levels.Labels.Count / levels.Groups[0].Count / fit.LabelStep < 2;
             if ((axis.LabelFormatter is not null) != hidden) (axis.LabelFormatter, changed) = (hidden ? _ => "" : null, true);
             // Every n-th group label when the groups are too narrow for them
             var perCategory = Math.Max(1, width - 80) / Math.Max(1, x.Categories.Count);
@@ -254,7 +264,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         var bars = new BarLayout(visual);
         if (x.Kind != AxisKind.Category)
         {
-            model.Axes.Add(new ScaleAxis(visual, bars.Width) { Title = x.Caption, AxisTitleDistance = 10, Key = CategoryAxisKey });
+            model.Axes.Add(Styled(new ScaleAxis(visual, bars.Width) { Title = x.Caption, AxisTitleDistance = 10, Key = CategoryAxisKey }, x));
             Draw(model, visual, host, bars);
             return model;
         }
@@ -271,10 +281,11 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         // Several axis fields: the innermost one's values under the categories, each outer one once under its groups
         var levels = x.Levels;
         categoryAxis.Labels.AddRange(levels?.Labels ?? x.Categories);
-        model.Axes.Add(categoryAxis);
+        model.Axes.Add(Styled(categoryAxis, x));
         if (levels is not null)
         {
-            for (var level = 0; level < levels.Groups.Count; level++)
+            // The labels of the outer fields go with the others
+            for (var level = 0; level < levels.Groups.Count && !x.IsHidden; level++)
                 model.Axes.Add(new GroupAxis(levels.Groups[level], x.Categories.Count) { PositionTier = level + 1, Key = $"groups{level}" });
             foreach (var group in levels.Groups[^1].Skip(1))
                 model.Annotations.Add(new LineAnnotation
@@ -298,13 +309,17 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         for (var i = 0; i < visual.Y.Count; i++)
         {
             var axis = ValueAxis(visual.Y[i], secondary: i > 0);
+            if (visual.Series.Any(s => s.LabelPosition is not null and not DataLabelPosition.Center)) MakeRoomForLabels(axis);
             // OxyPlot cuts the points at the edges of the plot: the large ones need room
             if (visual.Size is not null) axis.MinimumPadding = axis.MaximumPadding = PointPadding;
             model.Axes.Add(axis);
         }
 
         for (var i = 0; i < visual.Series.Count; i++)
+        {
             model.Series.Add(CreateSeries(visual, host, i, bars));
+            AddLabels(model, visual, host, i, bars);
+        }
         foreach (var band in visual.Bands)
             model.Annotations.Add(Zone(band, host.Theme));
         foreach (var outline in visual.Outlines)
@@ -365,6 +380,8 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             // The bars at both ends show whole
             if (hasBars && positions.Count > 0) (Minimum, Maximum) = (positions.Min() - categoryWidth / 2, positions.Max() + categoryWidth / 2);
             else MinimumPadding = MaximumPadding = visual.Size is null ? 0.03 : PointPadding;
+            if (_axis.Minimum is { } first) Minimum = first;
+            if (_axis.Maximum is { } last) Maximum = last;
             // The numbers of a measure keep OxyPlot's own places
             LabelFormatter = value => _axis.MeasureKey is null
                 ? ChartFitting.LabelAt(_ticks, value)
@@ -428,20 +445,113 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     private static LinearAxis ValueAxis(AxisDescription axis, bool secondary)
     {
         var (minimum, maximum, format) = (axis.Minimum, axis.Maximum, axis.Format);
-        return new LinearAxis
+        return Styled(new LinearAxis
         {
             Position = secondary ? AxisPosition.Right : AxisPosition.Left,
             Key = secondary ? SecondaryAxisKey : PrimaryAxisKey,
             LabelFormatter = value => ValueFormatter.Format(value, format),
-            // Grid lines come from the left axis only, so that the two scales do not draw two grids
-            MajorGridlineStyle = secondary ? LineStyle.None : LineStyle.Solid,
-            MajorGridlineColor = OxyColor.FromRgb(0xE5, 0xE7, 0xEB),
+            Title = axis.Caption,
+            AxisTitleDistance = 10,
             Minimum = minimum ?? double.NaN,
             Maximum = maximum ?? double.NaN,
             MinimumPadding = minimum is null ? 0.05 : 0,
             MaximumPadding = maximum is null ? 0.08 : 0,
+        }, axis);
+    }
+
+    // Past the ends of the data, but for an end that is set
+    private static void MakeRoomForLabels(LinearAxis axis)
+    {
+        if (double.IsNaN(axis.Minimum)) axis.MinimumPadding = Math.Max(axis.MinimumPadding, 0.15);
+        if (double.IsNaN(axis.Maximum)) axis.MaximumPadding = Math.Max(axis.MaximumPadding, 0.15);
+    }
+
+    // An axis hidden still draws its grid lines, which OxyPlot would leave out with IsAxisVisible
+    private static TAxis Styled<TAxis>(TAxis axis, AxisDescription description) where TAxis : Axis
+    {
+        axis.MajorGridlineStyle = description.HasGridLines ? LineStyle.Solid : LineStyle.None;
+        if (!description.IsHidden) return axis;
+        axis.LabelFormatter = _ => "";
+        axis.TickStyle = TickStyle.None;
+        axis.AxisTickToLabelDistance = 0;
+        axis.AxisTitleDistance = 0;
+        return axis;
+    }
+
+    /// <summary>
+    /// The value of a point as the visual writes it, the same way on every series: OxyPlot's own labels know one format for a whole
+    /// series, and have none for some of them.
+    /// </summary>
+    private sealed class DataLabel(string label, int category) : TextAnnotation
+    {
+        /// <summary>Writes the labels of every n-th category only; true when that changed.</summary>
+        public bool Fit(int step)
+        {
+            var text = category % step == 0 ? label : "";
+            if (Text == text) return false;
+            Text = text;
+            return true;
+        }
+    }
+
+    private static void AddLabels(PlotModel model, VisualDescription visual, IVisualHost host, int index, BarLayout layout)
+    {
+        var source = visual.Series[index];
+        if (source.LabelPosition is not { } position) return;
+        var isBar = source.Type == VisualType.Bar || source.Type == VisualType.StackedBar;
+        for (var category = 0; category < source.Points.Count; category++)
+        {
+            var point = source.Points[category];
+            if (point is not { Label: { } label, Value: { } value }) continue;
+            var x = point.X ?? category;
+            var start = 0d;
+            if (isBar)
+            {
+                var (left, right) = layout.Of(BarLayout.GroupOf(source, index), category);
+                x = (left + right) / 2;
+                if (source.Type == VisualType.StackedBar) start = StackStart(visual, index, category);
+            }
+            var fill = host.Theme.ColorOf(point.Color) ?? host.Theme.ColorOf(source, index);
+            model.Annotations.Add(Label(label, category, x, (start, start + value), isBar ? position : PointPosition(position), isBar ? 3 : 6,
+                isBar && position != DataLabelPosition.OutsideEnd ? OxyColor.Parse(BiTheme.TextOn(fill)) : TextColor(host.Theme),
+                source.SecondaryAxis ? SecondaryAxisKey : PrimaryAxisKey, isBar));
+        }
+    }
+
+    // A point has no inside: what a bar writes there goes under it
+    private static DataLabelPosition PointPosition(DataLabelPosition position) =>
+        position == DataLabelPosition.InsideBase ? DataLabelPosition.InsideEnd : position;
+
+    // span is where the bar starts and ends, hasDirection whether it goes up or down: a point does not, whatever its sign
+    private static DataLabel Label(string text, int category, double x, (double Start, double End) span, DataLabelPosition position, double distance,
+        OxyColor color, string axis, bool hasDirection)
+    {
+        var isUp = !hasDirection || span.End >= span.Start;
+        // Over the place it is written at, or under it
+        var isOver = position == DataLabelPosition.InsideEnd ? !isUp : isUp;
+        var isCentered = position == DataLabelPosition.Center;
+        return new DataLabel(text, category)
+        {
+            Text = text,
+            TextPosition = new DataPoint(x, position switch
+            {
+                DataLabelPosition.Center when hasDirection => (span.Start + span.End) / 2,
+                DataLabelPosition.InsideBase => span.Start,
+                _ => span.End,
+            }),
+            TextVerticalAlignment = isCentered ? global::OxyPlot.VerticalAlignment.Middle : isOver ? global::OxyPlot.VerticalAlignment.Bottom : global::OxyPlot.VerticalAlignment.Top,
+            TextHorizontalAlignment = global::OxyPlot.HorizontalAlignment.Center,
+            Offset = new ScreenVector(0, isCentered ? 0 : isOver ? -distance : distance),
+            TextColor = color,
+            Stroke = OxyColors.Transparent,
+            StrokeThickness = 0,
+            Padding = new OxyThickness(0),
+            XAxisKey = CategoryAxisKey,
+            YAxisKey = axis,
         };
     }
+
+    private static OxyColor TextColor(BiTheme theme) => Parse(theme.Foreground) ?? OxyColor.FromRgb(0x37, 0x41, 0x51);
 
     /// <summary>
     /// The series in its color. With a highlight (cross-filtering), the bars left out of it are faded; OxyPlot has
@@ -495,7 +605,8 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     private static Series CreateSeries(VisualDescription visual, IVisualHost host, int index, BarLayout layout)
     {
         var source = visual.Series[index];
-        var color = host.Highlight.IsEmphasized(index) ? Color(host.Theme, index) : Dim(Color(host.Theme, index));
+        var own = OxyColor.Parse(host.Theme.ColorOf(source, index));
+        var color = host.Highlight.IsEmphasized(index) ? own : Dim(own);
         var valueAxis = source.SecondaryAxis ? SecondaryAxisKey : PrimaryAxisKey;
         var valueFormat = "{4:" + (source.Format ?? "#,##0.##") + "}";
         switch (source.Type)
@@ -542,7 +653,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                     var bar = source.Points[category];
                     var (left, right) = layout.Of(BarLayout.GroupOf(source, index), category);
                     var start = source.Type == VisualType.StackedBar ? StackStart(visual, index, category) : 0;
-                    columns.Items.Add(new RectangleBarItem(left, start, right, start + (bar.Value ?? 0)) { Color = BarColor(host, bar, index, category) });
+                    columns.Items.Add(new RectangleBarItem(left, start, right, start + (bar.Value ?? 0)) { Color = BarColor(host, own, bar, index, category) });
                 }
                 return columns;
 
@@ -561,7 +672,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                 };
                 bars.Items.AddRange(source.Points.Select((p, category) => new BarItem(p.Value ?? 0)
                 {
-                    Color = BarColor(host, p, index, category),
+                    Color = BarColor(host, own, p, index, category),
                 }));
                 return bars;
         }
@@ -591,8 +702,10 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         var model = new PlotModel();
         var categoryAxis = new CategoryAxis { Position = AxisPosition.Bottom, Title = visual.X!.Caption, AxisTitleDistance = 10, Key = CategoryAxisKey };
         categoryAxis.Labels.AddRange(visual.X.Categories);
-        model.Axes.Add(categoryAxis);
-        model.Axes.Add(ValueAxis(visual.Y[0], secondary: false));
+        model.Axes.Add(Styled(categoryAxis, visual.X));
+        var values = ValueAxis(visual.Y[0], secondary: false);
+        if (source.LabelPosition is not null) MakeRoomForLabels(values);
+        model.Axes.Add(values);
         var bars = new IntervalBarSeries
         {
             Title = source.Name,
@@ -611,6 +724,8 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                 : OxyColor.Parse(theme.Resolve(end < start ? ThemeColors.Error : ThemeColors.Success));
             if (!step.IsTotal && !host.Highlight.IsEmphasized(i, 0)) color = Dim(color);
             bars.Items.Add(new IntervalBarItem(Math.Min(start, end), Math.Max(start, end)) { Color = color });
+            if (step.Label is { } label)
+                model.Annotations.Add(Label(label, i, i, (Math.Min(start, end), Math.Max(start, end)), DataLabelPosition.OutsideEnd, 3, TextColor(theme), PrimaryAxisKey, hasDirection: true));
         }
         model.Series.Add(bars);
         return model;
@@ -622,7 +737,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     {
         var labels = visual.X!.Categories;
         var source = visual.Series[0];
-        var pie = new PieSeries
+        var pie = new LabelledPie
         {
             // A donut's hole; a pie is a full disc
             InnerDiameter = visual.Type == VisualType.Donut ? 0.5 : 0,
@@ -636,12 +751,16 @@ public sealed class OxyPlotRenderer : IVisualRenderer
             StartAngle = -90,
             TrackerFormatString = "{1}: {2:" + (source.Format ?? "#,##0.##") + "}",
         };
+        // The values the visual asks for replace the percentages
+        if (source.LabelPosition is not null) pie.InsideLabelFormat = null;
+        var isLabelledOutside = source.LabelPosition == DataLabelPosition.OutsideEnd;
         var categories = new List<int>();
         for (var i = 0; i < labels.Count; i++)
         {
             if (source.Points[i].Value is not { } value) continue;
             var fill = host.Theme.ColorOf(source.Points[i].Color) is { } formatted ? OxyColor.Parse(formatted) : Color(host.Theme, i);
-            pie.Slices.Add(new PieSlice(labels[i], value) { Fill = host.Highlight.IsEmphasized(i, 0) ? fill : Dim(fill) });
+            pie.Slices.Add(new PieSlice(isLabelledOutside ? $"{labels[i]}\n{source.Points[i].Label}" : labels[i], value) { Fill = host.Highlight.IsEmphasized(i, 0) ? fill : Dim(fill) });
+            if (source is { LabelPosition: DataLabelPosition.Center }) pie.Labels.Add(source.Points[i].Label ?? "");
             categories.Add(i);
         }
         // Categories without a value have no slice: slice index → category index
@@ -651,14 +770,46 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         return model;
     }
 
+    /// <summary>A pie writing a text in each slice: OxyPlot only knows one format for all of them, in the culture of the thread.</summary>
+    private sealed class LabelledPie : PieSeries
+    {
+        /// <summary>The text of each slice; none for no text.</summary>
+        public List<string> Labels { get; } = [];
+
+        public override void Render(IRenderContext rc)
+        {
+            base.Render(rc);
+            var total = Slices.Sum(s => s.Value);
+            if (Labels.Count == 0 || total <= 0) return;
+            var area = PlotModel.PlotArea;
+            // As OxyPlot places its own
+            var radius = Math.Min(area.Width, area.Height) / 2 * (InnerDiameter * (1 - InsideLabelPosition) + Diameter * InsideLabelPosition);
+            var angle = StartAngle;
+            foreach (var (slice, label) in Slices.Zip(Labels, (slice, label) => (slice, label)))
+            {
+                var span = slice.Value / total * AngleSpan;
+                var middle = (angle + span / 2) * Math.PI / 180;
+                angle += span;
+                var size = rc.MeasureText(label, ActualFont, ActualFontSize, ActualFontWeight);
+                // A thin slice has no room for it
+                if (span < 180 && 2 * radius * Math.Sin(span * Math.PI / 360) < Math.Min(size.Width, size.Height * 1.5)) continue;
+                rc.DrawText(new ScreenPoint(area.Center.X + radius * Math.Cos(middle), area.Center.Y + radius * Math.Sin(middle)), label,
+                    OxyColor.Parse(BiTheme.TextOn(Hex(slice.ActualFillColor))), ActualFont, ActualFontSize, ActualFontWeight,
+                    0, global::OxyPlot.HorizontalAlignment.Center, global::OxyPlot.VerticalAlignment.Middle);
+            }
+        }
+
+        private static string Hex(OxyColor color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+    }
+
     private static OxyColor Color(BiTheme theme, int index) => OxyColor.Parse(theme.ColorAt(index));
 
     // A bar: the color of its rule or scale (as LiveCharts2's conditional draw), else the series'; faded when left out of the highlight
-    private static OxyColor BarColor(IVisualHost host, PointDescription point, int series, int category)
+    private static OxyColor BarColor(IVisualHost host, OxyColor own, PointDescription point, int series, int category)
     {
         var formatted = host.Theme.ColorOf(point.Color) is { } hex ? OxyColor.Parse(hex) : (OxyColor?)null;
         if (host.Highlight.IsEmphasized(category, series)) return formatted ?? OxyColors.Automatic;
-        return Dim(formatted ?? Color(host.Theme, series));
+        return Dim(formatted ?? own);
     }
 
     private static OxyColor Dim(OxyColor color) => OxyColor.FromAColor((byte)(color.A * SelectionFilters.DimmedOpacity), color);
@@ -666,7 +817,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     /// <summary>Text, axes, grid lines and slice borders in the theme's colors (EasyBI's light colors when it has none).</summary>
     private static void ApplyTheme(PlotModel model, BiTheme theme)
     {
-        model.TextColor = Parse(theme.Foreground) ?? OxyColor.FromRgb(0x37, 0x41, 0x51);
+        model.TextColor = TextColor(theme);
         var grid = Parse(theme.GridLine) ?? OxyColor.FromRgb(0xE5, 0xE7, 0xEB);
         foreach (var axis in model.Axes)
         {

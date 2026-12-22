@@ -150,7 +150,7 @@ public class LegendUiTests
                 .Column(s => s.Product, "Product")
                 .Column(s => s.Amount, "Amount")));
         designer.Load(new VisualDefinition { Model = "sales", Axis = [new("Region")], Legend = new("Product"), Values = [new("Amount")] });
-        var property = designer.Properties.Single(s => s.Key == DesignerPropertySections.Visual)["LegendPosition"]!;
+        var property = designer.Properties.Single(s => s.Key == DesignerPropertySections.Legend)["LegendPosition"]!;
         Assert.True(property.IsAvailable);
 
         property.Value = ChartLegend.Bottom;

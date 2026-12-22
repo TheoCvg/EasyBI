@@ -8,7 +8,7 @@ another place.
 
 ## Where
 
-In the designer's *Visual* section, **Legend** offers *Automatic*, *Right*, *Bottom*, *Top*, *Left* and *Hidden*.
+In the **Format** tab, the **Legend** card offers *Automatic*, *Right*, *Bottom*, *Top*, *Left* and *Hidden*.
 
 ```csharp
 LegendPosition = ChartLegend.Bottom,   // omitted from the JSON when Auto

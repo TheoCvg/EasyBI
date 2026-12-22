@@ -226,5 +226,6 @@ Texts and images query no model. Users add them to a [dashboard](../dashboard/in
 | `LegendPosition` | See [Legends](legends.md). |
 | `AxisScale` | See [Dates and numbers on the axis](axis-scale.md). |
 | `Tooltip` | See [Tooltips](tooltips.md). |
+| `Format` | Title, frame, axes, data labels and colors: see [Look of a visual](format.md). |
 
 Sort, Top N and filters run inside the query, in the database.

@@ -22,6 +22,12 @@ public class DesignerPropertiesTests
         return designer;
     }
 
+    private static readonly string[] ChartCards =
+    [
+        DesignerPropertySections.Title, DesignerPropertySections.Visual, DesignerPropertySections.XAxis, DesignerPropertySections.YAxis, DesignerPropertySections.SecondaryAxis,
+        DesignerPropertySections.Legend, DesignerPropertySections.DataLabels, DesignerPropertySections.Colors, DesignerPropertySections.Tooltips, DesignerPropertySections.Frame,
+    ];
+
     private static string[] Keys(DesignerPropertySection section) => section.Properties.Where(p => p.IsAvailable).Select(p => p.Key).ToArray();
 
     [Fact]
@@ -66,10 +72,10 @@ public class DesignerPropertiesTests
         var designer = Designer();
 
         // A chart also has its tooltips
-        Assert.Equal([DesignerPropertySections.Visual, DesignerPropertySections.Tooltips], designer.Properties.Select(s => s.Key));
-        var visual = designer.Properties[0];
+        Assert.Equal(ChartCards, designer.Properties.Select(s => s.Key));
+        var visual = designer.Properties[1];
 
-        visual["Title"]!.TextValue = "Renamed";
+        designer.Properties[0]["Title"]!.TextValue = "Renamed";
         visual["Top"]!.NumberText = "5";
         Assert.Equal(("Renamed", 5), (designer.Visual!.Title, designer.Visual.Top));
 
@@ -89,7 +95,7 @@ public class DesignerPropertiesTests
         designer.SelectCommand.Execute(amount);
 
         Assert.True(amount.IsSelected);
-        Assert.Equal([DesignerPropertySections.Field, DesignerPropertySections.Time, DesignerPropertySections.Formatting, DesignerPropertySections.Visual, DesignerPropertySections.Tooltips], designer.Properties.Select(s => s.Key));
+        Assert.Equal([DesignerPropertySections.Field, DesignerPropertySections.Time, DesignerPropertySections.Formatting, .. ChartCards], designer.Properties.Select(s => s.Key));
         var field = designer.Properties[0];
         Assert.Equal("Amount", field.Header);
         Assert.Equal(["Aggregation", "ShowAs", "SeriesType", "SecondaryAxis", "Sort"], Keys(field));
@@ -127,7 +133,7 @@ public class DesignerPropertiesTests
 
         Assert.Null(designer.SelectedItem);
         Assert.False(amount.IsSelected);
-        Assert.Equal(DesignerPropertySections.Visual, designer.Properties[0].Key);
+        Assert.Equal(DesignerPropertySections.Title, designer.Properties[0].Key);
         Assert.DoesNotContain(designer.Properties, s => s.Key == DesignerPropertySections.Field);
     }
 
@@ -158,7 +164,7 @@ public class DesignerPropertiesTests
         };
 
         designer.SelectedItem = designer.Values.Single();
-        Assert.Equal([DesignerPropertySections.Field, DesignerPropertySections.Time, DesignerPropertySections.Formatting, DesignerPropertySections.Visual, DesignerPropertySections.Tooltips, "Notes"], designer.Properties.Select(s => s.Key));
+        Assert.Equal([DesignerPropertySections.Field, DesignerPropertySections.Time, DesignerPropertySections.Formatting, .. ChartCards, "Notes"], designer.Properties.Select(s => s.Key));
         Assert.Null(designer.Properties[0]["Time"]);
 
         designer.Properties.Single(s => s.Key == DesignerPropertySections.Visual).IsExpanded = false;

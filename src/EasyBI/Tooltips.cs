@@ -41,7 +41,7 @@ public static class Tooltips
             fields.TryAdd("value", point.Value is null ? "" : text);
             fields.TryAdd("percent", percent);
             if (settings.ShowPercent && percent.Length > 0) text += $" ({percent})";
-            var color = theme.ColorOf(point.Color) ?? theme.ColorAt(visual.Type.IsCircular() ? category : index);
+            var color = theme.ColorOf(point.Color) ?? (visual.Type.IsCircular() ? theme.ColorAt(category) : theme.ColorOf(source, index));
             items.Add(new TooltipItem(settings.HideSeries ? "" : source.Name, text, color));
         }
 
