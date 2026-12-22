@@ -9,7 +9,8 @@ public class DesignerContextTests
 
     private static DesignerContext Designer() =>
         new(EasyBIContext.Create().AddModel(
-            SemanticModel.For(new[] { new Sale("Nord", "Web", new(2024, 1, 1), 1m) }, "sales")
+            // "All except Web" is the shorter way to say it, whether the values are loaded yet or not
+            SemanticModel.For(new[] { new Sale("Nord", "Web", new(2024, 1, 1), 1m), new Sale("Nord", "Shop", new(2024, 1, 1), 1m), new Sale("Nord", "Phone", new(2024, 1, 1), 1m) }, "sales")
                 .Column(s => s.Region, "Région")
                 .Column(s => s.Channel, "Canal")
                 .Column(s => s.Date, "Date")
