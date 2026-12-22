@@ -136,6 +136,15 @@ public class VisualFormatTests
     }
 
     [Fact]
+    public void A_subtitle_may_write_braces()
+    {
+        var model = SemanticModel.For(new[] { new { Region = "North", Amount = 1m } }, "sales");
+        var visual = Bars(new() { Title = new() { Subtitle = "set {a}" } }) with { Model = "sales" };
+
+        Assert.Empty(ReportValidator.Validate(new ReportDefinition { Pages = [new() { Visuals = [visual] }] }, [model.Metadata]));
+    }
+
+    [Fact]
     public void A_format_that_says_nothing_is_none()
     {
         Assert.Null(new VisualFormat { Title = new(), XAxis = new(), Colors = [] }.Simplified());

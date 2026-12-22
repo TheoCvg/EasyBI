@@ -80,6 +80,14 @@ public sealed class DataColorsSettings : ObservableObject
     internal void Sync()
     {
         foreach (var item in _items) item.Sync();
+        // A value that was among the others may have a color now
+        if (_field is not { } field) return;
+        foreach (var value in OtherValues.Where(v => IsColored(field, v)).ToList())
+        {
+            Add(value);
+            OtherValues.Remove(value);
+        }
+        OnPropertyChanged(nameof(HasOtherValues));
     }
 
     private async Task LoadAsync()
@@ -98,7 +106,7 @@ public sealed class DataColorsSettings : ObservableObject
         }
         foreach (var (value, index) in values.Select((value, index) => (value, index)))
         {
-            if (index < ListedValues || _visual.Format?.Colors?.Any(c => c.Field == field.Key && c.Value == TextOf(value.Value)) == true) Add(value);
+            if (index < ListedValues || IsColored(field, value)) Add(value);
             else OtherValues.Add(value);
         }
         OnPropertyChanged(nameof(HasOtherValues));
@@ -121,6 +129,9 @@ public sealed class DataColorsSettings : ObservableObject
         var data = await model.GetDataAsync(table.ToDataRequest(model.Metadata, context.Measures.Measures, context.VisualTypes, context.Comparisons));
         return [.. data.Result.Rows.Select(row => new ValueOption(row[0], table.Axis[0].Display(row[0])))];
     }
+
+    private bool IsColored(FieldRef field, ValueOption value) =>
+        _designer.Format.Colors?.Any(c => c.Field == field.Key && c.Value == TextOf(value.Value)) == true;
 
     private void Add(ValueOption value)
     {

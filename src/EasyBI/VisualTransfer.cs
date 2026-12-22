@@ -250,8 +250,15 @@ public static class VisualTransfer
                 && !visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(m => m.Key == sort.Key && NameOf(m.Measure, m.Aggregation) == r.Key)) is { Value: { } name } match)
             sort = sort with { Key = name + sort.Key[match.Key.Length..] };
         MeasureRef Renamed(MeasureRef measure) => measure with { Measure = NameOf(measure.Measure, measure.Aggregation) };
+        // The colors name the measures by their keys
+        var keys = new Dictionary<string, string>();
+        foreach (var value in visual.Values) keys[value.Key] = Renamed(value).Key;
+        string KeyOf(string key) => keys.GetValueOrDefault(key, key);
         return visual with
         {
+            Format = visual.Format is { Colors: { } colors } format
+                ? format with { Colors = colors.Select(c => c with { Field = c.Value is null ? KeyOf(c.Field) : c.Field, Measure = c.Measure is { } measure ? KeyOf(measure) : null }).ToArray() }
+                : visual.Format,
             Values = visual.Values.Select(Renamed).ToArray(),
             X = visual.X is { } x ? Renamed(x) : null,
             Size = visual.Size is { } size ? Renamed(size) : null,

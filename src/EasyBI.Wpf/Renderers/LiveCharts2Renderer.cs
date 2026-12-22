@@ -699,12 +699,11 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         var isFromZero = series.Any(s => s.Type != VisualType.Line && s.Type != VisualType.Scatter);
         if (isFromZero) (low, high) = (Math.Min(low, 0), Math.Max(high, 0));
         var room = (high - low) * 0.2;
-        return room == 0 ? axis : axis with
-        {
-            // Both ends: LiveCharts2 does not follow one alone
-            Minimum = axis.Minimum ?? (isFromZero && low == 0 ? 0 : low - room),
-            Maximum = axis.Maximum ?? (isFromZero && high == 0 ? 0 : high + room),
-        };
+        // Both ends: LiveCharts2 does not follow one alone
+        var minimum = axis.Minimum ?? (isFromZero && low == 0 ? 0 : low - room);
+        var maximum = axis.Maximum ?? (isFromZero && high == 0 ? 0 : high + room);
+        // An end the user set may leave all the values out
+        return minimum >= maximum ? axis : axis with { Minimum = minimum, Maximum = maximum };
     }
 
     /// <summary>What the size of a chart changes of its data labels (<see cref="ChartFit.DataLabelStep"/>).</summary>

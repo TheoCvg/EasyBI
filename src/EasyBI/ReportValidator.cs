@@ -23,7 +23,7 @@ public static class ReportValidator
                 ? Strings.Format(Strings.ReportUntitledVisual, visual.Type)
                 : Strings.Format(Strings.ReportTitledVisual, visual.Title);
             // A text may write braces: only the other references must name a variable
-            var used = VariableReferences.UsedBy(visual with { Title = "", Text = null });
+            var used = VariableReferences.UsedBy(visual with { Title = "", Text = null, Format = null });
             foreach (var name in used.Where(n => !report.Variables.Any(v => v.Name == n)))
                 problems.Add(Strings.Format(Strings.ReportUnknownVariable, where, name));
             // Text, image and variable visuals carry their content and reference no model

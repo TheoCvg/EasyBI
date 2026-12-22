@@ -52,11 +52,11 @@ public class VisualView : ContentControl
     public static readonly DependencyProperty ShowTitleProperty = DependencyProperty.Register(
         nameof(ShowTitle), typeof(bool), typeof(VisualView), new PropertyMetadata(true, (d, _) => ((VisualView)d).Draw()));
 
-    /// <summary>Dashboard filters, inherited by all descendant elements.</summary>
     /// <summary>False when what holds the view draws the frame of the visual itself, as a dashboard item does with its card.</summary>
     public static readonly DependencyProperty ShowFrameProperty = DependencyProperty.Register(
         nameof(ShowFrame), typeof(bool), typeof(VisualView), new PropertyMetadata(true, (d, _) => ((VisualView)d).Draw()));
 
+    /// <summary>Dashboard filters, inherited by all descendant elements.</summary>
     public static readonly DependencyProperty FilterContextProperty = DependencyProperty.RegisterAttached(
         nameof(FilterContext), typeof(FilterContext), typeof(VisualView),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits, OnFilterContextChanged));
@@ -443,7 +443,7 @@ public class VisualView : ContentControl
             if (_variableView is null || _variableView.Variable != visual.Variable)
                 _variableView = new VariableView { Variable = visual.Variable };
             _variableView.Context = context;
-            if (!ReferenceEquals(_shownBody, _variableView) || _shownHeader != (shown.Title, shown.Format, ShowTitle, ShowFrame))
+            if (!ReferenceEquals(_shownBody, _variableView) || _shownHeader != HeaderOf(shown))
             {
                 (_variableView.Parent as Panel)?.Children.Remove(_variableView);
                 Show(shown, _variableView);
@@ -465,7 +465,7 @@ public class VisualView : ContentControl
             var description = VisualPipeline.Describe(shown, _last);
             var theme = ChartTheme(context);
             // What the chart is drawn on
-            if (theme.Resolve(description.Frame?.Background) is { } background) theme = theme with { Background = background };
+            if (ThemeColor.Hex(theme, description.Frame?.Background) is { } background) theme = theme with { Background = background };
             // A long legend shows its entries by pages, turned by a pager over the chart
             var pager = visual.Type.IsCartesian() || visual.Type.IsCircular() ? new LegendPager() : null;
             var (path, drill) = _resolvedDrill;
@@ -666,13 +666,13 @@ public class VisualView : ContentControl
 
     // What the visual shows, and around what
     private UIElement? _shownBody;
-    private (string Title, VisualFormat? Format, bool ShowTitle, bool ShowFrame)? _shownHeader;
+    private (string Title, VisualFormat? Format, string? TitleColor, bool ShowTitle, bool ShowFrame)? _shownHeader;
 
     private void Show(VisualDefinition visual, UIElement body)
     {
         Failure = null;
         _shownBody = body;
-        _shownHeader = (visual.Title, visual.Format, ShowTitle, ShowFrame);
+        _shownHeader = HeaderOf(visual);
         var root = new DockPanel { LastChildFill = true };
         var header = new DockPanel();
         if (Drill is { } drill)
@@ -700,6 +700,10 @@ public class VisualView : ContentControl
         Content = !ShowFrame || visual.Format?.Frame is not { } frame ? root
             : new VisualFrame { Format = frame, Context = Context, Padding = new Thickness(8), Child = root };
     }
+
+    // The title takes its color once: another theme makes another header
+    private (string Title, VisualFormat? Format, string? TitleColor, bool ShowTitle, bool ShowFrame) HeaderOf(VisualDefinition visual) =>
+        (visual.Title, visual.Format, ThemeColor.Hex(EasyBITheme.ChartTheme(this, Context?.Theme), visual.Format?.Title?.Color), ShowTitle, ShowFrame);
 
     // The title and the line under it, one of them or null for none
     private StackPanel? Titles(VisualDefinition visual)

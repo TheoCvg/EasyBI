@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -16,7 +17,7 @@ public class VisualFrame : Border
 
     /// <summary>Whose colors the theme's names stand for (<see cref="EasyBIContext.Theme"/>).</summary>
     public static readonly DependencyProperty ContextProperty = DependencyProperty.Register(
-        nameof(Context), typeof(EasyBIContext), typeof(VisualFrame), new PropertyMetadata(null, (d, _) => ((VisualFrame)d).Update()));
+        nameof(Context), typeof(EasyBIContext), typeof(VisualFrame), new PropertyMetadata(null, OnContextChanged));
 
     // Follow the theme: they take its resources
     private static readonly DependencyProperty ForegroundProbeProperty = DependencyProperty.Register(
@@ -60,6 +61,21 @@ public class VisualFrame : Border
         set => SetValue(ContextProperty, value);
     }
 
+    private static void OnContextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var frame = (VisualFrame)d;
+        if (e.OldValue is EasyBIContext old) WeakEventManager<EasyBIContext, EventArgs>.RemoveHandler(old, nameof(EasyBIContext.Changed), frame.OnChanged);
+        if (e.NewValue is EasyBIContext context) WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.Changed), frame.OnChanged);
+        frame.Update();
+    }
+
+    // The application gave another theme
+    private void OnChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.CheckAccess()) Update();
+        else Dispatcher.BeginInvoke(Update);
+    }
+
     private void Update()
     {
         CoerceValue(BackgroundProperty);
@@ -89,4 +105,8 @@ internal static class ThemeColor
             return null;
         }
     }
+
+    /// <summary>The same color as #RRGGBB (#AARRGGBB when it lets see through), which every library reads; null as above.</summary>
+    public static string? Hex(BiTheme theme, string? color) =>
+        Brush(theme, color)?.Color is not { } read ? null : read.A == 255 ? $"#{read.R:X2}{read.G:X2}{read.B:X2}" : read.ToString(CultureInfo.InvariantCulture);
 }

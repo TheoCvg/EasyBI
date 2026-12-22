@@ -9,6 +9,9 @@ public sealed partial class DesignerContext
     private string _formatSearch = "";
     private DataColorsSettings? _colors;
 
+    // The number formats being typed (their cards): shown as codes even when they are a preset
+    private readonly HashSet<string> _typedFormats = [];
+
     /// <summary>
     /// The look of the visual (<see cref="VisualDefinition.Format"/>), never null. What the current type does not use is kept for when
     /// the user comes back to another one.
@@ -131,13 +134,14 @@ public sealed partial class DesignerContext
             DesignerProperty.Choice("AxisScale", () => Strings.PropertyAxisScale, AxisScaleOptions,
                 () => AxisScale, v => AxisScale = v, HasAxisScale, () => Strings.AxisScaleHint),
             .. Bounds(Axis, Set, HasNumbers),
-            .. NumberFormat("NumberFormat", () => Axis().NumberFormat, v => Set(Axis() with { NumberFormat = v }), () => HasNumbers() && !Axis().IsHidden),
+            .. NumberFormat(DesignerPropertySections.XAxis, "NumberFormat", () => Axis().NumberFormat, v => Set(Axis() with { NumberFormat = v }), () => HasNumbers() && !Axis().IsHidden),
             GridLines(Axis, Set, false, () => true),
         ])
         {
             IsExpanded = false,
             Reset = () => InOneChange(() =>
             {
+                _typedFormats.Remove(DesignerPropertySections.XAxis);
                 AxisScale = AxisScale.Auto;
                 Set(new());
             }),
@@ -155,12 +159,16 @@ public sealed partial class DesignerContext
             ShowAxis(Axis, Set, isUsed),
             Drawn(DesignerProperty.Text("AxisTitle", () => Strings.PropertyAxisTitle, () => Axis().Title ?? "", v => Set(Axis() with { Title = TextOrNull(v) }), IsShown), FormatFeature.Axes),
             .. Bounds(Axis, Set, isUsed),
-            .. NumberFormat("NumberFormat", () => Axis().NumberFormat, v => Set(Axis() with { NumberFormat = v }), IsShown),
+            .. NumberFormat(key, "NumberFormat", () => Axis().NumberFormat, v => Set(Axis() with { NumberFormat = v }), IsShown),
             GridLines(Axis, Set, hasGridLines, isUsed),
         ])
         {
             IsExpanded = false,
-            Reset = () => Format = with(null),
+            Reset = () =>
+            {
+                _typedFormats.Remove(key);
+                Format = with(null);
+            },
             IsChanged = () => Axis() != new AxisFormat(),
         };
     }
@@ -188,12 +196,16 @@ public sealed partial class DesignerContext
             // Over its steps in a waterfall: nothing to choose
             DesignerProperty.Choice("DataLabelPosition", () => Strings.PropertyDataLabelPosition, DataLabelPositionOptions, () => Labels().Position,
                 v => Set(Labels() with { Position = v }), () => Labels().IsShown && SelectedType != VisualType.Waterfall),
-            .. NumberFormat("DataLabelNumberFormat", () => Labels().NumberFormat, v => Set(Labels() with { NumberFormat = v }), () => Labels().IsShown),
+            .. NumberFormat(DesignerPropertySections.DataLabels, "DataLabelNumberFormat", () => Labels().NumberFormat, v => Set(Labels() with { NumberFormat = v }), () => Labels().IsShown),
         ];
         return new(DesignerPropertySections.DataLabels, () => Strings.PropertiesDataLabels, properties.Select(p => Drawn(p, FormatFeature.DataLabels)))
         {
             IsExpanded = false,
-            Reset = () => Format = _format with { DataLabels = null },
+            Reset = () =>
+            {
+                _typedFormats.Remove(DesignerPropertySections.DataLabels);
+                Format = _format with { DataLabels = null };
+            },
             IsChanged = () => Labels() != new DataLabelFormat(),
         };
     }
@@ -271,22 +283,31 @@ public sealed partial class DesignerContext
     };
 
     // The presets, or a format typed as .NET writes them
-    private static DesignerProperty[] NumberFormat(string key, Func<string?> get, Action<string?> set, Func<bool> isAvailable)
+    private DesignerProperty[] NumberFormat(string card, string key, Func<string?> get, Action<string?> set, Func<bool> isAvailable)
     {
         const string custom = "custom";
-        var isTyped = false;
         bool IsPreset() => NumberFormatOptions.Any(o => o.Value == get());
-        bool IsCustom() => isTyped || !IsPreset();
-        var code = DesignerProperty.Text(key + "Code", () => Strings.PropertyNumberFormatCode, () => get() ?? "", v => set(TextOrNull(v)), () => isAvailable() && IsCustom(), () => Strings.NumberFormatCodeHint);
+        bool IsCustom() => _typedFormats.Contains(card) || !IsPreset();
+        var code = DesignerProperty.Text(key + "Code", () => Strings.PropertyNumberFormatCode, () => get() ?? "",
+            v =>
+            {
+                // The code stays shown while it is typed, also when it goes through a preset
+                _typedFormats.Add(card);
+                set(TextOrNull(v));
+            }, () => isAvailable() && IsCustom(), () => Strings.NumberFormatCodeHint);
         return
         [
             DesignerProperty.Choice(key, () => Strings.PropertyNumberFormat, [.. NumberFormatOptions, new Option<string?>(custom, () => Strings.ColorCustom)],
                 () => IsCustom() ? custom : get(),
                 v =>
                 {
-                    isTyped = v == custom;
                     // The preset stays as the text to start from
-                    if (!isTyped) set(v);
+                    if (v == custom) _typedFormats.Add(card);
+                    else
+                    {
+                        _typedFormats.Remove(card);
+                        set(v);
+                    }
                     code.Refresh();
                 }, isAvailable),
             code,

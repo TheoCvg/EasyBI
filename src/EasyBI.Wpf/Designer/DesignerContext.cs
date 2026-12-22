@@ -969,6 +969,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _gauge = null;
         _tooltip = new();
         _format = new();
+        _typedFormats.Clear();
         OnPropertyChanged(nameof(Format));
         _legendPosition = ChartLegend.Auto;
         OnPropertyChanged(nameof(LegendPosition));
@@ -1300,13 +1301,14 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             SelectedItem = null;
             return;
         }
+        _colors?.Sync();
         // The type of the visual says which cards it has
         var shape = new PropertiesShape(_selectedItem, [.. RendererOptions], SelectedType);
         if (_propertiesShape is { } previous && Equals(previous.Selected, shape.Selected) && previous.Options.SequenceEqual(shape.Options) && FormatCardsOf(previous.Type) == FormatCardsOf(shape.Type))
         {
             _propertiesShape = shape;
-            _colors?.Sync();
             foreach (var section in Properties) section.Refresh();
+            OnPropertyChanged(nameof(HasFormatResults));
             return;
         }
         _propertiesShape = shape;
@@ -1320,6 +1322,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             if (section.Scope == DesignerPropertyScope.Visual) section.Search(FormatSearch);
             Properties.Add(section);
         }
+        OnPropertyChanged(nameof(HasFormatResults));
     }
 
     // What the sections are built from
