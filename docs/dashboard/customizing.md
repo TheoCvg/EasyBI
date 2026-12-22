@@ -12,10 +12,11 @@ remove. Events let your application take over dialogs or veto changes; commands 
 | `FieldDropBehavior` | Visuals made from fields dragged from a `FieldList` |
 | `MoveBehavior` | The grip to drag an item, with live room-making, auto-scroll and Escape to cancel |
 | `ResizeBehavior` | The corner handle |
+| `FreeLayoutBehavior` | On a [free page](layout.md#free-pages): the grip, the eight handles, and the lines items stick to (`SnapDistance`, 0 to never stick) |
 | `ItemToolbarBehavior` | Automatic size, edit, remove; text size, bold, alignment; image fit |
 | `SelectionBehavior` | Click, Ctrl+click, selection box, arrows, Escape |
-| `KeyboardLayoutBehavior` | Ctrl+arrows to move, Alt+arrows to extend |
-| `BandMenuBehavior` | The ⋮ menu of a band (`MenuOpening` to change it) |
+| `KeyboardLayoutBehavior` | Ctrl+arrows to move, Alt+arrows to extend; on a free page, arrows to move by a pixel, or `LargeStep` with Shift |
+| `BandMenuBehavior` | The ⋮ menu of a band, or of a free page (`MenuOpening` to change it) |
 | `BandScrollBehavior` | The scroll bar and Shift+wheel of Scroll bands |
 | `TextEditBehavior` | Double-click a text to edit it in place |
 | `UndoRedoBehavior` | Ctrl+Z / Ctrl+Y |
@@ -62,7 +63,7 @@ dashboard.ItemRemoving += (_, e) =>
 containing them):
 
 `AddVisual`, `AddText`, `AddImage`, `EditItem`, `RemoveItem`, `ResetSize`, `AddRight`, `AddBelow`, `InsertBand`,
-`RemoveBand`, `Duplicate`, `MoveItem`, `MoveItemToNewBand`, `ExtendItem`.
+`RemoveBand`, `Duplicate`, `MoveItem`, `MoveItemToNewBand`, `ExtendItem`, `ShowPageMenu`, and on a free page `AlignItems`, `DistributeItems`, `StackItems`, `ShowArrangeMenu`.
 
 ```xml
 <Button Content="Move down" Command="{x:Static bi:DashboardCommands.MoveItem}" CommandParameter="Below" />
@@ -103,4 +104,5 @@ See [Slots](../customization/slots.md).
   `IsInViewport` are there for templates.
 - The controls behaviors draw take styles under `DashboardOverlay` keys: `PlusButtonStyleKey`, `IconButtonStyleKey`,
   `GripStyleKey`, `ResizeGripStyleKey`, `FreeSpaceStyleKey`, `DropPlaceholderStyleKey`, `DragGhostStyleKey`,
-  `SelectionBoxStyleKey`.
+  `SelectionBoxStyleKey`, `HandleStyleKey`, `SnapGuideStyleKey`. On a scaled free page they keep their size;
+  `DashboardOverlay.ScalesWithPage` makes one follow the page.

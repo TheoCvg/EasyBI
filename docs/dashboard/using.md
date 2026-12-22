@@ -46,13 +46,25 @@ space.
 
 The toolbar's ↔ button gives a resized item its **automatic size** back.
 
+## Free pages
+
+The **Page** menu of the report editor, or the ⋮ menu on the left of the page, makes a page a grid or [free](layout.md#free-pages). It also
+sets how a free page shows (whole, to the width, actual size) and its size. On a free page:
+
+- the **grip** moves an item, with the others selected with it;
+- the item selected alone has **eight handles** to resize it;
+- edges and centers **stick** to those of the other items and of the page, and a line shows it; hold ++alt++ to place the item freely;
+- a **field dropped** on the page makes a visual there; dropped on a visual, it is added to it;
+- the **Arrange** menu, in the editor's toolbar and in the item's (⧉), aligns the selected items, spreads them, and brings them to the front or
+  sends them to the back. An item alone is aligned with the page.
+
 ## The item toolbar
 
 On hover or selection, an item shows its toolbar:
 
 | Item | Buttons |
 |---|---|
-| Any | ↔ automatic size (once resized), ✎ edit, ✕ remove |
+| Any | ↔ automatic size (once resized, in a grid), ⧉ arrange (on a free page), ✎ edit, ✕ remove |
 | Text | Size, bold, alignment; double-click edits the text in place |
 | Image | Fit: contain, cover, stretch |
 
@@ -80,6 +92,9 @@ On hover or selection, an item shows its toolbar:
 | ++ctrl+d++ | Duplicate the selection |
 | ++ctrl+c++, ++ctrl+x++, ++ctrl+v++ | Copy, cut, paste |
 | ++ctrl+z++, ++ctrl+y++ | Undo, redo |
+
+On a [free page](#free-pages), the arrows move the selected items instead: by a pixel, or 10 with ++shift++. ++ctrl++ + arrows select the
+nearest item.
 
 ## Copy and paste
 

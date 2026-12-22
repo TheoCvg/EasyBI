@@ -167,4 +167,20 @@ are greedy, and a page without a layout shows its visuals two per line.
 }
 ```
 
+A [free page](../dashboard/layout.md#free-pages) has `free` instead: its size in pixels (1280 × 720 by default), how it shows (`display`: `Page` by
+default, `Width` or `ActualSize`), and its items from back to front.
+
+```json
+"layout": {
+  "free": {
+    "width": 1280,
+    "height": 720,
+    "items": [
+      { "visualId": "...", "x": 20, "y": 20, "width": 800, "height": 500 },
+      { "visualId": "...", "x": 600, "y": 40, "width": 200, "height": 120 }
+    ]
+  }
+}
+```
+
 The same file renders identically with any connector.

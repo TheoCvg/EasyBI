@@ -11,7 +11,7 @@ it, and the tabs of the pages under it. They select a visual on the page and cha
 | **4** | Pages | Shows a page, adds one (**+**), renames it (double-click), moves it (drag), duplicates or deletes it (right click). |
 
 Nothing selected, the first type picked or field added makes a new visual on the page. **+ New visual** adds an empty place
-and selects it.
+and selects it. **Page** makes the page a grid or [free](../../dashboard/using.md#free-pages), where **Arrange** aligns the visuals.
 
 ## Show it
 
@@ -47,6 +47,7 @@ Ctrl+Z and Ctrl+Y undo and redo it from the page and from the panes; `Undo` and 
 | `Report` | The report being edited (two-way). |
 | `PageId` | The page shown (two-way). |
 | `Rules` | What the end user may change in a visual: see [Rules](rules.md). |
+| `NewPageLayout` | What the pages the end user adds are: a grid (default), or [free](../../dashboard/layout.md#free-pages). |
 | `IsFiltersPaneOpen`, `IsVisualizationsPaneOpen`, `IsDataPaneOpen` | Whether each pane is open (two-way). A folded pane keeps a strip with its title. |
 | `Dashboard` | The page: a `DashboardView`, with its events, its selection and its [behaviors](../../dashboard/customizing.md). |
 | `Pages` | The tabs of the pages (`PageTabs`): their commands, for buttons of your own. |
