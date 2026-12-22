@@ -753,4 +753,10 @@
   <data name="ShowAsColumnCaption" xml:space="preserve">
     <value>{0} ({1})</value>
   </data>
+  <data name="ReportTopFilterOnReport" xml:space="preserve">
+    <value>{0} : le filtre sur '{1}' garde ses premières ou dernières valeurs, ce que seul un visuel peut faire.</value>
+  </data>
+  <data name="TopFilterIncomplete" xml:space="preserve">
+    <value>Le filtre sur '{0}' garde les premières ou dernières valeurs : il lui faut leur nombre et la mesure qui les classe.</value>
+  </data>
 </root>

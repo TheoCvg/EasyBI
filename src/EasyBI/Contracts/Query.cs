@@ -120,9 +120,10 @@ public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
 /// <see cref="AnyOf"/> keeps the rows matching at least one of its <see cref="FilterSpec.Alternatives"/>.
 /// The comparisons filter a column of numbers, or a value of a visual (after aggregation, for each group): greater or
 /// less than a value (value: the number, invariant), or <see cref="Range"/> between two numbers (values: minimum and
-/// maximum, inclusive, null for an open end).
+/// maximum, inclusive, null for an open end). <see cref="Top"/> and <see cref="Bottom"/> keep, in a visual, the values of a column
+/// with the highest or the lowest <see cref="FilterSpec.By"/> (value: how many).
 /// </summary>
-public enum FilterOperator { In, NotIn, Between, Current, Last, Previous, AnyOf, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual, Range }
+public enum FilterOperator { In, NotIn, Between, Current, Last, Previous, AnyOf, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual, Range, Top, Bottom }
 
 /// <summary>
 /// Filter on the rows, by the values of a column, or on the groups of a visual, by comparing a measure or an aggregated column
@@ -149,6 +150,10 @@ public sealed record FilterSpec(string Field, FilterOperator Operator, IReadOnly
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Aggregation? Aggregation { get; init; }
 
+    /// <summary>For <see cref="FilterOperator.Top"/> and <see cref="FilterOperator.Bottom"/>: the measure, or the aggregated column, that ranks the values.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MeasureRef? By { get; init; }
+
     /// <summary>A filter keeping the rows that match every filter of at least one group.</summary>
     public static FilterSpec AnyOf(IReadOnlyList<IReadOnlyList<FilterSpec>> alternatives) =>
         new("", FilterOperator.AnyOf, []) { Alternatives = alternatives };
@@ -160,7 +165,7 @@ public sealed record FilterSpec(string Field, FilterOperator Operator, IReadOnly
     public bool Fits(DataType type)
     {
         // The groups of a visual are compared by a number, whatever the column
-        if (Operator == FilterOperator.AnyOf || Aggregation is not null) return true;
+        if (Operator == FilterOperator.AnyOf || Operator.IsRanking() || Aggregation is not null) return true;
         if (Operator.IsPeriod() || Grain != DateGrain.None) return type == DataType.Date;
         if (Operator.IsComparison()) return type == DataType.Number;
         var read = type switch { DataType.Number => typeof(double), DataType.Date => typeof(DateTime), DataType.Boolean => typeof(bool), _ => typeof(string) };

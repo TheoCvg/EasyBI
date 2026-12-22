@@ -714,13 +714,14 @@ public sealed class RelatedSemanticModel(QuerySemanticModel model, RelationConte
         .. visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(f => f.Field)
             .Concat(visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(m => m.Measure)).Select(f => Split(f).Model),
         .. visual.Filters.SelectMany(OwnersOf),
+        .. visual.Filters.Select(f => f.By).OfType<MeasureRef>().Select(m => Split(m.Measure).Model),
     ];
 
     // With the models that its measures read, in their formulas: their filters count for it too
     private HashSet<string> UsedBy(VisualDefinition visual, IEnumerable<CalculatedMeasure> measures)
     {
         var used = UsedBy(visual);
-        string[] names = [.. visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(m => m.Measure).Concat(visual.Filters.Select(f => f.Field))];
+        string[] names = [.. visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(m => m.Measure).Concat(visual.Filters.Select(f => f.Field)).Concat(visual.Filters.Select(f => f.By?.Measure).OfType<string>())];
         CalculatedMeasure[] needed = [.. MeasureContext.Needed(Own, names, measures, Metadata).Select(m => m with { Name = NameIn(Own, m.Model, m.Name) })];
         if (MixedIn(needed) is not { } mixed) return used;
         var values = mixed.Separate(new([], [.. names.Where(mixed.IsMixed).Distinct().Select(n => new MeasureRef(n))])).Query.Measures;

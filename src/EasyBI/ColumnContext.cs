@@ -200,7 +200,8 @@ public sealed class ColumnContext
     private static string NameIn(string visualModel, ReportColumn column, string name) => RelatedSemanticModel.NameIn(visualModel, column.Model, name);
 
     private static IEnumerable<string> FieldsOf(FilterSpec filter) =>
-        filter.Operator == FilterOperator.AnyOf ? (filter.Alternatives ?? []).SelectMany(g => g).SelectMany(FieldsOf) : [filter.Field];
+        filter.Operator == FilterOperator.AnyOf ? (filter.Alternatives ?? []).SelectMany(g => g).SelectMany(FieldsOf)
+        : filter.By is { } by ? [filter.Field, by.Measure] : [filter.Field];
 
     /// <summary>A model with columns of a report, which may change.</summary>
     internal static ISemanticModel Extend(ISemanticModel model, Func<IReadOnlyList<ReportColumn>> columns, Func<SetSource?>? source = null) => model switch

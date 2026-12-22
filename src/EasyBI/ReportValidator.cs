@@ -158,6 +158,14 @@ public static class ReportValidator
             foreach (var alternative in (filter.Alternatives ?? []).SelectMany(group => group))
                 CheckFilter(model, alternative, where, problems);
         }
+        else if (filter.Operator.IsRanking())
+        {
+            CheckColumn(model, filter.Field, filter.Grain, where, problems);
+            if (measures is null) problems.Add(Strings.Format(Strings.ReportTopFilterOnReport, where, filter.Field));
+            else if (filter.By is not { } by || TopFilters.Count(filter) is null && !filter.Values.Any(v => VariableReferences.NameOf(v) is not null))
+                problems.Add(where + ": " + Strings.Format(Strings.TopFilterIncomplete, filter.Field));
+            else if (!measures.Contains(by.Measure)) FindField(model, by.Measure, where, problems);
+        }
         else if (filter.Aggregation is not null && !filter.Operator.IsComparison())
             problems.Add(Strings.Format(Strings.ReportAggregationNotCompared, where, filter.Field));
         else if (filter.Operator.IsComparison())

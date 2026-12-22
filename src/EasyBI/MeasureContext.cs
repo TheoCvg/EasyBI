@@ -92,7 +92,8 @@ public sealed class MeasureContext
     {
         var seen = metadata is null ? For(visual.Model) : For(metadata);
         var names = visual.Measures.Concat(visual.Tooltip?.Values ?? []).Select(v => v.Measure)
-            .Concat(visual.Filters.Where(f => NumericFilters.IsOnGroups(f, metadata ?? new(visual.Model, "", []), seen)).Select(f => f.Field));
+            .Concat(visual.Filters.Where(f => NumericFilters.IsOnGroups(f, metadata ?? new(visual.Model, "", []), seen)).Select(f => f.Field))
+            .Concat(visual.Filters.Select(f => f.By?.Measure).OfType<string>());
         return [.. Needed(visual.Model, names, _measures, metadata)];
     }
 
