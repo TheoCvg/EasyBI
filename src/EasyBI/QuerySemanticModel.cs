@@ -112,8 +112,8 @@ public abstract class QuerySemanticModel : ISemanticModel
         using var cultures = EasyBILocalization.Use(
             request.UICulture is { } ui ? CultureInfo.GetCultureInfo(ui) : EasyBILocalization.UICulture,
             request.FormatCulture is { } format ? CultureInfo.GetCultureInfo(format) : EasyBILocalization.FormatCulture);
-        var visual = await TopFilters.ResolveAsync(this, request.Visual, request.Measures, cancellationToken).ConfigureAwait(false);
         var today = DateOnly.FromDateTime(request.Today);
+        var visual = await TopFilters.ResolveAsync(this, request.Visual, request.Measures, today, cancellationToken).ConfigureAwait(false);
         var time = Time.With(request.ComparisonPeriods, request.ComparisonOutputs);
         if (visual.Type == VisualType.Matrix)
         {

@@ -29,11 +29,13 @@ public static class TopFilters
     /// The visual with its rankings replaced by the values they keep, each found by a query of its own. They are ranked among the rows that
     /// the other filters keep, but for the other rankings and the filters on the visual's groups, which only make sense in it.
     /// </summary>
-    internal static async Task<VisualDefinition> ResolveAsync(QuerySemanticModel model, VisualDefinition visual, IReadOnlyList<CalculatedMeasure> measures, CancellationToken cancellationToken)
+    internal static async Task<VisualDefinition> ResolveAsync(QuerySemanticModel model, VisualDefinition visual, IReadOnlyList<CalculatedMeasure> measures,
+        DateOnly today, CancellationToken cancellationToken)
     {
         if (!visual.Filters.Any(f => f.Operator.IsRanking())) return visual;
         var calculations = visual.ToQuery(measures, model.Metadata, hasTooltips: false).Calculations;
-        FilterSpec[] rows = [.. visual.Filters.Where(f => !f.Operator.IsRanking() && !NumericFilters.IsOnGroups(f, model.Metadata, calculations))];
+        // Relative periods end on the day of the request, as in the query of the visual
+        var rows = PeriodFilters.OnDay([.. visual.Filters.Where(f => !f.Operator.IsRanking() && !NumericFilters.IsOnGroups(f, model.Metadata, calculations))], today)!;
         var filters = new List<FilterSpec>();
         foreach (var filter in visual.Filters)
             filters.Add(filter.Operator.IsRanking() ? await KeptAsync(model, filter, rows, calculations, cancellationToken).ConfigureAwait(false) : filter);
@@ -50,6 +52,8 @@ public static class TopFilters
         {
             var field = new FieldRef(filter.Field, filter.Grain);
             var measure = new MeasureRef(by.Measure, by.Aggregation);
+            // A column ranked by itself: grouped by and aggregated, it has to say how
+            if (measure.Key == field.Key) measure = measure with { Aggregation = model.Metadata.GetField(by.Measure).ValueAggregation };
             // The values of a tie come in their order, for the same ones to be kept each time
             var query = new AnalyticQuery([field], [measure], rows, [new(measure.Key, Descending: filter.Operator == FilterOperator.Top), new(field.Key)], count, calculations);
             var result = await model.ExecuteAsync(query, cancellationToken).ConfigureAwait(false);

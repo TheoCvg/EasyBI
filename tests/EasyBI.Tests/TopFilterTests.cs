@@ -67,6 +67,21 @@ public class TopFilterTests
     }
 
     [Fact]
+    public async Task Relative_periods_end_on_the_day_of_the_request()
+    {
+        var visual = ByProduct(PeriodFilters.Relative("Date", FilterOperator.Last, DateGrain.Month, 1), TopFilters.Top("Product", 1, new("Amount")));
+        var request = visual.ToDataRequest(Model.Metadata) with { Today = new(2024, 1, 10) };
+
+        Assert.Equal(["Bike", 100d], Assert.Single((await Model.GetDataAsync(request)).Result.Rows).Select(v => v is decimal d ? (double)d : v));
+    }
+
+    [Fact]
+    public async Task A_number_is_ranked_by_itself()
+    {
+        Assert.Equal("Bike 100; Lock 70", await Rows(ByProduct(TopFilters.Top("Amount", 2, new("Amount")))));
+    }
+
+    [Fact]
     public async Task A_matrix_and_its_totals_only_have_the_values_kept()
     {
         var visual = ByProduct(TopFilters.Top("Product", 2, new("Amount"))) with { Type = VisualType.Matrix, Legend = new("Region") };
