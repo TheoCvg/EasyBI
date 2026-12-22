@@ -32,7 +32,13 @@ public sealed partial class DesignerContext
             settings.AddRange(chip.AggregationOptions.Select(o => new FieldMenuItem(FieldMenuIds.AggregationPrefix + o.Value.Id, () => o.Label,
                 () => chip.Aggregation = o.Value, isChecked: o.Value == chip.Aggregation)));
         }
-        if (chip.IsValue) settings.Add(TimeMenu(chip));
+        if (chip.IsValue)
+        {
+            chip.ShowAsCatalog = Context.ShowAs;
+            settings.Add(new(FieldMenuIds.ShowAs, () => Strings.PropertyShowAs, items:
+                [.. chip.ShowAsOptions.Select(o => new FieldMenuItem(o.Value ?? "none", () => o.Label, () => chip.ShowAs = o.Value, o.Value == chip.ShowAs))]));
+            settings.Add(TimeMenu(chip));
+        }
         if (chip.HasGrain)
         {
             settings.Add(new(FieldMenuIds.Grain, () => Strings.PropertyGrain, items:

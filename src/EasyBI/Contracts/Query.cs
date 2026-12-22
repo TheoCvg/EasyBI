@@ -65,7 +65,8 @@ public sealed record FieldRef(string Field, [property: JsonIgnore(Condition = Js
 public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
 {
     /// <summary>The key of its column in the result, as the one of a <see cref="FieldRef"/>.</summary>
-    public string Key => (Aggregation is null ? Measure : $"{Measure}.{Aggregation}") + (Time is { } time ? $".{time.Key}" : "");
+    public string Key => (Aggregation is null ? Measure : $"{Measure}.{Aggregation}") + (Time is { } time ? $".{time.Key}" : "")
+        + (ShowAs is { } showAs ? $"%{showAs}" : "");
 
     /// <summary>
     /// How the measure is seen through time (see <see cref="MeasureTime"/>): added up along the dates, compared with
@@ -80,6 +81,13 @@ public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
     public Favorable? Favorable { get; init; }
 
     /// <summary>
+    /// The id of a way of showing the value against a total (<see cref="ShowAsDefinition"/>, in the model's <see cref="ShowAsCatalog"/>):
+    /// <see cref="ShowAsIds.PercentOfGrandTotal"/> for its share of the grand total. Null for the value itself.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ShowAs { get; init; }
+
+    /// <summary>
     /// The name the visual shows for the value (its series, headers, tooltips) instead of the model's; null for the model's.
     /// Display only: it does not change the query.
     /// </summary>
@@ -92,7 +100,10 @@ public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
     /// </summary>
     public VisualType? SeriesType { get; init; }
 
-    /// <summary>Draws this measure's series against a second value axis, on the right. Display only.</summary>
+    /// <summary>
+    /// Draws this measure's series against a second value axis, on the right. When no value of the visual sets it, the percentages
+    /// shown with other values are drawn there. Display only.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // reports only mention it when it is used
     public bool SecondaryAxis { get; init; }
 

@@ -65,6 +65,7 @@ public sealed class ShelfItem : ObservableObject
     private string? _set;
     private string? _hierarchy;
     private string? _visualCaption;
+    private string? _showAs;
     private bool _isRenaming;
     private string _draft = "";
 
@@ -110,6 +111,7 @@ public sealed class ShelfItem : ObservableObject
             if (IsExplored) badges.Add(Strings.HierarchyBadge);
             if (HasGrain) badges.Add(DateGrains.Caption(Grain));
             if (IsValue && Time is { } time) badges.Add(TimeCatalog.Badge(time));
+            if (IsValue && _showAs is { } showAs) badges.Add(ShowAsCatalog.Describe(showAs)?.Badge?.ToString() ?? ShowAsCatalog.Caption(showAs));
             if (ShowSeriesType && SeriesType is not null) badges.Add(SeriesTypeOption.Label);
             if (ShowSeriesOptions && SecondaryAxis) badges.Add(Strings.SecondaryAxis);
             if (CanSort && SortDirection is not null) badges.Add(SortOption.Symbol);
@@ -325,6 +327,40 @@ public sealed class ShelfItem : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The id of how the value is shown against a total (<see cref="MeasureRef.ShowAs"/>, an entry of the context's <see cref="EasyBI.ShowAsCatalog"/>);
+    /// null for the value itself.
+    /// </summary>
+    public string? ShowAs
+    {
+        get => _showAs;
+        set { if (SetProperty(ref _showAs, value)) _changed(); }
+    }
+
+    /// <summary>None, then the entries of the catalog, and the visual's own when the catalog does not have it.</summary>
+    public IReadOnlyList<Option<string?>> ShowAsOptions
+    {
+        get
+        {
+            var ids = ShowAsCatalog.Definitions.Select(d => d.Id).ToList();
+            if (_showAs is { } own && !ids.Contains(own)) ids.Add(own);
+            return [new(null, () => Strings.ShowAsNone), .. ids.Select(id => new Option<string?>(id, () => ShowAsCatalog.Caption(id)))];
+        }
+    }
+
+    /// <summary>The catalog of the ways of showing a value: the designer's context's.</summary>
+    internal ShowAsCatalog ShowAsCatalog
+    {
+        get => _showAsCatalog;
+        set
+        {
+            _showAsCatalog = value;
+            OnPropertyChanged(nameof(Badges));
+        }
+    }
+
+    private ShowAsCatalog _showAsCatalog = ShowAsCatalog.Default;
+
     /// <summary>The catalog the aggregations come from: the designer's context's.</summary>
     internal AggregationCatalog Aggregations
     {
@@ -525,6 +561,8 @@ public sealed class ShelfItem : ObservableObject
         Time = Time,
         Favorable = Favorable,
         Caption = _visualCaption,
+        // A tooltip keeps the one of its report, which the editor does not offer
+        ShowAs = IsValue || Shelf == Shelf.Tooltip ? _showAs : null,
         Format = _format?.ToFormat(),
     };
 }

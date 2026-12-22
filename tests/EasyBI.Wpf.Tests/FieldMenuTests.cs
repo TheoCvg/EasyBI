@@ -79,6 +79,26 @@ public class FieldMenuTests
     }
 
     [Fact]
+    public void A_value_is_shown_against_a_total_from_its_menu_or_its_settings()
+    {
+        var designer = Designer();
+        var amount = designer.Values[0];
+
+        Entry(Entry(amount.Menu, FieldMenuIds.ShowAs).Items, ShowAsIds.PercentOfGrandTotal).Execute();
+
+        Assert.Equal(ShowAsIds.PercentOfGrandTotal, designer.Visual!.Values[0].ShowAs);
+        Assert.Contains("% GT", amount.Badges);
+        Assert.True(Entry(Entry(amount.Menu, FieldMenuIds.ShowAs).Items, ShowAsIds.PercentOfGrandTotal).IsChecked);
+        Assert.DoesNotContain(designer.Axis[1].Menu, i => i.Id == FieldMenuIds.ShowAs);
+
+        designer.SelectedItem = amount;
+        var property = designer.Properties.SelectMany(s => s.Properties).Single(p => p.Key == "ShowAs");
+        Assert.True(property.IsAvailable);
+        Entry(Entry(amount.Menu, FieldMenuIds.ShowAs).Items, "none").Execute();
+        Assert.Null(designer.Visual!.Values[0].ShowAs);
+    }
+
+    [Fact]
     public void A_field_moves_within_its_well_from_its_menu()
     {
         var designer = Designer();
@@ -141,6 +161,21 @@ public class FieldMenuTests
         designer.Drop(designer.Axis[1], Shelf.Legend);
 
         Assert.Equal(("Zone", "Zone"), (designer.Legend[0].Caption, designer.Visual!.Legend!.Caption));
+    }
+
+    [Fact]
+    public void How_a_value_is_shown_is_reloaded_and_kept_when_it_moves()
+    {
+        var designer = new DesignerContext(Context());
+        designer.Load(Visual with { Values = [new("Amount") { ShowAs = ShowAsIds.PercentOfRowTotal }, new("Channel", Aggregation.DistinctCount)] });
+        Assert.Equal(ShowAsIds.PercentOfRowTotal, designer.Values[0].ShowAs);
+
+        designer.Drop(designer.Values[0], Shelf.Values, 2);
+        Assert.Equal(ShowAsIds.PercentOfRowTotal, designer.Visual!.Values[1].ShowAs);
+
+        designer.Load(Visual with { Tooltip = new() { Values = [new("Amount") { ShowAs = ShowAsIds.PercentOfGrandTotal }] } });
+        Assert.Equal(ShowAsIds.PercentOfGrandTotal, designer.TooltipValues[0].ShowAs);
+        Assert.Equal(ShowAsIds.PercentOfGrandTotal, designer.Visual!.Tooltip!.Values[0].ShowAs);
     }
 
     [Fact]

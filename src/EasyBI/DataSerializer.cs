@@ -10,7 +10,7 @@ namespace EasyBI;
 /// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/>, the
 /// distinct values of a dimension, a visual ready to draw (<see cref="VisualDescription"/>) and what the user points at in
 /// it (<see cref="InteractionContext"/>), the visual types (<see cref="VisualTypeDefinition"/>), the comparisons over time
-/// (<see cref="TimeCatalog"/>) and the aggregations (<see cref="AggregationCatalog"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
+/// (<see cref="TimeCatalog"/>), the aggregations (<see cref="AggregationCatalog"/>) and the ways of showing a value (<see cref="ShowAsCatalog"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
 /// Values keep their type through the trip: dates, date periods, numbers, texts and booleans. In a description and in
 /// what the user points at, which have no column to tell it, a date reads as its text, which filters the same.
 /// </summary>
@@ -27,7 +27,7 @@ public static class DataSerializer
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         // An empty ratio can be NaN: it travels as "NaN" instead of failing
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-        Converters = { new JsonStringEnumConverter(), new ResultSetConverter(), new TimeCatalogConverter(), new AggregationCatalogConverter(), new ValueConverter() },
+        Converters = { new JsonStringEnumConverter(), new ResultSetConverter(), new TimeCatalogConverter(), new AggregationCatalogConverter(), new ShowAsCatalogConverter(), new ValueConverter() },
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteTodayAsDate, OmitUnused, ReportSerializer.OmitEmpty } },
     };
 
@@ -142,6 +142,20 @@ public static class DataSerializer
     /// <exception cref="JsonException">An entry has no id, or the id of another one.</exception>
     public static AggregationCatalog DeserializeAggregations(string json) =>
         JsonSerializer.Deserialize<AggregationCatalog>(json, Options) ?? throw new JsonException("Empty aggregations.");
+
+    /// <summary>
+    /// The ways of showing a value against a total an application offers, for a client: what describes them travels, in every language,
+    /// their code does not.
+    /// </summary>
+    public static string Serialize(ShowAsCatalog catalog) => JsonSerializer.Serialize(catalog, Options);
+
+    /// <summary>
+    /// Reads a catalog written by <see cref="Serialize(ShowAsCatalog)"/>. Its entries are offered (<c>EasyBIContext.ShowAs</c>) and
+    /// computed by the server that sent them. A missing caption reads as the id.
+    /// </summary>
+    /// <exception cref="JsonException">An entry has no id, or the id of another one.</exception>
+    public static ShowAsCatalog DeserializeShowAs(string json) =>
+        JsonSerializer.Deserialize<ShowAsCatalog>(json, Options) ?? throw new JsonException("Empty ways of showing values.");
 
     /// <summary>What a filter asks of a dimension (<see cref="ISemanticModel.GetDistinctValuesAsync"/>).</summary>
     public static string Serialize(DistinctValuesRequest request) => JsonSerializer.Serialize(request, Options);
@@ -333,6 +347,28 @@ public static class DataSerializer
         }
 
         public override void Write(Utf8JsonWriter writer, AggregationCatalog value, JsonSerializerOptions options) =>
+            JsonSerializer.Serialize(writer, value.Definitions, options);
+    }
+
+    /// <summary>The list of a catalog of ways of showing values, which is not made of EasyBI's entries when it is read.</summary>
+    private sealed class ShowAsCatalogConverter : JsonConverter<ShowAsCatalog>
+    {
+        public override ShowAsCatalog Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var definitions = JsonSerializer.Deserialize<IReadOnlyList<ShowAsDefinition?>>(ref reader, options) ?? throw new JsonException("Empty ways of showing values.");
+            try
+            {
+                return ShowAsCatalog.From(definitions.Select(d => string.IsNullOrWhiteSpace(d?.Id)
+                    ? throw new JsonException("A way of showing a value has no \"id\".")
+                    : d! with { Caption = d.Caption ?? d.Id }).ToArray());
+            }
+            catch (ArgumentException ex)
+            {
+                throw new JsonException(ex.Message, ex);
+            }
+        }
+
+        public override void Write(Utf8JsonWriter writer, ShowAsCatalog value, JsonSerializerOptions options) =>
             JsonSerializer.Serialize(writer, value.Definitions, options);
     }
 

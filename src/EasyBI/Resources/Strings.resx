@@ -729,4 +729,28 @@
   <data name="FormulaSeveralModels" xml:space="preserve">
     <value>{0} reads the rows of several models: aggregate those of each one apart, such as SUM([Amount]) - SUM([Amount (Budget)]).</value>
   </data>
+  <data name="ShowAsPercentOfGrandTotal" xml:space="preserve">
+    <value>% of grand total</value>
+  </data>
+  <data name="ShowAsPercentOfGrandTotalBadge" xml:space="preserve">
+    <value>% GT</value>
+  </data>
+  <data name="ShowAsPercentOfRowTotal" xml:space="preserve">
+    <value>% of row total</value>
+  </data>
+  <data name="ShowAsPercentOfRowTotalBadge" xml:space="preserve">
+    <value>% row</value>
+  </data>
+  <data name="ShowAsPercentOfColumnTotal" xml:space="preserve">
+    <value>% of column total</value>
+  </data>
+  <data name="ShowAsPercentOfColumnTotalBadge" xml:space="preserve">
+    <value>% col</value>
+  </data>
+  <data name="ShowAsUnknown" xml:space="preserve">
+    <value>“{0}” is shown as “{1}”, which the model does not know.</value>
+  </data>
+  <data name="ShowAsColumnCaption" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
 </root>

@@ -1225,6 +1225,10 @@
           "$ref": "#/$defs/Favorable",
           "description": "Which way a change of the measure is good; null for the model's (favorable)."
         },
+        "showAs": {
+          "type": "string",
+          "description": "The id of a way of showing the value against a total (ShowAsDefinition, in the model's ShowAsCatalog): PercentOfGrandTotal for its share of the grand total. Null for the value itself."
+        },
         "caption": {
           "type": "string",
           "description": "The name the visual shows for the value (its series, headers, tooltips) instead of the model's; null for the model's. Display only: it does not change the query."
@@ -1235,7 +1239,7 @@
         },
         "secondaryAxis": {
           "type": "boolean",
-          "description": "Draws this measure's series against a second value axis, on the right. Display only."
+          "description": "Draws this measure's series against a second value axis, on the right. When no value of the visual sets it, the percentages shown with other values are drawn there. Display only."
         },
         "format": {
           "$ref": "#/$defs/ValueFormat",
@@ -1717,6 +1721,44 @@
       "required": [
         "name",
         "points"
+      ]
+    },
+    "ShowAsDefinition": {
+      "description": "A way of showing a value against a total (showAs), such as Power BI's \"Show value as\": a percentage of the grand total, of its row's or of its column's. The total is the measure computed over everything the filters keep, ignoring the Top and the filters on measures, so that an average stays an average.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "What the visual saves: EasyBI's ids (ShowAsIds), or an application's with a prefix (acme.index)."
+        },
+        "caption": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Shown in the designer, and after the name of the value (\"Amount (% of grand total)\")."
+        },
+        "total": {
+          "$ref": "#/$defs/ShowAsTotal",
+          "description": "The total the value is shown against."
+        },
+        "format": {
+          "type": "string",
+          "description": ".NET format of its results: \"P1\" (a percentage) unless it says otherwise."
+        },
+        "badge": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "What stands for it on a chip of the designer (\"% GT\"); the caption when null."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "ShowAsTotal": {
+      "description": "The total a value is shown against (total). In a matrix, the rows are the axis and the columns the legend; in a chart, a row is a category of the axis and a column a value of the legend.",
+      "type": "string",
+      "enum": [
+        "Grand",
+        "Row",
+        "Column"
       ]
     },
     "SortSpec": {

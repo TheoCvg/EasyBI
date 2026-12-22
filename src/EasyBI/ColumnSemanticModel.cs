@@ -39,6 +39,12 @@ internal sealed class ColumnSemanticModel(QuerySemanticModel model, Func<IReadOn
         set => model.Aggregations = value;
     }
 
+    public override ShowAsCatalog ShowAs
+    {
+        get => model.ShowAs;
+        set => model.ShowAs = value;
+    }
+
     /// <summary>The model without the columns of a report: the same one for every request of a server.</summary>
     public static ISemanticModel SourceOf(ISemanticModel model) => model switch
     {

@@ -54,8 +54,12 @@ public static class MatrixBuilder
             GroupBy = visual.Axis,
             Sort = query.Sort?.Where(s => rowKeys.Contains(s.Key)).ToArray() is { Length: > 0 } sort ? sort : null,
         };
-        var rows = visual.Axis.Count > 0 ? await model.ExecuteWithTimeAsync(rowsQuery, today, time, cancellationToken).ConfigureAwait(false) : null;
         var allRows = rowFilters.ToArray();
+        // A share is of everything the filters on rows keep, not of the rows shown; a total serves every level
+        var totals = new Dictionary<string, ResultSet>();
+        Task<ResultSet> RunAsync(AnalyticQuery level) =>
+            ValueShares.ExecuteAsync(model, level, visual.Axis, today, time, cancellationToken, totalFilters: allRows, ran: totals);
+        var rows = visual.Axis.Count > 0 ? await RunAsync(rowsQuery).ConfigureAwait(false) : null;
         if (rows is not null && (query.Top is not null || rowFilters.Count < (query.Filters?.Count ?? 0)))
             rowFilters.Add(RowsFilter(visual.Axis, rows));
 
@@ -63,16 +67,16 @@ public static class MatrixBuilder
         // Added up along the dates of the rows, a cell counts those that are not shown, as the total of its row does
         var followsRows = rows is not null && query.Measures.Any(m => m.Time?.Accumulation is not null)
             && visual.Axis.Any(a => metadata.Fields.FirstOrDefault(f => f.Name == a.Field)?.DataType == DataType.Date);
-        var cells = await model.ExecuteWithTimeAsync(followsRows ? detailQuery with { Filters = allRows } : detailQuery, today, time, cancellationToken).ConfigureAwait(false);
+        var cells = await RunAsync(followsRows ? detailQuery with { Filters = allRows } : detailQuery).ConfigureAwait(false);
         if (followsRows)
         {
             var shown = rows!.Rows.Select(r => Key(r.Take(visual.Axis.Count))).ToHashSet();
             cells = new ResultSet(cells.Columns, [.. cells.Rows.Where(r => shown.Contains(Key(r.Take(visual.Axis.Count))))]);
         }
         var columns = columnFields.Count > 0
-            ? await model.ExecuteWithTimeAsync(detailQuery with { GroupBy = columnFields }, today, time, cancellationToken).ConfigureAwait(false)
+            ? await RunAsync(detailQuery with { GroupBy = columnFields }).ConfigureAwait(false)
             : null;
-        var total = await model.ExecuteWithTimeAsync(detailQuery with { GroupBy = [] }, today, time, cancellationToken).ConfigureAwait(false);
+        var total = await RunAsync(detailQuery with { GroupBy = [] }).ConfigureAwait(false);
 
         return (cells, Pivot(visual, query.Measures, rows, cells, columns, total));
     }

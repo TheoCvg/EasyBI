@@ -119,7 +119,7 @@ public class RelationUiTests
         Assert.Equal(("sales", "customers.Country"), (designer.Visual!.Model, Assert.Single(designer.Visual.Axis).Field));
         Assert.Equal(["Amount", "customers.calc_1"], designer.Visual.Values.Select(v => v.Measure));
         Assert.Equal("customers.Country", Assert.Single(designer.Filters).Field.Name);
-        Assert.Equal("Store belongs to the model “stores”: choose this model first", designer.RefusalReason(Field(stores, "Store"), Shelf.Axis));
+        Assert.Equal("Store belongs to the model “stores”, not related to the one of this visual", designer.RefusalReason(Field(stores, "Store"), Shelf.Axis));
 
         // Its list does not show the sales without a customer: they are left out with a value unchecked
         var filter = Assert.Single(designer.Filters);

@@ -16,6 +16,7 @@ them as plain JSON, so that the server can be written in .NET or in any other la
 | Visual types | `Serialize(context.VisualTypes.Definitions)` | `DeserializeVisualTypes(json)` |
 | Comparisons over time | `Serialize(TimeCatalog)` | `DeserializeTimeCatalog(json)` |
 | Aggregations | `Serialize(AggregationCatalog)` | `DeserializeAggregations(json)` |
+| Ways of showing a value (% of total...) | `Serialize(ShowAsCatalog)` | `DeserializeShowAs(json)` |
 | A visual ready to draw | `Serialize(VisualDescription)` | `DeserializeDescription(json)` |
 | What the user points at | `Serialize(InteractionContext)` | `DeserializeInteraction(json)` |
 

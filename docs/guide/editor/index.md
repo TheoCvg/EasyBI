@@ -7,7 +7,7 @@ it, and the tabs of the pages under it. They select a visual on the page and cha
 |---|---|---|
 | **1** | Filters | Filters the selected visual, the page, or all the pages. A filter is a card that unfolds into its editor. |
 | **2** | Visualizations | Picks the type of the visual, drops fields in its wells (**Build**), sets its look (**Format**). See [Building a visual](building-a-visual.md). |
-| **3** | Data | Finds a field and drags it onto a well, a filter or the page; a double-click adds it to the visual. |
+| **3** | Data | Finds a field in the tree of the models and drags it onto a well, a filter or the page; checking it adds it to the visual, unchecking it removes it. |
 | **4** | Pages | Shows a page, adds one (**+**), renames it (double-click), moves it (drag), duplicates or deletes it (right click). |
 
 Nothing selected, the first type picked or field added makes a new visual on the page. **+ New visual** adds an empty place

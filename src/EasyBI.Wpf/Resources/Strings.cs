@@ -200,6 +200,9 @@ internal static class Strings
     public static string FiltersOnAllPages => Get();
     public static string DropMeasureFiltersVisual => Get();
     public static string PageDefaultTitle => Get();
+    public static string PropertyShowAs => Get();
+    public static string ShowAsNone => Get();
+    public static string ShowAsHint => Get();
     public static string FieldMenuRemove => Get();
     public static string FieldMenuRename => Get();
     public static string FieldMenuMove => Get();
@@ -349,6 +352,8 @@ internal static class Strings
     public static string FilterSetExcluded => Get();
     public static string FilterExcludeSet => Get();
     public static string NewVariableButton => Get();
+
+    public static string DropLevelOfHierarchy => Get();
     public static string PropertyTimeAccumulation => Get();
     public static string PropertyTimePeriod => Get();
     public static string PropertyTimeCount => Get();

@@ -10,6 +10,9 @@ public static class FieldListSlots
     /// <summary>The "Model" header and the model picker.</summary>
     public const string Model = "FieldList.Model";
 
+    /// <summary>The models and their fields, in a tree (<see cref="FieldList.IsTree"/>): instead of the model, the columns, the hierarchies, the measures and the button adding one.</summary>
+    public const string Tree = "FieldList.Tree";
+
     /// <summary>The box searching the fields by caption.</summary>
     public const string Search = "FieldList.Search";
 
