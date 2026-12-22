@@ -91,7 +91,9 @@ The **Build** tab shows the settings of the selected chip under the wells; the *
 | A value | Aggregation (of a column), [chart type and secondary axis](../../visuals/combined-charts.md), sort; [over time](../../visuals/time-comparisons.md) (added up, compared, favorable direction); [formatting](../../visuals/conditional-formatting.md) |
 | A field of the axis or the legend | Grain (dates), sort, [value labels](../../visuals/value-labels.md) |
 | A filter (Filters pane) | Its values, or a period for a date |
-| The visual (Format tab) | Title, sort, Top N, [legend](../../visuals/legends.md), [horizontal axis](../../visuals/axis-scale.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
+| The visual (Format tab) | [Title, axes, data labels, colors, background and border](../../visuals/format.md), sort, Top N, [legend](../../visuals/legends.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
+
+The Format tab has a search box, and each of its cards a button giving its default settings back.
 
 ## Undo, redo, keyboard
 

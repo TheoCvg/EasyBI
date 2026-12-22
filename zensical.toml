@@ -40,6 +40,7 @@ nav = [
     { "Show value as" = "visuals/show-value-as.md" },
     { "Conditional formatting" = "visuals/conditional-formatting.md" },
     { "Tooltips" = "visuals/tooltips.md" },
+    { "Look of a visual" = "visuals/format.md" },
     { "Legends" = "visuals/legends.md" },
     { "Value labels" = "visuals/value-labels.md" },
   ] },
