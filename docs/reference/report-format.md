@@ -101,7 +101,9 @@ number of periods; `grain` is their unit). A column of numbers or, in a visual, 
 `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual` (value: the number, invariant) or `Range` (values:
 minimum and maximum, inclusive, `null` for an open end). In a visual, a comparison with an `"aggregation"`
 compares the aggregated values of the column, group by group:
-`{ "field": "Amount", "operator": "GreaterThan", "values": ["1000"], "aggregation": "Sum" }`. An `AnyOf` filter keeps the rows matching every filter of one of its
+`{ "field": "Amount", "operator": "GreaterThan", "values": ["1000"], "aggregation": "Sum" }`. In a visual, `Top` or
+`Bottom` keeps the values of the column with the highest or the lowest measure (value: how many; `by`: the measure, written like those of `values`):
+`{ "field": "Product", "operator": "Top", "values": ["10"], "by": { "measure": "Amount" } }`. An `AnyOf` filter keeps the rows matching every filter of one of its
 `alternatives` (its `field` and `values` are empty): cross-filtering builds one when several selected elements differ
 on more than one column, `{ "field": "", "operator": "AnyOf", "values": [], "alternatives": [[...], [...]] }`.
 `EasyBIContext.Validate(report)` reports the unknown

@@ -45,7 +45,7 @@ Several slots with the same name show in declaration order; the last `Replace` o
 | `DataPane` | `Fields` |
 | `FieldList` | `Search`, `Variables`, and `Model`, `Columns`, `Hierarchies`, `Measures`, `AddMeasureButton`, or `Tree` instead of those in the Data pane (`IsTree`) |
 | `FilterBar` | `Filters`, `Label`, `Slicer`, `AddButton`, `Selection` |
-| `FilterEditor` | `Values`, `Period` |
+| `FilterEditor` | `Values`, `Period`, `Comparison`, `Ranking` |
 | `DashboardView` | `Body`, `ItemContent`, `EmptyItemChoices`, `ItemToolbar` |
 
 The band menu of a dashboard is a menu, not a slot: change it in `BandMenuBehavior.MenuOpening`.
