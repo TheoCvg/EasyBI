@@ -15,6 +15,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `VisualizationsPane`, `DataPane`, around a `DesignerContext`) are controls of their own, and `EditorPane` folds a pane of the application
   like them. The properties of the selected field show under the wells, those of the visual in the Format tab: a section added
   through `DesignerContext.PropertiesBuilding` about the selected field sets `Scope = DesignerPropertyScope.Field`. See [The report editor](guide/editor/index.md).
+- **The tree of the Data pane**: every model with its fields under it, those that the selected visual shows checked. Checking a field adds it to the
+  visual, unchecking it removes it (`DesignerContext.Toggle`, `IsUsed`), and the **+** of a model adds a measure, a column or a hierarchy to it. The first field of a
+  visual gives it its model. `FieldList` does it anywhere with `IsTree` and `State`. See [Add fields](guide/editor/building-a-visual.md#add-fields).
 - **Show value as**: a value of a visual is shown as a % of the grand total, of its row's or of its column's (`MeasureRef.ShowAs`,
   optional in `easybi/v2`), from the menu of its field or its settings. A total is the measure over everything the filters on rows keep,
   whatever the Top N and the filters on values leave out; in a matrix, the totals are shown against theirs as in Power BI. The entries
@@ -182,7 +185,7 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Changed
 
-- Choosing another model for a visual without fields (`DesignerContext.SelectedModel`, the model list of the Data pane) keeps its title
+- Choosing another model for a visual without fields (`DesignerContext.SelectedModel`) keeps its title
   and settings, as one change.
 - A filter editor is 250 pixels wide at least through its style (`MinWidth`), no longer through its parts: a narrower one fits in a pane.
 - **Category labels** stand upright when that shows more of them than at 45°, and are shortened with an ellipsis

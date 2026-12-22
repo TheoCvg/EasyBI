@@ -313,7 +313,7 @@
     <value>Rechercher une valeur</value>
   </data>
   <data name="DropOtherModel" xml:space="preserve">
-    <value>{0} appartient au modèle « {1} » : choisissez d'abord ce modèle</value>
+    <value>{0} appartient au modèle « {1} », sans relation avec celui de ce visuel</value>
   </data>
   <data name="DropSetGroups" xml:space="preserve">
     <value>{0} est un ensemble de valeurs : il regroupe ou filtre, il n'a pas de valeur pour {1}</value>
@@ -1343,5 +1343,8 @@
   </data>
   <data name="ShowAsHint" xml:space="preserve">
     <value>La valeur rapportée à un total de tout ce que les filtres gardent, quoi que laissent de côté le Top et les filtres sur les valeurs : une ligne est une catégorie de l'axe, une colonne une valeur de la légende.</value>
+  </data>
+  <data name="AddToModel" xml:space="preserve">
+    <value>Ajouter à ce modèle</value>
   </data>
 </root>

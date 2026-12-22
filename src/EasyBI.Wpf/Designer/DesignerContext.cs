@@ -128,11 +128,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         SelectCommand = new RelayCommand<object?>(item => SelectedItem = item);
         UndoCommand = new RelayCommand(Undo, () => CanUndo);
         RedoCommand = new RelayCommand(Redo, () => CanRedo);
-        AddFieldCommand = new RelayCommand<object?>(item =>
-        {
-            if (Unwrap(item) is FieldDescriptor field) AddToDefaultShelf(field);
-            else if (item is ModelHierarchy && CanDrop(item, Shelf.Axis)) Drop(item, Shelf.Axis);
-        });
+        AddFieldCommand = new RelayCommand<object?>(item => { if (item is FieldDescriptor or ModelField or ModelHierarchy) Add(item); });
         // Weak: a designer (a dialog's) may be shorter-lived than the shared context
         WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.Changed), OnContextChanged);
         WeakEventManager<MeasureContext, EventArgs>.AddHandler(context.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
@@ -565,7 +561,39 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// or a <see cref="ModelField"/> of the selected model, see <see cref="CanDrop(FieldDescriptor, Shelf)"/>), a chip
     /// moved within its shelf or to another one that takes its field.
     /// </summary>
-    public bool CanDrop(object item, Shelf shelf) => Accepts(item, shelf) && DropRefusal(item, shelf) is null;
+    public bool CanDrop(object item, Shelf shelf) => OverModelOf(item, () => Accepts(item, shelf) && DropRefusal(item, shelf) is null);
+
+    /// <summary>
+    /// The model that <paramref name="item"/> brings to a visual without fields, when its own cannot show it; null when it stays with its own.
+    /// </summary>
+    private ISemanticModel? NewModelFor(object? item)
+    {
+        if (HasFields) return null;
+        var (model, isKnown) = item switch
+        {
+            ModelField { IsBroken: false } field => (field.Model, Unwrap(field) is not null),
+            ModelHierarchy { IsBroken: false } hierarchy => (hierarchy.Model, Unwrap(hierarchy) is not null),
+            VariableItem { IsSet: true } set => (Context.Models.FirstOrDefault(m => m.Metadata.Name == set.Variable.Model), SetField(set) is not null),
+            _ => (null, true),
+        };
+        return !isKnown && model is not null && Context.Models.Contains(model) ? model : null;
+    }
+
+    // Asks a question about an item as if the visual already had the model it brings: nothing changes
+    private T OverModelOf<T>(object? item, Func<T> ask)
+    {
+        if (NewModelFor(item) is not { } model) return ask();
+        var own = _selectedModel;
+        _selectedModel = model;
+        try
+        {
+            return ask();
+        }
+        finally
+        {
+            _selectedModel = own;
+        }
+    }
 
     private bool Accepts(object item, Shelf shelf) => ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes) && Unwrap(item) switch
     {
@@ -606,6 +634,13 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     public void Drop(object item, Shelf shelf, int index = int.MaxValue)
     {
         if (_selectedModel is null || !CanDrop(item, shelf)) return;
+        if (NewModelFor(item) is { } model)
+        {
+            // One change with the field
+            _suspended = true;
+            SelectedModel = model;
+            _suspended = false;
+        }
         item = Unwrap(item)!;
         switch (item)
         {
@@ -717,7 +752,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     DragDropEffects IDropHandler.DragOver(DropInfo drop) =>
         drop.Key is Shelf shelf && drop.Item is { } item && CanDrop(item, shelf)
-            ? Unwrap(item) is FieldDescriptor or HierarchyDescriptor or VariableItem ? DragDropEffects.Copy : DragDropEffects.Move
+            ? item is ShelfItem or FilterItem ? DragDropEffects.Move : DragDropEffects.Copy
             : DragDropEffects.None;
 
     // The set a filter keeps or leaves out (a set dropped on Filters): "one of" or "none of" its values
@@ -748,7 +783,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// Why <paramref name="item"/> cannot be dropped on <paramref name="shelf"/>, in words for the end user; null when it
     /// can, or when there is nothing useful to say (see <see cref="CanDrop(object, Shelf)"/>).
     /// </summary>
-    public string? RefusalReason(object item, Shelf shelf)
+    public string? RefusalReason(object item, Shelf shelf) => OverModelOf(item, () => ReasonFor(item, shelf));
+
+    private string? ReasonFor(object item, Shelf shelf)
     {
         if (Accepts(item, shelf)) return DropRefusal(item, shelf);
         if (!ShelfWell.IsUsedBy(shelf, SelectedType, Context.VisualTypes)) return Strings.Format(Strings.DropNotUsed, WellOf(shelf).Label);
@@ -845,7 +882,51 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     /// <summary>Double-click: a measure or a column that is aggregated goes to Values, another column to Axis.</summary>
     public void AddToDefaultShelf(FieldDescriptor field) =>
-        Drop(field, field.IsAggregated ? Shelf.Values : Shelf.Axis);
+        Drop(field, DefaultShelf(field));
+
+    private static Shelf DefaultShelf(object item) =>
+        item is FieldDescriptor { IsAggregated: true } or ModelField { IsAggregated: true } ? Shelf.Values : Shelf.Axis;
+
+    // Adds a field or a hierarchy where it goes by default, or tells why it cannot be
+    private void Add(object item)
+    {
+        var shelf = DefaultShelf(item);
+        if (CanDrop(item, shelf)) Drop(item, shelf);
+        else Refusal = RefusalReason(item, shelf);
+    }
+
+    /// <summary>
+    /// Whether the visual shows a field (a <see cref="ModelField"/> or a <see cref="FieldDescriptor"/>) or explores a <see cref="ModelHierarchy"/>,
+    /// in any well but the filters. A date explored from its years is shown; a column that is only the level of another hierarchy is not.
+    /// </summary>
+    public bool IsUsed(object item) => ChipsOf(item).Any();
+
+    /// <summary>
+    /// Adds a field or a hierarchy to its default well (see <see cref="AddToDefaultShelf"/>), or removes it from every well when the visual
+    /// shows it, its filters staying: what the check marks of the Data pane do. One change; <see cref="Refusal"/> tells why it cannot be made.
+    /// </summary>
+    public void Toggle(object item)
+    {
+        var chips = ChipsOf(item).ToArray();
+        if (chips.Length == 0)
+        {
+            Add(item);
+            return;
+        }
+        foreach (var chip in chips) Collection(chip.Shelf).Remove(chip);
+        Rebuild();
+    }
+
+    private IEnumerable<ShelfItem> ChipsOf(object item) => Unwrap(item) switch
+    {
+        FieldDescriptor field => ShownChips.Concat(TooltipValues).Where(c => c.Field.Name == field.Name && !IsLevelOfAnother(c)),
+        HierarchyDescriptor hierarchy => Axis.Where(c => c.IsExplored && c.Hierarchy == hierarchy.Name),
+        _ => [],
+    };
+
+    // Explores a hierarchy listed on its own, rather than the one its column of dates brings
+    private bool IsLevelOfAnother(ShelfItem chip) =>
+        chip.IsExplored && Model is { } model && Drilling.OfDate(Context.MetadataOf(model), chip.Field.Name)?.Name != chip.Hierarchy;
 
     /// <summary>Starts a new visual (a new history of changes).</summary>
     public void Clear()

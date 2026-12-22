@@ -154,6 +154,7 @@ public static class DragSource
         {
             Content = press.Item,
             ContentTemplate = GetPreviewTemplate(items) ?? items.ItemTemplate,
+            ContentTemplateSelector = items.ItemTemplateSelector,
             Width = press.Container.ActualWidth,
             IsHitTestVisible = false,
         };

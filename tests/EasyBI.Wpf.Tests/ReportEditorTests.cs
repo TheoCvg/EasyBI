@@ -283,29 +283,6 @@ public class ReportEditorTests
     });
 
     [Fact]
-    public void The_data_pane_lists_the_model_of_the_visual_and_gives_its_own_to_a_visual_without_fields() => Sta.Run(() =>
-    {
-        var context = Context();
-        var state = new DesignerContext(context);
-        var pane = new DataPane { State = state };
-        var budgets = context.Models[1];
-        Assert.Same(context.Models[0], pane.SelectedModel);
-
-        state.Title = "Budget";
-        pane.SelectedModel = budgets;
-        Assert.Same(budgets, state.SelectedModel);
-        Assert.Equal("Budget", state.Title);
-
-        state.Drop(Field(state, "Region"), Shelf.Axis);
-        pane.SelectedModel = context.Models[0];
-        Assert.Same(budgets, state.SelectedModel);
-        Assert.Single(state.Axis);
-
-        state.Load(Sales);
-        Assert.Same(context.Models[0], pane.SelectedModel);
-    });
-
-    [Fact]
     public void The_tab_asked_for_shows_and_selecting_a_field_shows_its_settings() => Sta.Run(() =>
     {
         var state = new DesignerContext(Context());
@@ -367,24 +344,6 @@ public class ReportEditorTests
 
         Assert.Equal((0, false), (changes, history.CanUndo));
         Assert.Equal(2, Saved(editor).Single().Values.Count);
-    });
-
-    [Fact]
-    public void Selecting_a_visual_without_fields_lists_its_model_without_changing_it() => Sta.Run(() =>
-    {
-        var empty = new VisualDefinition { Id = "empty", Model = "sales", Title = "To do" };
-        var (editor, history) = Editor(Report(Sales, empty));
-        var pane = new DataPane { State = editor.State };
-        // The fields of the budgets listed while the sales visual is selected
-        editor.Dashboard.Select(Item(editor, "sales"));
-        pane.SelectedModel = editor.Context!.Models[1];
-
-        editor.Dashboard.Select(Item(editor, "empty"));
-        Pump();
-
-        Assert.Same(editor.Context.Models[0], pane.SelectedModel);
-        Assert.Equal("sales", Saved(editor)[1].Model);
-        Assert.False(history.CanUndo);
     });
 
     [Fact]

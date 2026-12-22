@@ -43,7 +43,7 @@ Several slots with the same name show in declaration order; the last `Replace` o
 | `FiltersPane` | `VisualFilters`, `PageFilters`, `ReportFilters` |
 | `VisualizationsPane` | `VisualTypes`, `Wells` (with `AxisWell`, `LegendWell`, `XWell`, `ValuesWell`, `SizeWell`, `TooltipWell`), `Field`, `Format` |
 | `DataPane` | `Fields` |
-| `FieldList` | `Model`, `Search`, `Columns`, `Measures`, `AddMeasureButton` |
+| `FieldList` | `Search`, `Variables`, and `Model`, `Columns`, `Hierarchies`, `Measures`, `AddMeasureButton`, or `Tree` instead of those in the Data pane (`IsTree`) |
 | `FilterBar` | `Filters`, `Label`, `Slicer`, `AddButton`, `Selection` |
 | `FilterEditor` | `Values`, `Period` |
 | `DashboardView` | `Body`, `ItemContent`, `EmptyItemChoices`, `ItemToolbar` |
@@ -88,6 +88,6 @@ yours keeps the slots it hosts. A template works with the components' read-only 
 | Component | For templates |
 |---|---|
 | `ReportEditor`, `VisualEditor`, the panes | Their `State` (`DesignerContext`), the template's data context; `ReportEditor.Pages` (`PageTabs`) |
-| `FieldList` | `ModelOptions`, `Columns`, `Measures`, `CanAddMeasure`, `AddMeasureCommand`, `EditMeasureCommand`, `DeleteMeasureCommand`, `ResetMeasureCommand` (with `ModelField.IsEditable`, `IsReportMeasure`, `IsRedefined`) |
+| `FieldList` | `ModelOptions`, `Columns`, `Measures`, `Groups` (with `IsTree`), `State`, `CanAddMeasure`, `AddMeasureCommand`, `EditMeasureCommand`, `DeleteMeasureCommand`, `ResetMeasureCommand` (with `ModelField.IsEditable`, `IsReportMeasure`, `IsRedefined`) |
 | `FilterBar` | `Slicers`, `SelectionDescription`, `AddFilterCommand`, `RemoveFilterCommand` (on the slicer of its data context), `ClearSelectionCommand` |
 | `DashboardView` | `Panel`, `DashboardCommands` |

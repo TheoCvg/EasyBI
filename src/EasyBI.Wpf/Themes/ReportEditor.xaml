@@ -425,8 +425,8 @@
                                       IsOpen="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                       DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}">
                         <bi:SlotHost Slot="{x:Static local:DataPaneSlots.Fields}" Orientation="Vertical">
-                            <!-- Fields are dragged onto the wells, the filters or the page; a double-click puts one on its default well -->
-                            <bi:FieldList Context="{Binding Context}" SelectedModel="{Binding SelectedModel, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" ShowRelated="True"
+                            <!-- Fields are dragged onto the wells, the filters or the page; a double-click or its box puts one on its default well -->
+                            <bi:FieldList Context="{Binding Context}" SelectedModel="{Binding SelectedModel, Mode=OneWay}" IsTree="True" State="{Binding}"
                                           ActivateCommand="{Binding AddFieldCommand}" ToolTip="{bi:Localize FieldListHint}" />
                         </bi:SlotHost>
                     </local:EditorPane>

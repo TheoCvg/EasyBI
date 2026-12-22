@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using EasyBI.Wpf.Designer;
@@ -24,6 +25,7 @@ namespace EasyBI.Wpf;
 /// </remarks>
 public class FieldList : Control
 {
+    private readonly Dictionary<ISemanticModel, FieldGroup> _groups = [];
     private EasyBIContext? _followed;
 
     public static readonly DependencyProperty ContextProperty = DependencyProperty.Register(
@@ -33,7 +35,7 @@ public class FieldList : Control
     /// <summary>The model whose fields are listed (two-way); the first model of the context by default.</summary>
     public static readonly DependencyProperty SelectedModelProperty = DependencyProperty.Register(
         nameof(SelectedModel), typeof(ISemanticModel), typeof(FieldList),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((FieldList)d).Refresh()));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((FieldList)d).OnSelectedModelChanged()));
 
     /// <summary>
     /// Whether the fields of the models related to the <see cref="SelectedModel"/> are listed after its own, with the name of their
@@ -50,6 +52,25 @@ public class FieldList : Control
     /// <summary>Run with the <see cref="ModelField"/> or the <see cref="ModelHierarchy"/> double-clicked.</summary>
     public static readonly DependencyProperty ActivateCommandProperty = DependencyProperty.Register(
         nameof(ActivateCommand), typeof(ICommand), typeof(FieldList), new PropertyMetadata(null));
+
+    /// <summary>
+    /// Whether the fields are shown as a tree, all the models one under the other (<see cref="Groups"/>), instead of those of the
+    /// <see cref="SelectedModel"/> in sections: what a <see cref="Editor.DataPane"/> shows.
+    /// </summary>
+    public static readonly DependencyProperty IsTreeProperty = DependencyProperty.Register(
+        nameof(IsTree), typeof(bool), typeof(FieldList), new PropertyMetadata(false, (d, _) => ((FieldList)d).Refresh()));
+
+    /// <summary>
+    /// The visual being changed: each field then has a box, checked when the visual shows it, which adds it or removes it
+    /// (<see cref="DesignerContext.Toggle"/>). No boxes when null, the default.
+    /// </summary>
+    public static readonly DependencyProperty StateProperty = DependencyProperty.Register(
+        nameof(State), typeof(DesignerContext), typeof(FieldList), new PropertyMetadata(null));
+
+    private static readonly DependencyPropertyKey GroupsPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(Groups), typeof(IReadOnlyList<FieldGroup>), typeof(FieldList), new PropertyMetadata(Array.Empty<FieldGroup>()));
+
+    public static readonly DependencyProperty GroupsProperty = GroupsPropertyKey.DependencyProperty;
 
     private static readonly DependencyPropertyKey ModelOptionsPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(ModelOptions), typeof(IReadOnlyList<Option<ISemanticModel>>), typeof(FieldList),
@@ -82,7 +103,7 @@ public class FieldList : Control
 
     public static readonly DependencyProperty VariablesProperty = VariablesPropertyKey.DependencyProperty;
 
-    /// <summary>Opens the formula editor of a new variable of the report, over the <see cref="SelectedModel"/>.</summary>
+    /// <summary>Opens the formula editor of a new variable of the report, over the <see cref="SelectedModel"/> (or of the model given as parameter).</summary>
     public static RoutedCommand AddVariableCommand { get; } = new(nameof(AddVariableCommand), typeof(FieldList));
 
     /// <summary>Edits a variable; the parameter (or the data context of the source) is its <see cref="VariableItem"/>.</summary>
@@ -91,7 +112,7 @@ public class FieldList : Control
     /// <summary>Deletes a variable after a confirmation; same parameter as <see cref="EditVariableCommand"/>.</summary>
     public static RoutedCommand DeleteVariableCommand { get; } = new(nameof(DeleteVariableCommand), typeof(FieldList));
 
-    /// <summary>Opens the editor of a new hierarchy of the report, over the <see cref="SelectedModel"/>.</summary>
+    /// <summary>Opens the editor of a new hierarchy of the report, over the <see cref="SelectedModel"/> (or of the model given as parameter).</summary>
     public static RoutedCommand AddHierarchyCommand { get; } = new(nameof(AddHierarchyCommand), typeof(FieldList));
 
     /// <summary>Edits a hierarchy of the report; the parameter (or the data context of the source) is its <see cref="ModelHierarchy"/>.</summary>
@@ -106,10 +127,10 @@ public class FieldList : Control
     /// </summary>
     public static RoutedCommand AddColumnCommand { get; } = new(nameof(AddColumnCommand), typeof(FieldList));
 
-    /// <summary>Opens the editor of a new column of the <see cref="SelectedModel"/>, computed by a formula on each row.</summary>
+    /// <summary>Opens the editor of a new column of the <see cref="SelectedModel"/>, computed by a formula on each row (or of the model given as parameter).</summary>
     public static RoutedCommand AddCalculatedColumnCommand { get; } = new(nameof(AddCalculatedColumnCommand), typeof(FieldList));
 
-    /// <summary>Opens the editor of a new column of the <see cref="SelectedModel"/>, taken from a related model: the revenue of each customer.</summary>
+    /// <summary>Opens the editor of a new column of the <see cref="SelectedModel"/>, taken from a related model: the revenue of each customer (or of the model given as parameter).</summary>
     public static RoutedCommand AddRelatedColumnCommand { get; } = new(nameof(AddRelatedColumnCommand), typeof(FieldList));
 
     /// <summary>Edits a column of the report; same parameter as <see cref="AddColumnCommand"/>.</summary>
@@ -118,7 +139,7 @@ public class FieldList : Control
     /// <summary>Deletes a column of the report after a confirmation; same parameter as <see cref="AddColumnCommand"/>.</summary>
     public static RoutedCommand DeleteColumnCommand { get; } = new(nameof(DeleteColumnCommand), typeof(FieldList));
 
-    /// <summary>Opens the editor of a new calculated measure of the <see cref="SelectedModel"/>.</summary>
+    /// <summary>Opens the editor of a new calculated measure of the <see cref="SelectedModel"/> (or of the model given as parameter).</summary>
     public static RoutedCommand AddMeasureCommand { get; } = new(nameof(AddMeasureCommand), typeof(FieldList));
 
     /// <summary>
@@ -142,8 +163,8 @@ public class FieldList : Control
     public FieldList()
     {
         CommandBindings.Add(new CommandBinding(AddMeasureCommand,
-            (_, _) => { if (Context is { } context && SelectedModel is { } model) EditMeasure(new CalculatedMeasureEditor(context, model)); },
-            (_, e) => e.CanExecute = CanAddMeasure));
+            (_, e) => { if (Context is { } context && ModelOf(e) is { } model) EditMeasure(new CalculatedMeasureEditor(context, model)); },
+            (_, e) => e.CanExecute = Context is not null && ModelOf(e) is not null));
         CommandBindings.Add(new CommandBinding(EditMeasureCommand,
             (_, e) => { if (Context is { } context && FieldOf(e) is { IsEditable: true } field) EditMeasure(new CalculatedMeasureEditor(context, field.Model, field.Definition)); },
             (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { IsEditable: true }));
@@ -151,8 +172,8 @@ public class FieldList : Control
             (_, e) => { if (FieldOf(e) is { IsReportMeasure: true, Measure: { } measure }) DeleteMeasure(measure); },
             (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { IsReportMeasure: true }));
         CommandBindings.Add(new CommandBinding(AddVariableCommand,
-            (_, _) => { if (Context is { } context && SelectedModel is { } model) CalculatedMeasureWindow.EditVariable(context, model, Window.GetWindow(this)); },
-            (_, e) => e.CanExecute = CanAddMeasure));
+            (_, e) => { if (Context is { } context && ModelOf(e) is { } model) CalculatedMeasureWindow.EditVariable(context, model, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = Context is not null && ModelOf(e) is not null));
         CommandBindings.Add(new CommandBinding(EditVariableCommand,
             (_, e) =>
             {
@@ -164,8 +185,8 @@ public class FieldList : Control
             (_, e) => { if (VariableOf(e) is { } item) DeleteVariable(item.Variable); },
             (_, e) => e.CanExecute = Context is not null && VariableOf(e) is not null));
         CommandBindings.Add(new CommandBinding(AddHierarchyCommand,
-            (_, _) => { if (Context is { } context && SelectedModel is { } model) HierarchyWindow.Edit(context, model, Window.GetWindow(this)); },
-            (_, e) => e.CanExecute = CanAddMeasure));
+            (_, e) => { if (Context is { } context && ModelOf(e) is { } model) HierarchyWindow.Edit(context, model, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = Context is not null && ModelOf(e) is not null));
         CommandBindings.Add(new CommandBinding(EditHierarchyCommand,
             (_, e) => { if (Context is { } context && HierarchyOf(e) is { Definition: { } hierarchy } item) HierarchyWindow.Edit(context, item.Model, Window.GetWindow(this), hierarchy); },
             (_, e) => e.CanExecute = Context is not null && HierarchyOf(e) is { IsReportHierarchy: true }));
@@ -176,11 +197,11 @@ public class FieldList : Control
             (_, e) => { if (Context is { } context && FieldOf(e) is { CanGroup: true } field) ColumnWindow.Create(context, field.Model, field.Field, Window.GetWindow(this)); },
             (_, e) => e.CanExecute = Context is not null && FieldOf(e) is { CanGroup: true }));
         CommandBindings.Add(new CommandBinding(AddCalculatedColumnCommand,
-            (_, _) => { if (Context is { } context && SelectedModel is { } model) CalculatedMeasureWindow.EditColumn(context, model, Window.GetWindow(this)); },
-            (_, e) => e.CanExecute = CanAddMeasure));
+            (_, e) => { if (Context is { } context && ModelOf(e) is { } model) CalculatedMeasureWindow.EditColumn(context, model, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = Context is not null && ModelOf(e) is not null));
         CommandBindings.Add(new CommandBinding(AddRelatedColumnCommand,
-            (_, _) => { if (Context is { } context && SelectedModel is { } model) RelatedColumnWindow.Edit(context, model, Window.GetWindow(this)); },
-            (_, e) => e.CanExecute = Context is { } context && SelectedModel is { } model && RelatedColumnEditor.HasSources(context, model)));
+            (_, e) => { if (Context is { } context && ModelOf(e) is { } model) RelatedColumnWindow.Edit(context, model, Window.GetWindow(this)); },
+            (_, e) => e.CanExecute = Context is { } context && ModelOf(e) is { } model && RelatedColumnEditor.HasSources(context, model)));
         CommandBindings.Add(new CommandBinding(EditColumnCommand,
             (_, e) =>
             {
@@ -231,6 +252,23 @@ public class FieldList : Control
         set => SetValue(ShowRelatedProperty, value);
     }
 
+    /// <inheritdoc cref="IsTreeProperty"/>
+    public bool IsTree
+    {
+        get => (bool)GetValue(IsTreeProperty);
+        set => SetValue(IsTreeProperty, value);
+    }
+
+    /// <inheritdoc cref="StateProperty"/>
+    public DesignerContext? State
+    {
+        get => (DesignerContext?)GetValue(StateProperty);
+        set => SetValue(StateProperty, value);
+    }
+
+    /// <summary>The models with their fields, when <see cref="IsTree"/> is set: all of them, or those with a field matching the <see cref="Search"/>.</summary>
+    public IReadOnlyList<FieldGroup> Groups => (IReadOnlyList<FieldGroup>)GetValue(GroupsProperty);
+
     /// <summary>The models of the <see cref="Context"/>, to pick the <see cref="SelectedModel"/> from.</summary>
     public IReadOnlyList<Option<ISemanticModel>> ModelOptions => (IReadOnlyList<Option<ISemanticModel>>)GetValue(ModelOptionsProperty);
 
@@ -251,7 +289,7 @@ public class FieldList : Control
 
     /// <summary>
     /// The report's parameters, and its computed values and sets of values over the <see cref="SelectedModel"/>, matching
-    /// the <see cref="Search"/>. A set is dragged like a dimension.
+    /// the <see cref="Search"/>; those of all the models in a tree (<see cref="IsTree"/>). A set is dragged like a dimension.
     /// </summary>
     public IReadOnlyList<VariableItem> Variables => (IReadOnlyList<VariableItem>)GetValue(VariablesProperty);
 
@@ -271,6 +309,8 @@ public class FieldList : Control
         // The event's source is the control itself: find the field under the pointer
         for (var element = InputHitTest(e.GetPosition(this)) as DependencyObject; element is not null && element != this; element = VisualTreeHelper.GetParent(element))
         {
+            // Its box or one of its buttons was clicked twice
+            if (element is ButtonBase) return;
             if (element is not ListBoxItem { DataContext: ModelField or ModelHierarchy } item) continue;
             if (ActivateCommand is { } command && command.CanExecute(item.DataContext)) command.Execute(item.DataContext);
             return;
@@ -304,6 +344,34 @@ public class FieldList : Control
         Refresh();
     }
 
+    private void OnSelectedModelChanged()
+    {
+        Refresh();
+        // The fields of the visual being changed are at hand
+        if (Groups.FirstOrDefault(g => g.Model == SelectedModel) is { } group) group.IsExpanded = true;
+    }
+
+    // The nodes of the tree stay the same, so that those the user unfolded stay so
+    private void RefreshGroups(Func<ISemanticModel, IReadOnlyList<object>> itemsOf)
+    {
+        if (!IsTree)
+        {
+            SetValue(GroupsPropertyKey, Array.Empty<FieldGroup>());
+            return;
+        }
+        var models = Context?.Models ?? [];
+        foreach (var gone in _groups.Keys.Except(models).ToArray()) _groups.Remove(gone);
+        var isSearching = !string.IsNullOrWhiteSpace(Search);
+        var shown = new List<FieldGroup>();
+        foreach (var model in models)
+        {
+            if (!_groups.TryGetValue(model, out var group)) _groups[model] = group = new FieldGroup(model) { IsExpanded = model == SelectedModel };
+            group.Update(itemsOf(model), isSearching);
+            if (!isSearching || group.Items.Count > 0) shown.Add(group);
+        }
+        if (!Groups.SequenceEqual(shown)) SetValue(GroupsPropertyKey, shown.ToArray());
+    }
+
     private void Refresh()
     {
         var model = SelectedModel;
@@ -313,39 +381,44 @@ public class FieldList : Control
         string? OriginOf(ISemanticModel owner) => owner == model ? null : owner.Metadata.Caption;
         var made = Context?.Columns ?? new ColumnContext();
         ReportColumn? ColumnOf(ISemanticModel owner, string name) => owner.Metadata.Fields.Any(f => f.Name == name) ? null : made.Find(owner.Metadata.Name, name);
-        ModelField[] fields =
-        [
-            .. models.SelectMany(m => measures.FieldsOf(made.Apply(m.Metadata))
+        IEnumerable<ModelField> FieldsOf(ISemanticModel m) => measures.FieldsOf(made.Apply(m.Metadata))
                 .Select(f => new ModelField(m, f, f.IsAggregated ? measures.Find(m.Metadata.Name, f.Name) : null) { Origin = OriginOf(m), Column = ColumnOf(m, f.Name) })
                 .Select(f => f.Column is { From: not null } column && made.ProblemOf(column) is { } problem ? f with { IsBroken = true, Problem = problem } : f)
                 // Those of the report that the model cannot compute: the user can repair them
                 .Concat(made.Columns.Where(c => c.Model == m.Metadata.Name && !ColumnContext.IsUsable(c, m.Metadata, made.Columns))
                     .Select(c => new ModelField(m, new(c.Name, c.Caption.Length > 0 ? c.Caption : c.Name, FieldKind.Column, DataType.Text)) { Origin = OriginOf(m), Column = c, IsBroken = true }))
-                .Where(f => TextMatch.Matches(f.Caption, search))),
-        ];
+                .Where(f => TextMatch.Matches(f.Caption, search));
+        ModelField[] fields = [.. models.SelectMany(FieldsOf)];
         SetValue(ColumnsPropertyKey, fields.Where(f => !f.IsMeasure).ToArray());
         // Not what a column of dates already brings
-        ModelHierarchy[] hierarchies =
-        [
-            .. models.SelectMany(m => m.Metadata.Hierarchies.Where(h => Drilling.OfDate(m.Metadata, h.Name) is null).Select(h => new ModelHierarchy(m, h) { Origin = OriginOf(m) })
+        IEnumerable<ModelHierarchy> HierarchiesOf(ISemanticModel m) => m.Metadata.Hierarchies.Where(h => Drilling.OfDate(m.Metadata, h.Name) is null).Select(h => new ModelHierarchy(m, h) { Origin = OriginOf(m) })
                 // Those of the report, even when they no longer fit the model: the user can repair them
                 .Concat((Context?.Hierarchies.Hierarchies ?? []).Where(h => h.Model == m.Metadata.Name)
                     .Select(h => new ModelHierarchy(m, new(h.Name, h.Caption, h.Levels), h) { IsBroken = !HierarchyContext.IsUsable(h, made.Apply(m.Metadata)), Origin = OriginOf(m), Metadata = made.Apply(m.Metadata) }))
-                .Where(h => TextMatch.Matches(h.Caption, search))),
-        ];
-        SetValue(HierarchiesPropertyKey, hierarchies);
+                .Where(h => TextMatch.Matches(h.Caption, search));
+        SetValue(HierarchiesPropertyKey, models.SelectMany(HierarchiesOf).ToArray());
         SetValue(MeasuresPropertyKey, fields.Where(f => f.IsMeasure).ToArray());
         SetValue(CanAddMeasurePropertyKey, model is not null && Context is not null);
         SetValue(VariablesPropertyKey, Context is not { } context ? Array.Empty<VariableItem>() : context.Variables.Variables
-            .Where(v => v.Model == model?.Metadata.Name || VariableFormula.Definition(v).Kind == VariableKind.Parameter)
+            .Where(v => IsTree || v.Model == model?.Metadata.Name || VariableFormula.Definition(v).Kind == VariableKind.Parameter)
             .Select(v => new VariableItem(v, Summary(context, v)))
             .Where(v => TextMatch.Matches(v.Caption, search))
             .ToArray());
+        RefreshGroups(m =>
+        {
+            // Each under its own model: nothing to tell about where it comes from
+            var own = FieldsOf(m).Select(f => f with { Origin = null }).ToArray();
+            return [.. own.Where(f => !f.IsMeasure), .. HierarchiesOf(m).Select(h => h with { Origin = null }), .. own.Where(f => f.IsMeasure)];
+        });
         // The buttons of the template ask their commands again
         CommandManager.InvalidateRequerySuggested();
     }
 
     private void OnMeasuresChanged(object? sender, EventArgs e) => Refresh();
+
+    // The model a command adds to: its parameter (a node of the tree), or the one selected
+    private ISemanticModel? ModelOf(RoutedEventArgs e) =>
+        (e as ExecutedRoutedEventArgs)?.Parameter as ISemanticModel ?? (e as CanExecuteRoutedEventArgs)?.Parameter as ISemanticModel ?? SelectedModel;
 
     // The command parameter, or the data context of the command source (a button of its item)
     private static ModelField? FieldOf(RoutedEventArgs e) =>

@@ -5,8 +5,15 @@ out of the box: this page is also a base for your application's user help.
 
 ## Add fields
 
-Drag a field from the **Data** pane onto a well, or **double-click** it: what the model adds up (Σ)
-and measures go to the values, the other columns to the axis.
+The **Data** pane shows every model with its fields under it. Drag a field onto a well, **check** it, or **double-click** it: what the
+model adds up (Σ) and measures go to the values, the other columns to the axis.
+
+The fields that the selected visual shows are **checked**. Unchecking one removes it from all its wells; its filters stay. A hierarchy
+has its own box: its columns are not checked with it. When a field cannot be added or removed, the box stays as it was and the
+**Visualizations** pane says why.
+
+The first field of a visual gives it its model, unless the model it has is [related](../relations.md) to that of the field. The **+** of a
+model adds a calculated measure or column, a column from a related model, a hierarchy or a variable to it. A search unfolds the models that have a match.
 
 While a field is dragged, the wells tell whether they take it. A column goes
 everywhere: grouped by on the axis and in the legend, aggregated in the values. A measure is only a value or a filter.
@@ -20,7 +27,7 @@ A well that refuses a field says why, in the end user's language:
 | *Region is already in Axis* | The field is already there. |
 | *Category holds a single field* | The type allows one field there (a pie's category). |
 | *Axis is not used by this type of visual* | A KPI has no axis, for instance. |
-| *Region belongs to the model "Sales": choose this model first* | The field is from another model. |
+| *Region belongs to the model "Sales", not related to the one of this visual* | The visual has fields of a model without a [relation](../relations.md) to it. |
 
 ## Pick a visual type
 

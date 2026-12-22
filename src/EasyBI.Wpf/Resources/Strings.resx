@@ -313,7 +313,7 @@
     <value>Search a value</value>
   </data>
   <data name="DropOtherModel" xml:space="preserve">
-    <value>{0} belongs to the model “{1}”: choose this model first</value>
+    <value>{0} belongs to the model “{1}”, not related to the one of this visual</value>
   </data>
   <data name="DropSetGroups" xml:space="preserve">
     <value>{0} is a set of values: it groups or filters, it has no value for {1}</value>
@@ -1343,5 +1343,8 @@
   </data>
   <data name="ShowAsHint" xml:space="preserve">
     <value>The value against a total of everything the filters keep, whatever the Top and the filters on values leave out: a row is a category of the axis, a column a value of the legend.</value>
+  </data>
+  <data name="AddToModel" xml:space="preserve">
+    <value>Add to this model</value>
   </data>
 </root>

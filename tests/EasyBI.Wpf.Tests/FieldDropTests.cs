@@ -135,11 +135,15 @@ public class FieldDropTests
         var foreign = new ModelField(context.GetModel("other"), context.GetModel("other").Metadata.GetField("Region"));
 
         Assert.Equal(DragDropEffects.Copy, handler.DragOver(new DropInfo { Item = region, Key = Shelf.Axis }));
-        Assert.Equal(DragDropEffects.None, handler.DragOver(new DropInfo { Item = foreign, Key = Shelf.Axis }));
-        Assert.Equal($"{foreign.Caption} belongs to the model “{foreign.Model.Metadata.Caption}”: choose this model first",
-            handler.RefusalReason(new DropInfo { Item = foreign, Key = Shelf.Axis }));
+        // Without fields, the visual would take the model of the first one
+        Assert.Equal(DragDropEffects.Copy, handler.DragOver(new DropInfo { Item = foreign, Key = Shelf.Axis }));
 
         handler.Drop(new DropInfo { Item = region, Key = Shelf.Axis });
+
+        Assert.Equal(DragDropEffects.None, handler.DragOver(new DropInfo { Item = foreign, Key = Shelf.Axis }));
+        Assert.Equal($"{foreign.Caption} belongs to the model “{foreign.Model.Metadata.Caption}”, not related to the one of this visual",
+            handler.RefusalReason(new DropInfo { Item = foreign, Key = Shelf.Axis }));
+
         designer.AddFieldCommand.Execute(new ModelField(Model, Field("Amount")));
 
         Assert.Equal("Region", Assert.Single(designer.Visual!.Axis).Field);
