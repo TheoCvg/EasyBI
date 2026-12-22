@@ -67,17 +67,36 @@ public class FiltersPane : DesignerPane
 
     private DesignerContext? _state;
 
-    // A filter just added shows whatever is searched: the user has to fill it in
+    // The filters searched, with their captions: what they keep changes while the user searches (values loaded, filter edited)
+    private readonly Dictionary<FilterItem, string> _searched = [];
+
     private void Find()
     {
-        foreach (var filter in _state?.Filters ?? [])
-            filter.IsFound = IsFound(filter, filter.Caption);
-        foreach (var slicer in PageFilters.Slicers.Concat(ReportFilters.Slicers))
-            slicer.Filter.IsFound = IsFound(slicer.Filter, slicer.Caption);
+        foreach (var filter in _searched.Keys) PropertyChangedEventManager.RemoveHandler(filter, OnFilterChanged, string.Empty);
+        _searched.Clear();
+        var filters = (_state?.Filters ?? []).Select(f => (Filter: f, f.Caption))
+            .Concat(PageFilters.Slicers.Concat(ReportFilters.Slicers).Select(s => (s.Filter, s.Caption)));
+        foreach (var (filter, caption) in filters)
+        {
+            filter.IsFound = IsFound(filter, caption);
+            if (string.IsNullOrWhiteSpace(Search)) continue;
+            _searched[filter] = caption;
+            PropertyChangedEventManager.AddHandler(filter, OnFilterChanged, string.Empty);
+        }
     }
 
-    private bool IsFound(FilterItem filter, string caption) =>
-        TextMatch.Matches($"{caption} {filter.Summary}", Search ?? "") || filter is { IsExpanded: true, CanClear: false };
+    private void OnFilterChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not FilterItem filter || !(string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(FilterItem.Summary))
+            || !_searched.TryGetValue(filter, out var caption))
+            return;
+        // The card being edited does not vanish under the user
+        filter.IsFound = IsFound(filter, caption) || filter is { IsFound: true, IsExpanded: true };
+    }
+
+    // A filter just added shows whatever is searched: the user has to fill it in
+    private bool IsFound(FilterItem filter, string caption) => string.IsNullOrWhiteSpace(Search)
+        || TextMatch.Matches($"{caption} {filter.Summary}", Search) || filter is { IsExpanded: true, CanClear: false };
 }
 
 /// <summary>Names of the <see cref="Slot"/>s of a <see cref="FiltersPane"/>. Their content takes the <see cref="DesignerContext"/> as data context.</summary>

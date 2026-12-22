@@ -142,6 +142,67 @@ public class FiltersPaneTests
     });
 
     [Fact]
+    public void A_ranking_goes_with_the_measure_that_ranks()
+    {
+        var designer = Designer();
+        designer.Context.Measures.Set(new() { Name = "calc_x", Caption = "X", Model = "sales", Formula = "[Amount] * 2" });
+        var ranked = designer.Visual! with { Filters = [TopFilters.Top("Region", 1, new("calc_x"))] };
+        designer.Load(ranked);
+
+        designer.Context.Measures.Remove("calc_x");
+
+        Assert.Empty(designer.Visual!.Filters);
+        // Loaded afterwards too
+        designer.Load(ranked);
+        Assert.Empty(designer.Visual!.Filters);
+    }
+
+    [Fact]
+    public void The_measures_that_rank_follow_the_visual_and_the_report()
+    {
+        var designer = Designer(new FilterSpec("Region", FilterOperator.In, ["North"]));
+        var filter = designer.Filters.Single();
+
+        designer.Drop(designer.Fields.Single(f => f.Name == "Date"), Shelf.Values);
+        Assert.Contains(designer.Filters.Single().Rankings, r => r.Value.Measure == "Date");
+
+        designer.Context.Measures.Set(new() { Name = "calc_x", Caption = "X", Model = "sales", Formula = "[Amount] * 2" });
+        filter = designer.Filters.Single();
+        filter.Kind = filter.Kinds[1];
+        filter.RankBy = filter.Rankings.Single(r => r.Value.Measure == "calc_x");
+        designer.Context.Measures.Set(new() { Name = "calc_x", Caption = "Double", Model = "sales", Formula = "[Amount] * 2" });
+        Assert.Equal("First 10 by Double", designer.Filters.Single().Summary);
+    }
+
+    [Fact]
+    public async Task Missing_and_empty_values_are_told_apart()
+    {
+        var model = SemanticModel.For(new[] { new { Region = (string?)null }, new { Region = (string?)"" }, new { Region = (string?)"North" } }, "m").Column(r => r.Region, "Region");
+        var filter = new FilterItem(model.Metadata.GetField("Region"), model, () => { }, ["North"]);
+        for (var i = 0; filter.IsLoading && i < 500; i++) await Task.Delay(10);
+
+        Assert.Equal(3, filter.Values.Count);
+        Assert.Equal("North", filter.Summary);
+    }
+
+    [Fact]
+    public void A_search_follows_what_the_filters_keep_but_for_the_one_being_edited() => Sta.Run(() =>
+    {
+        var designer = Designer(TopFilters.Top("Region", 2, new("Amount")));
+        var filter = designer.Filters.Single();
+        var pane = new FiltersPane { State = designer, Search = "cost" };
+        Assert.False(filter.IsFound);
+
+        filter.RankBy = filter.Rankings.Single(r => r.Value.Measure == "Cost");
+        Assert.True(filter.IsFound);
+
+        filter.IsExpanded = true;
+        filter.RankBy = filter.Rankings.Single(r => r.Value.Measure == "Amount");
+        Assert.True(filter.IsFound);
+        GC.KeepAlive(pane);
+    });
+
+    [Fact]
     public void The_pane_shows_the_editor_of_a_ranking() => Sta.Run(() =>
     {
         var designer = Designer(TopFilters.Top("Region", 2, new("Amount")));

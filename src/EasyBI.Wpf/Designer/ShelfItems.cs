@@ -666,7 +666,7 @@ public sealed class FilterItem : ObservableObject
         };
         _model = model;
         Rankings = field.Kind != FieldKind.Column || set is not null ? [] : rankings ?? [];
-        Kinds = Rankings.Count == 0 ? [] :
+        Kinds = field.Kind != FieldKind.Column || set is not null || rankings is null ? [] :
         [
             new(null, () => Strings.FilterKindBasic),
             new(FilterOperator.Top, () => Strings.FilterKindTop),
@@ -797,7 +797,8 @@ public sealed class FilterItem : ObservableObject
     /// </summary>
     public IReadOnlyList<Option<FilterOperator?>> Kinds { get; }
 
-    public bool HasKinds => Kinds.Count > 0;
+    /// <summary>Whether the user has the choice: there are measures to rank the values.</summary>
+    public bool HasKinds => Kinds.Count > 0 && Rankings.Count > 0;
 
     public Option<FilterOperator?>? Kind
     {
@@ -816,7 +817,19 @@ public sealed class FilterItem : ObservableObject
     public bool IsRanking => Kind?.Value is not null;
 
     /// <summary>The measures that can rank the values.</summary>
-    public IReadOnlyList<Option<MeasureRef>> Rankings { get; }
+    public IReadOnlyList<Option<MeasureRef>> Rankings { get; private set; }
+
+    /// <summary>Offers other measures to rank the values; the one used stays chosen when it is among them.</summary>
+    internal void OfferRankings(IReadOnlyList<Option<MeasureRef>> rankings)
+    {
+        if (Kinds.Count == 0) return;
+        Rankings = rankings;
+        _rankBy = rankings.FirstOrDefault(r => r.Value == _rankBy?.Value) ?? rankings.FirstOrDefault();
+        OnPropertyChanged(nameof(Rankings));
+        OnPropertyChanged(nameof(RankBy));
+        OnPropertyChanged(nameof(HasKinds));
+        OnPropertyChanged(nameof(Summary));
+    }
 
     public Option<MeasureRef>? RankBy
     {
@@ -848,7 +861,7 @@ public sealed class FilterItem : ObservableObject
         _clearing = true;
         try
         {
-            if (HasKinds) _kind = Kinds[0];
+            _kind = Kinds.FirstOrDefault();
             _periodKind = PeriodKinds[0];
             (_from, _to) = (null, null);
             _condition = Conditions.FirstOrDefault()!;
@@ -1087,10 +1100,14 @@ public sealed class FilterItem : ObservableObject
             if (ToFilterSpec() is not { } filter) return Strings.FilterAll;
             if (filter.Values.Count == 0) return Strings.FilterNone;
             // Captions of the loaded values, the stored texts while loading
-            var labels = Values.ToDictionary(v => InvariantValue.Format(v.Value) ?? "", v => v.Label);
+            var labels = new Dictionary<string, string>();
+            foreach (var value in Values)
+                if (InvariantValue.Format(value.Value) is { } text) labels[text] = value.Label;
+            // Apart from the empty text, which is another value
+            var blank = Values.FirstOrDefault(v => v.Value is null)?.Label ?? "";
             // Left out for the related models: nothing to say of it here
             var said = LeavesMissing && !HasBlank ? filter.Values.Where(v => v is not null) : filter.Values;
-            var listed = said.Select(v => labels.TryGetValue(v ?? "", out var label) ? label : v ?? "").ToList();
+            var listed = said.Select(v => v is null ? blank : labels.TryGetValue(v, out var label) ? label : v).ToList();
             var summary = listed.Count <= 2 ? string.Join(", ", listed) : $"{listed[0]}, {listed[1]} +{listed.Count - 2}";
             return filter.Operator == FilterOperator.NotIn ? Strings.Format(Strings.FilterExcept, summary) : summary;
         }
