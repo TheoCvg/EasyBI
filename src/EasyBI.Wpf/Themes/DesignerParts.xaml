@@ -59,6 +59,30 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- The colors of a chart: those of the first values, then a value to pick among the others -->
+    <DataTemplate DataType="{x:Type local:DataColorsSettings}">
+        <StackPanel>
+            <TextBlock Text="{bi:Localize ColorsHint}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6"
+                       Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:DataColorItem}">
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Label}" FontSize="11" Margin="0,0,0,3" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"
+                                       Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                            <local:ColorEditor DataContext="{Binding Color}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <!-- Editable: typing the start of a value finds it among many -->
+            <StackPanel Visibility="{Binding HasOtherValues, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{bi:Localize ColorsOtherValue}" FontSize="11" Margin="0,0,0,3" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                <ComboBox ItemsSource="{Binding OtherValues}" SelectedItem="{Binding NewValue}" DisplayMemberPath="Label" IsEditable="True" TextSearch.TextPath="Label" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
     <!-- A button of the properties panel (removing a period of the report...) -->
     <DataTemplate DataType="{x:Type local:DesignerAction}">
         <Button Content="{Binding Label}" Command="{Binding Command}" HorizontalAlignment="Left" Padding="8,3" />
@@ -226,7 +250,7 @@
     <local:WellItemTemplateSelector x:Key="WellItems" FilterTemplate="{StaticResource FilterChipTemplate}" />
     <!-- A property: its label above its editor (a check box carries its own label, a custom editor its section's) -->
     <DataTemplate x:Key="PropertyTemplate" DataType="{x:Type local:DesignerProperty}">
-        <StackPanel x:Name="Row" Margin="0,4,0,6" ToolTip="{Binding Description}" ToolTipService.ShowOnDisabled="True">
+        <StackPanel x:Name="Row" Margin="0,4,0,6" ToolTip="{Binding Hint}" ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding IsEnabled}">
             <TextBlock x:Name="Label" Text="{Binding Label}" FontSize="11" Margin="0,0,0,3"
                        Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
             <ContentControl Content="{Binding}" ContentTemplateSelector="{StaticResource PropertyEditors}" Focusable="False" />
@@ -235,13 +259,19 @@
             <DataTrigger Binding="{Binding IsAvailable}" Value="False">
                 <Setter TargetName="Row" Property="Visibility" Value="Collapsed" />
             </DataTrigger>
+            <DataTrigger Binding="{Binding IsFound}" Value="False">
+                <Setter TargetName="Row" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                <Setter TargetName="Row" Property="Opacity" Value="0.5" />
+            </DataTrigger>
             <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:PropertyKind.Toggle}">
                 <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:PropertyKind.Custom}">
                 <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
             </DataTrigger>
-            <DataTrigger Binding="{Binding Description}" Value="{x:Null}">
+            <DataTrigger Binding="{Binding Hint}" Value="{x:Null}">
                 <Setter TargetName="Row" Property="ToolTip" Value="{x:Null}" />
             </DataTrigger>
         </DataTemplate.Triggers>
@@ -252,5 +282,26 @@
         <Expander Header="{Binding Header}" IsExpanded="{Binding IsExpanded}" Margin="0,0,0,8">
             <ItemsControl ItemsSource="{Binding Properties}" ItemTemplate="{StaticResource PropertyTemplate}" Focusable="False" Margin="4,4,0,0" />
         </Expander>
+    </DataTemplate>
+
+    <!-- A card of the Format tab: a section that gives its settings their default values back -->
+    <DataTemplate x:Key="FormatCardTemplate" DataType="{x:Type local:DesignerPropertySection}">
+        <Border x:Name="Card" Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceAltBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}"
+                BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,6">
+            <Grid>
+                <Expander Header="{Binding Header}" IsExpanded="{Binding IsExpanded}">
+                    <ItemsControl ItemsSource="{Binding Properties}" ItemTemplate="{StaticResource PropertyTemplate}" Focusable="False" Margin="4,8,0,0" />
+                </Expander>
+                <Button x:Name="Reset" Content="↺" Command="{Binding ResetCommand}" ToolTip="{bi:Localize ResetSection}" AutomationProperties.Name="{bi:Localize ResetSection}"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" MinWidth="0" Padding="6,1" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                        Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}"
+                        Visibility="{Binding CanReset, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsShown}" Value="False">
+                <Setter TargetName="Card" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 </ResourceDictionary>

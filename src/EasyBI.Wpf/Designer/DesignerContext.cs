@@ -100,7 +100,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     private VisualDefinition? _current;
     private string? _currentJson;
     private int _historyHold;
-    private object? _propertiesShape;
+    private PropertiesShape? _propertiesShape;
     private readonly Dictionary<string, bool> _expandedSections = [];
 
     // Visual settings the designer does not edit (yet): kept as-is when editing
@@ -466,8 +466,6 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     // Only a single dimension of dates or numbers makes a scale
     private bool HasAxisScale() => SelectedType.IsCartesian() && X.Count == 0
         && Axis is [{ Set: null, Field.DataType: DataType.Date or DataType.Number }];
-
-    private bool HasLegend() => SelectedType.IsCartesian() || SelectedType.IsCircular();
 
     /// <summary>Whether the chart shows tooltips.</summary>
     public bool ShowTooltips
@@ -970,6 +968,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _topVariable = null;
         _gauge = null;
         _tooltip = new();
+        _format = new();
+        OnPropertyChanged(nameof(Format));
         _legendPosition = ChartLegend.Auto;
         OnPropertyChanged(nameof(LegendPosition));
         _axisScale = AxisScale.Auto;
@@ -1053,6 +1053,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _topVariable = visual.TopVariable;
         _gauge = visual.Gauge;
         _tooltip = (visual.Tooltip ?? new()) with { Values = [] };
+        _format = visual.Format ?? new();
+        OnPropertyChanged(nameof(Format));
         _legendPosition = visual.LegendPosition;
         OnPropertyChanged(nameof(LegendPosition));
         _axisScale = visual.AxisScale;
@@ -1205,6 +1207,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             Tooltip = hasTooltip ? tooltip : null,
             LegendPosition = type.IsCartesian() || type.IsCircular() ? _legendPosition : ChartLegend.Auto,
             AxisScale = type.IsCartesian() ? _axisScale : AxisScale.Auto,
+            Format = _format.Simplified(),
             Extensions = _extensions,
         };
     }
@@ -1297,25 +1300,30 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             SelectedItem = null;
             return;
         }
-        // Only charts have a tooltips section
-        var shape = (_selectedItem, Options: RendererOptions.ToArray(), Tooltips: Tooltips.Has(SelectedType, Context.VisualTypes));
-        if (_propertiesShape is ValueTuple<object?, RendererOptionSetting[], bool> previous
-            && Equals(previous.Item1, shape._selectedItem) && previous.Item2.SequenceEqual(shape.Options) && previous.Item3 == shape.Tooltips)
+        // The type of the visual says which cards it has
+        var shape = new PropertiesShape(_selectedItem, [.. RendererOptions], SelectedType);
+        if (_propertiesShape is { } previous && Equals(previous.Selected, shape.Selected) && previous.Options.SequenceEqual(shape.Options) && FormatCardsOf(previous.Type) == FormatCardsOf(shape.Type))
         {
+            _propertiesShape = shape;
+            _colors?.Sync();
             foreach (var section in Properties) section.Refresh();
             return;
         }
         _propertiesShape = shape;
-        foreach (var section in Properties) _expandedSections[section.Key] = section.IsExpanded;
+        foreach (var section in Properties) _expandedSections[section.Key] = section.IsExpandedWithoutSearch;
         var sections = BuildProperties(_selectedItem);
         PropertiesBuilding?.Invoke(this, new DesignerPropertiesEventArgs(this, _selectedItem, sections));
         Properties.Clear();
         foreach (var section in sections)
         {
             if (_expandedSections.TryGetValue(section.Key, out var expanded)) section.IsExpanded = expanded;
+            if (section.Scope == DesignerPropertyScope.Visual) section.Search(FormatSearch);
             Properties.Add(section);
         }
     }
+
+    // What the sections are built from
+    private sealed record PropertiesShape(object? Selected, RendererOptionSetting[] Options, VisualType Type);
 
     /// <summary>The built-in sections for a selection: the chip's settings first, then the visual's and the renderer's.</summary>
     private List<DesignerPropertySection> BuildProperties(object? selection)
@@ -1364,39 +1372,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         {
             foreach (var section in sections) section.Scope = DesignerPropertyScope.Field;
         }
-        sections.Add(new DesignerPropertySection(DesignerPropertySections.Visual, () => Strings.PropertiesVisual,
-        [
-            DesignerProperty.Text("Title", () => Strings.VisualTitle, () => Title, v => Title = v,
-                description: () => Context.Variables.Variables.Count > 0 ? Strings.Format(Strings.TitleVariablesHint, "{" + Context.Variables.Variables[0].Name + "}") : ""),
-            DesignerProperty.Info("Sort", () => Strings.Sort, () => SortSummary ?? Strings.NoSort),
-            DesignerProperty.Choice("TopVariable", () => Strings.Top, TopVariableOptions(), () => TopVariable, v => TopVariable = v,
-                () => TopVariable is not null || TopVariableOptions().Count > 1, () => Strings.TopVariableHint),
-            DesignerProperty.Number("Top", () => TopVariable is null && TopVariableOptions().Count > 1 ? "" : Strings.Top, () => Top,
-                v => Top = v is { } top ? (int)Math.Round(top) : null, () => TopVariable is null, () => Strings.TopHint),
-            DesignerProperty.Choice("LegendPosition", () => Strings.PropertyLegendPosition, LegendPositionOptions,
-                () => LegendPosition, v => LegendPosition = v, HasLegend, () => Strings.LegendPositionHint),
-            DesignerProperty.Choice("AxisScale", () => Strings.PropertyAxisScale, AxisScaleOptions,
-                () => AxisScale, v => AxisScale = v, HasAxisScale, () => Strings.AxisScaleHint),
-            DesignerProperty.Number("GaugeMinimum", () => Strings.GaugeMinimum, () => GaugeMinimum, v => GaugeMinimum = v, IsGauge, () => Strings.GaugeScaleHint),
-            DesignerProperty.Number("GaugeMaximum", () => Strings.GaugeMaximum, () => GaugeMaximum, v => GaugeMaximum = v, IsGauge),
-            DesignerProperty.Number("GaugeTarget", () => Strings.GaugeTarget, () => GaugeTarget, v => GaugeTarget = v, IsGauge),
-        ]));
-        if (Tooltips.Has(SelectedType, Context.VisualTypes))
-            sections.Add(new DesignerPropertySection(DesignerPropertySections.Tooltips, () => Strings.PropertiesTooltips,
-            [
-                DesignerProperty.Toggle("ShowTooltips", () => Strings.TooltipShow, () => ShowTooltips, v => ShowTooltips = v),
-                DesignerProperty.Toggle("TooltipCategory", () => Strings.TooltipCategory, () => TooltipShowsCategory, v => TooltipShowsCategory = v, () => ShowTooltips),
-                DesignerProperty.Toggle("TooltipSeries", () => Strings.TooltipSeries, () => TooltipShowsSeries, v => TooltipShowsSeries = v, () => ShowTooltips),
-                DesignerProperty.Toggle("TooltipPercent", () => Strings.TooltipPercent, () => TooltipShowsPercent, v => TooltipShowsPercent = v, () => ShowTooltips),
-                DesignerProperty.Text("TooltipTemplate", () => Strings.TooltipTemplate, () => TooltipTemplate, v => TooltipTemplate = v, () => ShowTooltips,
-                    () => Strings.Format(Strings.TooltipTemplateHint, string.Join(", ", TooltipFields.Select(f => $"{{{f}}}")))),
-            ]));
-        if (RendererOptions.Count > 0)
-            sections.Add(new DesignerPropertySection(DesignerPropertySections.Options, () => Strings.RendererOptions, RendererOptions.Select(OptionProperty)));
+        sections.AddRange(FormatSections());
         return sections;
     }
-
-    private bool IsGauge() => SelectedType == VisualType.Gauge;
 
     private static DesignerProperty OptionProperty(RendererOptionSetting option) => option.Option.Kind switch
     {

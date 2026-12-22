@@ -1350,4 +1350,130 @@
   <data name="DropLevelOfHierarchy" xml:space="preserve">
     <value>{0} est déjà dans {2}, comme niveau de {1}</value>
   </data>
+  <data name="ColorSeries" xml:space="preserve">
+    <value>Couleur de graphique {0}</value>
+  </data>
+  <data name="ColorAutomatic" xml:space="preserve">
+    <value>Automatique</value>
+  </data>
+  <data name="ColorPick" xml:space="preserve">
+    <value>Choisir une couleur</value>
+  </data>
+  <data name="ColorsHint" xml:space="preserve">
+    <value>Une couleur suit sa valeur, quels que soient le tri et les filtres.</value>
+  </data>
+  <data name="ColorsOtherValue" xml:space="preserve">
+    <value>Couleur d'une autre valeur</value>
+  </data>
+  <data name="ResetSection" xml:space="preserve">
+    <value>Rétablir les réglages par défaut de cette carte</value>
+  </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Rechercher un réglage</value>
+  </data>
+  <data name="SearchSettingsNone" xml:space="preserve">
+    <value>Aucun réglage ne correspond à cette recherche.</value>
+  </data>
+  <data name="PropertySubtitle" xml:space="preserve">
+    <value>Sous-titre</value>
+  </data>
+  <data name="PropertyTitleSize" xml:space="preserve">
+    <value>Taille du titre</value>
+  </data>
+  <data name="PropertyTitleColor" xml:space="preserve">
+    <value>Couleur du titre</value>
+  </data>
+  <data name="PropertiesXAxis" xml:space="preserve">
+    <value>Axe horizontal</value>
+  </data>
+  <data name="PropertiesYAxis" xml:space="preserve">
+    <value>Axe des valeurs</value>
+  </data>
+  <data name="PropertiesSecondaryAxis" xml:space="preserve">
+    <value>Axe de droite</value>
+  </data>
+  <data name="PropertyShowAxis" xml:space="preserve">
+    <value>Afficher l'axe</value>
+  </data>
+  <data name="PropertyShowAxisTitle" xml:space="preserve">
+    <value>Afficher le titre</value>
+  </data>
+  <data name="PropertyAxisTitle" xml:space="preserve">
+    <value>Titre de l'axe</value>
+  </data>
+  <data name="AxisTitleHint" xml:space="preserve">
+    <value>Vide : les noms des champs</value>
+  </data>
+  <data name="PropertyAxisMinimum" xml:space="preserve">
+    <value>Minimum</value>
+  </data>
+  <data name="PropertyAxisMaximum" xml:space="preserve">
+    <value>Maximum</value>
+  </data>
+  <data name="AxisBoundsHint" xml:space="preserve">
+    <value>Vide : choisi d'après les données</value>
+  </data>
+  <data name="PropertyGridLines" xml:space="preserve">
+    <value>Quadrillage</value>
+  </data>
+  <data name="PropertyNumberFormat" xml:space="preserve">
+    <value>Format des nombres</value>
+  </data>
+  <data name="PropertyNumberFormatCode" xml:space="preserve">
+    <value>Code du format</value>
+  </data>
+  <data name="NumberFormatCodeHint" xml:space="preserve">
+    <value>Comme l'écrit .NET : #,##0.00 pour deux décimales, #,##0,K pour des milliers, 0.0% pour un pourcentage</value>
+  </data>
+  <data name="NumberFormatThousands" xml:space="preserve">
+    <value>Milliers ({0})</value>
+  </data>
+  <data name="NumberFormatMillions" xml:space="preserve">
+    <value>Millions ({0})</value>
+  </data>
+  <data name="PropertiesDataLabels" xml:space="preserve">
+    <value>Étiquettes de données</value>
+  </data>
+  <data name="PropertyShowDataLabels" xml:space="preserve">
+    <value>Afficher les valeurs</value>
+  </data>
+  <data name="DataLabelsHint" xml:space="preserve">
+    <value>Les valeurs qui se chevaucheraient sont omises</value>
+  </data>
+  <data name="PropertyDataLabelPosition" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="LabelOutsideEnd" xml:space="preserve">
+    <value>À l'extérieur, au bout</value>
+  </data>
+  <data name="LabelInsideEnd" xml:space="preserve">
+    <value>À l'intérieur, au bout</value>
+  </data>
+  <data name="LabelCenter" xml:space="preserve">
+    <value>Au centre</value>
+  </data>
+  <data name="LabelInsideBase" xml:space="preserve">
+    <value>À l'intérieur, à la base</value>
+  </data>
+  <data name="PropertiesColors" xml:space="preserve">
+    <value>Couleurs</value>
+  </data>
+  <data name="PropertiesFrame" xml:space="preserve">
+    <value>Arrière-plan et bordure</value>
+  </data>
+  <data name="PropertyBackground" xml:space="preserve">
+    <value>Arrière-plan</value>
+  </data>
+  <data name="PropertyBorderColor" xml:space="preserve">
+    <value>Couleur de la bordure</value>
+  </data>
+  <data name="PropertyBorderWidth" xml:space="preserve">
+    <value>Épaisseur de la bordure</value>
+  </data>
+  <data name="BorderWidthHint" xml:space="preserve">
+    <value>0 pour aucune bordure</value>
+  </data>
+  <data name="PropertyCornerRadius" xml:space="preserve">
+    <value>Arrondi des coins</value>
+  </data>
 </root>

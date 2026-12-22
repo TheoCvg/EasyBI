@@ -522,8 +522,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     private static DataLabelPosition PointPosition(DataLabelPosition position) =>
         position == DataLabelPosition.InsideBase ? DataLabelPosition.InsideEnd : position;
 
-    /// <param name="span">Where the bar starts and ends.</param>
-    /// <param name="hasDirection">Whether it goes up or down: a point does not, whatever its sign.</param>
+    // span is where the bar starts and ends, hasDirection whether it goes up or down: a point does not, whatever its sign
     private static DataLabel Label(string text, int category, double x, (double Start, double End) span, DataLabelPosition position, double distance,
         OxyColor color, string axis, bool hasDirection)
     {

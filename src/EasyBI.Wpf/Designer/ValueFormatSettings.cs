@@ -13,17 +13,25 @@ public sealed class ColorChoice : ObservableObject
     private Option<string?> _selected;
     private string _hex = "#";
 
-    public ColorChoice(string? color, Action changed, bool allowsNone = true)
+    /// <param name="color">The color to start with; null for none.</param>
+    /// <param name="changed">Called when the end user chooses another one.</param>
+    /// <param name="allowsNone">Whether "no color" is offered.</param>
+    /// <param name="none">What "no color" is called (automatic...); null for "None".</param>
+    /// <param name="theme">Whose colors are shown; null for those of the control's theme.</param>
+    public ColorChoice(string? color, Action changed, bool allowsNone = true, Func<string>? none = null, BiTheme? theme = null)
     {
         _changed = changed;
+        Theme = theme;
+        PickCommand = new RelayCommand(Pick, () => true);
         Options =
         [
-            .. allowsNone ? [new Option<string?>(null, () => Strings.ColorNone)] : Array.Empty<Option<string?>>(),
+            .. allowsNone ? [new Option<string?>(null, none ?? (() => Strings.ColorNone))] : Array.Empty<Option<string?>>(),
             new(ThemeColors.Accent, () => Strings.ColorAccent),
             new(ThemeColors.Success, () => Strings.ColorSuccess),
             new(ThemeColors.Warning, () => Strings.ColorWarning),
             new(ThemeColors.Error, () => Strings.ColorError),
             new(ThemeColors.Muted, () => Strings.ColorMuted),
+            .. Enumerable.Range(1, 10).Select(n => new Option<string?>(ThemeColors.Series(n), () => Strings.Format(Strings.ColorSeries, n))),
             new(Custom, () => Strings.ColorCustom),
         ];
         _selected = Options.FirstOrDefault(o => o.Value == color && o.Value != Custom)
@@ -32,6 +40,19 @@ public sealed class ColorChoice : ObservableObject
     }
 
     public IReadOnlyList<Option<string?>> Options { get; }
+
+    /// <summary>Whose colors the names stand for; null for those of the control's theme.</summary>
+    public BiTheme? Theme { get; }
+
+    /// <summary>Opens the system's color picker for a custom color.</summary>
+    public ICommand PickCommand { get; }
+
+    private void Pick()
+    {
+        if (ColorDialog.Pick(IsHex(_hex) ? _hex : null) is not { } hex) return;
+        Hex = hex;
+        Selected = Options[Options.Count - 1];
+    }
 
     public Option<string?> Selected
     {

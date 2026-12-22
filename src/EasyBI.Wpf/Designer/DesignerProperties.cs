@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Windows.Input;
 
 namespace EasyBI.Wpf.Designer;
 
@@ -17,6 +18,9 @@ public enum PropertyKind
 
     /// <summary>A text box (a string).</summary>
     Text,
+
+    /// <summary>A color of the theme, a custom one or none (a string: <see cref="ThemeColors"/> or #RRGGBB, null for none).</summary>
+    Color,
 
     /// <summary>Read-only text (a string), such as a summary.</summary>
     Info,
@@ -39,6 +43,8 @@ public sealed class DesignerProperty : ObservableObject
     private readonly Func<bool>? _isAvailable;
     private string? _numberText;
     private object? _numberTextValue;
+    private ColorChoice? _color;
+    private bool _isFound = true;
 
     public DesignerProperty(string key, PropertyKind kind, Func<string> label, Func<object?> get, Action<object?>? set,
         IReadOnlyList<Option<object?>>? choices = null, Func<bool>? isAvailable = null, Func<string>? description = null)
@@ -67,6 +73,13 @@ public sealed class DesignerProperty : ObservableObject
     public static DesignerProperty Text(string key, Func<string> label, Func<string> get, Action<string> set, Func<bool>? isAvailable = null, Func<string>? description = null) =>
         new(key, PropertyKind.Text, label, () => get(), v => set(v as string ?? ""), null, isAvailable, description);
 
+    /// <summary>
+    /// A color (<see cref="PropertyKind.Color"/>): <c>none</c> says what having none is called (automatic...), <c>theme</c> whose colors
+    /// are offered, null for those of the control's theme.
+    /// </summary>
+    public static DesignerProperty Color(string key, Func<string> label, Func<string?> get, Action<string?> set, Func<string>? none = null, BiTheme? theme = null, Func<bool>? isAvailable = null, Func<string>? description = null) =>
+        new(key, PropertyKind.Color, label, () => get(), v => set(v as string), null, isAvailable, description) { _noColor = none, _theme = theme };
+
     public static DesignerProperty Info(string key, Func<string> label, Func<string?> get, Func<bool>? isAvailable = null) =>
         new(key, PropertyKind.Info, label, () => get(), null, null, isAvailable);
 
@@ -88,6 +101,40 @@ public sealed class DesignerProperty : ObservableObject
     public bool IsAvailable => _isAvailable?.Invoke() ?? true;
 
     public bool IsReadOnly => _set is null;
+
+    /// <summary>Why the property is shown but cannot be edited (the renderer does not draw it...), or null when it can.</summary>
+    public Func<string?>? DisabledReason { get; set; }
+
+    public bool IsEnabled => DisabledReason?.Invoke() is null;
+
+    /// <summary>The tooltip of the property: why it is disabled, else its description.</summary>
+    public string? Hint => DisabledReason?.Invoke() ?? Description;
+
+    /// <summary>False hides the property while the end user searches for others (<see cref="DesignerContext.FormatSearch"/>).</summary>
+    public bool IsFound
+    {
+        get => _isFound;
+        internal set => SetProperty(ref _isFound, value);
+    }
+
+    private Func<string>? _noColor;
+    private BiTheme? _theme;
+
+    /// <summary><see cref="Value"/> of a <see cref="PropertyKind.Color"/>, to choose it.</summary>
+    public ColorChoice? ColorChoice
+    {
+        get
+        {
+            if (Kind != PropertyKind.Color) return null;
+            // The same one while it says the same: a custom color being typed is none yet
+            if (_color is null || _color.Value != Value as string)
+            {
+                ColorChoice? choice = null;
+                _color = choice = new ColorChoice(Value as string, () => Value = choice!.Value, none: _noColor, theme: _theme);
+            }
+            return _color;
+        }
+    }
 
     public object? Value
     {
@@ -172,12 +219,15 @@ public sealed class DesignerPropertySection : ObservableObject
 {
     private readonly Func<string> _header;
     private bool _isExpanded = true;
+    private bool? _expandedBeforeSearch;
+    private readonly RelayCommand _reset;
 
     public DesignerPropertySection(string key, Func<string> header, IEnumerable<DesignerProperty> properties)
     {
         Key = key;
         _header = header;
         Properties = [.. properties];
+        _reset = new RelayCommand(() => Reset?.Invoke(), () => CanReset);
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, (_, _) => OnPropertyChanged(nameof(Header)), string.Empty);
     }
 
@@ -197,11 +247,50 @@ public sealed class DesignerPropertySection : ObservableObject
         set => SetProperty(ref _isExpanded, value);
     }
 
+    /// <summary>Gives the properties of the section their default values, in one change; null for a section that cannot.</summary>
+    public Action? Reset { get; set; }
+
+    /// <summary>Whether a property of the section has another value than its default one; null when that is not known.</summary>
+    public Func<bool>? IsChanged { get; set; }
+
+    /// <summary>Whether there is something to restore.</summary>
+    public bool CanReset => Reset is not null && IsChanged?.Invoke() != false;
+
+    public ICommand ResetCommand => _reset;
+
+    /// <summary>False hides the section: it has no property to show, or none the end user searches for.</summary>
+    public bool IsShown => Properties.Any(p => p is { IsAvailable: true, IsFound: true });
+
+    /// <summary>Whether the end user left the section unfolded: a search unfolds those it finds.</summary>
+    internal bool IsExpandedWithoutSearch => _expandedBeforeSearch ?? _isExpanded;
+
+    /// <summary>Shows the properties matching a text, all of them when the header does; a blank text shows them all.</summary>
+    internal void Search(string text)
+    {
+        var isSearching = !string.IsNullOrWhiteSpace(text);
+        var isHeaderFound = TextMatch.Matches(Header, text);
+        foreach (var property in Properties)
+            property.IsFound = isHeaderFound || TextMatch.Matches(property.Label, text) || TextMatch.Matches($"{Header} {property.Label}", text);
+        if (isSearching)
+        {
+            _expandedBeforeSearch ??= _isExpanded;
+            IsExpanded = true;
+        }
+        else if (_expandedBeforeSearch is { } expanded)
+        {
+            _expandedBeforeSearch = null;
+            IsExpanded = expanded;
+        }
+        OnPropertyChanged(nameof(IsShown));
+    }
+
     /// <summary>Reads the header and the values again (the designer calls it after each change of the visual).</summary>
     public void Refresh()
     {
         OnPropertyChanged(nameof(Header));
         foreach (var property in Properties) property.Refresh();
+        OnPropertyChanged(nameof(IsShown));
+        OnPropertyChanged(nameof(CanReset));
     }
 
     /// <summary>The property of a key, if any.</summary>
@@ -226,8 +315,32 @@ public static class DesignerPropertySections
     /// <summary>The selected dimension's value labels: texts the visual shows instead of its values.</summary>
     public const string ValueLabels = "ValueLabels";
 
-    /// <summary>The visual: title, sort, Top N.</summary>
+    /// <summary>The title of the visual: its text and its look, and the line under it.</summary>
+    public const string Title = "Title";
+
+    /// <summary>The visual: sort, Top N, scale of a gauge.</summary>
     public const string Visual = "Visual";
+
+    /// <summary>The horizontal axis of a chart.</summary>
+    public const string XAxis = "XAxis";
+
+    /// <summary>The value axis of a chart.</summary>
+    public const string YAxis = "YAxis";
+
+    /// <summary>The second value axis of a chart, on the right.</summary>
+    public const string SecondaryAxis = "SecondaryAxis";
+
+    /// <summary>The legend of a chart.</summary>
+    public const string Legend = "Legend";
+
+    /// <summary>The values written on a chart.</summary>
+    public const string DataLabels = "DataLabels";
+
+    /// <summary>The colors of the series and the categories of a chart.</summary>
+    public const string Colors = "Colors";
+
+    /// <summary>The background, the border and the corners of the visual.</summary>
+    public const string Frame = "Frame";
 
     /// <summary>The tooltips of a chart: shown or not, their parts, a custom text.</summary>
     public const string Tooltips = "Tooltips";

@@ -227,8 +227,19 @@
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                                         <bi:SlotHost Slot="{x:Static local:VisualizationsPaneSlots.Format}" Orientation="Vertical" Margin="0,10,0,0"
                                                      Visibility="{Binding HasVisual, Converter={StaticResource BoolToVisibility}}">
-                                            <ItemsControl ItemsSource="{Binding Properties}" ItemTemplate="{StaticResource SectionTemplate}" ItemContainerStyle="{StaticResource VisualSections}"
+                                            <StackPanel Margin="0,0,6,0">
+                                            <Grid Margin="0,0,0,10">
+                                                <TextBox Padding="6,3" VerticalContentAlignment="Center" ToolTip="{bi:Localize SearchSettings}"
+                                                         Text="{Binding FormatSearch, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBlock x:Name="FormatPlaceholder" Text="{bi:Localize SearchSettings}" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                           IsHitTestVisible="False" Visibility="Collapsed" FontStyle="Italic"
+                                                           Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                            </Grid>
+                                            <TextBlock x:Name="NoFormatResult" Text="{bi:Localize SearchSettingsNone}" TextWrapping="Wrap" FontStyle="Italic" Visibility="Collapsed"
+                                                       Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                            <ItemsControl ItemsSource="{Binding Properties}" ItemTemplate="{StaticResource FormatCardTemplate}" ItemContainerStyle="{StaticResource VisualSections}"
                                                           Focusable="False" />
+                                            </StackPanel>
                                         </bi:SlotHost>
                                     </ScrollViewer>
                                 </TabItem>
@@ -238,6 +249,12 @@
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding State.HasVisual, RelativeSource={RelativeSource Self}}" Value="False">
                             <Setter TargetName="NoVisual" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State.FormatSearch, RelativeSource={RelativeSource Self}}" Value="">
+                            <Setter TargetName="FormatPlaceholder" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State.HasFormatResults, RelativeSource={RelativeSource Self}}" Value="False">
+                            <Setter TargetName="NoFormatResult" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding State.Refusal, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
                             <Setter TargetName="Refusal" Property="Visibility" Value="Collapsed" />
