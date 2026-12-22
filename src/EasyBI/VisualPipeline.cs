@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using EasyBI.Resources;
 
 namespace EasyBI;
@@ -134,4 +135,8 @@ public static class ValueFormatter
 
     public static string Format(double value, string? format) =>
         value.ToString(string.IsNullOrEmpty(format) ? "#,##0.##" : format, EasyBILocalization.FormatCulture);
+
+    /// <summary>Whether a .NET format shows a number as a percentage ("P1", "0.0 %"), a % that is only text left aside.</summary>
+    internal static bool IsPercentage(string? format) =>
+        format is not null && (Regex.IsMatch(format, @"^[Pp]\d*$") || Regex.Replace(format, @"\\.|'[^']*'|""[^""]*""", "").Contains('%'));
 }

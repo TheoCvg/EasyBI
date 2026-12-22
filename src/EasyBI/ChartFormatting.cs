@@ -105,10 +105,10 @@ internal sealed class ChartFormatting
             _ => ((double?)null, (double?)null),
         };
         if (from is null && to is null) return null;
-        var format = _series.FirstOrDefault(s => s.MeasureKey == measure.Key)?.Format;
+        var series = _series.FirstOrDefault(s => s.MeasureKey == measure.Key);
         var label = NumericFilters.Describe(new FilterSpec("", rule.Operator,
-            [Invariant(rule.Value), rule.Operator == FilterOperator.Range ? Invariant(rule.Maximum) : null]), format);
-        return new ChartBand(from, to, rule.Color ?? rule.Background ?? ThemeColors.Accent, visual.Type.IsCartesian() && measure.SecondaryAxis, label);
+            [Invariant(rule.Value), rule.Operator == FilterOperator.Range ? Invariant(rule.Maximum) : null]), series?.Format);
+        return new ChartBand(from, to, rule.Color ?? rule.Background ?? ThemeColors.Accent, series?.SecondaryAxis ?? (visual.Type.IsCartesian() && measure.SecondaryAxis), label);
     }
 
     private static string? Invariant(double? value) => value is { } v ? InvariantValue.Format(v) : null;

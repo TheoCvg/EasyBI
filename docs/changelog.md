@@ -185,6 +185,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 
 ### Changed
 
+- **Percentages shown with other values** in a chart are drawn against the right axis, unless a value sets `SecondaryAxis`: on one axis, a revenue
+  read as millions of percents and the percentages did not show. See [Combined charts](visuals/combined-charts.md).
+  OxyPlot draws the bars of both axes side by side, those of one no longer cover those of the other.
 - Choosing another model for a visual without fields (`DesignerContext.SelectedModel`) keeps its title
   and settings, as one change.
 - A filter editor is 250 pixels wide at least through its style (`MinWidth`), no longer through its parts: a narrower one fits in a pane.

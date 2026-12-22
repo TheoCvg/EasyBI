@@ -37,6 +37,53 @@ public class ComboChartTests
         Assert.Equal(["#,##0 €", null], chart.Y.Select(y => y.Format));
     }
 
+    private static VisualDescription WithRate(string format, params MeasureRef[] values)
+    {
+        var result = new ResultSet(
+            [
+                new ResultColumn("Region", "Region", ResultRole.Dimension, DataType.Text),
+                new ResultColumn("Amount", "Revenue", ResultRole.Measure, DataType.Number, "#,##0 €"),
+                new ResultColumn("Rate", "Rate", ResultRole.Measure, DataType.Number, format),
+            ],
+            [["North", 6_000_000m, 0.4], ["South", 9_000_000m, 0.6]]);
+        return VisualPipeline.Describe(Chart(VisualType.Bar, null, values), new VisualData(result));
+    }
+
+    [Theory]
+    [InlineData("P1", true)]
+    [InlineData("0.0 %", true)]
+    [InlineData("0 '%'", false)]
+    [InlineData("0 \\%", false)]
+    [InlineData("N2", false)]
+    public void Percentages_shown_with_other_values_go_to_the_right_axis(string format, bool isRight)
+    {
+        // The first value gives its format to the left axis: millions would read as percentages
+        var chart = WithRate(format, new MeasureRef("Rate"), new MeasureRef("Amount"));
+
+        Assert.Equal([isRight, false], chart.Series.Select(s => s.SecondaryAxis));
+        Assert.Equal(isRight ? ["#,##0 €", format] : [format], chart.Y.Select(y => y.Format));
+    }
+
+    [Fact]
+    public void Percentages_alone_keep_one_axis_and_an_axis_that_is_set_wins()
+    {
+        Assert.Single(WithRate("P1", new MeasureRef("Rate")).Y);
+
+        var swapped = WithRate("P1", new MeasureRef("Rate"), new MeasureRef("Amount") { SecondaryAxis = true });
+        Assert.Equal([false, true], swapped.Series.Select(s => s.SecondaryAxis));
+
+        var together = WithRate("P1", new MeasureRef("Rate") { SecondaryAxis = true }, new MeasureRef("Amount") { SecondaryAxis = true });
+        Assert.Equal([true, true], together.Series.Select(s => s.SecondaryAxis));
+    }
+
+    [Fact]
+    public void The_zone_of_a_percentage_follows_it_to_the_right_axis()
+    {
+        var format = new ValueFormat { Rules = [new FormatRule { Operator = FilterOperator.GreaterThan, Value = 0.5, Color = ThemeColors.Success, ShowOnChart = true }] };
+
+        Assert.True(Assert.Single(WithRate("P1", new MeasureRef("Amount"), new MeasureRef("Rate") { Format = format }).Bands).SecondaryAxis);
+    }
+
     [Fact]
     public void Legend_series_keep_the_chart_type_of_their_measure()
     {

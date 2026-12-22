@@ -114,6 +114,8 @@ internal static class VisualDescriber
             }
         }
 
+        var secondary = SecondaryAxes(visual, [.. measures.Select(m => result.Columns[m].Format)]);
+
         // The visual's labels replace the values they name
         var labels = categories.Select(c => (IReadOnlyList<string>)[.. c.Select((value, i) => visual.Axis[i].Display(value))]).ToArray();
         PointDescription Point(Dictionary<int, PointDescription> points, int category)
@@ -136,12 +138,22 @@ internal static class VisualDescriber
             {
                 Type = visual.SeriesType(visual.Values[s.Measure]),
                 Format = s.Column.Format,
-                SecondaryAxis = visual.Type.IsCartesian() && visual.Values[s.Measure].SecondaryAxis,
+                SecondaryAxis = secondary[s.Measure],
                 LegendValue = s.LegendValue,
                 MeasureKey = visual.Values[s.Measure].Key,
                 Change = s.Column.Change,
             })],
             tooltip);
+    }
+
+    // Which values are drawn against the right axis: those the visual says or, when it says nothing, the percentages shown with other
+    // values. On one axis, millions would read as percentages and the percentages would not show.
+    private static bool[] SecondaryAxes(VisualDefinition visual, string?[] formats)
+    {
+        if (!visual.Type.IsCartesian()) return new bool[formats.Length];
+        if (visual.Values.Any(v => v.SecondaryAxis)) return [.. visual.Values.Select(v => v.SecondaryAxis)];
+        bool[] percentages = [.. formats.Select(ValueFormatter.IsPercentage)];
+        return percentages.Contains(false) ? percentages : new bool[formats.Length];
     }
 
     // The tooltips, and the columns of the measures they show or, with a template, can name

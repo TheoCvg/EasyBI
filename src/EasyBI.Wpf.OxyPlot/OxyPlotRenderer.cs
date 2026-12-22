@@ -326,6 +326,10 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         /// <summary>The room of a category along the axis: 1 on categories.</summary>
         public double Width { get; } = ChartFitting.CategoryWidth(visual);
 
+        /// <summary>Whether bars stand against each of the two value axes.</summary>
+        public bool HasBothAxes { get; } = visual.Series
+            .Where(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar).Select(s => s.SecondaryAxis).Distinct().Count() == 2;
+
         public static string GroupOf(SeriesDescription series) =>
             series.Type == VisualType.StackedBar ? StackOf(series.SecondaryAxis) : series.MeasureKey + "/" + series.Name;
 
@@ -527,8 +531,9 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                         ChartFitting.PointSize(visual.Size, p.Point.Size) / 2, tag: p.Category)));
                 return points;
 
-            // OxyPlot's bars only stand on categories: along a scale, they are rectangles
-            case var _ when visual.X!.Kind != AxisKind.Category:
+            // OxyPlot's bars only stand on categories, and those of one value axis cover those of the other: along a scale or against
+            // both axes, they are rectangles
+            case var _ when visual.X!.Kind != AxisKind.Category || layout.HasBothAxes:
                 var columns = new RectangleBarSeries { Title = source.Name, FillColor = color, StrokeThickness = 0, XAxisKey = CategoryAxisKey, YAxisKey = valueAxis };
                 for (var category = 0; category < source.Points.Count; category++)
                 {
