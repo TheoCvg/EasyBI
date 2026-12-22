@@ -148,6 +148,29 @@ public class DataPaneTests
 
         state.Undo();
         Assert.Equal(("sales", 0), (state.Visual.Model, state.Visual.Values.Count));
+
+        // The rest of the history is still there
+        state.Redo();
+        Assert.Equal(("budgets", "Planned"), (state.Visual.Model, state.Visual.Values.Single().Measure));
+        state.Undo();
+        state.Undo();
+        Assert.Equal("", state.Title);
+    });
+
+    [Fact]
+    public void Fields_that_did_not_change_keep_their_place_when_the_list_is_refreshed() => Sta.Run(() =>
+    {
+        var context = Context();
+        context.Columns.Set(new() { Name = "col_1", Caption = "Double", Model = "sales", Formula = "[Amount] * 2" });
+        context.Hierarchies.Set(new() { Name = "places", Caption = "Places", Model = "sales", Levels = [new("Region"), new("City")] });
+        var list = new FieldList { Context = context, IsTree = true };
+        var items = list.Groups[0].Items;
+        Assert.Contains(items, i => i is ModelHierarchy { IsReportHierarchy: true });
+
+        context.Measures.Set(new() { Name = "calc_1", Caption = "Highest", Model = "budgets", Formula = "MAX([Planned])" });
+
+        Assert.Same(items, list.Groups[0].Items);
+        Assert.Contains(list.Groups[1].Items, i => i is ModelField { Caption: "Highest" });
     });
 
     [Fact]
@@ -169,6 +192,8 @@ public class DataPaneTests
 
         state.Toggle(Geography(state));
         Assert.Equal((true, false), (state.IsUsed(Geography(state)), state.IsUsed(Field(state, 0, "Region"))));
+        state.Toggle(Field(state, 0, "Region"));
+        Assert.Equal("Region is already in Axis, as a level of Geography", state.Refusal);
         state.Toggle(Geography(state));
         Assert.Empty(state.Axis);
 

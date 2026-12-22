@@ -42,10 +42,16 @@ public sealed class FieldGroup : ObservableObject
         }
     }
 
+    // The metadata of a hierarchy is made again each time: only what it shows of it counts
+    private static bool IsSame(object shown, object item) =>
+        shown is ModelHierarchy a && item is ModelHierarchy b
+            ? a with { Metadata = null } == b with { Metadata = null } && a.Hint == b.Hint
+            : Equals(shown, item);
+
     internal void Update(IReadOnlyList<object> items, bool isSearching)
     {
         // The same fields keep their place on screen, the selected one included
-        if (!Items.SequenceEqual(items)) Items = items;
+        if (Items.Count != items.Count || !Items.Zip(items, IsSame).All(same => same)) Items = items;
         _isSearching = isSearching;
         OnPropertyChanged(nameof(IsOpen));
         OnPropertyChanged(nameof(Caption));

@@ -352,6 +352,8 @@ internal static class Strings
     public static string FilterSetExcluded => Get();
     public static string FilterExcludeSet => Get();
     public static string NewVariableButton => Get();
+
+    public static string DropLevelOfHierarchy => Get();
     public static string PropertyTimeAccumulation => Get();
     public static string PropertyTimePeriod => Get();
     public static string PropertyTimeCount => Get();

@@ -9,10 +9,12 @@ The **Data** pane shows every model with its fields under it. Drag a field onto 
 model adds up (Σ) and measures go to the values, the other columns to the axis.
 
 The fields that the selected visual shows are **checked**. Unchecking one removes it from all its wells; its filters stay. A hierarchy
-has its own box: its columns are not checked with it. When a field cannot be added or removed, the box stays as it was and the
+has its own box: its columns are not checked with it. A
+[set](../variables.md) checks the column whose values it gathers. When a field cannot be added or removed, the box stays as it was and the
 **Visualizations** pane says why.
 
-The first field of a visual gives it its model, unless the model it has is [related](../relations.md) to that of the field. The **+** of a
+The first field of a visual gives it its model, unless the model it has is [related](../relations.md) to that of the field; the
+filters count, so a visual keeps its model until they are removed too. The **+** of a
 model adds a calculated measure or column, a column from a related model, a hierarchy or a variable to it. A search unfolds the models that have a match.
 
 While a field is dragged, the wells tell whether they take it. A column goes

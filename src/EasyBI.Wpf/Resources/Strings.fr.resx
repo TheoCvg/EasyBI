@@ -1347,4 +1347,7 @@
   <data name="AddToModel" xml:space="preserve">
     <value>Ajouter à ce modèle</value>
   </data>
+  <data name="DropLevelOfHierarchy" xml:space="preserve">
+    <value>{0} est déjà dans {2}, comme niveau de {1}</value>
+  </data>
 </root>

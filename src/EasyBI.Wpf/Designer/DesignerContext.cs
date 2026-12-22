@@ -346,7 +346,12 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             OnPropertyChanged(nameof(Columns));
             OnPropertyChanged(nameof(Measures));
             // Without fields, the visual keeps what it is: the user only says where its fields will come from
-            if (_visual is null || HasFields) Clear();
+            if (_visual is null || HasFields)
+            {
+                // Loading a state of the history, of another model, keeps the others
+                ClearCore();
+                if (_historyHold == 0) ResetHistory();
+            }
             else Rebuild();
         }
     }
@@ -826,6 +831,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         if (field.Kind != FieldKind.Column && shelf != Shelf.Filters) return Strings.Format(Strings.DropMeasureNotColumn, field.Caption, ShelfName(shelf));
         return shelf switch
         {
+            Shelf.Axis when Axis.FirstOrDefault(a => a.Field.Name == field.Name && IsLevelOfAnother(a)) is { } level =>
+                Strings.Format(Strings.DropLevelOfHierarchy, field.Caption, level.Caption, ShelfName(shelf)),
             Shelf.Axis when Axis.Any(a => a.Field.Name == field.Name) => Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf)),
             Shelf.Axis when Axis.Count >= Limit(shelf) => WellFull(shelf),
             Shelf.Filters when Filters.Any(f => f.Field.Name == field.Name) => Strings.Format(Strings.DropAlreadyThere, field.Caption, ShelfName(shelf)),
@@ -898,6 +905,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// <summary>
     /// Whether the visual shows a field (a <see cref="ModelField"/> or a <see cref="FieldDescriptor"/>) or explores a <see cref="ModelHierarchy"/>,
     /// in any well but the filters. A date explored from its years is shown; a column that is only the level of another hierarchy is not.
+    /// A column grouped into the values of a set is shown too.
     /// </summary>
     public bool IsUsed(object item) => ChipsOf(item).Any();
 

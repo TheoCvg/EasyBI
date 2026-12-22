@@ -56,7 +56,7 @@ new VisualDefinition
 }
 ```
 
-In the designer, the list of fields shows those of the related models after the model's own, with the name of their model. A field of a
+In the report editor, the Data pane shows every model with its fields under it: those of a related model go in the visual like its own (a `FieldList` elsewhere lists them after the model's own with `ShowRelated`). A field of a
 related model can also be dropped on a visual of a dashboard.
 
 Each value follows the relations of its own model, as in Power BI:
