@@ -30,6 +30,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         VisualType.Bar, VisualType.StackedBar, VisualType.Line, VisualType.Area, VisualType.Scatter, VisualType.Pie, VisualType.Donut, VisualType.Waterfall,
     })
     {
+        Features = [FormatFeature.Axes, FormatFeature.DataLabels, FormatFeature.Colors],
         Options =
         [
             RendererOption.Toggle(ScrollableOption, Strings.Localized(nameof(Strings.Scrollable)), appliesTo: VisualCondition.Cartesian)
@@ -78,7 +79,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             Series = visual.Series.Select((s, i) => (ISeries)new LineSeries<ObservablePoint>
             {
                 Values = s.Points.Select((p, c) => new ObservablePoint(p.X ?? c, p.Value)).ToArray(),
-                Stroke = new SolidColorPaint(Color(host.Theme, i), 1.5f),
+                Stroke = new SolidColorPaint(SKColor.Parse(host.Theme.ColorOf(s, i)), 1.5f),
                 Fill = null,
                 GeometrySize = 0,
                 GeometryFill = null,
@@ -143,12 +144,13 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     private static CartesianChart RenderCartesian(VisualDescription visual, IVisualHost host)
     {
         var x = visual.X!;
-        var series = visual.Series.Select((_, i) => CreateSeries(visual, host, i)).ToArray();
+        var labels = new DataLabels();
+        var series = visual.Series.Select((_, i) => CreateSeries(visual, host, i, labels)).ToArray();
 
         var theme = host.Theme;
         // Several axis fields: each category labelled by its innermost field, the outer ones once under their group
         var levels = x.Levels;
-        var categoryAxis = x.Kind != AxisKind.Category ? ScaleAxis(visual, theme) : Themed(new Axis
+        var categoryAxis = x.Kind != AxisKind.Category ? ScaleAxis(visual, theme) : Styled(new Axis
         {
             Labels = [.. levels?.Labels ?? x.Categories],
             Name = x.Caption,
@@ -157,14 +159,16 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             // Every category gets its label slot: the fit decides which ones show (LiveCharts2 would skip its own on top)
             MinStep = 1,
             ForceStepToMin = true,
-        }, theme);
-        var groupAxes = levels?.Groups.Select(groups => GroupAxis(groups, theme)).ToArray() ?? [];
+        }, x, theme);
+        // The labels of the outer fields go with the others
+        var groupAxes = x.IsHidden ? [] : levels?.Groups.Select(groups => GroupAxis(groups, theme)).ToArray() ?? [];
         var view = new CartesianChart
         {
+            Tag = labels,
             Series = [.. series, .. Outlines(visual, theme)],
             // LiveCharts2 stacks the first axis outermost: the outermost field's groups first, the categories last
             XAxes = [.. groupAxes.Reverse(), categoryAxis],
-            YAxes = [.. visual.Y.Select((axis, i) => ValueAxis(axis, theme, secondary: i > 0))],
+            YAxes = [.. visual.Y.Select((_, i) => ValueAxis(WithRoomForLabels(visual, i), theme, secondary: i > 0))],
             LegendPosition = visual.Series.Count > 1 ? LegendPosition.Right : LegendPosition.Hidden,
         };
         ApplyTheme(view, theme);
@@ -181,7 +185,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             // The group axes have no series: they follow the category axis, whose range is set for them to follow
             categoryAxis.MinLimit = -0.5;
             categoryAxis.MaxLimit = x.Categories.Count - 0.5;
-            view.UpdateStarted += _ => FitGroups(view, categoryAxis, groupAxes, levels);
+            if (groupAxes.Length > 0) view.UpdateStarted += _ => FitGroups(view, categoryAxis, groupAxes, levels);
         }
         // Legend, labels and axis title adapt to the room the chart actually gets
         view.SizeChanged += (_, _) => FitCartesian(view, categoryAxis, visual, host.LegendPager);
@@ -234,14 +238,22 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         if (visual.X!.Kind == AxisKind.Category) return (-0.5, visual.X.Categories.Count - 0.5);
         var positions = visual.Series.SelectMany(s => s.Points).Select(p => p.X).OfType<double>().DefaultIfEmpty(0).ToList();
         var margin = UnitWidth(visual) / 2;
-        return (positions.Min() - margin, positions.Max() + margin);
+        return (visual.X.Minimum ?? positions.Min() - margin, visual.X.Maximum ?? positions.Max() + margin);
     }
 
     /// <summary>A horizontal axis of numbers or dates. Its labels follow the size of the chart (<see cref="FitCartesian"/>).</summary>
     private static Axis ScaleAxis(VisualDescription visual, BiTheme theme)
     {
         var x = visual.X!;
-        var axis = Themed(new Axis { Name = x.Caption, NameTextSize = 13, TextSize = 12, UnitWidth = UnitWidth(visual) }, theme);
+        var axis = Styled(new Axis
+        {
+            Name = x.Caption,
+            NameTextSize = 13,
+            TextSize = 12,
+            UnitWidth = UnitWidth(visual),
+            MinLimit = x.Minimum,
+            MaxLimit = x.Maximum,
+        }, x, theme);
         if (IsPlacedByMeasure(visual)) axis.Labeler = value => ValueFormatter.Format(value, x.Format);
         else FitScale(axis, visual, 600);
         return axis;
@@ -267,11 +279,13 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     {
         var source = visual.Series[0];
         var theme = host.Theme;
+        // Fill and stroke each need a paint of their own: the same one for both would only draw the outline
+        (SolidColorPaint Fill, SolidColorPaint Stroke) Paints(string color) => (Paint(color), Paint(color, 1));
         SolidColorPaint Paint(string? color, float stroke = 0) =>
             stroke > 0 ? new SolidColorPaint(SKColor.Parse(color), stroke) : new SolidColorPaint(SKColor.Parse(color));
         var (up, down) = (theme.Resolve(ThemeColors.Success)!, theme.Resolve(ThemeColors.Error)!);
-        var total = Paint(theme.ColorAt(0));
-        var paints = new Dictionary<string, SolidColorPaint>();
+        var total = Paints(theme.ColorAt(0));
+        var paints = new Dictionary<string, (SolidColorPaint Fill, SolidColorPaint Stroke)>();
 
         var series = new CandlesticksSeries<FinancialPointI>
         {
@@ -288,20 +302,33 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             if (p.Visual is not DrawnGeometry step || source.Points.ElementAtOrDefault(p.Index) is not { } point) return;
             // The total in its own color; a step matching a rule in the rule's
             var paint = point.IsTotal ? total
-                : theme.ColorOf(point.Color) is { } hex ? paints.TryGetValue(hex, out var known) ? known : paints[hex] = Paint(hex)
-                : null;
-            step.Fill = paint;
-            step.Stroke = paint;
+                : theme.ColorOf(point.Color) is { } hex ? paints.TryGetValue(hex, out var known) ? known : paints[hex] = Paints(hex)
+                : ((SolidColorPaint Fill, SolidColorPaint Stroke)?)null;
+            step.Fill = paint?.Fill;
+            step.Stroke = paint?.Stroke;
             if (host.Highlight is { Count: > 0 } highlight)
                 step.Opacity = !point.IsTotal && highlight.IsEmphasized(p.Index, 0) ? 1f : (float)SelectionFilters.DimmedOpacity;
         });
 
-        var categoryAxis = Themed(new Axis { Labels = [.. visual.X!.Categories], Name = visual.X.Caption, NameTextSize = 13, TextSize = 12 }, theme);
+        var categoryAxis = Styled(new Axis { Labels = [.. visual.X!.Categories], Name = visual.X.Caption, NameTextSize = 13, TextSize = 12 }, visual.X, theme);
+        var labels = new DataLabels();
         var view = new CartesianChart
         {
-            Series = [series],
+            Tag = labels,
+            // Candles have no labels: an invisible line along their tops writes them
+            Series = source.LabelPosition is null ? [series] : [series, Labelled(new LineSeries<double>
+            {
+                Values = [.. source.Points.Select(p => Math.Max(p.Start ?? 0, p.End))],
+                Stroke = null,
+                Fill = null,
+                GeometrySize = 0,
+                GeometryFill = null,
+                GeometryStroke = null,
+                IsHoverable = false,
+                IsVisibleAtLegend = false,
+            }, source, null, theme, labels)],
             XAxes = [categoryAxis],
-            YAxes = [ValueAxis(visual.Y[0], theme, secondary: false)],
+            YAxes = [ValueAxis(WithRoomForLabels(visual, 0), theme, secondary: false)],
             LegendPosition = LegendPosition.Hidden,
         };
         ApplyTheme(view, theme);
@@ -404,6 +431,12 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             : visual;
         // Each group axis below the category labels takes a row of the height
         var fit = ChartFitting.Cartesian(shown, view.ActualWidth, view.ActualHeight - (view.XAxes.Count() - 1) * GroupRowHeight);
+        if (view.Tag is DataLabels dataLabels) dataLabels.Step = fit.DataLabelStep;
+        foreach (var (axis, i) in view.YAxes.OfType<Axis>().Select((axis, i) => (axis, i)))
+        {
+            var name = fit.ShowValueAxisTitles ? visual.Y.ElementAtOrDefault(i)?.Caption : null;
+            if (axis.Name != name) axis.Name = name;
+        }
 
         // Only assign what changed: every assignment redraws the chart
         var legend = Position(fit.Legend);
@@ -457,16 +490,25 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
 
     private static Axis ValueAxis(AxisDescription axis, BiTheme theme, bool secondary)
     {
-        return Themed(new Axis
+        return Styled(new Axis
         {
             MinLimit = axis.Minimum,
             MaxLimit = axis.Maximum,
             Labeler = value => ValueFormatter.Format(value, axis.Format),
+            Name = axis.Caption,
+            NameTextSize = 13,
             TextSize = 12,
             Position = secondary ? AxisPosition.End : AxisPosition.Start,
-            // Grid lines come from the left axis only, so that the two scales do not draw two grids
-            SeparatorsPaint = secondary ? null : new SolidColorPaint(Parse(theme.GridLine) ?? new SKColor(0xE5, 0xE7, 0xEB)),
-        }, theme);
+        }, axis, theme);
+    }
+
+    // An axis hidden still draws its grid lines, which LiveCharts2 would leave out with IsVisible
+    private static Axis Styled(Axis axis, AxisDescription description, BiTheme theme)
+    {
+        Themed(axis, theme);
+        axis.SeparatorsPaint = description.HasGridLines ? new SolidColorPaint(Parse(theme.GridLine) ?? new SKColor(0xE5, 0xE7, 0xEB)) : null;
+        if (description.IsHidden) (axis.LabelsPaint, axis.TicksPaint) = (null, null);
+        return axis;
     }
 
     /// <summary>Axis labels and title in the theme's colors (the library's defaults when the theme has none).</summary>
@@ -550,37 +592,41 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     /// LiveCharts2's conditional draw. With a highlight (cross-filtering), the points left out of it are faded, and so
     /// is the line or area of a series that has none of them.
     /// </summary>
-    private static ISeries CreateSeries(VisualDescription visual, IVisualHost host, int index) => visual.X!.Kind == AxisKind.Category
+    private static ISeries CreateSeries(VisualDescription visual, IVisualHost host, int index, DataLabels labels) => visual.X!.Kind == AxisKind.Category
         // A null value = missing point: LiveCharts2 draws it as a gap (or no bar, no point)
-        ? CreateSeries(visual, host, index, visual.Series[index].Points.Select(p => new ObservableValue(p.Value)).ToArray())
-        : CreateSeries(visual, host, index, visual.Series[index].Points.Select(p => new ObservablePoint(p.X, p.Value)).ToArray());
+        ? CreateSeries(visual, host, index, visual.Series[index].Points.Select(p => new ObservableValue(p.Value)).ToArray(), labels)
+        : CreateSeries(visual, host, index, visual.Series[index].Points.Select(p => new ObservablePoint(p.X, p.Value)).ToArray(), labels);
 
-    private static ISeries CreateSeries<TPoint>(VisualDescription visual, IVisualHost host, int index, TPoint[] values)
+    private static ISeries CreateSeries<TPoint>(VisualDescription visual, IVisualHost host, int index, TPoint[] values, DataLabels labels)
     {
         var source = visual.Series[index];
-        var color = Color(host.Theme, index);
+        var color = SKColor.Parse(host.Theme.ColorOf(source, index));
         var lineColor = host.Highlight.IsEmphasized(index) ? color : Dim(color);
         var colored = source.Points.Any(p => p.Color is not null);
         var axis = source.SecondaryAxis ? 1 : 0;
         string Tooltip(double value) => ValueFormatter.Format(value, source.Format);
         var paints = new Dictionary<string, SolidColorPaint>();
-        void Fade(IDrawnElement? point, int category)
+        SolidColorPaint? PaintOf(string? hex) =>
+            hex is null ? null : paints.TryGetValue(hex, out var known) ? known : paints[hex] = new SolidColorPaint(SKColor.Parse(hex));
+        void Fade(IDrawnElement? point, IDrawnElement? label, int category)
         {
             if (point is null) return;
+            // Written in a bar of another color than its series
+            if (colored && label is BaseLabelGeometry text && source.LabelPosition is not (null or DataLabelPosition.OutsideEnd)
+                && (source.Type == VisualType.Bar || source.Type == VisualType.StackedBar))
+                text.Paint = PaintOf(BiTheme.TextOn(host.Theme.ColorOf(source.Points.ElementAtOrDefault(category)?.Color) ?? host.Theme.ColorOf(source, index)))!;
             if (host.Highlight is { Count: > 0 } highlight)
                 point.Opacity = highlight.IsEmphasized(category, index) ? 1f : (float)SelectionFilters.DimmedOpacity;
             if (colored && point is DrawnGeometry geometry)
             {
                 // Null gives the point back the series' paint
-                var paint = host.Theme.ColorOf(source.Points.ElementAtOrDefault(category)?.Color) is { } hex
-                    ? paints.TryGetValue(hex, out var known) ? known : paints[hex] = new SolidColorPaint(SKColor.Parse(hex))
-                    : null;
+                var paint = PaintOf(host.Theme.ColorOf(source.Points.ElementAtOrDefault(category)?.Color));
                 geometry.Fill = paint;
                 if (source.Type == VisualType.Line || source.Type == VisualType.Scatter) geometry.Stroke = paint;
             }
         }
 
-        return source.Type switch
+        return Labelled<ISeries>(source.Type switch
         {
             var type when type == VisualType.Line || type == VisualType.Area => new LineSeries<TPoint>
             {
@@ -594,10 +640,10 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
                 LineSmoothness = visual.X!.Kind == AxisKind.Category || ChartFitting.CategoryWidth(visual) * 2 >= UnitWidth(visual) ? 0.3 : 0,
                 ScalesYAt = axis,
                 YToolTipLabelFormatter = p => Tooltip(p.Coordinate.PrimaryValue),
-            }.OnPointMeasured(p => Fade(p.Visual, p.Index)),
+            }.OnPointMeasured(p => Fade(p.Visual, p.Label, p.Index)),
             // Points along a scale, or with a size
             var type when type == VisualType.Scatter && (visual.X!.Kind != AxisKind.Category || visual.Size is not null) =>
-                Points(visual, source, color).OnPointMeasured(p => Fade(p.Visual, p.Index)),
+                Points(visual, source, color).OnPointMeasured(p => Fade(p.Visual, p.Label, p.Index)),
             // Points sit on the categories, without a line between them
             var type when type == VisualType.Scatter => new LineSeries<TPoint>
             {
@@ -610,7 +656,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
                 GeometryStroke = new SolidColorPaint(color, 2),
                 ScalesYAt = axis,
                 YToolTipLabelFormatter = p => Tooltip(p.Coordinate.PrimaryValue),
-            }.OnPointMeasured(p => Fade(p.Visual, p.Index)),
+            }.OnPointMeasured(p => Fade(p.Visual, p.Label, p.Index)),
             var type when type == VisualType.StackedBar => new StackedColumnSeries<TPoint>
             {
                 Name = source.Name,
@@ -621,7 +667,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
                 StackGroup = axis,
                 ScalesYAt = axis,
                 YToolTipLabelFormatter = p => Tooltip(p.Coordinate.PrimaryValue),
-            }.OnPointMeasured(p => Fade(p.Visual, p.Index)),
+            }.OnPointMeasured(p => Fade(p.Visual, p.Label, p.Index)),
             _ => new ColumnSeries<TPoint>
             {
                 Name = source.Name,
@@ -630,8 +676,68 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
                 MaxBarWidth = 48,
                 ScalesYAt = axis,
                 YToolTipLabelFormatter = p => Tooltip(p.Coordinate.PrimaryValue),
-            }.OnPointMeasured(p => Fade(p.Visual, p.Index)),
+            }.OnPointMeasured(p => Fade(p.Visual, p.Label, p.Index)),
+        }, source, color, host.Theme, labels);
+    }
+
+    // LiveCharts2 ends a value axis at its data and cuts the labels past it: the axis goes further, but for an end that is set
+    private static AxisDescription WithRoomForLabels(VisualDescription visual, int index)
+    {
+        var axis = visual.Y[index];
+        var series = visual.Series.Where(s => s.SecondaryAxis == (index > 0)).ToList();
+        if (series.All(s => s.LabelPosition is null or DataLabelPosition.Center || s.Type == VisualType.StackedBar)) return axis;
+        var stacked = series.Where(s => s.Type == VisualType.StackedBar).ToList();
+        double[] ends =
+        [
+            .. series.Except(stacked).SelectMany(s => s.Points).Where(p => p.Value is not null).Select(p => p.End),
+            // The top of a stack, and its bottom under zero
+            .. Enumerable.Range(0, visual.X!.Categories.Count).SelectMany(c => new[] { 1, -1 }
+                .Select(sign => stacked.Select(s => s.Points[c].Value ?? 0).Where(v => v * sign > 0).Sum())),
+        ];
+        if (ends.Length == 0) return axis;
+        var (low, high) = (ends.Min(), ends.Max());
+        var isFromZero = series.Any(s => s.Type != VisualType.Line && s.Type != VisualType.Scatter);
+        if (isFromZero) (low, high) = (Math.Min(low, 0), Math.Max(high, 0));
+        var room = (high - low) * 0.2;
+        return room == 0 ? axis : axis with
+        {
+            // Both ends: LiveCharts2 does not follow one alone
+            Minimum = axis.Minimum ?? (isFromZero && low == 0 ? 0 : low - room),
+            Maximum = axis.Maximum ?? (isFromZero && high == 0 ? 0 : high + room),
         };
+    }
+
+    /// <summary>What the size of a chart changes of its data labels (<see cref="ChartFit.DataLabelStep"/>).</summary>
+    private sealed class DataLabels
+    {
+        public int Step { get; set; } = 1;
+    }
+
+    /// <summary>The series with the values of its points written, when the visual asks for them; <paramref name="fill"/> is what bars are drawn in.</summary>
+    private static TSeries Labelled<TSeries>(TSeries series, SeriesDescription source, SKColor? fill, BiTheme theme, DataLabels labels) where TSeries : ISeries
+    {
+        if (source.LabelPosition is not { } position) return series;
+        var isBar = source.Type == VisualType.Bar || source.Type == VisualType.StackedBar;
+        string Text(ChartPoint point) => point.Index % labels.Step == 0 ? source.Points.ElementAtOrDefault(point.Index)?.Label ?? "" : "";
+        var paint = isBar && position != DataLabelPosition.OutsideEnd && fill is { } color
+            ? new SolidColorPaint(SKColor.Parse(BiTheme.TextOn(color.ToString())))
+            : new SolidColorPaint(Parse(theme.Foreground) ?? new SKColor(0x37, 0x41, 0x51));
+        if (series is LiveChartsCore.Kernel.Sketches.ICartesianSeries cartesian)
+            cartesian.DataLabelsPosition = position switch
+            {
+                DataLabelPosition.OutsideEnd when isBar => DataLabelsPosition.End,
+                DataLabelPosition.Center => DataLabelsPosition.Middle,
+                DataLabelPosition.InsideEnd => isBar ? DataLabelsPosition.End : DataLabelsPosition.Bottom,
+                DataLabelPosition.InsideBase => isBar ? DataLabelsPosition.Start : DataLabelsPosition.Bottom,
+                _ => DataLabelsPosition.Top,
+            };
+        // LiveCharts2 writes the labels at the start and at the end of a bar out of it, half of their height away: a negative one, whatever
+        // the direction of the bar, brings them in
+        if (isBar && position is (DataLabelPosition.InsideEnd or DataLabelPosition.InsideBase)) series.DataLabelsPadding = new Padding(4, -19, 4, -19);
+        series.DataLabelsSize = 12;
+        series.DataLabelsPaint = paint;
+        series.DataLabelsFormatter = Text;
+        return series;
     }
 
     /// <summary>
@@ -675,13 +781,25 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         foreach (var (category, i) in visual.X!.Categories.Select((category, i) => (category, i)))
         {
             if (source.Points[i].Value is not { } value) continue;
-            slices[new PieSeries<double>
+            var color = SliceColor(host, source.Points[i], i);
+            var slice = new PieSeries<double>
             {
                 Name = category,
                 Values = [value],
-                Fill = new SolidColorPaint(SliceColor(host, source.Points[i], i)),
+                Fill = new SolidColorPaint(color),
                 ToolTipLabelFormatter = p => ValueFormatter.Format(p.Coordinate.PrimaryValue, source.Format),
-            }] = i;
+            };
+            if (source.LabelPosition is { } position && source.Points[i].Label is { } text)
+            {
+                var isOutside = position == DataLabelPosition.OutsideEnd;
+                slice.DataLabelsPosition = isOutside ? PolarLabelsPosition.Outer : PolarLabelsPosition.Middle;
+                slice.DataLabelsSize = 12;
+                slice.DataLabelsPaint = new SolidColorPaint(isOutside
+                    ? Parse(host.Theme.Foreground) ?? new SKColor(0x37, 0x41, 0x51)
+                    : SKColor.Parse(BiTheme.TextOn(color.ToString())));
+                slice.DataLabelsFormatter = _ => text;
+            }
+            slices[slice] = i;
         }
 
         var view = new PieChart { Series = slices.Keys.ToArray(), LegendPosition = LegendPosition.Right };
