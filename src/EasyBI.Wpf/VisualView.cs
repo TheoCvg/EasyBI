@@ -53,6 +53,10 @@ public class VisualView : ContentControl
         nameof(ShowTitle), typeof(bool), typeof(VisualView), new PropertyMetadata(true, (d, _) => ((VisualView)d).Draw()));
 
     /// <summary>Dashboard filters, inherited by all descendant elements.</summary>
+    /// <summary>False when what holds the view draws the frame of the visual itself, as a dashboard item does with its card.</summary>
+    public static readonly DependencyProperty ShowFrameProperty = DependencyProperty.Register(
+        nameof(ShowFrame), typeof(bool), typeof(VisualView), new PropertyMetadata(true, (d, _) => ((VisualView)d).Draw()));
+
     public static readonly DependencyProperty FilterContextProperty = DependencyProperty.RegisterAttached(
         nameof(FilterContext), typeof(FilterContext), typeof(VisualView),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits, OnFilterContextChanged));
@@ -136,6 +140,13 @@ public class VisualView : ContentControl
     {
         get => (bool)GetValue(ShowTitleProperty);
         set => SetValue(ShowTitleProperty, value);
+    }
+
+    /// <summary>Whether the view draws the background and the border the visual asks for (<see cref="VisualFormat.Frame"/>); true by default.</summary>
+    public bool ShowFrame
+    {
+        get => (bool)GetValue(ShowFrameProperty);
+        set => SetValue(ShowFrameProperty, value);
     }
 
     public FilterContext? FilterContext
@@ -432,7 +443,7 @@ public class VisualView : ContentControl
             if (_variableView is null || _variableView.Variable != visual.Variable)
                 _variableView = new VariableView { Variable = visual.Variable };
             _variableView.Context = context;
-            if (Content is not DockPanel shownPanel || !shownPanel.Children.Contains(_variableView) || _shownTitle != shown.Title)
+            if (!ReferenceEquals(_shownBody, _variableView) || _shownHeader != (shown.Title, shown.Format, ShowTitle, ShowFrame))
             {
                 (_variableView.Parent as Panel)?.Children.Remove(_variableView);
                 Show(shown, _variableView);
@@ -453,6 +464,8 @@ public class VisualView : ContentControl
             // Only the display may have changed since the query: described again, with the same data
             var description = VisualPipeline.Describe(shown, _last);
             var theme = ChartTheme(context);
+            // What the chart is drawn on
+            if (theme.Resolve(description.Frame?.Background) is { } background) theme = theme with { Background = background };
             // A long legend shows its entries by pages, turned by a pager over the chart
             var pager = visual.Type.IsCartesian() || visual.Type.IsCircular() ? new LegendPager() : null;
             var (path, drill) = _resolvedDrill;
@@ -651,12 +664,15 @@ public class VisualView : ContentControl
         Failure = failure;
     }
 
-    private string? _shownTitle;
+    // What the visual shows, and around what
+    private UIElement? _shownBody;
+    private (string Title, VisualFormat? Format, bool ShowTitle, bool ShowFrame)? _shownHeader;
 
     private void Show(VisualDefinition visual, UIElement body)
     {
         Failure = null;
-        _shownTitle = visual.Title;
+        _shownBody = body;
+        _shownHeader = (visual.Title, visual.Format, ShowTitle, ShowFrame);
         var root = new DockPanel { LastChildFill = true };
         var header = new DockPanel();
         if (Drill is { } drill)
@@ -665,22 +681,11 @@ public class VisualView : ContentControl
             DockPanel.SetDock(bar, Dock.Right);
             header.Children.Add(bar);
         }
-        if (ShowTitle && !string.IsNullOrWhiteSpace(visual.Title))
-        {
-            var title = new TextBlock
-            {
-                Text = visual.Title,
-                FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(4, 0, 4, 6),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-            header.Children.Add(title);
-        }
+        if (ShowTitle && Titles(visual) is { } titles) header.Children.Add(titles);
         if (header.Children.Count > 0)
         {
             // Without a title, the buttons stay on their side
-            header.LastChildFill = header.Children[header.Children.Count - 1] is TextBlock;
+            header.LastChildFill = header.Children[header.Children.Count - 1] is StackPanel { Orientation: Orientation.Vertical };
             DockPanel.SetDock(header, Dock.Top);
             root.Children.Add(header);
         }
@@ -692,7 +697,43 @@ public class VisualView : ContentControl
             root.Children.Add(chip);
         }
         root.Children.Add(body);
-        Content = root;
+        Content = !ShowFrame || visual.Format?.Frame is not { } frame ? root
+            : new VisualFrame { Format = frame, Context = Context, Padding = new Thickness(8), Child = root };
+    }
+
+    // The title and the line under it, one of them or null for none
+    private StackPanel? Titles(VisualDefinition visual)
+    {
+        var format = visual.Format?.Title ?? new TitleFormat();
+        var alignment = format.Alignment switch
+        {
+            TextAlign.Center => TextAlignment.Center,
+            TextAlign.Right => TextAlignment.Right,
+            _ => TextAlignment.Left,
+        };
+        var panel = new StackPanel { Margin = new Thickness(4, 0, 4, 6) };
+        if (!string.IsNullOrWhiteSpace(visual.Title))
+        {
+            var title = new TextBlock
+            {
+                Text = visual.Title,
+                FontSize = format.FontSize is > 0 and var size ? size : 15,
+                FontWeight = FontWeights.SemiBold,
+                TextAlignment = alignment,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            if (ThemeColor.Brush(EasyBITheme.ChartTheme(this, Context?.Theme), format.Color) is { } color) title.Foreground = color;
+            panel.Children.Add(title);
+        }
+        if (!string.IsNullOrWhiteSpace(format.Subtitle))
+            panel.Children.Add(new TextBlock
+            {
+                Text = format.Subtitle,
+                FontSize = 12,
+                TextAlignment = alignment,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            }.Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey));
+        return panel.Children.Count == 0 ? null : panel;
     }
 
     private static FrameworkElement SelectionChip(string description, Action clearSelection)

@@ -133,20 +133,8 @@ public static class ValueFormatter
         _ => value.ToString() ?? "",
     };
 
-    /// <summary>A number in a .NET format; in the default one when the format, typed by the end user, cannot be read.</summary>
-    public static string Format(double value, string? format)
-    {
-        try
-        {
-            return value.ToString(string.IsNullOrEmpty(format) ? DefaultFormat : format, EasyBILocalization.FormatCulture);
-        }
-        catch (FormatException)
-        {
-            return value.ToString(DefaultFormat, EasyBILocalization.FormatCulture);
-        }
-    }
-
-    private const string DefaultFormat = "#,##0.##";
+    public static string Format(double value, string? format) =>
+        value.ToString(string.IsNullOrEmpty(format) ? "#,##0.##" : format, EasyBILocalization.FormatCulture);
 
     /// <summary>Whether a .NET format shows a number as a percentage ("P1", "0.0 %"), a % that is only text left aside.</summary>
     internal static bool IsPercentage(string? format) =>
