@@ -154,6 +154,17 @@ public sealed class EfCoreTranslationTests : IDisposable
     }
 
     [Fact]
+    public async Task The_first_values_by_a_measure_are_found_in_the_database()
+    {
+        var model = Model();
+        var visual = new VisualDefinition { Type = VisualType.Bar, Model = "m", Axis = [new("Country")], Values = [new("Amount")], Filters = [TopFilters.Top("Country", 1, new("Amount"))] };
+
+        var row = Assert.Single((await model.GetDataAsync(visual.ToDataRequest(model.Metadata))).Result.Rows);
+
+        Assert.Equal(["DE", 4d], row);
+    }
+
+    [Fact]
     public async Task A_date_chosen_by_a_formula_is_grouped_by_year_in_the_database()
     {
         var columns = new ColumnContext();

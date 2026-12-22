@@ -124,6 +124,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         };
         SyncSelectedType();
         Models = context.Models.Select(m => new Option<ISemanticModel>(m, () => m.Metadata.Caption)).ToArray();
+        AddFilterCommand = new RelayCommand<UIElement>(OpenFilterMenu);
+        ClearFilterCommand = new RelayCommand<FilterItem>(filter => filter.Clear());
         RemoveCommand = new RelayCommand<object>(Remove, item => item is not null && RemoveRefusal(item) is null);
         SelectCommand = new RelayCommand<object?>(item => SelectedItem = item);
         UndoCommand = new RelayCommand(Undo, () => CanUndo);
@@ -275,6 +277,12 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     public bool HasRendererOptions => RendererOptions.Count > 0;
 
     public ICommand RemoveCommand { get; }
+
+    /// <summary>Opens the menu of the fields to filter the visual on, under an element (the parameter).</summary>
+    public ICommand AddFilterCommand { get; }
+
+    /// <summary>Clears a filter (the parameter, a <see cref="FilterItem"/>), which stays in the list.</summary>
+    public ICommand ClearFilterCommand { get; }
 
     /// <summary>Puts the visual back as it was before the last change (Ctrl+Z).</summary>
     public ICommand UndoCommand { get; }
@@ -649,7 +657,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         {
             case FieldDescriptor field when shelf == Shelf.Filters:
                 Insert(Filters, index, new FilterItem(field, Model!, Rebuild,
-                    aggregation: field.Kind == FieldKind.Column ? field.DefaultAggregation : null, aggregations: Context.Aggregations) { IsExpanded = true });
+                    aggregation: field.Kind == FieldKind.Column ? field.DefaultAggregation : null, aggregations: Context.Aggregations, rankings: RankingsOf(Model!)) { IsExpanded = true });
                 break;
             case VariableItem set when shelf == Shelf.Filters:
                 Insert(Filters, index, new FilterItem(SetField(set)!, Model!, Rebuild, set: set.Variable.Name) { IsExpanded = true });
@@ -1028,9 +1036,11 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         var fields = new HashSet<string>(Context.FieldsOf(model).Select(f => f.Name));
         bool HasField(string name) => fields.Contains(name);
         bool Exists(MeasureRef v) => HasField(v.Measure);
+        // A ranking also needs the measure that ranks
+        bool IsKnown(FilterSpec f) => f.Operator == FilterOperator.AnyOf || HasField(f.Field) && (f.By is not { } by || Exists(by));
         if (visual.Axis.Append(visual.Legend).OfType<FieldRef>().All(f => HasField(f.Field))
             && visual.Values.Append(visual.X).Append(visual.Size).Concat(visual.Tooltip?.Values ?? []).OfType<MeasureRef>().All(Exists)
-            && visual.Filters.All(f => f.Operator == FilterOperator.AnyOf || HasField(f.Field)))
+            && visual.Filters.All(IsKnown))
             return visual;
         return visual with
         {
@@ -1040,7 +1050,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             X = visual.X is { } x && Exists(x) ? x : null,
             Size = visual.Size is { } size && Exists(size) ? size : null,
             Tooltip = visual.Tooltip is { } tooltip ? tooltip with { Values = tooltip.Values.Where(Exists).ToArray() } : null,
-            Filters = visual.Filters.Where(f => f.Operator == FilterOperator.AnyOf || HasField(f.Field)).ToArray(),
+            Filters = visual.Filters.Where(IsKnown).ToArray(),
         };
     }
 
@@ -1129,7 +1139,36 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         var isOnGroups = NumericFilters.IsOnGroups(filter, model.Metadata, Context.Measures.For(model.Metadata));
         var field = isOnGroups ? Context.GetField(model, filter.Field) : ColumnOf(model, filter.Field);
         return new(field, model, Rebuild, filter.Values, filter.Operator, filter.Grain,
-            aggregation: filter.Aggregation, aggregations: Context.Aggregations);
+            aggregation: filter.Aggregation, aggregations: Context.Aggregations, rankings: RankingsOf(model, filter.By), by: filter.By);
+    }
+
+    // The filters offer the values of the visual and the measures as they are now. Unless some were redefined, a list that has them all
+    // stays: it may be the one the user is choosing from.
+    private void OfferRankings(ISemanticModel model, bool isRedefined)
+    {
+        foreach (var filter in Filters.Where(f => f.Kinds.Count > 0))
+        {
+            var rankings = RankingsOf(model, filter.IsRanking ? filter.RankBy?.Value : null);
+            if (isRedefined
+                ? !rankings.Select(r => (r.Value, r.Label)).SequenceEqual(filter.Rankings.Select(r => (r.Value, r.Label)))
+                : rankings.Any(r => filter.Rankings.All(offered => offered.Value != r.Value)))
+                filter.OfferRankings(rankings);
+        }
+    }
+
+    // The measures that can rank the values of a column: the values of the visual first, then those of the model
+    private IReadOnlyList<Option<MeasureRef>> RankingsOf(ISemanticModel model, MeasureRef? used = null)
+    {
+        var fields = Context.FieldsOf(model);
+        string Label(MeasureRef measure)
+        {
+            var caption = fields.FirstOrDefault(f => f.Name == measure.Measure)?.Caption ?? measure.Measure;
+            return measure.Aggregation is { } aggregation ? $"{caption} ({Context.Aggregations.Caption(aggregation)})" : caption;
+        }
+        var measures = Values.Select(v => v.ToMeasureRef(isAlsoGrouped: false)).Select(m => new MeasureRef(m.Measure, m.Aggregation))
+            .Concat(fields.Where(f => f.IsAggregated).Select(f => new MeasureRef(f.Name)));
+        if (used is not null) measures = measures.Append(used);
+        return [.. measures.Distinct().Select(m => new Option<MeasureRef>(m, () => Label(m)))];
     }
 
     private static HashSet<string> GroupKeys(IEnumerable<ShelfItem> axis, IEnumerable<ShelfItem> legend) => [.. axis.Concat(legend).Select(g => g.Key)];
@@ -1162,6 +1201,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         var sorted = ShownChips.FirstOrDefault(c => c.SortDirection is not null);
         SortSummary = sorted is null ? null : Strings.Format(Strings.SortSummary, sorted.Caption,
             sorted.SortDirection == ListSortDirection.Descending ? Strings.SortDescending : Strings.SortAscending);
+        if (Model is { } model) OfferRankings(model, isRedefined: false);
         var visual = Build(SelectedType, Lists(), Filters);
         // A change a rule refuses: the designer goes back to the visual as it was
         if (_historyHold == 0 && _current is { } current && visual is not null && RefusalOf(current, visual) is { } refusal)
@@ -1506,8 +1546,12 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         bool IsCurrent(FieldDescriptor field, bool isValue) =>
             HasField(field.Name) && field == (isValue ? Context.GetField(model, field.Name) : ColumnOf(model, field.Name));
         if (ShownChips.Concat(TooltipValues).All(c => IsCurrent(c.Field, !c.IsGroup))
-            && Filters.All(f => IsCurrent(f.Field, f.IsOnGroups) && !hasOtherValues(f.Field.Name)))
+            && Filters.All(f => IsCurrent(f.Field, f.IsOnGroups) && !hasOtherValues(f.Field.Name))
+            && visual.Filters.All(f => f.By is not { } by || HasField(by.Measure)))
+        {
+            OfferRankings(model, isRedefined: true);
             return;
+        }
         Reload(visual);
     }
 
@@ -1577,7 +1621,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         {
             foreach (var f in unfilled.Where(f => Context.FieldsOf(model).Any(field => field.Name == f.Field.Name)))
                 Filters.Add(new(f.IsOnGroups ? Context.GetField(model, f.Field.Name) : ColumnOf(model, f.Field.Name), model, Rebuild,
-                    aggregation: f.Aggregation, aggregations: Context.Aggregations));
+                    aggregation: f.Aggregation, aggregations: Context.Aggregations, rankings: RankingsOf(model)));
         }
         // Not an edit of the user's: what shows the visual (a page) keeps it as it is until the user changes it
         _current = Visual;

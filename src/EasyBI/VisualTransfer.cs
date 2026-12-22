@@ -227,7 +227,7 @@ public static class VisualTransfer
     }
 
     private static bool LeavesAggregation(VisualDefinition visual, string column, ModelMetadata? metadata) =>
-        visual.Measures.Concat(visual.Tooltip?.Values ?? []).Any(v => v.Measure == column && v.Aggregation is null)
+        visual.Measures.Concat(visual.Tooltip?.Values ?? []).Concat(visual.Filters.Select(f => f.By).OfType<MeasureRef>()).Any(v => v.Measure == column && v.Aggregation is null)
         || metadata is not null && visual.Filters.Any(f => f.Field == column && f.Aggregation is null && NumericFilters.IsOnGroups(f, metadata));
 
     // captions: the measures that only rename a column, which a value with its own aggregation does not follow
@@ -266,7 +266,7 @@ public static class VisualTransfer
             // A filter on the rows reads the column, not the measure of the same name
             Filters = visual.Filters.Select(f => NumericFilters.IsOnGroups(f, metadata ?? new(visual.Model, "", []), calculations)
                 ? f with { Field = NameOf(f.Field, f.Aggregation) }
-                : f).ToArray(),
+                : f.By is { } by ? f with { By = Renamed(by) } : f).ToArray(),
             Sort = sort,
         };
     }

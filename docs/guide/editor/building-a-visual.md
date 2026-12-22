@@ -90,10 +90,17 @@ The **Build** tab shows the settings of the selected chip under the wells; the *
 |---|---|
 | A value | Aggregation (of a column), [chart type and secondary axis](../../visuals/combined-charts.md), sort; [over time](../../visuals/time-comparisons.md) (added up, compared, favorable direction); [formatting](../../visuals/conditional-formatting.md) |
 | A field of the axis or the legend | Grain (dates), sort, [value labels](../../visuals/value-labels.md) |
-| A filter (Filters pane) | Its values, or a period for a date |
+| A filter (Filters pane) | Its values, a period for a date, a comparison for a number, or the [first or last values](../filtering.md#first-or-last-values) by a measure |
 | The visual (Format tab) | [Title, axes, data labels, colors, background and border](../../visuals/format.md), sort, Top N, [legend](../../visuals/legends.md), [tooltips](../../visuals/tooltips.md), the renderer's options |
 
 The Format tab has a search box, and each of its cards a button giving its default settings back.
+
+### Filters
+
+The **Filters** pane has the filters of the visual, those of its page and those of all the pages. **+ Add a filter** lists the fields that
+can filter at each level; a field can also be dropped there. A folded card says what its filter keeps (*First 10 by Revenue*, *Last 3
+months*). **↺** clears the filter, which stays in the list, and **✕** removes it. The search box shows only the filters whose field or values
+match, at every level.
 
 ## Undo, redo, keyboard
 

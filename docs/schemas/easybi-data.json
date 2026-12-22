@@ -800,7 +800,7 @@
       ]
     },
     "FilterOperator": {
-      "description": "How a filter compares. In and NotIn list values. The others filter a column of dates on a period: Between two dates (values: from, to, as yyyy-MM-dd, inclusive, null for an open end), or a period relative to today whose unit is the filter's granularity: the Current one, the Last n ending with the current one (value: n), the n complete periods Previous to the current one (value: n). AnyOf keeps the rows matching at least one of its alternatives. The comparisons filter a column of numbers, or a value of a visual (after aggregation, for each group): greater or less than a value (value: the number, invariant), or Range between two numbers (values: minimum and maximum, inclusive, null for an open end).",
+      "description": "How a filter compares. In and NotIn list values. The others filter a column of dates on a period: Between two dates (values: from, to, as yyyy-MM-dd, inclusive, null for an open end), or a period relative to today whose unit is the filter's granularity: the Current one, the Last n ending with the current one (value: n), the n complete periods Previous to the current one (value: n). AnyOf keeps the rows matching at least one of its alternatives. The comparisons filter a column of numbers, or a value of a visual (after aggregation, for each group): greater or less than a value (value: the number, invariant), or Range between two numbers (values: minimum and maximum, inclusive, null for an open end). Top and Bottom keep, in a visual, the values of a column with the highest or the lowest by (value: how many).",
       "type": "string",
       "enum": [
         "In",
@@ -814,7 +814,9 @@
         "GreaterThanOrEqual",
         "LessThan",
         "LessThanOrEqual",
-        "Range"
+        "Range",
+        "Top",
+        "Bottom"
       ]
     },
     "FilterSpec": {
@@ -856,6 +858,10 @@
         "aggregation": {
           "$ref": "#/$defs/Aggregation",
           "description": "For a comparison on a column: how its values are aggregated before they are compared, for each group of the visual (the customers whose amounts add up to more than 1,000). Null compares the value of each row (the sales of more than 1,000)."
+        },
+        "by": {
+          "$ref": "#/$defs/MeasureRef",
+          "description": "For Top and Bottom: the measure, or the aggregated column, that ranks the values."
         }
       },
       "required": [

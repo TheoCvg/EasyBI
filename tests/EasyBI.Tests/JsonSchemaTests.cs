@@ -128,7 +128,7 @@ public class JsonSchemaTests
         X = new("Cost"),
         Size = new("Count"),
         AxisScale = AxisScale.Continuous,
-        Filters = [new("Region", FilterOperator.In, ["North", null]), FilterSpec.AnyOf([[new("Region", FilterOperator.NotIn, ["South"])]])],
+        Filters = [new("Region", FilterOperator.In, ["North", null]), TopFilters.Top("Region", 5, new("Amount", Aggregation.Sum)), FilterSpec.AnyOf([[new("Region", FilterOperator.NotIn, ["South"])]])],
         Sort = new("Amount", Descending: true),
         Top = 5,
         TopVariable = "N",

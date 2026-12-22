@@ -615,6 +615,12 @@ public sealed class FilterItem : ObservableObject
     private string _number = "";
     private string _secondNumber = "";
     private bool _excludeSet;
+    private Option<FilterOperator?>? _kind;
+    private int _rankCount = 10;
+    private Option<MeasureRef>? _rankBy;
+    private bool _isFound = true;
+    // Clearing changes several settings, and the filter once
+    private bool _clearing;
 
     /// <summary>A list of values shows a search box from this number of values on.</summary>
     public const int SearchThreshold = 8;
@@ -630,6 +636,11 @@ public sealed class FilterItem : ObservableObject
     /// <param name="aggregations">
     /// The aggregations offered for a column of a visual; null when the filter only applies to rows (the filters of a report).
     /// </param>
+    /// <param name="rankings">
+    /// The measures that can rank the values of a column of a visual, to keep the first or the last ones; null when it cannot (the filters
+    /// of a report).
+    /// </param>
+    /// <param name="by">The measure that ranks them now.</param>
     public FilterItem(
         FieldDescriptor field,
         ISemanticModel model,
@@ -639,14 +650,30 @@ public sealed class FilterItem : ObservableObject
         DateGrain grain = DateGrain.None,
         string? set = null,
         Aggregation? aggregation = null,
-        AggregationCatalog? aggregations = null)
+        AggregationCatalog? aggregations = null,
+        IReadOnlyList<Option<MeasureRef>>? rankings = null,
+        MeasureRef? by = null)
     {
         Field = field;
         Operator = @operator;
         Set = set;
         _excludeSet = @operator == FilterOperator.NotIn;
-        _changed = changed;
+        _changed = () =>
+        {
+            if (_clearing) return;
+            OnPropertyChanged(nameof(CanClear));
+            changed();
+        };
         _model = model;
+        Rankings = field.Kind != FieldKind.Column || set is not null ? [] : rankings ?? [];
+        Kinds = field.Kind != FieldKind.Column || set is not null || rankings is null ? [] :
+        [
+            new(null, () => Strings.FilterKindBasic),
+            new(FilterOperator.Top, () => Strings.FilterKindTop),
+            new(FilterOperator.Bottom, () => Strings.FilterKindBottom),
+        ];
+        _kind = Kinds.FirstOrDefault(k => k.Value == (@operator.IsRanking() ? @operator : null));
+        _rankBy = Rankings.FirstOrDefault(r => r.Value == by) ?? Rankings.FirstOrDefault();
         // While loading, the values are announced once at the end
         Values.CollectionChanged += (_, _) => { if (!IsLoading && !_merging) OnValuesChanged(); };
         PeriodKinds =
@@ -672,7 +699,11 @@ public sealed class FilterItem : ObservableObject
             // The set gives the values
             return;
         }
-        if (IsPeriod)
+        if (@operator.IsRanking())
+        {
+            if (TopFilters.Count(new FilterSpec(field.Name, @operator, selection?.ToArray() ?? [])) is { } count) _rankCount = count;
+        }
+        else if (IsPeriod)
             LoadPeriod(new FilterSpec(field.Name, @operator, selection?.ToArray() ?? [], grain));
         else if (@operator.IsComparison())
             LoadComparison(new FilterSpec(field.Name, @operator, selection?.ToArray() ?? []));
@@ -693,9 +724,9 @@ public sealed class FilterItem : ObservableObject
     }
 
     // A column of numbers is filtered on a list of values or compared; the value of a group is only compared
-    private IReadOnlyList<Option<FilterOperator?>> AvailableConditions() => IsSet || !(IsOnGroups || Field.DataType == DataType.Number) ? [] :
+    private IReadOnlyList<Option<FilterOperator?>> AvailableConditions() => IsSet || !(IsAggregated || Field.DataType == DataType.Number) ? [] :
     [
-        IsOnGroups ? new(null, () => Strings.ConditionAny) : new(Operator.IsComparison() ? FilterOperator.In : Operator, () => Strings.ConditionValues),
+        IsAggregated ? new(null, () => Strings.ConditionAny) : new(Operator.IsComparison() || Operator.IsRanking() ? FilterOperator.In : Operator, () => Strings.ConditionValues),
         new(FilterOperator.Range, () => Strings.ConditionRange),
         new(FilterOperator.GreaterThan, () => Strings.ConditionGreaterThan),
         new(FilterOperator.GreaterThanOrEqual, () => Strings.ConditionGreaterThanOrEqual),
@@ -760,21 +791,114 @@ public sealed class FilterItem : ObservableObject
     /// <summary>The field's caption, with its aggregation when it filters groups, or the name of its <see cref="Set"/>.</summary>
     public string Caption => Set ?? (Aggregation is { } used ? $"{Field.Caption} ({_aggregations.Caption(used)})" : Field.Caption);
 
+    /// <summary>
+    /// Whether the filter keeps the first or the last values of the column by a measure; empty when it cannot. The first choice filters on
+    /// values, a period or numbers.
+    /// </summary>
+    public IReadOnlyList<Option<FilterOperator?>> Kinds { get; }
+
+    /// <summary>Whether the user has the choice: there are measures to rank the values.</summary>
+    public bool HasKinds => Kinds.Count > 0 && Rankings.Count > 0;
+
+    public Option<FilterOperator?>? Kind
+    {
+        get => _kind;
+        set
+        {
+            if (value is null || ReferenceEquals(value, _kind)) return;
+            _kind = value;
+            RequestValues();
+            OnPropertyChanged(string.Empty);
+            _changed();
+        }
+    }
+
+    /// <summary>The first or the last values by <see cref="RankBy"/> are kept.</summary>
+    public bool IsRanking => Kind?.Value is not null;
+
+    /// <summary>The measures that can rank the values.</summary>
+    public IReadOnlyList<Option<MeasureRef>> Rankings { get; private set; }
+
+    /// <summary>Offers other measures to rank the values; the one used stays chosen when it is among them.</summary>
+    internal void OfferRankings(IReadOnlyList<Option<MeasureRef>> rankings)
+    {
+        if (Kinds.Count == 0) return;
+        Rankings = rankings;
+        _rankBy = rankings.FirstOrDefault(r => r.Value == _rankBy?.Value) ?? rankings.FirstOrDefault();
+        OnPropertyChanged(nameof(Rankings));
+        OnPropertyChanged(nameof(RankBy));
+        OnPropertyChanged(nameof(HasKinds));
+        OnPropertyChanged(nameof(Summary));
+    }
+
+    public Option<MeasureRef>? RankBy
+    {
+        get => _rankBy;
+        set { if (value is not null && SetProperty(ref _rankBy, value)) OnConditionChanged(); }
+    }
+
+    /// <summary>How many values are kept.</summary>
+    public int RankCount
+    {
+        get => _rankCount;
+        set { if (SetProperty(ref _rankCount, Math.Max(1, value))) OnConditionChanged(); }
+    }
+
+    /// <summary>False hides its card while the user searches a <see cref="Editor.FiltersPane"/> for others.</summary>
+    public bool IsFound
+    {
+        get => _isFound;
+        internal set => SetProperty(ref _isFound, value);
+    }
+
+    /// <summary>Whether there is something to clear: the filter keeps some values only. That of a set is removed instead.</summary>
+    public bool CanClear => !IsSet && ToFilterSpec() is not null;
+
+    /// <summary>Gives the filter back its first state, which keeps everything; it stays in its list.</summary>
+    public void Clear()
+    {
+        if (!CanClear) return;
+        _clearing = true;
+        try
+        {
+            _kind = Kinds.FirstOrDefault();
+            _periodKind = PeriodKinds[0];
+            (_from, _to) = (null, null);
+            _condition = Conditions.FirstOrDefault()!;
+            (_number, _secondNumber) = ("", "");
+            // The values being loaded come checked
+            _pendingSelection = null;
+            (_othersChecked, _keepsMissing) = (true, false);
+            Search = "";
+            foreach (var value in Values) value.SetChecked(true);
+            RequestValues();
+        }
+        finally
+        {
+            _clearing = false;
+        }
+        OnPropertyChanged(string.Empty);
+        OnPropertyChanged(nameof(Condition));
+        _changed();
+    }
+
     /// <summary>A column of dates: filtered on a period rather than on a list of values.</summary>
-    public bool IsPeriod => !IsSet && !IsOnGroups && Field.DataType == DataType.Date;
+    public bool IsPeriod => !IsSet && !IsRanking && !IsOnGroups && Field.DataType == DataType.Date;
 
     /// <summary>A measure or an aggregated column: the groups of the visual are kept by comparing their value with numbers.</summary>
-    public bool IsOnGroups => Field.Kind == FieldKind.Measure || Aggregation is not null;
+    public bool IsOnGroups => !IsRanking && IsAggregated;
 
-    public bool IsValueList => !IsSet && !IsPeriod && !IsOnGroups && !IsComparison;
+    private bool IsAggregated => Field.Kind == FieldKind.Measure || Aggregation is not null;
+
+    public bool IsValueList => !IsSet && !IsRanking && !IsPeriod && !IsOnGroups && !IsComparison;
 
     /// <summary>How the column is aggregated for each group before it is compared; null when the filter keeps rows.</summary>
-    public Aggregation? Aggregation => _aggregation?.Value;
+    public Aggregation? Aggregation => IsRanking ? null : _aggregation?.Value;
 
     /// <summary>For a column of a visual: filtering its rows, or its groups with an aggregation. Empty without a choice.</summary>
     public IReadOnlyList<Option<Aggregation?>> AggregationOptions { get; }
 
-    public bool HasAggregationOptions => AggregationOptions.Count > 0;
+    public bool HasAggregationOptions => !IsRanking && AggregationOptions.Count > 0;
 
     public Option<Aggregation?>? AggregationOption
     {
@@ -796,10 +920,10 @@ public sealed class FilterItem : ObservableObject
     }
 
     /// <summary>Compared with numbers (see <see cref="Condition"/>).</summary>
-    public bool IsComparison => Condition?.Value?.IsComparison() == true;
+    public bool IsComparison => !IsRanking && Condition?.Value?.IsComparison() == true;
 
     /// <summary>A column of numbers or the value of a group: <see cref="Conditions"/> are offered.</summary>
-    public bool HasConditions => Conditions.Count > 0;
+    public bool HasConditions => !IsRanking && Conditions.Count > 0;
 
     /// <summary>How a number is filtered: on a list of values (a column), on any value (a group's), or compared.</summary>
     public IReadOnlyList<Option<FilterOperator?>> Conditions { get; private set; }
@@ -970,15 +1094,20 @@ public sealed class FilterItem : ObservableObject
         get
         {
             if (IsSet) return Strings.Format(ExcludeSet ? Strings.FilterSetExcluded : Strings.FilterSetKept, Field.Caption);
+            if (IsRanking) return RankBy is { } by ? Strings.Format(Kind!.Value == FilterOperator.Top ? Strings.FilterTopSummary : Strings.FilterBottomSummary, RankCount, by.Label) : Strings.FilterAll;
             if (IsPeriod) return ToFilterSpec() is { } period ? PeriodFilters.Describe(period) : Strings.FilterAll;
             if (IsComparison || IsOnGroups) return ToFilterSpec() is { } comparison ? NumericFilters.Describe(comparison, ComparedFormat) : Strings.FilterAll;
             if (ToFilterSpec() is not { } filter) return Strings.FilterAll;
             if (filter.Values.Count == 0) return Strings.FilterNone;
             // Captions of the loaded values, the stored texts while loading
-            var labels = Values.ToDictionary(v => InvariantValue.Format(v.Value) ?? "", v => v.Label);
+            var labels = new Dictionary<string, string>();
+            foreach (var value in Values)
+                if (InvariantValue.Format(value.Value) is { } text) labels[text] = value.Label;
+            // Apart from the empty text, which is another value
+            var blank = Values.FirstOrDefault(v => v.Value is null)?.Label ?? "";
             // Left out for the related models: nothing to say of it here
             var said = LeavesMissing && !HasBlank ? filter.Values.Where(v => v is not null) : filter.Values;
-            var listed = said.Select(v => labels.TryGetValue(v ?? "", out var label) ? label : v ?? "").ToList();
+            var listed = said.Select(v => v is null ? blank : labels.TryGetValue(v, out var label) ? label : v).ToList();
             var summary = listed.Count <= 2 ? string.Join(", ", listed) : $"{listed[0]}, {listed[1]} +{listed.Count - 2}";
             return filter.Operator == FilterOperator.NotIn ? Strings.Format(Strings.FilterExcept, summary) : summary;
         }
@@ -1006,6 +1135,8 @@ public sealed class FilterItem : ObservableObject
     public FilterSpec? ToFilterSpec()
     {
         if (Set is { } set) return new FilterSpec(Field.Name, ExcludeSet ? FilterOperator.NotIn : FilterOperator.In, [VariableReferences.Reference(set)]);
+        if (IsRanking)
+            return RankBy is not { } by ? null : Kind!.Value == FilterOperator.Top ? TopFilters.Top(Field.Name, RankCount, by.Value) : TopFilters.Bottom(Field.Name, RankCount, by.Value);
         if (IsPeriod)
         {
             return PeriodKind.Value switch
@@ -1108,6 +1239,7 @@ public sealed class FilterItem : ObservableObject
             IsLoading = false;
             _pendingSelection = null;
             OnPropertyChanged(nameof(Summary));
+            OnPropertyChanged(nameof(CanClear));
             OnValuesChanged();
         }
     }

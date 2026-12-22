@@ -18,6 +18,11 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **The tree of the Data pane**: every model with its fields under it, those that the selected visual shows checked. Checking a field adds it to the
   visual, unchecking it removes it (`DesignerContext.Toggle`, `IsUsed`), and the **+** of a model adds a measure, a column or a hierarchy to it. The first field of a
   visual gives it its model. `FieldList` does it anywhere with `IsTree` and `State`. See [Add fields](guide/editor/building-a-visual.md#add-fields).
+- **Filters pane**: a menu adds a filter to the visual (`DesignerContext.FilterMenu`), a button clears a filter without removing it
+  (`FilterItem.Clear`), and a search box finds the filters of every level (`FiltersPane.Search`).
+- **First or last values as a filter** (Power BI's Top N filter): a visual keeps the 10 products that sell most, whether it shows them or not.
+  `TopFilters.Top` and `Bottom` build them (`FilterOperator.Top`, `Bottom` and `FilterSpec.By` in `easybi/v2`), next to the Top N of the
+  visual, which stays. See [First or last values](guide/filtering.md#first-or-last-values).
 - **The look of a visual**: the Format tab has cards for the title and its subtitle, the axes (show, title, bounds, number format, grid
   lines), the data labels, the colors, the background and the border, with a search box and a button giving a card its default settings
   back. A color goes with its value: "North" keeps it whatever the sort and the filters. All of it is `VisualDefinition.Format`

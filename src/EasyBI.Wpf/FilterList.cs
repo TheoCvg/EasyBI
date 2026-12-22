@@ -42,6 +42,7 @@ public sealed class FilterList : ObservableObject, IDropHandler
         Slicers = new ReadOnlyObservableCollection<Slicer>(_slicers);
         AddCommand = new RelayCommand<UIElement>(OpenAddMenu);
         RemoveCommand = new RelayCommand<Slicer>(Remove);
+        ClearFilterCommand = new RelayCommand<FilterItem>(filter => filter.Clear());
         PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
     }
 
@@ -100,6 +101,9 @@ public sealed class FilterList : ObservableObject, IDropHandler
 
     /// <summary>Removes a filter (the parameter, a <see cref="Slicer"/>).</summary>
     public ICommand RemoveCommand { get; }
+
+    /// <summary>Clears a filter (the parameter, the <see cref="Slicer.Filter"/>), which stays in the list.</summary>
+    public ICommand ClearFilterCommand { get; }
 
     private IReadOnlyList<ReportFilter> Filters => _filterContext is not { } filters ? [] : Level == FilterLevel.Page ? filters.PageFilters : filters.Filters;
 

@@ -137,6 +137,8 @@ internal static class Strings
     public static string PeriodSince => Get();
     public static string PeriodUntil => Get();
     public static string ReportPeriodOnNonDate => Get();
+    public static string ReportTopFilterOnReport => Get();
+    public static string TopFilterIncomplete => Get();
     public static string ReportComparisonOnNonNumber => Get();
     public static string ReportMeasureFilterOnReport => Get();
     public static string ReportGroupedAndAggregated => Get();

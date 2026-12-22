@@ -103,6 +103,28 @@ one, or **Each row**.
 !!! note "Only in a visual"
     The groups are those of a visual, so the filter bar offers the columns, filtered row by row, and no measure.
 
+### First or last values
+
+A visual can keep the first or the last values of a column by a measure (Power BI's Top N filter): *the 10 products that sell most*,
+*the 3 regions with the lowest margin*. The column does not have to be shown.
+
+```csharp
+TopFilters.Top("Product", 10, new("Amount"))                        // the 10 products with the highest revenue
+TopFilters.Bottom("Region", 3, new("MarginRate"))                   // the 3 regions with the lowest margin
+TopFilters.Top("Customer", 5, new("Amount", Aggregation.Average))   // by the average of a column
+```
+
+The values are found by a query of their own, then the visual is filtered on them: a matrix, its totals and its comparisons over time only
+have these. They are ranked among the rows that the other filters keep, those of the page and the elements picked in other visuals included;
+a condition on groups applies after. With a tie, the first values in their order are kept.
+
+It is not the **Top N** of the visual (`VisualDefinition.Top`), which keeps its first rows once sorted.
+
+!!! note "Only in a visual"
+    The filters of a page or of the report cannot rank. A source of your own gets such filters from
+    `QuerySemanticModel.GetDataAsync` already replaced by the values; an `ISemanticModel` written from scratch has to find them
+    (`FilterOperator.Top`, `FilterOperator.Bottom`, `FilterSpec.By`).
+
 ## Describe a filter
 
 `PeriodFilters.Describe(filter)` and `NumericFilters.Describe(filter)` give the text the filter bar shows, in the

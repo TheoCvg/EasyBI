@@ -68,7 +68,8 @@ public static class VisualPipeline
         // Shown, in a tooltip, grouped by (a column may be renamed) or filtered on
         var names = visual.Measures.Concat(hasTooltips ? visual.Tooltip?.Values ?? [] : []).Select(v => v.Measure)
             .Concat(visual.Axis.Append(visual.Legend).OfType<FieldRef>().Select(g => g.Field))
-            .Concat(visual.Filters.Where(f => f.Operator.IsComparison()).Select(f => f.Field));
+            .Concat(visual.Filters.Where(f => f.Operator.IsComparison()).Select(f => f.Field))
+            .Concat(visual.Filters.Select(f => f.By?.Measure).OfType<string>());
         return MeasureContext.Needed(visual.Model, names, measures, metadata);
     }
 

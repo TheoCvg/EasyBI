@@ -274,6 +274,8 @@ internal static class QueryEngine<T>
             return groups.Count == 0 ? Expression.Constant(false) : groups.Aggregate(Expression.OrElse);
         }
 
+        if (filter.Operator.IsRanking())
+            throw new InvalidOperationException($"The first or last values of '{filter.Field}' are found for a visual (QuerySemanticModel.GetDataAsync), not in a query.");
         if (filter.Aggregation is not null)
             throw new InvalidOperationException($"A filter on the aggregated values of '{filter.Field}' compares them with numbers, for the groups of a visual.");
         var field = RequireColumn(metadata.GetField(filter.Field));

@@ -1476,4 +1476,31 @@
   <data name="PropertyCornerRadius" xml:space="preserve">
     <value>Arrondi des coins</value>
   </data>
+  <data name="FilterKindBasic" xml:space="preserve">
+    <value>Valeurs, période ou nombres</value>
+  </data>
+  <data name="FilterKindTop" xml:space="preserve">
+    <value>Premières valeurs (Top N)</value>
+  </data>
+  <data name="FilterKindBottom" xml:space="preserve">
+    <value>Dernières valeurs</value>
+  </data>
+  <data name="FilterTopSummary" xml:space="preserve">
+    <value>{0} premières par {1}</value>
+  </data>
+  <data name="FilterBottomSummary" xml:space="preserve">
+    <value>{0} dernières par {1}</value>
+  </data>
+  <data name="FilterRankCount" xml:space="preserve">
+    <value>Combien de valeurs garder</value>
+  </data>
+  <data name="FilterRankBy" xml:space="preserve">
+    <value>Par</value>
+  </data>
+  <data name="ClearFilter" xml:space="preserve">
+    <value>Effacer ce filtre</value>
+  </data>
+  <data name="SearchFilters" xml:space="preserve">
+    <value>Rechercher un filtre</value>
+  </data>
 </root>
