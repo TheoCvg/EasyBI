@@ -1,7 +1,7 @@
 namespace EasyBI;
 
 /// <summary>
-/// Pure layout operations on a <see cref="PageLayout"/>; each one returns a new, normalized layout:
+/// Pure layout operations on the grid of a <see cref="PageLayout"/> (see <see cref="FreeLayoutEngine"/> for a free page); each one returns a new, normalized layout:
 /// <list type="bullet">
 /// <item>in a <see cref="BandMode.Fit"/> band, an item added or moved next to another one joins its container when the
 /// side follows the container's direction, otherwise the two are wrapped in a new container (side by side or stacked);</item>
@@ -30,6 +30,8 @@ public static class PageLayoutEngine
     public static PageLayout Normalize(PageLayout layout)
     {
         var columns = Math.Max(1, layout.Columns);
+        if (layout.Free is { } free)
+            return layout with { Columns = columns, RowHeight = Math.Max(20, layout.RowHeight), Bands = [], Free = FreeLayoutEngine.Normalize(free) };
         return layout with
         {
             Columns = columns,
@@ -40,11 +42,13 @@ public static class PageLayoutEngine
 
     /// <summary>
     /// Makes a saved layout match the visuals to show: items referencing an unknown (or already shown) visual become
-    /// empty, visuals without an item are added at the end two per line, and an empty layout gets one empty item.
+    /// empty, visuals without an item are added at the end two per line, and an empty layout gets one empty item. A free page
+    /// loses the items of unknown visuals instead, and may be empty.
     /// </summary>
     public static PageLayout Place(PageLayout? layout, IEnumerable<string> visualIds)
     {
         layout = Normalize(layout ?? new PageLayout());
+        if (layout.Free is { } free) return layout with { Free = FreeLayoutEngine.Place(free, visualIds) };
         var ids = visualIds.Distinct().ToList();
         var known = ids.ToHashSet();
         var shown = new HashSet<string>();
@@ -77,6 +81,8 @@ public static class PageLayoutEngine
     /// </summary>
     public static PageLayout Extract(PageLayout layout, IReadOnlyCollection<string> visualIds)
     {
+        if (layout.Free is { } free)
+            return Normalize(layout with { Free = free with { Items = [.. free.Items.Where(i => i.VisualId is { } id && visualIds.Contains(id))] } });
         LayoutNode? Prune(LayoutNode node) => node.IsItem
             ? node.VisualId is { } id && visualIds.Contains(id) ? node : null
             : node.Children.Select(Prune).OfType<LayoutNode>().ToArray() switch
@@ -93,11 +99,14 @@ public static class PageLayoutEngine
     /// <summary>
     /// Inserts copied bands (see <see cref="Extract"/>) after the line of the item showing <paramref name="anchorVisualId"/>,
     /// or at the end without one: the lines of a grid band go into the anchor's band when it is a grid too, other bands come
-    /// as new bands after it. Widths are converted to the layout's columns.
+    /// as new bands after it. Widths are converted to the layout's columns. In a free page, they go where they were copied from; from a free page to
+    /// a grid, or the other way, they are converted.
     /// </summary>
     public static PageLayout Insert(PageLayout layout, PageLayout copied, string? anchorVisualId)
     {
         layout = Normalize(layout);
+        if (layout.Free is { } free) return layout with { Free = FreeLayoutEngine.Insert(free, FreeLayoutEngine.FromGrid(copied).Free!) };
+        copied = FreeLayoutEngine.ToGrid(copied);
         var columns = layout.Columns;
         var scale = (double)columns / Math.Max(1, copied.Columns);
         LayoutNode Scale(LayoutNode node) => node with
@@ -360,6 +369,7 @@ public static class PageLayoutEngine
     public static PageLayout Remove(PageLayout layout, string itemId)
     {
         layout = Normalize(layout);
+        if (layout.Free is { } free) return layout with { Free = free with { Items = [.. free.Items.Where(i => i.Id != itemId)] } };
         return DropEmptiedBands(layout, Normalize(Detach(layout, itemId)));
     }
 

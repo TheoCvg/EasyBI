@@ -167,6 +167,10 @@ public class JsonSchemaTests
                 Filters = [new("sales", new("Region", FilterOperator.In, ["North"]))],
                 Layout = new() { Bands = [new() { Mode = BandMode.Wrap, Items = [LayoutNode.Row(new() { VisualId = "v", ColumnSpan = 8, RowSpan = 1 }, LayoutNode.Item())] }] },
             },
+            new()
+            {
+                Layout = new() { Free = new() { Width = 960, Display = PageDisplay.Width, Items = [new() { VisualId = "v", X = 10, Y = 20.5, Width = 300, Height = 200 }, new()] } },
+            },
         ],
         Filters = [new("sales", new("Date", FilterOperator.Last, ["12"], DateGrain.Month))],
         Measures = [new() { Name = "calc", Caption = "Rate", Model = "sales", Formula = "[A] / [B]", Format = "P1" }],

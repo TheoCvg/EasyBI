@@ -50,7 +50,13 @@ public static class ReportPages
             Title = title,
             Visuals = [.. page.Visuals.Select(v => v with { Id = ids[v.Id] })],
             Layout = page.Layout is { } layout
-                ? layout with { Bands = [.. layout.Bands.Select(b => b with { Id = Guid.NewGuid().ToString("N"), Items = [.. b.Items.Select(Renamed)] })] }
+                ? layout with
+                {
+                    Free = layout.Free is { } free
+                        ? free with { Items = [.. free.Items.Select(i => i with { Id = Guid.NewGuid().ToString("N"), VisualId = i.VisualId is { } id ? ids.GetValueOrDefault(id, id) : null })] }
+                        : null,
+                    Bands = [.. layout.Bands.Select(b => b with { Id = Guid.NewGuid().ToString("N"), Items = [.. b.Items.Select(Renamed)] })],
+                }
                 : null,
         };
     }

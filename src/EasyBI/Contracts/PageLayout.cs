@@ -32,8 +32,8 @@ public enum SplitDirection
 }
 
 /// <summary>
-/// The arrangement of the visuals of a page (<see cref="ReportPage.Layout"/>): a stack of bands, each with its own
-/// <see cref="BandMode"/>. Items only reference visuals by id. Widths in grid bands are counted in <see cref="Columns"/>, heights in
+/// The arrangement of the visuals of a page (<see cref="ReportPage.Layout"/>): a page where they are placed freely (<see cref="Free"/>),
+/// or a grid, a stack of bands, each with its own <see cref="BandMode"/>. Items only reference visuals by id. Widths in grid bands are counted in <see cref="Columns"/>, heights in
 /// rows of <see cref="RowHeight"/>. See <c>PageLayoutEngine</c> for its operations and <c>BandArrangement</c> for where the items go.
 /// </summary>
 public sealed record PageLayout
@@ -48,6 +48,13 @@ public sealed record PageLayout
     public double RowHeight { get; init; } = DefaultRowHeight;
 
     public IReadOnlyList<BandLayout> Bands { get; init; } = [];
+
+    /// <summary>The page is free: its visuals are where the user put them, and it has no <see cref="Bands"/>. Null for a grid.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FreeLayout? Free { get; init; }
+
+    [JsonIgnore]
+    public PageLayoutKind Kind => Free is null ? PageLayoutKind.Grid : PageLayoutKind.Free;
 }
 
 /// <summary>A horizontal band of a page.</summary>
