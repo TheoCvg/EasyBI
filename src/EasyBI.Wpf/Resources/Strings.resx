@@ -196,7 +196,7 @@
     <value>Y2</value>
   </data>
   <data name="SecondaryAxisHint" xml:space="preserve">
-    <value>Draw this measure against a second axis, on the right</value>
+    <value>Draw this measure against a second axis, on the right. Percentages shown with other values go there on their own</value>
   </data>
   <data name="VisualTitleBy" xml:space="preserve">
     <value>{0} by {1}</value>

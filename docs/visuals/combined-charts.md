@@ -9,11 +9,12 @@ measure of another scale.
 ## In the designer
 
 Select a measure's chip: its **Chart type** list overrides the visual's type for that measure, and **Secondary axis**
-moves it to the right axis. The chip shows `Y2` when it is on the right axis.
+moves it to the right axis. The chip shows `Y2` when this setting is on.
 
 **Percentages go to the right axis on their own** when they are shown with other values: a revenue next to its
 [% of the grand total](show-value-as.md), or next to a margin rate. As soon as **Secondary axis** is set on a value, the settings
-of the values decide alone: set it on the other value to swap the axes, on both to draw them on the same one.
+of the values decide alone: set it on the other value to swap the axes, on both to draw them on the same one. Each axis has its own zero: next to
+bars, a percentage that can be negative reads better as a line.
 
 ## In code
 

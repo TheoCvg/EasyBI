@@ -100,7 +100,10 @@ public sealed record MeasureRef(string Measure, Aggregation? Aggregation = null)
     /// </summary>
     public VisualType? SeriesType { get; init; }
 
-    /// <summary>Draws this measure's series against a second value axis, on the right. Display only.</summary>
+    /// <summary>
+    /// Draws this measure's series against a second value axis, on the right. When no value of the visual sets it, the percentages
+    /// shown with other values are drawn there. Display only.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // reports only mention it when it is used
     public bool SecondaryAxis { get; init; }
 

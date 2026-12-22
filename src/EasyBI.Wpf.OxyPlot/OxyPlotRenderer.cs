@@ -321,7 +321,8 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     private sealed class BarLayout(VisualDescription visual)
     {
         private readonly List<string> _groups = [.. visual.Series
-            .Where(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar).Select(GroupOf).Distinct()];
+            .Select((s, i) => (Series: s, Index: i))
+            .Where(s => s.Series.Type == VisualType.Bar || s.Series.Type == VisualType.StackedBar).Select(s => GroupOf(s.Series, s.Index)).Distinct()];
 
         /// <summary>The room of a category along the axis: 1 on categories.</summary>
         public double Width { get; } = ChartFitting.CategoryWidth(visual);
@@ -330,8 +331,9 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         public bool HasBothAxes { get; } = visual.Series
             .Where(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar).Select(s => s.SecondaryAxis).Distinct().Count() == 2;
 
-        public static string GroupOf(SeriesDescription series) =>
-            series.Type == VisualType.StackedBar ? StackOf(series.SecondaryAxis) : series.MeasureKey + "/" + series.Name;
+        // By its place: two series may have the same name
+        public static string GroupOf(SeriesDescription series, int index) =>
+            series.Type == VisualType.StackedBar ? StackOf(series.SecondaryAxis) : $"bar{index}";
 
         public static string StackOf(bool secondary) => secondary ? "stack2" : "stack";
 
@@ -538,7 +540,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
                 for (var category = 0; category < source.Points.Count; category++)
                 {
                     var bar = source.Points[category];
-                    var (left, right) = layout.Of(BarLayout.GroupOf(source), category);
+                    var (left, right) = layout.Of(BarLayout.GroupOf(source, index), category);
                     var start = source.Type == VisualType.StackedBar ? StackStart(visual, index, category) : 0;
                     columns.Items.Add(new RectangleBarItem(left, start, right, start + (bar.Value ?? 0)) { Color = BarColor(host, bar, index, category) });
                 }

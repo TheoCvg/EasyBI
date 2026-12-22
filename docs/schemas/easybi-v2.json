@@ -524,7 +524,7 @@
         },
         "secondaryAxis": {
           "type": "boolean",
-          "description": "Draws this measure's series against a second value axis, on the right. Display only."
+          "description": "Draws this measure's series against a second value axis, on the right. When no value of the visual sets it, the percentages shown with other values are drawn there. Display only."
         },
         "format": {
           "$ref": "#/$defs/ValueFormat",
