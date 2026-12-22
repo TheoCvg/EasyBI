@@ -32,13 +32,13 @@ internal static class VisualFormatting
             HasGridLines = format.ShowGridLines ?? axis.HasGridLines,
             Minimum = start,
             Maximum = end,
-            Format = string.IsNullOrWhiteSpace(format.NumberFormat) ? axis.Format : format.NumberFormat,
+            Format = Readable(format.NumberFormat) ?? axis.Format,
         };
     }
 
     private static SeriesDescription Labelled(SeriesDescription series, VisualType visual, DataLabelFormat format)
     {
-        var numbers = string.IsNullOrWhiteSpace(format.NumberFormat) ? series.Format : format.NumberFormat;
+        var numbers = Readable(format.NumberFormat) ?? series.Format;
         return series with
         {
             LabelPosition = PositionOf(series.Type, visual, format.Position),
@@ -92,6 +92,21 @@ internal static class VisualFormatting
         var value = TextOf(series.LegendValue);
         var own = colors.Where(c => c.Field == legend.Key && c.Value == value).ToList();
         return (own.FirstOrDefault(c => c.Measure == series.MeasureKey) ?? own.FirstOrDefault(c => c.Measure is null))?.Color;
+    }
+
+    // A format the end user types: ignored while it cannot be read. That of a measure still fails, for the application to know
+    private static string? Readable(string? format)
+    {
+        if (string.IsNullOrWhiteSpace(format)) return null;
+        try
+        {
+            _ = ValueFormatter.Format(1.5, format);
+            return format;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 
     // A value of a dimension as DataColor.Value writes it

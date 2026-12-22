@@ -86,7 +86,16 @@
           "$ref": "#/$defs/AxisKind"
         },
         "caption": {
-          "type": "string"
+          "type": "string",
+          "description": "The title of the axis; null for none."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "True for an axis without labels."
+        },
+        "hasGridLines": {
+          "type": "boolean",
+          "description": "Whether the axis draws grid lines across the plot, hidden or not."
         },
         "format": {
           "type": "string",
@@ -133,6 +142,40 @@
       "required": [
         "kind"
       ]
+    },
+    "AxisFormat": {
+      "description": "An axis of a chart.",
+      "type": "object",
+      "properties": {
+        "isHidden": {
+          "type": "boolean",
+          "description": "Hides the labels and the title of the axis: the plot takes their room. Its grid lines are a setting of their own."
+        },
+        "hideTitle": {
+          "type": "boolean",
+          "description": "Hides the title only."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the axis; null or empty for its fields' names on the horizontal axis, and for none on a value axis."
+        },
+        "minimum": {
+          "$ref": "#/$defs/Number",
+          "description": "Where an axis of numbers starts; null leaves it to the chart. Bounds that contradict each other are ignored, as they are on an axis of categories or dates."
+        },
+        "maximum": {
+          "$ref": "#/$defs/Number",
+          "description": "Where an axis of numbers ends; null leaves it to the chart."
+        },
+        "numberFormat": {
+          "type": "string",
+          "description": "The .NET format of the numbers of the axis (#,##0,K); null for the one of its values."
+        },
+        "showGridLines": {
+          "type": "boolean",
+          "description": "Whether the axis draws grid lines; null for the default: those of the left value axis only."
+        }
+      }
     },
     "AxisKind": {
       "description": "What an axis places: categories side by side, or numbers or dates along a scale. On a horizontal scale, each point tells where it stands (x).",
@@ -404,6 +447,59 @@
           "type": "string"
         }
       }
+    },
+    "DataColor": {
+      "description": "The color of a value of a dimension (a series of the legend, a category), wherever the sort and the filters put it, or of a measure.",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The key of the dimension, or the key of the measure."
+        },
+        "color": {
+          "type": "string",
+          "description": "A color of the theme (ThemeColors) or #RRGGBB."
+        },
+        "value": {
+          "type": "string",
+          "description": "The value of the dimension as an invariant text, empty for a missing one; null for a measure."
+        },
+        "measure": {
+          "type": "string",
+          "description": "With several measures split by a legend, the key of the one the color is for; null for all of them."
+        }
+      },
+      "required": [
+        "field",
+        "color"
+      ]
+    },
+    "DataLabelFormat": {
+      "description": "The values written on a chart. A connector leaves out those that would cover each other.",
+      "type": "object",
+      "properties": {
+        "isShown": {
+          "type": "boolean"
+        },
+        "position": {
+          "$ref": "#/$defs/DataLabelPosition"
+        },
+        "numberFormat": {
+          "type": "string",
+          "description": "The .NET format of the values; null for the one of their measure."
+        }
+      }
+    },
+    "DataLabelPosition": {
+      "description": "Where the value of a bar, a point or a slice is written.",
+      "type": "string",
+      "enum": [
+        "Auto",
+        "OutsideEnd",
+        "InsideEnd",
+        "Center",
+        "InsideBase"
+      ]
     },
     "DataSelection": {
       "description": "Element of a visual the user points at (a click, a right click), as a connector designates it in the VisualDescription: source of a cross-filter, of a menu. In JSON, its kind has to come first ({\"kind\":\"category\",\"category\":2,\"series\":0}): it is not read otherwise.",
@@ -806,6 +902,26 @@
         "Kpi",
         "Chart"
       ]
+    },
+    "FrameFormat": {
+      "description": "What a visual is drawn on.",
+      "type": "object",
+      "properties": {
+        "background": {
+          "type": "string"
+        },
+        "borderColor": {
+          "type": "string"
+        },
+        "borderWidth": {
+          "$ref": "#/$defs/Number",
+          "description": "The width of the border, in device-independent pixels; 0 for no border."
+        },
+        "cornerRadius": {
+          "$ref": "#/$defs/Number",
+          "description": "The rounding of the corners, in device-independent pixels."
+        }
+      }
     },
     "GaugeDescription": {
       "description": "A gauge: its value on a scale from minimum to maximum, and the target marked on it.",
@@ -1357,9 +1473,13 @@
           "type": "boolean",
           "description": "The total of a waterfall: it stands for no category, so it cannot be selected."
         },
+        "label": {
+          "type": "string",
+          "description": "The value as written on the chart; null without data labels."
+        },
         "color": {
           "$ref": "#/$defs/ColorRef",
-          "description": "The color a conditional format gives it; null for the color of its series (of its slice)."
+          "description": "The color a conditional format gives it, or the one chosen for its category; null for the color of its series (of its slice)."
         },
         "details": {
           "type": "array",
@@ -1697,6 +1817,14 @@
           "$ref": "#/$defs/VisualType",
           "description": "How to draw the series: a cartesian chart mixes bars, lines, areas and points."
         },
+        "color": {
+          "$ref": "#/$defs/ColorRef",
+          "description": "The color chosen for the series; null for the palette's. ColorOf gives it."
+        },
+        "labelPosition": {
+          "$ref": "#/$defs/DataLabelPosition",
+          "description": "Where the values of the points (label) are written, never Auto; null when they are not."
+        },
         "format": {
           "type": "string",
           "description": "The .NET format of its values; null for the default one."
@@ -1905,6 +2033,27 @@
         "Quarter",
         "Year"
       ]
+    },
+    "TitleFormat": {
+      "description": "How the title of a visual looks, and the line under it.",
+      "type": "object",
+      "properties": {
+        "subtitle": {
+          "type": "string",
+          "description": "A line under the title, which can show variables of the report as the title does; null or empty for none."
+        },
+        "fontSize": {
+          "$ref": "#/$defs/Number",
+          "description": "The size of the title, in device-independent pixels."
+        },
+        "alignment": {
+          "$ref": "#/$defs/TextAlign",
+          "description": "Where the title and its subtitle stand; on the left by default."
+        },
+        "color": {
+          "type": "string"
+        }
+      }
     },
     "TooltipDescription": {
       "description": "What the tooltips of a chart show: the settings of the visual, and its other measures.",
@@ -2370,6 +2519,10 @@
           "$ref": "#/$defs/GaugeSettings",
           "description": "The scale and the target of a gauge; null for the other types or the defaults."
         },
+        "format": {
+          "$ref": "#/$defs/VisualFormat",
+          "description": "The look of the visual: title, frame, axes, data labels, colors; null for EasyBI's."
+        },
         "extensions": {
           "type": "object",
           "additionalProperties": {
@@ -2399,6 +2552,14 @@
         },
         "title": {
           "type": "string"
+        },
+        "titleFormat": {
+          "$ref": "#/$defs/TitleFormat",
+          "description": "How the title looks, and the line under it; null for the default look."
+        },
+        "frame": {
+          "$ref": "#/$defs/FrameFormat",
+          "description": "What the visual is drawn on; null for the page's own look. The host draws it, not the connector."
         },
         "model": {
           "type": "string",
@@ -2435,7 +2596,7 @@
           "items": {
             "$ref": "#/$defs/SeriesDescription"
           },
-          "description": "The series of a chart, in the order of the palette (ColorAt)."
+          "description": "The series of a chart, in the order of the palette (ColorOf)."
         },
         "legend": {
           "$ref": "#/$defs/LegendDescription",
@@ -2499,6 +2660,43 @@
       "required": [
         "type"
       ]
+    },
+    "VisualFormat": {
+      "description": "The look of a visual (the Format tab of the editor): its title, its frame and, for a chart, its axes, its data labels and its colors. Everything is optional: what is null keeps EasyBI's look. A color is one of the theme's (ThemeColors), which follows light and dark themes, or #RRGGBB. The look of the values themselves is the measure's (format).",
+      "type": "object",
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/TitleFormat",
+          "description": "How the title looks."
+        },
+        "frame": {
+          "$ref": "#/$defs/FrameFormat",
+          "description": "The background, the border and the corners of the visual."
+        },
+        "xAxis": {
+          "$ref": "#/$defs/AxisFormat",
+          "description": "The horizontal axis of a chart."
+        },
+        "yAxis": {
+          "$ref": "#/$defs/AxisFormat",
+          "description": "The value axis of a chart, on the left."
+        },
+        "secondaryAxis": {
+          "$ref": "#/$defs/AxisFormat",
+          "description": "The second value axis of a chart, on the right."
+        },
+        "dataLabels": {
+          "$ref": "#/$defs/DataLabelFormat",
+          "description": "The values written on a chart; null for none."
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataColor"
+          },
+          "description": "The colors chosen for values of the legend, categories or measures; the others take those of the palette."
+        }
+      }
     },
     "VisualRule": {
       "description": "A rule of a visual type: what its visuals must be, and what the end user is told otherwise.",
