@@ -13,6 +13,8 @@ internal static class VisualDescriber
         {
             Id = visual.Id,
             Title = visual.Title,
+            TitleFormat = visual.Format?.Title,
+            Frame = visual.Format?.Frame,
             Model = visual.Model,
             Fields = visual.Axis,
             LegendField = visual.Legend,
@@ -42,12 +44,13 @@ internal static class VisualDescriber
             Tooltip = tooltip,
         }, visual);
         if (visual.Type == VisualType.Waterfall) chart = Waterfall.Of(chart);
-        return chart with
+        chart = chart with
         {
             Y = chart.Series.Any(s => s.SecondaryAxis)
                 ? [ValueAxis(chart.Series, secondary: false), ValueAxis(chart.Series, secondary: true)]
                 : [ValueAxis(chart.Series, secondary: false)],
         };
+        return VisualFormatting.Apply(chart, visual);
     }
 
     /// <summary>The result as categories (the axis) and series (the measures, for each value of the legend).</summary>
@@ -201,7 +204,8 @@ internal static class VisualDescriber
     private static AxisDescription ValueAxis(IReadOnlyList<SeriesDescription> all, bool secondary)
     {
         var series = all.Where(s => s.SecondaryAxis == secondary).ToList();
-        var axis = new AxisDescription(AxisKind.Number) { Format = series.FirstOrDefault()?.Format };
+        // Grid lines come from the left axis only, so that the two scales do not draw two grids
+        var axis = new AxisDescription(AxisKind.Number) { Format = series.FirstOrDefault()?.Format, HasGridLines = !secondary };
         if (!series.Any(s => s.Type == VisualType.Bar || s.Type == VisualType.StackedBar)) return axis;
         var values = series.SelectMany(s => s.Points).Select(p => p.Value).OfType<double>().ToList();
         return values.All(v => v >= 0) ? axis with { Minimum = 0 }

@@ -38,8 +38,19 @@ public sealed record BiTheme(IReadOnlyList<string> Palette)
         ThemeColors.Warning => Warning ?? "#D97706",
         ThemeColors.Error => Error ?? "#D64550",
         ThemeColors.Muted => MutedForeground ?? "#6B7280",
-        _ => color,
+        _ => ThemeColors.SeriesIndex(color) is { } index ? ColorAt(index) : color,
     };
+
+    /// <summary>The color of a series, by its place in the chart: the one chosen for it, else the palette's.</summary>
+    public string ColorOf(SeriesDescription series, int index) => ColorOf(series.Color) ?? ColorAt(index);
+
+    /// <summary>A color that reads on a background, as <c>#RRGGBB</c> or <c>#AARRGGBB</c>: white on a dark one, almost black on a light one.</summary>
+    public static string TextOn(string background)
+    {
+        var rgb = Convert.ToInt32(background.Substring(background.Length - 6), 16);
+        var brightness = (0.299 * (rgb >> 16 & 0xFF)) + (0.587 * (rgb >> 8 & 0xFF)) + (0.114 * (rgb & 0xFF));
+        return brightness > 160 ? "#1F2937" : "#FFFFFF";
+    }
 
     /// <summary>A color of a description in this theme, as #RRGGBB; null for no color.</summary>
     public string? ColorOf(ColorRef? color) => color is null ? null
@@ -64,6 +75,19 @@ public sealed record BiTheme(IReadOnlyList<string> Palette)
     public string ColorAt(int index) => Palette[index % Palette.Count];
 }
 
+/// <summary>What the format of a visual (<see cref="VisualFormat"/>) asks its renderer to draw, which it may not know how to.</summary>
+public enum FormatFeature
+{
+    /// <summary>Axes hidden, their grid lines shown or not (<see cref="AxisDescription.IsHidden"/>, <see cref="AxisDescription.HasGridLines"/>) and the titles of the value axes.</summary>
+    Axes,
+
+    /// <summary>The values written on the chart (<see cref="PointDescription.Label"/>).</summary>
+    DataLabels,
+
+    /// <summary>The colors chosen for the series (<see cref="SeriesDescription.Color"/>) and the categories.</summary>
+    Colors,
+}
+
 /// <summary>What a renderer can draw. The designer uses it to disable unavailable options.</summary>
 public sealed record RendererCapabilities(IReadOnlyCollection<VisualType> Types)
 {
@@ -72,6 +96,9 @@ public sealed record RendererCapabilities(IReadOnlyCollection<VisualType> Types)
     /// <see cref="VisualDefinition.Extensions"/> under the renderer's name.
     /// </summary>
     public IReadOnlyList<RendererOption> Options { get; init; } = [];
+
+    /// <summary>The parts of the format of a visual the renderer draws: the designer greys the settings of the others.</summary>
+    public IReadOnlyCollection<FormatFeature> Features { get; init; } = [];
 
     /// <summary>
     /// The visual types the renderer brings, which EasyBI does not know: registered with it (EasyBI.Wpf's

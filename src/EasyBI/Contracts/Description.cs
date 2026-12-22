@@ -20,6 +20,12 @@ public sealed record VisualDescription(VisualType Type)
 
     public string Title { get; init; } = "";
 
+    /// <summary>How the title looks, and the line under it; null for the default look.</summary>
+    public TitleFormat? TitleFormat { get; init; }
+
+    /// <summary>What the visual is drawn on; null for the page's own look. The host draws it, not the connector.</summary>
+    public FrameFormat? Frame { get; init; }
+
     /// <summary>The model of its data: a selection made in the visual filters the visuals of the same model.</summary>
     public string Model { get; init; } = "";
 
@@ -42,7 +48,7 @@ public sealed record VisualDescription(VisualType Type)
     /// </summary>
     public AxisDescription? Size { get; init; }
 
-    /// <summary>The series of a chart, in the order of the palette (<see cref="BiTheme.ColorAt"/>).</summary>
+    /// <summary>The series of a chart, in the order of the palette (<see cref="BiTheme.ColorOf(SeriesDescription, int)"/>).</summary>
     public IReadOnlyList<SeriesDescription> Series { get; init; } = [];
 
     /// <summary>The legend of a chart; null for a visual that is no chart.</summary>
@@ -87,7 +93,16 @@ public enum AxisKind { Category, Number, Date }
 /// <summary>An axis of a chart.</summary>
 public sealed record AxisDescription(AxisKind Kind)
 {
+    /// <summary>The title of the axis; null for none.</summary>
     public string? Caption { get; init; }
+
+    /// <summary>True for an axis without labels.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsHidden { get; init; }
+
+    /// <summary>Whether the axis draws grid lines across the plot, hidden or not.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasGridLines { get; init; }
 
     /// <summary>The .NET format of its numbers; null for the default one.</summary>
     public string? Format { get; init; }
@@ -135,6 +150,15 @@ public sealed record SeriesDescription(string Name, IReadOnlyList<PointDescripti
     /// <summary>How to draw the series: a cartesian chart mixes bars, lines, areas and points.</summary>
     public VisualType Type { get; init; } = VisualType.Bar;
 
+    /// <summary>The color chosen for the series; null for the palette's. <see cref="BiTheme.ColorOf(SeriesDescription, int)"/> gives it.</summary>
+    public ColorRef? Color { get; init; }
+
+    /// <summary>
+    /// Where the values of the points (<see cref="PointDescription.Label"/>) are written, never <see cref="DataLabelPosition.Auto"/>;
+    /// null when they are not.
+    /// </summary>
+    public DataLabelPosition? LabelPosition { get; init; }
+
     /// <summary>The .NET format of its values; null for the default one.</summary>
     public string? Format { get; init; }
 
@@ -171,7 +195,10 @@ public sealed record PointDescription(double? Value)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsTotal { get; init; }
 
-    /// <summary>The color a conditional format gives it; null for the color of its series (of its slice).</summary>
+    /// <summary>The value as written on the chart; null without data labels.</summary>
+    public string? Label { get; init; }
+
+    /// <summary>The color a conditional format gives it, or the one chosen for its category; null for the color of its series (of its slice).</summary>
     public ColorRef? Color { get; init; }
 
     /// <summary>The values of the <see cref="TooltipDescription.Fields"/> for the point; null when it has none.</summary>
@@ -255,7 +282,7 @@ public sealed record MatrixDescription(MatrixData Data)
 }
 
 /// <summary>
-/// A color of a description, known once the visual is drawn with a theme (<see cref="BiTheme.ColorOf"/>): a theme color
+/// A color of a description, known once the visual is drawn with a theme (<see cref="BiTheme.ColorOf(ColorRef)"/>): a theme color
 /// (<see cref="ThemeColors"/>) or <c>#RRGGBB</c>, or the one at <see cref="Ratio"/> on the way <see cref="Toward"/> another
 /// (a color scale). In JSON, a string, or <c>{"color":"error","toward":"success","ratio":0.4}</c>.
 /// </summary>

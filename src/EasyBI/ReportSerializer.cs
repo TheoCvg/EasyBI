@@ -24,7 +24,8 @@ public static class ReportSerializer
     {
         // Not the lists a constructor takes (the values of a filter), which would read as null
         if (type.Type != typeof(ReportDefinition) && type.Type != typeof(ReportPage) && type.Type != typeof(LayoutNode) && type.Type != typeof(VisualDefinition) && type.Type != typeof(ValueFormat)
-            && type.Type != typeof(TooltipSettings) && type.Type != typeof(FieldRef) && type.Type != typeof(ReportColumn)) return;
+            && type.Type != typeof(TooltipSettings) && type.Type != typeof(FieldRef) && type.Type != typeof(ReportColumn)
+            && type.Type != typeof(TitleFormat) && type.Type != typeof(AxisFormat) && type.Type != typeof(DataLabelFormat)) return;
         foreach (var property in type.Properties)
         {
             // An empty id or version is not the default one; the members of an empty set say that it is empty

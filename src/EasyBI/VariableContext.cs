@@ -77,6 +77,7 @@ public static class VariableReferences
             .Concat(new[] { visual.TopVariable, visual.Variable }.OfType<string>())
             .Concat(visual.Axis.Append(visual.Legend).Select(f => f?.Set).OfType<string>())
             .Concat(InText(visual.Title))
+            .Concat(InText(visual.Format?.Title?.Subtitle))
             .Concat(InText(visual.Text?.Text))
             .Distinct()
             .ToArray();
@@ -598,7 +599,7 @@ public sealed class VariableContext
 
         // Texts only show the variables that exist: a text may write braces
         var texts = new Dictionary<string, string>();
-        foreach (var name in VariableReferences.InText(visual.Title).Concat(VariableReferences.InText(visual.Text?.Text)).Distinct())
+        foreach (var name in VariableReferences.InText(visual.Title).Concat(VariableReferences.InText(visual.Format?.Title?.Subtitle)).Concat(VariableReferences.InText(visual.Text?.Text)).Distinct())
         {
             if (Find(name) is not null) texts[name] = await DisplayAsync(name, source, cancellationToken).ConfigureAwait(false);
         }
@@ -619,6 +620,9 @@ public sealed class VariableContext
         return visual with
         {
             Title = VariableReferences.Interpolate(visual.Title, n => texts.TryGetValue(n, out var text) ? text : null),
+            Format = visual.Format is { Title: { Subtitle: { } subtitle } title } format
+                ? format with { Title = title with { Subtitle = VariableReferences.Interpolate(subtitle, n => texts.TryGetValue(n, out var text) ? text : null) } }
+                : visual.Format,
             Text = visual.Text is { } text ? text with { Text = VariableReferences.Interpolate(text.Text, n => texts.TryGetValue(n, out var shown) ? shown : null) } : null,
             Filters = filters,
             Top = visual.TopVariable is { } top ? await CountAsync(top, source, cancellationToken).ConfigureAwait(false) : visual.Top,

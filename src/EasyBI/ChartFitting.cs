@@ -28,6 +28,12 @@ public sealed record ChartFit
     /// <summary>False when there is no room for the axis titles.</summary>
     public bool ShowAxisTitles { get; init; } = true;
 
+    /// <summary>False when there is no room for the titles of the value axes, which take width.</summary>
+    public bool ShowValueAxisTitles { get; init; } = true;
+
+    /// <summary>Only the data labels of every n-th category are written, so that they do not cover each other (<see cref="PointDescription.Label"/>).</summary>
+    public int DataLabelStep { get; init; } = 1;
+
     /// <summary>
     /// The width left for the plot of a cartesian chart, about: what the labels of a scale are chosen for
     /// (<see cref="ChartFitting.ScaleTicks"/>).
@@ -167,12 +173,15 @@ public static partial class ChartFitting
             : preferred == ChartLegend.Auto && width >= legendWidth + MinPlotWidth ? ChartLegend.Right
             : ChartLegend.Hidden;
 
-        var axes = chart.Series.Any(s => s.SecondaryAxis) ? 2 : 1;
+        var isRightAxisUsed = chart.Series.Any(s => s.SecondaryAxis);
+        var axes = (chart.Y.ElementAtOrDefault(0) is { IsHidden: true } ? 0 : 1)
+            + (!isRightAxisUsed || chart.Y.ElementAtOrDefault(1) is { IsHidden: true } ? 0 : 1);
         var plotWidth = Math.Max(40, width - axes * ValueAxisWidth - (side != ChartLegend.Hidden ? legendWidth : 0));
         var perLabel = plotWidth / Math.Max(1, categories.Count);
         var (rotation, step, length, labelsHeight) = Labels(categories, perLabel, height - MinPlotHeight);
         // The labels of a scale (ScaleTicks) take a row
         if (chart.X is { Kind: not AxisKind.Category }) labelsHeight = HorizontalLabelsHeight;
+        if (chart.X is { IsHidden: true }) labelsHeight = 0;
 
         // Above or below the plot, the legend (one row, by pages) and the axis title only take height the plot can spare
         var spare = height - labelsHeight - MinPlotHeight;
@@ -190,7 +199,23 @@ public static partial class ChartFitting
             LabelStep = step,
             LabelLength = length,
             ShowAxisTitles = spare >= AxisTitleHeight && width >= 260,
+            ShowValueAxisTitles = width >= 260 && height >= MinPlotHeight,
+            DataLabelStep = DataLabelStep(chart, perLabel),
         };
+    }
+
+    // Labels are written flat: those of bars side by side share the room of their category
+    private static int DataLabelStep(VisualDescription chart, double perCategory)
+    {
+        // Points placed by a measure follow no order
+        if (chart.X is { MeasureKey: not null }) return 1;
+        var labelled = chart.Series.Where(s => s.LabelPosition is not null).ToList();
+        var longest = labelled.SelectMany(s => s.Points).Select(p => p.Label?.Length ?? 0).DefaultIfEmpty(0).Max();
+        if (longest == 0) return 1;
+        var bars = labelled.Count(s => s.Type == VisualType.Bar) + labelled.Where(s => s.Type == VisualType.StackedBar).Select(s => s.SecondaryAxis).Distinct().Count();
+        // The room between two categories stays empty: a label may go over it
+        var room = bars <= 1 ? perCategory : perCategory * 0.8 / bars;
+        return Math.Max(1, (int)Math.Ceiling((longest * CharWidth + 4) / room));
     }
 
     /// <summary>
