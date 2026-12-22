@@ -105,7 +105,15 @@ public static class PageLayoutEngine
     public static PageLayout Insert(PageLayout layout, PageLayout copied, string? anchorVisualId)
     {
         layout = Normalize(layout);
-        if (layout.Free is { } free) return layout with { Free = FreeLayoutEngine.Insert(free, FreeLayoutEngine.FromGrid(copied).Free!) };
+        if (layout.Free is { } free)
+        {
+            var items = FreeLayoutEngine.FromGrid(copied).Free!;
+            // Alone, an item of a grid would take the whole width, which it only shared where it comes from
+            if (copied.Free is null && items.Items.Count == 1
+                && copied.Bands.SelectMany(b => b.Items).SelectMany(n => n.Items()).First(i => i.VisualId is not null) is { ColumnSpan: null, Width: null } only)
+                items = items with { Items = [items.Items[0] with { Bounds = FreeLayoutEngine.FindPlace(free, height: only.RowSpan is null ? FreeLayoutEngine.DefaultItemHeight : items.Items[0].Height) }] };
+            return layout with { Free = FreeLayoutEngine.Insert(free, items) };
+        }
         copied = FreeLayoutEngine.ToGrid(copied);
         var columns = layout.Columns;
         var scale = (double)columns / Math.Max(1, copied.Columns);

@@ -23,6 +23,9 @@ public partial class DashboardView
     public static IReadOnlyList<Size> PageSizes { get; } = [new(1280, 720), new(960, 720), new(1920, 1080), new(1280, 1440)];
 
     private ScrollViewer? _scaledIn;
+    // The room the view was given last, and the one the page is scaled for
+    private Size _room;
+    private Size _scaledFor;
     // The last move with the keyboard: those that follow it at once are the same step of the history
     private (HashSet<string> Items, ReportDefinition After, int At)? _lastNudge;
     private bool _continuesPrevious;
@@ -57,6 +60,19 @@ public partial class DashboardView
         UpdateScale();
     }
 
+    protected override Size MeasureOverride(Size constraint)
+    {
+        _room = constraint;
+        return base.MeasureOverride(constraint);
+    }
+
+    protected override Size ArrangeOverride(Size arrangeBounds)
+    {
+        // Not while the layout is computed: it would change what is being measured
+        if (_room != _scaledFor && Panel.IsFree) QueueViewportUpdate();
+        return base.ArrangeOverride(arrangeBounds);
+    }
+
     /// <summary>Scales a free page to the room it has. The panel keeps the coordinates of the page: only its picture is scaled.</summary>
     private void UpdateScale()
     {
@@ -72,8 +88,12 @@ public partial class DashboardView
                     viewer.SizeChanged += OnRoomChanged;
                 }
                 var margins = MarginsUpTo(viewer);
-                // A pixel less: rounding must not show a scroll bar
-                scale = FreeLayoutEngine.Scale(free, viewer.ActualWidth - margins.Width - 1, viewer.ActualHeight - margins.Height - 1, SystemParameters.VerticalScrollBarWidth);
+                // What the view was offered rather than its size, which may follow the one of the page (in a StackPanel): scaling to it would
+                // never settle. A pixel less: rounding must not show a scroll bar.
+                _scaledFor = _room;
+                scale = FreeLayoutEngine.Scale(free,
+                    _room.Width - (ActualWidth - viewer.ActualWidth) - margins.Width - 1,
+                    _room.Height - (ActualHeight - viewer.ActualHeight) - margins.Height - 1, SystemParameters.VerticalScrollBarWidth);
             }
             else scale = PageScale;
         }
@@ -131,7 +151,7 @@ public partial class DashboardView
     /// <summary>Changes how a free page shows in the room it has, as one change: it is saved with the page.</summary>
     public void SetPageDisplay(PageDisplay display) => ChangeFree(layout => FreeLayoutEngine.SetDisplay(layout, display));
 
-    /// <summary>The menu of the page: a grid or free, and for a free page, how it shows and its size.</summary>
+    /// <summary>The menu of the page: a grid or free, and for a free page, how it shows, its size, and an item to add.</summary>
     public ContextMenu PageMenu()
     {
         var menu = new ContextMenu();
@@ -160,6 +180,10 @@ public partial class DashboardView
         foreach (var size in PageSizes.Append(new Size(free.Width, free.Height)).Distinct())
             Add(sizes.Items, $"{size.Width:0} × {size.Height:0}", size == new Size(free.Width, free.Height), () => SetPageSize(size.Width, size.Height));
         items.Add(sizes);
+        items.Add(new Separator());
+        var add = new MenuItem { Header = Strings.AddHere, IsEnabled = !IsReadOnly };
+        add.Click += (_, _) => Select(AddFree());
+        items.Add(add);
     }
 
     // --- The items ---
@@ -215,8 +239,10 @@ public partial class DashboardView
         {
             _continuesPrevious = false;
         }
+        // Stopped by the edge, there is no change to go on with: the last one may be anything else
+        if (ReferenceEquals(before, _committed)) return false;
         _lastNudge = (items, _committed, Environment.TickCount);
-        return !ReferenceEquals(before, _committed);
+        return true;
     }
 
     /// <summary>Aligns the selected items of a free page with each other, or with the page when there is only one, as one change.</summary>

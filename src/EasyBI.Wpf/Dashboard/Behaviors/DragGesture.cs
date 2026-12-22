@@ -100,7 +100,6 @@ public sealed class DragGesture
         var panel = _view.Panel;
         if (_scroller is null)
         {
-            _viewer = ScrollViewerOf(panel);
             _scroller = new AutoScroller(ScrollBy);
             // The content moved under a still pointer: the target changes
             _scroller.Scrolled += (_, _) =>
@@ -108,6 +107,8 @@ public sealed class DragGesture
                 if (IsStarted) _moved(Mouse.GetPosition(panel), Mouse.GetPosition(panel) - _start);
             };
         }
+        // Another one once the template of the view changes
+        if (_viewer is null || !panel.IsDescendantOf(_viewer)) _viewer = ScrollViewerOf(panel);
         var band = panel.BandAt(position.Y);
         if (panel.IsFree)
         {

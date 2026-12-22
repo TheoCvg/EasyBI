@@ -210,6 +210,82 @@ public class FreePageTests
     });
 
     [Fact]
+    public void An_arrow_stopped_by_the_edge_does_not_join_the_next_move_to_another_change() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 300, 100)));
+        InWindow(view, () =>
+        {
+            view.Select(Item(view, "a"));
+            view.AlignSelected(ItemAlignment.Left);
+            Assert.False(view.MoveSelectedBy(-1, 0));
+            Assert.True(view.MoveSelectedBy(1, 0));
+
+            ApplicationCommands.Undo.Execute(null, view);
+            Assert.Equal("a 0,100 200x100", Places(view));
+        });
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_scale_settles_where_the_page_decides_its_own_height(bool stacked) => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 100, 100)));
+        var host = new StackPanel();
+        if (!stacked) view.VerticalAlignment = VerticalAlignment.Top;
+        else host.Children.Add(view);
+        InWindow(stacked ? host : view, () =>
+        {
+            for (var i = 0; i < 5; i++) Settle();
+            var (scale, changes) = (view.PageScale, 0);
+            view.PageScaleChanged += (_, _) => changes++;
+            for (var i = 0; i < 20; i++)
+            {
+                view.Panel.InvalidateMeasure();
+                Settle();
+            }
+            Assert.Equal((0, scale), (changes, view.PageScale));
+            // Almost the width of the window, or its height
+            Assert.InRange(scale, stacked ? 0.48 : 0.45, 0.55);
+
+            Window.GetWindow(view)!.Width = 400;
+            Settle();
+            Assert.True(view.PageScale < scale);
+        });
+    });
+
+    [Fact]
+    public void Dragging_goes_on_with_another_template() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(new() { Pages = [new() { Visuals = [Text("a")] }] });
+        InWindow(view, () =>
+        {
+            Interaction.GetBehaviors(view).OfType<FieldDropBehavior>().Single().Scroll(new(5, 5));
+            var template = view.Template;
+            view.Template = null;
+            Settle();
+            view.Template = template;
+            Settle();
+            Interaction.GetBehaviors(view).OfType<FieldDropBehavior>().Single().Scroll(new(5, 5));
+        });
+    });
+
+    [Fact]
+    public void The_menu_of_a_free_page_adds_an_item() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report());
+
+        view.PageMenu().Items.OfType<MenuItem>().Last().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        Assert.Equal(DashboardItemKind.Empty, Assert.Single(view.Items).Kind);
+        Assert.Single(view.SelectedItems);
+    });
+
+    [Fact]
     public void Items_are_copied_pasted_duplicated_and_removed() => Sta.Run(() =>
     {
         var view = new DashboardView();

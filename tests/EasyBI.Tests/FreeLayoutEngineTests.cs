@@ -16,6 +16,38 @@ public class FreeLayoutEngineTests
     private static string Grid(PageLayout layout) => string.Join(" | ", layout.Bands.SelectMany(b => b.Items).Select(Tree));
 
     [Fact]
+    public void A_side_without_a_limit_leaves_the_scale_to_the_other()
+    {
+        var page = Page().Free!;
+        Assert.Equal(0.5, FreeLayoutEngine.Scale(page, 500, double.PositiveInfinity));
+        Assert.Equal(0.5, FreeLayoutEngine.Scale(page with { Display = PageDisplay.Width }, double.PositiveInfinity, 300));
+        Assert.Equal(1, FreeLayoutEngine.Scale(page, double.PositiveInfinity, double.PositiveInfinity));
+    }
+
+    [Fact]
+    public void Stacked_items_that_overlap_keep_their_height_in_a_grid() =>
+        Assert.Equal("a/2 | b/1", Grid(FreeLayoutEngine.ToGrid(Page(Item("a", 0, 0, 400, 200), Item("b", 0, 150, 400, 200)), scale: 1)));
+
+    [Fact]
+    public void An_item_copied_alone_from_a_grid_takes_a_usual_size_where_there_is_room()
+    {
+        var grid = new PageLayout { Bands = [new() { Items = [LayoutNode.Row(LayoutNode.Item("a"), LayoutNode.Item("b"))] }] };
+
+        var page = PageLayoutEngine.Insert(Page(Item("x", 0, 0, 300, 300)), PageLayoutEngine.Extract(grid, ["a"]), null);
+
+        var pasted = page.Free!.Items[1];
+        Assert.Equal(new LayoutRect(310, 10, FreeLayoutEngine.DefaultItemWidth, FreeLayoutEngine.DefaultItemHeight), pasted.Bounds);
+    }
+
+    [Fact]
+    public void Items_copied_from_a_larger_page_are_pasted_smaller_rather_than_piled_up()
+    {
+        var page = PageLayoutEngine.Insert(Page(), Page(Item("a", 0, 0, 500, 600), Item("b", 0, 600, 500, 600)) with { Free = new() { Width = 1000, Height = 1200, Items = [Item("a", 0, 0, 500, 600), Item("b", 0, 600, 500, 600)] } }, null);
+
+        Assert.Equal([new(0, 0, 250, 300), new(0, 300, 250, 300)], page.Free!.Items.Select(i => i.Bounds));
+    }
+
+    [Fact]
     public void A_free_page_is_saved_with_its_report()
     {
         var report = new ReportDefinition { Pages = [new() { Visuals = [new() { Id = "a" }], Layout = Page(Item("a", 10, 20.5)) with { RowHeight = 100 } }, new() { Layout = new() }] };

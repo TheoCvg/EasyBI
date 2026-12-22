@@ -274,13 +274,19 @@ public sealed class FieldDropBehavior : DashboardBehavior
         Overlay.Refresh();
     }
 
-    private void Scroll(Point position)
+    internal void Scroll(Point position)
     {
-        _viewer ??= Ancestor<ScrollViewer>(Panel);
+        // Another one once the template of the view changes
+        if (_viewer is null || !Panel.IsDescendantOf(_viewer))
+        {
+            _scroller?.Stop();
+            _scroller = null;
+            _viewer = Ancestor<ScrollViewer>(Panel);
+        }
         if (_viewer is not { } viewer) return;
         _scroller ??= AutoScroller.For(viewer);
         var viewport = AutoScroller.ViewportOf(viewer, Panel);
-        _scroller.Update(viewport, position, horizontal: false);
+        _scroller.Update(viewport, position, horizontal: Panel.IsFree);
     }
 
     private Rect Widened(Rect bounds)

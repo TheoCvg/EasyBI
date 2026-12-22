@@ -272,10 +272,14 @@ public static class FreeLayoutEngine
 
     public static PageLayout SetDisplay(PageLayout layout, PageDisplay display) => Change(layout, free => free with { Display = display });
 
-    /// <summary>How much larger than its size a page shows in a room of the given size, less a vertical scroll bar when it needs one.</summary>
+    /// <summary>
+    /// How much larger than its size a page shows in a room of the given size, less a vertical scroll bar when it needs one. A side without a limit
+    /// (infinite) leaves it to the other one.
+    /// </summary>
     public static double Scale(FreeLayout free, double width, double height, double scrollBar = 0)
     {
         if (free.Display == PageDisplay.ActualSize || !(width > 0) || !(height > 0)) return 1;
+        if (double.IsInfinity(width)) return double.IsInfinity(height) ? 1 : height / free.Height;
         var (across, down) = (width / free.Width, height / free.Height);
         if (across <= down || free.Display == PageDisplay.Page) return Math.Min(across, down);
         // Taller than the room: it scrolls, unless it is the scroll bar that makes it need one
@@ -364,8 +368,8 @@ public static class FreeLayoutEngine
             yield break;
         }
         var rows = Math.Max(group.MinRows, rowsOf(group.Bounds.Height));
-        // The height an item takes by itself does not have to be said
-        var isPlain = rows == LayoutNode.DefaultRowSpan && (group.Item is not null || group.Children.All(c => c.Item is not null));
+        // The height an item takes by itself does not have to be said; stacked ones take one each
+        var isPlain = rows == LayoutNode.DefaultRowSpan && (group.Item is not null || group.Direction == SplitDirection.Row && group.Children.All(c => c.Item is not null));
         yield return Node(group, columns, isPlain ? null : rows);
     }
 
@@ -431,12 +435,18 @@ public static class FreeLayoutEngine
 
     // --- Copying ---
 
-    // Pasted where they were copied from, or beside when something is there
+    // Pasted where they were copied from, or beside when something is there; smaller when the page is too small for them all
     internal static FreeLayout Insert(FreeLayout free, FreeLayout copied)
     {
         if (copied.Items.Count == 0) return free;
         var group = BoundsOf(copied.Items.Select(i => i.Bounds));
-        var to = group;
+        var fit = Math.Min(1, Math.Min(free.Width / group.Width, free.Height / group.Height));
+        if (fit < 1)
+        {
+            copied = copied with { Items = [.. copied.Items.Select(i => i with { X = i.X * fit, Y = i.Y * fit, Width = i.Width * fit, Height = i.Height * fit })] };
+            group = BoundsOf(copied.Items.Select(i => i.Bounds));
+        }
+        var to = Inside(free, group);
         for (var n = 0; n <= free.Items.Count; n++)
         {
             var (dx, dy) = (to.X - group.X, to.Y - group.Y);

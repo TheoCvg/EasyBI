@@ -51,6 +51,7 @@ The toolbar's ↔ button gives a resized item its **automatic size** back.
 The **Page** menu of the report editor, or the ⋮ menu on the left of the page, makes a page a grid or [free](layout.md#free-pages). It also
 sets how a free page shows (whole, to the width, actual size) and its size. On a free page:
 
+- the page menu **adds an item**, where there is room;
 - the **grip** moves an item, with the others selected with it;
 - the item selected alone has **eight handles** to resize it;
 - edges and centers **stick** to those of the other items and of the page, and a line shows it; hold ++alt++ to place the item freely;
