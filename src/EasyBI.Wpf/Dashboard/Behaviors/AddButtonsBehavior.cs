@@ -46,7 +46,7 @@ public sealed class AddButtonsBehavior : DashboardBehavior
 
     private Rect? PlaceRight(DashboardOverlay overlay, Size size)
     {
-        if (!CanEdit || overlay.IsLocked || overlay.HoveredItem is null || overlay.Pointer is not { } p) return null;
+        if (!CanEditGrid || overlay.IsLocked || overlay.HoveredItem is null || overlay.Pointer is not { } p) return null;
         var bounds = overlay.HoveredBounds;
         var nearEdge = p.X >= bounds.Right - EdgeZone && p.X <= bounds.Right + Panel.Gap
             && p.Y >= bounds.Top + 24 && p.Y <= bounds.Bottom - 20;
@@ -58,7 +58,7 @@ public sealed class AddButtonsBehavior : DashboardBehavior
 
     private Rect? PlaceBelow(DashboardOverlay overlay, Size size)
     {
-        if (!CanEdit || overlay.IsLocked || overlay.HoveredItem is not { } item || overlay.Pointer is not { } p) return null;
+        if (!CanEditGrid || overlay.IsLocked || overlay.HoveredItem is not { } item || overlay.Pointer is not { } p) return null;
         // Items follow each other in scrolling and wrapping bands: only "+" on the right there
         if (Panel.ModeOf(Panel.BandIndexOf(item)) != BandMode.Fit) return null;
         var bounds = overlay.HoveredBounds;
@@ -72,7 +72,7 @@ public sealed class AddButtonsBehavior : DashboardBehavior
 
     private Rect? PlaceLine(DashboardOverlay overlay, Size size)
     {
-        if (!CanEdit || overlay.IsLocked || overlay.Pointer is not { } p) return null;
+        if (!CanEditGrid || overlay.IsLocked || overlay.Pointer is not { } p) return null;
         if (Panel.CaptureGeometry().LineBoundaryAt(p) is not var (band, index) || index == 0) return null;
         var lines = Panel.GetLineBounds(band);
         var bounds = Panel.GetBandBounds(band);
@@ -85,7 +85,7 @@ public sealed class AddButtonsBehavior : DashboardBehavior
 
     private Rect? PlaceBand(DashboardOverlay overlay, Size size)
     {
-        if (!CanEdit || !CanInsertBands || overlay.IsLocked || overlay.HoveredBand < 0 || overlay.Pointer is not { } p) return null;
+        if (!CanEditGrid || !CanInsertBands || overlay.IsLocked || overlay.HoveredBand < 0 || overlay.Pointer is not { } p) return null;
         var bounds = Panel.GetBandBounds(overlay.HoveredBand);
         var last = overlay.HoveredBand == Panel.BandCount - 1;
         var gap = last ? Panel.Margin.Bottom : Panel.BandSpacing;

@@ -12,15 +12,28 @@
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
                         <bi:SlotHost Slot="{x:Static local:DashboardSlots.Body}" Orientation="Vertical">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ScrollViewer x:Name="Viewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                                 <!-- Behaviors draw their controls (grips, "+" buttons, toolbars...) in this adorner layer, above the panel -->
                                 <AdornerDecorator>
                                     <!-- Left margin: room for the band menus; bottom margin: room for the "+" adding a band at the end -->
-                                    <ContentPresenter Content="{Binding Panel, RelativeSource={RelativeSource TemplatedParent}}" Margin="28,12,16,40" />
+                                    <Border x:Name="Page" Margin="28,12,16,40">
+                                        <ContentPresenter Content="{Binding Panel, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    </Border>
                                 </AdornerDecorator>
                             </ScrollViewer>
                         </bi:SlotHost>
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- A free page has its own size: its edges show, in the middle of the room -->
+                        <Trigger Property="LayoutKind" Value="Free">
+                            <Setter TargetName="Viewer" Property="HorizontalScrollBarVisibility" Value="Auto" />
+                            <Setter TargetName="Page" Property="HorizontalAlignment" Value="Center" />
+                            <Setter TargetName="Page" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="Page" Property="BorderThickness" Value="1" />
+                            <Setter TargetName="Page" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}" />
+                            <Setter TargetName="Page" Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.SurfaceAltBrushKey}}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

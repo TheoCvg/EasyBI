@@ -55,6 +55,9 @@ public sealed class DashboardChangedEventArgs(ReportDefinition before, ReportDef
     // The page shown once the pages changed (a new one, the next of one removed), when it is not PageId: redone on it
     internal string? PageIdAfter { get; init; }
 
+    /// <summary>Whether it goes on with the change before it, to undo them together: an item moved pixel by pixel with the keyboard.</summary>
+    public bool ContinuesPrevious { get; internal init; }
+
     public ReportDefinition Before { get; } = before;
 
     public ReportDefinition After { get; } = after;

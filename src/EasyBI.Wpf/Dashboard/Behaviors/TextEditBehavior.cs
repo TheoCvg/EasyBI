@@ -29,6 +29,7 @@ public sealed class TextEditBehavior : DashboardBehavior
     {
         _editor.PreviewKeyDown += OnKeyDown;
         _editor.LostKeyboardFocus += (_, _) => End(commit: true);
+        DashboardOverlay.SetScalesWithPage(_editor, true);
         AddToOverlay(_editor, Place);
         View.TextEditRequested += OnTextEditRequested;
         View.PageChanging += OnPageChanging;

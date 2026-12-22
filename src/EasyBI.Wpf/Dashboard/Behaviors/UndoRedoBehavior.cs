@@ -99,7 +99,7 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     {
         if (_restoring) return;
         // Reports are immutable: the history is simply the previous ones
-        _undo.AddLast(new Step(e.Before, e.PageId, e.PageIdAfter ?? e.PageId));
+        if (!e.ContinuesPrevious || _undo.Count == 0) _undo.AddLast(new Step(e.Before, e.PageId, e.PageIdAfter ?? e.PageId));
         while (_undo.Count > Math.Max(1, MaxHistory)) _undo.RemoveFirst();
         _redo.Clear();
         OnHistoryChanged();

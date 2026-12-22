@@ -20,6 +20,8 @@ public sealed class FieldDropBehavior : DashboardBehavior
     private DashboardPanelGeometry? _before;
     private DashboardDropTarget? _target;
     private DashboardItem? _onItem;
+    // On a free page, where the new visual goes
+    private LayoutRect? _onPage;
     private AutoScroller? _scroller;
     private ScrollViewer? _viewer;
 
@@ -112,6 +114,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
 
     private Rect? PlaceholderBounds() =>
         _onItem is { } item ? Panel.GetItemBounds(item)
+        : _onPage is { } place ? new Rect(place.X, place.Y, place.Width, place.Height)
         : _target is not null ? Panel.GetItemBounds(_pending)
         : null;
 
@@ -119,21 +122,26 @@ public sealed class FieldDropBehavior : DashboardBehavior
     {
         if (e.Handled || !CanEdit || Dragged(e) is not { } field) return;
         e.Handled = true;
-        if (_edit is null)
-        {
-            _edit = View.BeginEdit();
-            _snapshot = DashboardLayout.Capture(Panel);
-            _before = Panel.CaptureGeometry();
-        }
+        Begin();
         var position = e.GetPosition(Panel);
         e.Effects = Aim(field, position) ? DragDropEffects.Copy : DragDropEffects.None;
         Scroll(position);
         Overlay.Refresh();
     }
 
+    private void Begin()
+    {
+        if (_edit is not null) return;
+        _edit = View.BeginEdit();
+        _snapshot = DashboardLayout.Capture(Panel);
+        _before = Panel.CaptureGeometry();
+    }
+
     /// <summary>Finds and previews where the field goes; false when it cannot be dropped here.</summary>
     private bool Aim(object field, Point position)
     {
+        if (Panel.Layout.Free is { } free) return AimOnPage(field, position, free);
+
         // The place made for the new visual holds while the pointer is over it, since the items around it moved
         if (_target is { Kind: not DashboardDropKind.Flow } && Widened(Panel.GetItemBounds(_pending)).Contains(position)) return true;
 
@@ -152,19 +160,36 @@ public sealed class FieldDropBehavior : DashboardBehavior
 
         // In the middle of an item: an empty one is filled, a visual gets the field
         var item = _before!.ChildrenOf(_before.BandAt(position.Y)).FirstOrDefault(c => c.Bounds.Contains(position)).Element as DashboardItem;
-        var accepted = item switch
-        {
-            { Kind: DashboardItemKind.Empty } => Create(field) is not null,
-            { Visual: { } visual } => Add(visual, field) is not null,
-            _ => false,
-        };
-        if (!accepted) return Clear();
+        if (!Accepts(item, field)) return Clear();
         if (item != _onItem)
         {
             Restore();
             _target = null;
             _onItem = item;
         }
+        return true;
+    }
+
+    private bool Accepts(DashboardItem? item, object field) => item switch
+    {
+        { Kind: DashboardItemKind.Empty } => Create(field) is not null,
+        { Visual: { } visual } => Add(visual, field) is not null,
+        _ => false,
+    };
+
+    // On a free page: into the item in front under the pointer, or a new one from there
+    private bool AimOnPage(object field, Point position, FreeLayout free)
+    {
+        _onPage = null;
+        _onItem = Panel.Children.OfType<DashboardItem>().OrderByDescending(System.Windows.Controls.Panel.GetZIndex)
+            .FirstOrDefault(i => Panel.GetItemBounds(i) is { IsEmpty: false } bounds && bounds.Contains(position));
+        if (_onItem is not null)
+        {
+            if (!Accepts(_onItem, field)) _onItem = null;
+            return _onItem is not null;
+        }
+        if (Create(field) is null) return false;
+        _onPage = FreeLayoutEngine.Inside(free, new(Math.Round(position.X), Math.Round(position.Y), FreeLayoutEngine.DefaultItemWidth, FreeLayoutEngine.DefaultItemHeight));
         return true;
     }
 
@@ -189,20 +214,39 @@ public sealed class FieldDropBehavior : DashboardBehavior
     {
         if (e.Handled || _edit is null || Dragged(e) is not { } field) return;
         e.Handled = true;
+        if (Drop(field)) e.Effects = DragDropEffects.Copy;
+    }
+
+    // For tests: a field dropped without a mouse
+    internal bool Simulate(object field, Point position)
+    {
+        Begin();
+        Aim(field, position);
+        return Drop(field);
+    }
+
+    private bool Drop(object field)
+    {
+        var dropped = true;
         var target = _target;
         var item = _onItem;
+        var place = _onPage;
         Restore();
-        if (target is not null && Create(field) is { } visual)
+        if (place is not null && Create(field) is { } placed)
+        {
+            View.SetVisual(View.AddFree(place), placed);
+        }
+        else if (target is not null && Create(field) is { } visual)
         {
             View.SetVisual(View.AddAt(target), visual);
-            e.Effects = DragDropEffects.Copy;
         }
         else if (item is not null && (item.Kind == DashboardItemKind.Empty ? Create(field) : Add(item.Visual!, field)) is { } changed)
         {
             View.SetVisual(item, changed);
-            e.Effects = DragDropEffects.Copy;
         }
+        else dropped = false;
         End(commit: true);
+        return dropped;
     }
 
     /// <summary>Puts the layout from before the drag back, without the pending item.</summary>
@@ -224,6 +268,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
         _before = null;
         _target = null;
         _onItem = null;
+        _onPage = null;
         if (commit) edit.Commit();
         else edit.Cancel();
         Overlay.Refresh();

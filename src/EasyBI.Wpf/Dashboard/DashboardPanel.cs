@@ -128,6 +128,9 @@ public class DashboardPanel : Panel
     public static string? GetItemId(UIElement element) => (string?)element.GetValue(ItemIdProperty);
     public static void SetItemId(UIElement element, string? value) => element.SetValue(ItemIdProperty, value);
 
+    /// <summary>Whether the items are placed freely on a page of a fixed size, the size of the panel then (<see cref="PageLayout.Free"/>). A free page counts as one band.</summary>
+    public bool IsFree => Layout.Free is not null;
+
     /// <summary>Number of bands the panel shows (at least one).</summary>
     public int BandCount => Math.Max(1, Layout.Bands.Count);
 
@@ -143,10 +146,12 @@ public class DashboardPanel : Panel
     /// <summary>Children of a band, in reading order.</summary>
     public IReadOnlyList<UIElement> ChildrenOf(int band)
     {
-        if (band < 0 || band >= Layout.Bands.Count) return [];
+        var free = band == 0 ? Layout.Free : null;
+        if (free is null && (band < 0 || band >= Layout.Bands.Count)) return [];
         var elements = new Dictionary<string, UIElement>();
         foreach (UIElement child in InternalChildren)
             if (GetItemId(child) is { } id) elements[id] = child;
+        if (free is not null) return FreeLayoutEngine.InReadingOrder(free).Select(i => elements.GetValueOrDefault(i.Id)).OfType<UIElement>().ToArray();
         return Layout.Bands[band].Items.SelectMany(i => i.Items()).Select(i => elements.GetValueOrDefault(i.Id)).OfType<UIElement>().ToArray();
     }
 
@@ -215,6 +220,11 @@ public class DashboardPanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (Layout.Free is { } free)
+        {
+            PlaceFree(free, (child, rect) => child.Measure(rect.Size));
+            return new Size(free.Width, free.Height);
+        }
         var width = double.IsInfinity(availableSize.Width) ? PageLayoutEngine.ReferenceWidth : availableSize.Width;
         var height = LayoutBands(width, (child, rect) => child.Measure(rect.Size));
         return new Size(width, height);
@@ -231,11 +241,17 @@ public class DashboardPanel : Panel
         _arranging = true;
         try
         {
-            LayoutBands(finalSize.Width, (child, rect) =>
+            void Place(UIElement child, Rect rect)
             {
                 _slots[child] = rect;
                 child.Arrange(rect);
-            });
+            }
+            if (Layout.Free is { } free)
+            {
+                PlaceFree(free, Place);
+                _bandBounds.Add(new Rect(0, 0, free.Width, free.Height));
+            }
+            else LayoutBands(finalSize.Width, Place);
         }
         finally
         {
@@ -247,6 +263,20 @@ public class DashboardPanel : Panel
         Arranged?.Invoke(this, EventArgs.Empty);
         return finalSize;
     }
+
+    private void PlaceFree(FreeLayout free, Action<UIElement, Rect> place)
+    {
+        var bounds = free.Items.ToDictionary(i => i.Id, i => new Rect(i.X, i.Y, i.Width, i.Height));
+        foreach (UIElement child in InternalChildren)
+        {
+            if (GetItemId(child) is not { } id || !bounds.TryGetValue(id, out var rect)) continue;
+            SetClip(child, null);
+            place(child, rect);
+        }
+    }
+
+    // How the grid was arranged last; null before
+    internal ArrangeSettings? ShownSettings => _lastWidth > 0 && !IsFree ? Settings(_lastWidth, 0) : null;
 
     private ArrangeSettings Settings(double width, double offset)
     {
@@ -321,6 +351,7 @@ public class DashboardPanel : Panel
     {
         var layout = Layout;
         _bandOfNode = layout.Bands.SelectMany((b, i) => b.Items.SelectMany(n => n.Descendants()).Select(n => (n.Id, Band: i)))
+            .Concat(layout.Free?.Items.Select(i => (i.Id, Band: 0)) ?? [])
             .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().Band);
         // Band states keep their identity (and scroll position) when bands move
         var bands = layout.Bands.Select(b =>

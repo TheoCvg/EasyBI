@@ -11,7 +11,7 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 /// without stopping the click, so that charts still cross-filter. Ctrl+click adds or removes the item, unless it picks
 /// an element of a chart (<see cref="VisualView.DataSelectedEvent"/>), which then extends the cross-filtering; a click on the
 /// background unselects everything and a drag from it draws a selection box (Ctrl adds to the selection). Arrows go to
-/// the nearest item in their direction (Shift adds it), Escape unselects. Delete, Ctrl+D and Ctrl+A are commands of the
+/// the nearest item in their direction (Shift adds it; with Ctrl on a free page, where the arrows move the items), Escape unselects. Delete, Ctrl+D and Ctrl+A are commands of the
 /// view (<see cref="ApplicationCommands.Delete"/>, <see cref="DashboardCommands.Duplicate"/>, <see cref="ApplicationCommands.SelectAll"/>);
 /// moving and extending items with the keyboard is <see cref="KeyboardLayoutBehavior"/>'s.
 /// </summary>
@@ -110,8 +110,9 @@ public class SelectionBehavior : DashboardBehavior
     {
         // Typing in a text box (in-place text editing, a slot's content) is not for the selection
         if (!CanEdit || e.OriginalSource is TextBoxBase || View.SelectedItems.Count == 0) return;
-        // Arrows with Ctrl (or Alt, reported as a system key) are KeyboardLayoutBehavior's
-        if (Ctrl) return;
+        // Arrows with Ctrl (or Alt, reported as a system key) are KeyboardLayoutBehavior's; on a free page, those without Ctrl are
+        if (e.Key != Key.Escape && Ctrl != Panel.IsFree) return;
+        if (e.Key == Key.Escape && Ctrl) return;
         switch (e.Key)
         {
             case Key.Escape:

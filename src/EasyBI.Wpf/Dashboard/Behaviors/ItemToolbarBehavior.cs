@@ -56,6 +56,18 @@ public class ItemToolbarBehavior : DashboardBehavior
             });
         }
 
+        // On a free page, items cover each other and are aligned
+        if (Panel.IsFree)
+        {
+            Button? arrange = null;
+            arrange = Button("⧉", "ArrangeItems", () =>
+            {
+                if (!item.IsSelected) View.Select(item);
+                DashboardCommands.ShowArrangeMenu.Execute(arrange, View);
+            });
+            yield return arrange;
+        }
+
         // A constrained item can become greedy again
         if (DashboardLayout.IsConstrained(item)) yield return Button("↔", "AutoSize", () => View.SetAutoSize(item));
 

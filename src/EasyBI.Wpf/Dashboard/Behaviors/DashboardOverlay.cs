@@ -43,6 +43,22 @@ public sealed class DashboardOverlay : Adorner
     /// <summary>Style of the box drawn to select items (a <c>ContentControl</c>, see <see cref="SelectionBehavior"/>).</summary>
     public static ComponentResourceKey SelectionBoxStyleKey { get; } = new(typeof(DashboardOverlay), "SelectionBox");
 
+    /// <summary>Style of the handles resizing an item of a free page (a <c>ContentControl</c>, see <see cref="FreeLayoutBehavior"/>).</summary>
+    public static ComponentResourceKey HandleStyleKey { get; } = new(typeof(DashboardOverlay), "Handle");
+
+    /// <summary>Style of the lines showing what a moved item is aligned with (a <c>ContentControl</c>, a pixel thick).</summary>
+    public static ComponentResourceKey SnapGuideStyleKey { get; } = new(typeof(DashboardOverlay), "SnapGuide");
+
+    /// <summary>
+    /// False (default): an element keeps its size on the screen when a free page is scaled (<see cref="DashboardView.PageScale"/>). Set it to true for
+    /// one that stands for a part of the page, like the box editing a text in place.
+    /// </summary>
+    public static readonly DependencyProperty ScalesWithPageProperty = DependencyProperty.RegisterAttached(
+        "ScalesWithPage", typeof(bool), typeof(DashboardOverlay), new PropertyMetadata(false));
+
+    public static bool GetScalesWithPage(DependencyObject element) => (bool)element.GetValue(ScalesWithPageProperty);
+    public static void SetScalesWithPage(DependencyObject element, bool value) => element.SetValue(ScalesWithPageProperty, value);
+
     /// <summary>Distance around an item within which it stays hovered (its "+" buttons sit on its edges).</summary>
     public const double HoverMargin = 14;
 
@@ -73,6 +89,7 @@ public sealed class DashboardOverlay : Adorner
         view.PreviewMouseMove += (_, e) => Track(e.GetPosition(Panel));
         view.MouseLeave += (_, _) => Track(null);
         view.Panel.Arranged += (_, _) => InvalidateArrange();
+        view.PageScaleChanged += (_, _) => ApplyScale();
         DependencyPropertyDescriptor.FromProperty(DashboardView.IsReadOnlyProperty, typeof(DashboardView))
             .AddValueChanged(view, (_, _) => InvalidateArrange());
     }
@@ -117,7 +134,22 @@ public sealed class DashboardOverlay : Adorner
         _elements.Add((element, placement));
         _visuals.Add(element);
         AddLogicalChild(element);
+        ApplyScale(element);
         InvalidateMeasure();
+    }
+
+    private void ApplyScale()
+    {
+        foreach (var (element, _) in _elements) ApplyScale(element);
+        InvalidateMeasure();
+    }
+
+    // The layer is scaled with the page: the opposite scale gives the elements their size back
+    private void ApplyScale(FrameworkElement element)
+    {
+        if (GetScalesWithPage(element)) return;
+        if (View.PageScale == 1) element.ClearValue(LayoutTransformProperty);
+        else element.LayoutTransform = new ScaleTransform(1 / View.PageScale, 1 / View.PageScale);
     }
 
     public void Remove(FrameworkElement element)
@@ -211,7 +243,8 @@ public sealed class DashboardOverlay : Adorner
     private UIElement? ItemAt(Point p)
     {
         UIElement? near = null;
-        foreach (UIElement child in Panel.Children)
+        // The one in front first, when they cover each other
+        foreach (var child in Panel.Children.Cast<UIElement>().OrderByDescending(System.Windows.Controls.Panel.GetZIndex))
         {
             var bounds = Panel.GetItemBounds(child);
             if (bounds.IsEmpty || child.Visibility != Visibility.Visible) continue;

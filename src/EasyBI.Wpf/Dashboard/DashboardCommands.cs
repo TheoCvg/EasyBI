@@ -56,6 +56,29 @@ public static class DashboardCommands
     /// </summary>
     public static RoutedCommand ExtendItem { get; } = new(nameof(ExtendItem), typeof(DashboardCommands));
 
+    /// <summary>Aligns the selected items of a free page (<see cref="DashboardView.AlignSelected"/>); the parameter is an <see cref="ItemAlignment"/> or its name.</summary>
+    public static RoutedCommand AlignItems { get; } = new(nameof(AlignItems), typeof(DashboardCommands));
+
+    /// <summary>Spreads the selected items of a free page (<see cref="DashboardView.DistributeSelected"/>); the parameter is a <see cref="SplitDirection"/> or its name.</summary>
+    public static RoutedCommand DistributeItems { get; } = new(nameof(DistributeItems), typeof(DashboardCommands));
+
+    /// <summary>Moves the selected items of a free page in front or behind (<see cref="DashboardView.StackSelected"/>); the parameter is a <see cref="StackingMove"/> or its name.</summary>
+    public static RoutedCommand StackItems { get; } = new(nameof(StackItems), typeof(DashboardCommands));
+
+    /// <summary>Opens the menu of the page (<see cref="DashboardView.PageMenu"/>) under the element given as parameter.</summary>
+    public static RoutedCommand ShowPageMenu { get; } = new(nameof(ShowPageMenu), typeof(DashboardCommands));
+
+    /// <summary>Opens the menu arranging the selected items of a free page (<see cref="DashboardView.ArrangeMenu"/>) under the element given as parameter.</summary>
+    public static RoutedCommand ShowArrangeMenu { get; } = new(nameof(ShowArrangeMenu), typeof(DashboardCommands));
+
+    internal static (double X, double Y) OffsetOf(ItemSide direction) => direction switch
+    {
+        ItemSide.Left => (-1, 0),
+        ItemSide.Right => (1, 0),
+        ItemSide.Above => (0, -1),
+        _ => (0, 1),
+    };
+
     /// <summary>The direction given to <see cref="MoveItem"/>, <see cref="MoveItemToNewBand"/> or <see cref="ExtendItem"/>.</summary>
     public static ItemSide? SideOf(object? parameter) => parameter switch
     {

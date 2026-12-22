@@ -33,10 +33,10 @@ public sealed class FreeSpaceBehavior : DashboardBehavior
         }
     }
 
-    private Rect? Place(int index) => CanEdit && !Overlay.IsLocked && index < Panel.FreeSpaces.Count ? Panel.FreeSpaces[index].Bounds : null;
+    private Rect? Place(int index) => CanEditGrid && !Overlay.IsLocked && index < Panel.FreeSpaces.Count ? Panel.FreeSpaces[index].Bounds : null;
 
     private void Add(int index)
     {
-        if (CanEdit && index < Panel.FreeSpaces.Count) View.AddIn(Panel.FreeSpaces[index]);
+        if (CanEditGrid && index < Panel.FreeSpaces.Count) View.AddIn(Panel.FreeSpaces[index]);
     }
 }
