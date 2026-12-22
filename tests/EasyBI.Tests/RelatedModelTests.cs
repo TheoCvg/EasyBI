@@ -58,6 +58,21 @@ public class RelatedModelTests
     private static async Task<string> Ask(AnalyticQuery query, string model = "sales") => Text(await Of(model).ExecuteAsync(query));
 
     [Fact]
+    public async Task The_first_values_of_a_related_column_are_ranked_by_a_measure_of_the_visual_s_model()
+    {
+        var model = new RelatedSemanticModel(SalesModel, Relations(), Find);
+        var visual = new VisualDefinition
+        {
+            Type = VisualType.Bar, Model = "sales", Axis = [new("customers.Name")], Values = [new("Amount")],
+            Filters = [new("customers.Name", FilterOperator.NotIn, [null]), TopFilters.Top("customers.Name", 2, new("Amount"))],
+        };
+
+        var data = await model.GetDataAsync(visual.ToDataRequest(model.Metadata));
+
+        Assert.Equal([("Bob", 40m), ("Cid", 80m)], data.Result.Rows.Select(r => ((string)r[0]!, Convert.ToDecimal(r[1]))));
+    }
+
+    [Fact]
     public void A_model_shows_the_fields_of_those_related_to_it()
     {
         var model = Of("sales");
