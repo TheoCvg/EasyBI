@@ -21,6 +21,9 @@
                             <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,0,8" />
                             <CheckBox Content="{bi:Localize FilterExcludeSet}" IsChecked="{Binding ExcludeSet}" />
                         </StackPanel>
+                        <!-- A column of a visual: on its values, or the first or last ones by a measure -->
+                        <ComboBox DockPanel.Dock="Top" Margin="0,0,0,8" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" DisplayMemberPath="Label"
+                                  Visibility="{Binding HasKinds, Converter={StaticResource Visible}}" />
                         <!-- A column of a visual: each row, or the value of each group with an aggregation -->
                         <ComboBox DockPanel.Dock="Top" Margin="0,0,0,8" ToolTip="{bi:Localize FilterAggregationHint}"
                                   ItemsSource="{Binding AggregationOptions}" SelectedItem="{Binding AggregationOption}" DisplayMemberPath="Label"
@@ -41,6 +44,17 @@
                                         <TextBox Width="95" Padding="4,2" VerticalContentAlignment="Center" ToolTip="{bi:Localize ConditionNumber}"
                                                  Text="{Binding SecondNumber, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
+                                </DockPanel>
+                            </bi:SlotHost>
+
+                            <!-- How many values, and the measure that ranks them -->
+                            <bi:SlotHost Slot="{x:Static designer:FilterEditorSlots.Ranking}" Orientation="Vertical"
+                                         Visibility="{Binding IsRanking, Converter={StaticResource Visible}}">
+                                <DockPanel>
+                                    <TextBox Width="56" Padding="4,2" VerticalContentAlignment="Center" ToolTip="{bi:Localize FilterRankCount}"
+                                             Text="{Binding RankCount, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="{bi:Localize FilterRankBy}" VerticalAlignment="Center" Margin="8,0" />
+                                    <ComboBox ItemsSource="{Binding Rankings}" SelectedItem="{Binding RankBy}" DisplayMemberPath="Label" />
                                 </DockPanel>
                             </bi:SlotHost>
 

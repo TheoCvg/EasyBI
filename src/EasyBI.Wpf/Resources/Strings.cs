@@ -81,6 +81,11 @@ internal static class Strings
     public static string IconHigh => Get();
     public static string IconThresholdsHint => Get();
     public static string ColorNone => Get();
+    public static string FilterKindBasic => Get();
+    public static string FilterKindTop => Get();
+    public static string FilterKindBottom => Get();
+    public static string FilterTopSummary => Get();
+    public static string FilterBottomSummary => Get();
     public static string ColorSeries => Get();
     public static string ColorAutomatic => Get();
     public static string PropertySubtitle => Get();

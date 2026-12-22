@@ -306,6 +306,12 @@
                                             <Button DockPanel.Dock="Right" Style="{StaticResource ChipButton}" VerticalAlignment="Top" ToolTip="{bi:Localize RemoveFilter}"
                                                     Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}" />
+                                            <Button DockPanel.Dock="Right" Content="↺" VerticalAlignment="Top" MinWidth="0" Padding="4,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                                                    ToolTip="{bi:Localize ClearFilter}" AutomationProperties.Name="{bi:Localize ClearFilter}"
+                                                    Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}"
+                                                    Command="{Binding DataContext.ClearFilterCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                                    Visibility="{Binding Content.CanClear, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}" />
                                             <ToggleButton Style="{StaticResource CardHeader}" IsChecked="{Binding Content.IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=HeaderedContentControl}}" TextTrimming="CharacterEllipsis" />
@@ -319,6 +325,9 @@
                                     </StackPanel>
                                 </Border>
                                 <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Content.IsFound, RelativeSource={RelativeSource Self}}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Content.IsSelected, RelativeSource={RelativeSource Self}}" Value="True">
                                         <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
                                     </DataTrigger>
@@ -390,6 +399,13 @@
                                       DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                             <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBox Padding="6,3" VerticalContentAlignment="Center" ToolTip="{bi:Localize SearchFilters}"
+                                             Text="{Binding Search, RelativeSource={RelativeSource TemplatedParent}, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock x:Name="SearchPlaceholder" Text="{bi:Localize SearchFilters}" Margin="9,0,0,0" VerticalAlignment="Center"
+                                               IsHitTestVisible="False" Visibility="Collapsed" FontStyle="Italic"
+                                               Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                </Grid>
                                 <bi:SlotHost Slot="{x:Static local:FiltersPaneSlots.VisualFilters}" Orientation="Vertical">
                                     <StackPanel>
                                         <TextBlock Text="{bi:Localize FiltersOnVisual}" Style="{StaticResource SectionHeader}" Margin="0,4,0,6" />
@@ -397,6 +413,8 @@
                                                    Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                                         <ItemsControl x:Name="VisualFilters" Style="{StaticResource VisualFilterZone}" ItemsSource="{Binding Filters}" ItemTemplate="{StaticResource VisualFilterTemplate}"
                                                       dnd:DropTarget.Handler="{Binding}" dnd:DropTarget.Key="{x:Static designer:Shelf.Filters}" />
+                                        <Button x:Name="AddVisualFilter" Content="{bi:Localize AddFilter}" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,2" Cursor="Hand"
+                                                Command="{Binding AddFilterCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
                                     </StackPanel>
                                 </bi:SlotHost>
                                 <bi:SlotHost x:Name="PageLevel" Slot="{x:Static local:FiltersPaneSlots.PageFilters}" Orientation="Vertical">
@@ -418,7 +436,11 @@
                         <DataTrigger Binding="{Binding State.HasVisual, RelativeSource={RelativeSource Self}}" Value="False">
                             <Setter TargetName="NoVisual" Property="Visibility" Value="Visible" />
                             <Setter TargetName="VisualFilters" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="AddVisualFilter" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
+                        <Trigger Property="Search" Value="">
+                            <Setter TargetName="SearchPlaceholder" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <!-- A visual edited on its own: there is no page nor report to filter -->
                         <Trigger Property="FilterContext" Value="{x:Null}">
                             <Setter TargetName="PageLevel" Property="Visibility" Value="Collapsed" />
