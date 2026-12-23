@@ -38,7 +38,7 @@ Several slots with the same name show in declaration order; the last `Replace` o
 
 | Component | `...Slots` |
 |---|---|
-| `ReportEditor` | `Toolbar`, `Panes` (with `FiltersPane`, `VisualizationsPane`, `DataPane`), `PageTabs` |
+| `ReportEditor` | `Toolbar`, `Panes` (with `FiltersPane`, `VisualizationsPane`, `DataPane`), `PageTabs` (with `Zoom`) |
 | `VisualEditor` | `Toolbar`, `Preview`, `Panes` (with `FiltersPane`, `VisualizationsPane`, `DataPane`) |
 | `FiltersPane` | `VisualFilters`, `PageFilters`, `ReportFilters` |
 | `VisualizationsPane` | `VisualTypes`, `Wells` (with `AxisWell`, `LegendWell`, `XWell`, `ValuesWell`, `SizeWell`, `TooltipWell`), `Field`, `Format` |

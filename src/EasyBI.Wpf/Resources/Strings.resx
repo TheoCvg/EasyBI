@@ -1569,4 +1569,13 @@
   <data name="DistributeDown" xml:space="preserve">
     <value>Spread vertically</value>
   </data>
+  <data name="ZoomIn" xml:space="preserve">
+    <value>Zoom in (Ctrl++)</value>
+  </data>
+  <data name="ZoomOut" xml:space="preserve">
+    <value>Zoom out (Ctrl+-)</value>
+  </data>
+  <data name="ZoomReset" xml:space="preserve">
+    <value>Fit the page again (Ctrl+0)</value>
+  </data>
 </root>

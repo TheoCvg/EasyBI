@@ -228,6 +228,8 @@ public partial class DashboardView : Control
     /// <summary>The behaviors attached by default, in a new instance each time.</summary>
     public static IReadOnlyList<Behavior> CreateDefaultBehaviors() =>
     [
+        // First: it takes the button that drags the page
+        new ZoomPanBehavior(),
         new AddButtonsBehavior(),
         new FreeSpaceBehavior(),
         new FieldDropBehavior(),

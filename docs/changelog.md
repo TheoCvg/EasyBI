@@ -20,6 +20,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   centers of the others, and are aligned, spread and stacked from a menu; the arrows move them by a pixel. The menu of a page changes it from one to the
   other (`DashboardView.SetLayoutKind`), `NewPageLayout` says what new pages are. Saved in `PageLayout.Free` (optional in `easybi/v2`), with its rules in
   `FreeLayoutEngine` (EasyBI, without WPF). See [Free pages](dashboard/layout.md#free-pages).
+- **Zoom**: the page is zoomed and moved with a mouse (Ctrl+wheel, middle button), a touchpad (pinch, two fingers), a touch screen or the keyboard, around
+  what is under the pointer; the report editor has it at the bottom right. `DashboardView.Zoom`, `ZoomTo` and `ZoomPanBehavior`. See
+  [Zoom and move the page](dashboard/using.md#zoom-and-move-the-page).
 - **The tree of the Data pane**: every model with its fields under it, those that the selected visual shows checked. Checking a field adds it to the
   visual, unchecking it removes it (`DesignerContext.Toggle`, `IsUsed`), and the **+** of a model adds a measure, a column or a hierarchy to it. The first field of a
   visual gives it its model. `FieldList` does it anywhere with `IsTree` and `State`. See [Add fields](guide/editor/building-a-visual.md#add-fields).

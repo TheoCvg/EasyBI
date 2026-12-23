@@ -12,6 +12,7 @@ remove. Events let your application take over dialogs or veto changes; commands 
 | `FieldDropBehavior` | Visuals made from fields dragged from a `FieldList` |
 | `MoveBehavior` | The grip to drag an item, with live room-making, auto-scroll and Escape to cancel |
 | `ResizeBehavior` | The corner handle |
+| `ZoomPanBehavior` | [Zoom and move the page](using.md#zoom-and-move-the-page) with a mouse, a touchpad, a touch screen or the keyboard (`WheelFactor`, `TapTolerance`) |
 | `FreeLayoutBehavior` | On a [free page](layout.md#free-pages): the grip, the eight handles, and the lines items stick to (`SnapDistance`, 0 to never stick) |
 | `ItemToolbarBehavior` | Automatic size, edit, remove; text size, bold, alignment; image fit |
 | `SelectionBehavior` | Click, Ctrl+click, selection box, arrows, Escape |
@@ -63,7 +64,7 @@ dashboard.ItemRemoving += (_, e) =>
 containing them):
 
 `AddVisual`, `AddText`, `AddImage`, `EditItem`, `RemoveItem`, `ResetSize`, `AddRight`, `AddBelow`, `InsertBand`,
-`RemoveBand`, `Duplicate`, `MoveItem`, `MoveItemToNewBand`, `ExtendItem`, `ShowPageMenu`, and on a free page `AlignItems`, `DistributeItems`, `StackItems`, `ShowArrangeMenu`.
+`RemoveBand`, `Duplicate`, `MoveItem`, `MoveItemToNewBand`, `ExtendItem`, `ZoomIn`, `ZoomOut`, `ZoomToActualSize`, `ResetZoom`, `ShowPageMenu`, and on a free page `AlignItems`, `DistributeItems`, `StackItems`, `ShowArrangeMenu`.
 
 ```xml
 <Button Content="Move down" Command="{x:Static bi:DashboardCommands.MoveItem}" CommandParameter="Below" />

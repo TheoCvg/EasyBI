@@ -393,4 +393,7 @@ public static class ReportEditorSlots
 
     /// <summary>The tabs of the pages, under the page. Its content takes the <see cref="PageTabs"/> as data context.</summary>
     public const string PageTabs = "ReportEditor.PageTabs";
+
+    /// <summary>The zoom of the page, beside the tabs: inside <see cref="PageTabs"/>.</summary>
+    public const string Zoom = "ReportEditor.Zoom";
 }

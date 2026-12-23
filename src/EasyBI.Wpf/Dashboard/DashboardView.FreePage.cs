@@ -38,9 +38,6 @@ public partial class DashboardView
         set => SetValue(NewPageLayoutProperty, value);
     }
 
-    /// <summary>How much larger than its size a free page shows (see <see cref="PageDisplay"/>); 1 for a grid.</summary>
-    public double PageScale { get; private set; } = 1;
-
     /// <summary>Raised when <see cref="PageScale"/> changes.</summary>
     internal event EventHandler? PageScaleChanged;
 
@@ -73,7 +70,7 @@ public partial class DashboardView
         return base.ArrangeOverride(arrangeBounds);
     }
 
-    /// <summary>Scales a free page to the room it has. The panel keeps the coordinates of the page: only its picture is scaled.</summary>
+    /// <summary>Scales the page as the user zoomed it, or else a free page to the room it has. The panel keeps the coordinates of the page: only its picture is scaled.</summary>
     private void UpdateScale()
     {
         var scale = 1d;
@@ -97,6 +94,7 @@ public partial class DashboardView
             }
             else scale = PageScale;
         }
+        if (Zoom is { } zoom) scale = zoom;
         if (Math.Abs(scale - PageScale) < 0.0001) return;
         PageScale = scale;
         if (scale == 1) Panel.ClearValue(LayoutTransformProperty);
@@ -135,6 +133,12 @@ public partial class DashboardView
     {
         if (kind == Panel.Layout.Kind) return;
         EndTyping();
+        // From what shows without zoom, as the other one will
+        if (Zoom is not null)
+        {
+            Zoom = null;
+            UpdateLayout();
+        }
         var shown = DashboardLayout.GetLayout(Panel, e => (e as DashboardItem)?.Visual?.Id);
         var layout = kind == PageLayoutKind.Free
             ? FreeLayoutEngine.FromGrid(shown, Panel.ShownSettings, Panel.BandSpacing)
@@ -291,6 +295,7 @@ public partial class DashboardView
 
     private void BindFreePageCommands()
     {
+        BindZoomCommands();
         BindArranging<ItemAlignment>(DashboardCommands.AlignItems, 1, AlignSelected);
         BindArranging<SplitDirection>(DashboardCommands.DistributeItems, 3, DistributeSelected);
         BindArranging<StackingMove>(DashboardCommands.StackItems, 1, StackSelected);

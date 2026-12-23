@@ -273,6 +273,167 @@ public class FreePageTests
         });
     });
 
+    private static ZoomPanBehavior ZoomPan(DashboardView view) => Interaction.GetBehaviors(view).OfType<ZoomPanBehavior>().Single();
+
+    private static Point OnScreen(DashboardView view, Point onPage) => view.Panel.TranslatePoint(onPage, view);
+
+    private static IntPtr Wheel(int delta, int keys = 0) => new((delta << 16) | keys);
+
+    [Theory]
+    [InlineData(PageLayoutKind.Free)]
+    [InlineData(PageLayoutKind.Grid)]
+    public void The_wheel_with_Ctrl_and_a_pinch_zoom_around_the_pointer(PageLayoutKind kind) => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0), At("b", 640, 360), At("c", 0, 500)));
+        InWindow(view, () =>
+        {
+            view.SetLayoutKind(kind);
+            Settle();
+            var fit = view.PageScale;
+            view.ZoomTo(1.5);
+            var page = new Point(300, 200);
+            var pointer = OnScreen(view, page);
+
+            // A notch, then the small steps of a touchpad, which adds the key itself
+            Assert.True(ZoomPan(view).OnWheelMessage(0x020A, Wheel(120, 8), pointer, null));
+            for (var i = 0; i < 4; i++) ZoomPan(view).OnWheelMessage(0x020A, Wheel(30, 8), pointer, null);
+            Settle();
+
+            Assert.Equal(1.5 * 1.1 * 1.1, view.PageScale, 6);
+            // A grid makes its items narrower instead of scrolling sideways
+            if (kind == PageLayoutKind.Free) Assert.InRange((OnScreen(view, page) - pointer).Length, 0, 1.5);
+            view.ZoomTo(100);
+            Assert.Equal(DashboardView.MaxZoom, view.PageScale);
+            view.ZoomTo(null);
+            Settle();
+            Assert.Equal(fit, view.PageScale, 6);
+        });
+    });
+
+    [Fact]
+    public void A_touchpad_moves_the_page_both_ways_by_small_steps() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0)));
+        InWindow(view, () =>
+        {
+            view.ZoomTo(2);
+            Settle();
+            view.ScrollPage(new(-10000, -10000));
+            Settle();
+            var before = OnScreen(view, new());
+
+            Assert.True(ZoomPan(view).OnWheelMessage(0x020E, Wheel(30), new(200, 200), view.Panel));
+            view.RaiseEvent(new MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, -30) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+            Settle();
+
+            var step = SystemParameters.WheelScrollLines * 16 / 4d;
+            var moved = OnScreen(view, new()) - before;
+            Assert.Equal(-step, moved.X, 1);
+            Assert.Equal(-step, moved.Y, 1);
+            // At the edge, the message is left to others
+            view.ScrollPage(new(-10000, 0));
+            Settle();
+            Assert.False(ZoomPan(view).OnWheelMessage(0x020E, Wheel(-30), new(200, 200), view.Panel));
+        });
+    });
+
+    [Fact]
+    public void The_commands_and_the_keys_zoom_by_ten_percent() => Sta.Run(() =>
+    {
+        var view = new DashboardView { IsReadOnly = true };
+        view.Load(new() { Pages = [new() { Visuals = [Text("a")] }] });
+        InWindow(view, () =>
+        {
+            DashboardCommands.ZoomIn.Execute(null, view);
+            Assert.Equal(1.1, view.PageScale, 6);
+            view.Zoom = 0.57;
+            Press(view, Key.Add, ModifierKeys.Control);
+            Assert.Equal(0.6, view.PageScale, 6);
+            Press(view, Key.Subtract, ModifierKeys.Control);
+            Assert.Equal(0.5, view.PageScale, 6);
+            Press(view, Key.NumPad0, ModifierKeys.Control);
+            Assert.Equal((null, 1), (view.Zoom, view.PageScale));
+            Assert.False(DashboardCommands.ResetZoom.CanExecute(null, view));
+        });
+    });
+
+    private sealed class Finger(int id, DashboardView view) : TouchDevice(id)
+    {
+        private Point _at;
+
+        public Finger Down(Point at)
+        {
+            _at = at;
+            SetActiveSource(PresentationSource.FromVisual(view)!);
+            Activate();
+            ReportDown();
+            return this;
+        }
+
+        public void Move(Point at)
+        {
+            _at = at;
+            ReportMove();
+        }
+
+        public void Up()
+        {
+            ReportUp();
+            Deactivate();
+        }
+
+        public override TouchPoint GetTouchPoint(IInputElement? relativeTo)
+        {
+            var at = relativeTo is UIElement element ? view.TranslatePoint(_at, element) : _at;
+            return new(this, at, new Rect(at, new Size(1, 1)), TouchAction.Move);
+        }
+
+        public override TouchPointCollection GetIntermediateTouchPoints(IInputElement? relativeTo) => [GetTouchPoint(relativeTo)];
+    }
+
+    // The manipulations are computed as time goes by
+    private static void Wait()
+    {
+        Thread.Sleep(20);
+        Settle();
+    }
+
+    [Fact]
+    public void A_finger_moves_the_page_and_two_zoom_it() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0, 1280, 720)));
+        InWindow(view, () =>
+        {
+            view.ZoomTo(1);
+            Settle();
+            var before = OnScreen(view, new());
+            var one = new Finger(1, view).Down(new(400, 300));
+            Wait();
+            one.Move(new(360, 280));
+            Wait();
+            one.Move(new(330, 260));
+            Wait();
+            var moved = OnScreen(view, new()) - before;
+            Assert.InRange(moved.X, -72, -60);
+            Assert.InRange(moved.Y, -42, -30);
+
+            var two = new Finger(2, view).Down(new(130, 260));
+            Wait();
+            two.Move(new(30, 260));
+            Wait();
+            two.Move(new(10, 260));
+            Wait();
+            Assert.InRange(view.PageScale, 1.3, 1.8);
+            two.Up();
+            one.Up();
+            Wait();
+            Assert.Empty(view.SelectedItems);
+        });
+    });
+
     [Fact]
     public void The_menu_of_a_free_page_adds_an_item() => Sta.Run(() =>
     {

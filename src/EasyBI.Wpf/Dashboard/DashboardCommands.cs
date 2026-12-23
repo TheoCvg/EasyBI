@@ -71,6 +71,18 @@ public static class DashboardCommands
     /// <summary>Opens the menu arranging the selected items of a free page (<see cref="DashboardView.ArrangeMenu"/>) under the element given as parameter.</summary>
     public static RoutedCommand ShowArrangeMenu { get; } = new(nameof(ShowArrangeMenu), typeof(DashboardCommands));
 
+    /// <summary>Zooms to the next ten percent (<see cref="DashboardView.ZoomIn"/>).</summary>
+    public static RoutedCommand ZoomIn { get; } = new(nameof(ZoomIn), typeof(DashboardCommands));
+
+    /// <summary>Zooms out to the ten percent before (<see cref="DashboardView.ZoomOut"/>).</summary>
+    public static RoutedCommand ZoomOut { get; } = new(nameof(ZoomOut), typeof(DashboardCommands));
+
+    /// <summary>Shows the page at its actual size.</summary>
+    public static RoutedCommand ZoomToActualSize { get; } = new(nameof(ZoomToActualSize), typeof(DashboardCommands));
+
+    /// <summary>Shows the page as it says again: a free page as its <see cref="PageDisplay"/>, a grid at its size.</summary>
+    public static RoutedCommand ResetZoom { get; } = new(nameof(ResetZoom), typeof(DashboardCommands));
+
     internal static (double X, double Y) OffsetOf(ItemSide direction) => direction switch
     {
         ItemSide.Left => (-1, 0),
