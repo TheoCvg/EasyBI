@@ -97,6 +97,8 @@ public partial class DashboardView
         if (Zoom is { } zoom) scale = zoom;
         if (Math.Abs(scale - PageScale) < 0.0001) return;
         PageScale = scale;
+        // A pinch is neither a key nor a click, after which WPF asks again what the zoom buttons can do
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         if (scale == 1) Panel.ClearValue(LayoutTransformProperty);
         else Panel.LayoutTransform = new ScaleTransform(scale, scale);
         PageScaleChanged?.Invoke(this, EventArgs.Empty);
@@ -152,8 +154,13 @@ public partial class DashboardView
     /// <summary>Changes the size of a free page, in pixels before scaling, as one change; its items stay in it.</summary>
     public void SetPageSize(double width, double height) => ChangeFree(layout => FreeLayoutEngine.SetPageSize(layout, width, height));
 
-    /// <summary>Changes how a free page shows in the room it has, as one change: it is saved with the page.</summary>
-    public void SetPageDisplay(PageDisplay display) => ChangeFree(layout => FreeLayoutEngine.SetDisplay(layout, display));
+    /// <summary>Changes how a free page shows in the room it has, as one change: it is saved with the page. The <see cref="Zoom"/> ends, to show it.</summary>
+    public void SetPageDisplay(PageDisplay display)
+    {
+        if (LayoutKind != PageLayoutKind.Free) return;
+        Zoom = null;
+        ChangeFree(layout => FreeLayoutEngine.SetDisplay(layout, display));
+    }
 
     /// <summary>The menu of the page: a grid or free, and for a free page, how it shows, its size, and an item to add.</summary>
     public ContextMenu PageMenu()

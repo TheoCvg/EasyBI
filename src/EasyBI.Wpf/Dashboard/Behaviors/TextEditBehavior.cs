@@ -91,7 +91,7 @@ public sealed class TextEditBehavior : DashboardBehavior
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount != 2 || !CanEdit || DashboardView.ItemOf(e.OriginalSource as DependencyObject) is not { Kind: DashboardItemKind.Text } item) return;
+        if (e.Handled || e.ClickCount != 2 || !CanEdit || DashboardView.ItemOf(e.OriginalSource as DependencyObject) is not { Kind: DashboardItemKind.Text } item) return;
         Begin(item);
         e.Handled = true;
     }

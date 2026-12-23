@@ -16,6 +16,15 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 /// </summary>
 public sealed class ZoomPanBehavior : DashboardBehavior
 {
+    /// <summary>
+    /// True on an element that uses the fingers, and the small wheel steps of a touchpad, by itself: a chart that scrolls. The page leaves them to it.
+    /// </summary>
+    public static readonly DependencyProperty KeepsInputProperty = DependencyProperty.RegisterAttached(
+        "KeepsInput", typeof(bool), typeof(ZoomPanBehavior), new PropertyMetadata(false));
+
+    public static bool GetKeepsInput(DependencyObject element) => (bool)element.GetValue(KeepsInputProperty);
+    public static void SetKeepsInput(DependencyObject element, bool value) => element.SetValue(KeepsInputProperty, value);
+
     private const int WheelMessage = 0x020A;
     private const int HorizontalWheelMessage = 0x020E;
     private const int ControlHeld = 0x0008;
@@ -24,6 +33,8 @@ public sealed class ZoomPanBehavior : DashboardBehavior
     private Point? _dragged;
     private MouseButton _button;
     private Cursor? _cursor;
+    // Tests cannot hold a key
+    internal Func<bool> IsSpaceDown { get; set; } = () => Keyboard.IsKeyDown(Key.Space);
     private bool _listens;
 
     // The fingers: what they touched first, and whether they moved enough not to be a tap
@@ -43,6 +54,8 @@ public sealed class ZoomPanBehavior : DashboardBehavior
     {
         View.PreviewMouseWheel += OnWheel;
         View.PreviewMouseDown += OnMouseDown;
+        // Of its own: WPF raises it before the handlers of PreviewMouseDown, and the selection listens to it
+        View.PreviewMouseLeftButtonDown += OnLeftButtonDown;
         View.PreviewMouseMove += OnMouseMove;
         View.PreviewMouseUp += OnMouseUp;
         View.LostMouseCapture += OnLostCapture;
@@ -64,6 +77,7 @@ public sealed class ZoomPanBehavior : DashboardBehavior
         Listen(false);
         View.PreviewMouseWheel -= OnWheel;
         View.PreviewMouseDown -= OnMouseDown;
+        View.PreviewMouseLeftButtonDown -= OnLeftButtonDown;
         View.PreviewMouseMove -= OnMouseMove;
         View.PreviewMouseUp -= OnMouseUp;
         View.LostMouseCapture -= OnLostCapture;
@@ -111,7 +125,11 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private static double WheelPixels => Math.Max(1, SystemParameters.WheelScrollLines) * 16;
 
-    private void ZoomBy(double delta, Point position) => View.ZoomTo(View.PageScale * Math.Pow(WheelFactor, delta / Notch), position);
+    private void ZoomBy(double delta, Point position)
+    {
+        // Not while an item is dragged: the grid would change under it
+        if (!Overlay.IsLocked) View.ZoomTo(View.PageScale * Math.Pow(WheelFactor, delta / Notch), position);
+    }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
     {
@@ -122,7 +140,7 @@ public sealed class ZoomPanBehavior : DashboardBehavior
             e.Handled = true;
         }
         // A touchpad sends small steps, each of which WPF would take for a whole notch
-        else if (!ModifierKeysState.Shift && e.Delta % (int)Notch != 0 && !IsIn<ChartLegendPager>(e.OriginalSource as DependencyObject))
+        else if (!ModifierKeysState.Shift && e.Delta % (int)Notch != 0 && !IsIn<ChartLegendPager>(e.OriginalSource as DependencyObject) && !KeepsInput(e.OriginalSource as DependencyObject))
         {
             e.Handled = Pan(e.OriginalSource as DependencyObject, e.GetPosition(View), new Vector(0, -e.Delta / Notch * WheelPixels));
         }
@@ -132,15 +150,23 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (e.ChangedButton == MouseButton.Middle) StartDrag(e);
+    }
+
+    private void OnLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (IsSpaceDown() && Keyboard.FocusedElement is not TextBoxBase) StartDrag(e);
+    }
+
+    private void StartDrag(MouseButtonEventArgs e)
+    {
         if (_dragged is not null || Overlay.IsLocked) return;
-        var isPan = e.ChangedButton == MouseButton.Middle
-            || e.ChangedButton == MouseButton.Left && Keyboard.IsKeyDown(Key.Space) && Keyboard.FocusedElement is not TextBoxBase;
-        if (!isPan || !View.CaptureMouse()) return;
+        e.Handled = true;
+        if (!View.CaptureMouse()) return;
         _button = e.ChangedButton;
         _dragged = e.GetPosition(View);
         _cursor = View.Cursor;
         View.Cursor = Cursors.ScrollAll;
-        e.Handled = true;
     }
 
     private void OnMouseMove(object sender, MouseEventArgs e)
@@ -177,6 +203,7 @@ public sealed class ZoomPanBehavior : DashboardBehavior
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Handled || ModifierKeysState.Current is not (ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift))) return;
+        if (Overlay.IsLocked) return;
         if (e.Key is Key.Add || e.Key == KeyOf('+')) View.ZoomIn();
         else if (e.Key is Key.Subtract || e.Key == KeyOf('-')) View.ZoomOut();
         else if (e.Key is Key.NumPad0 || e.Key == KeyOf('0')) View.ZoomTo(null);
@@ -197,7 +224,11 @@ public sealed class ZoomPanBehavior : DashboardBehavior
         if (Manipulation.IsManipulationActive(View)) return;
         _touched = e.OriginalSource as DependencyObject;
         // The grips and the handles, and what is dragged by itself, take the finger as a mouse
-        View.IsManipulationEnabled = !Overlay.IsLocked && !IsIn<DashboardOverlay>(_touched) && !IsIn<Thumb>(_touched) && !IsIn<TextBoxBase>(_touched) && !IsIn<Slider>(_touched);
+        View.IsManipulationEnabled = !Overlay.IsLocked && !IsIn<DashboardOverlay>(_touched) && !IsIn<Thumb>(_touched) && !IsIn<TextBoxBase>(_touched) && !IsIn<Slider>(_touched) && !KeepsInput(_touched);
+        if (!View.IsManipulationEnabled) return;
+        // A list or a table would keep the fingers for itself, even with nothing to scroll: Pan scrolls it, then the page
+        for (var element = _touched; element is not null && element != View; element = Parent(element))
+            if (element is ScrollViewer { PanningMode: not PanningMode.None } viewer) viewer.SetCurrentValue(ScrollViewer.PanningModeProperty, PanningMode.None);
     }
 
     private void OnManipulationStarting(object? sender, ManipulationStartingEventArgs e)
@@ -277,6 +308,13 @@ public sealed class ZoomPanBehavior : DashboardBehavior
         }
         DashboardView.Scroll(viewer, offset);
         return true;
+    }
+
+    private static bool KeepsInput(DependencyObject? element)
+    {
+        for (; element is not null; element = Parent(element))
+            if (GetKeepsInput(element)) return true;
+        return false;
     }
 
     private static bool IsIn<T>(DependencyObject? element)

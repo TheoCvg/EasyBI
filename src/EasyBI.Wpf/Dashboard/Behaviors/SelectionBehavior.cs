@@ -51,7 +51,8 @@ public class SelectionBehavior : DashboardBehavior
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         _toggleOnRelease = null;
-        if (!CanEdit) return;
+        // Taken to drag the page
+        if (e.Handled || !CanEdit) return;
         if (DashboardView.ItemOf(e.OriginalSource as DependencyObject) is { } item && item.Parent == Panel)
         {
             // The chart only knows whether a bar was hit once it gets the click

@@ -55,8 +55,9 @@ The toolbar's ↔ button gives a resized item its **automatic size** back.
 | **Touch screen** | Pinch | One finger; a tap selects, and the grips and handles are dragged as with a mouse |
 | **Keyboard** | ++ctrl+plus++, ++ctrl+minus++, ++ctrl+0++ to fit the page again | |
 
-The zoom goes to what is under the pointer. The report editor also has it at the bottom right. A grid makes its items narrower rather than going out of the
-window. The zoom is not saved in the report, and works in a read-only dashboard too.
+The zoom goes to what is under the pointer. The report editor also has it at the bottom right. A chart with a scroll bar keeps the fingers and the wheel for
+itself. A grid makes its items narrower rather than going out of the
+window. The zoom is not saved in the report, ends when another report is loaded, and works in a read-only dashboard too.
 
 From code: `DashboardView.Zoom` (null fits the page), `ZoomTo`, `ZoomIn`, `ZoomOut`, `ScrollPage`, and `PageScale` for the result.
 

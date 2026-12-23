@@ -106,6 +106,7 @@ public partial class DashboardView : Control
     private readonly ObservableCollection<DashboardItem> _selected = [];
     private ScrollViewer? _viewer;
     private bool _viewportQueued;
+    private bool _isLoadedOnce;
 
     static DashboardView() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(DashboardView), new FrameworkPropertyMetadata(typeof(DashboardView)));
@@ -271,6 +272,9 @@ public partial class DashboardView : Control
             context.Hierarchies.Load(report.Hierarchies);
         }
         else (_pendingMeasures, _pendingVariables, _pendingReport) = (report.Measures, report.Variables, report);
+        // Another report than the one zoomed shows as it says
+        if (_isLoadedOnce) Zoom = null;
+        _isLoadedOnce = true;
         _isBlank = report.Pages.Count == 0;
         Show(report);
         ReportLoaded?.Invoke(this, EventArgs.Empty);

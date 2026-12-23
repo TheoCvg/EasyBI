@@ -134,6 +134,8 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         Grid.SetRow(scrollbar, 1);
         grid.Children.Add(view);
         grid.Children.Add(scrollbar);
+        // The chart and its scroll bar are dragged, rather than the page
+        Dashboard.Behaviors.ZoomPanBehavior.SetKeepsInput(grid, true);
         return grid;
     }
 

@@ -12,7 +12,7 @@ remove. Events let your application take over dialogs or veto changes; commands 
 | `FieldDropBehavior` | Visuals made from fields dragged from a `FieldList` |
 | `MoveBehavior` | The grip to drag an item, with live room-making, auto-scroll and Escape to cancel |
 | `ResizeBehavior` | The corner handle |
-| `ZoomPanBehavior` | [Zoom and move the page](using.md#zoom-and-move-the-page) with a mouse, a touchpad, a touch screen or the keyboard (`WheelFactor`, `TapTolerance`) |
+| `ZoomPanBehavior` | [Zoom and move the page](using.md#zoom-and-move-the-page) with a mouse, a touchpad, a touch screen or the keyboard (`WheelFactor`, `TapTolerance`; `ZoomPanBehavior.KeepsInput` on a control that uses the fingers itself) |
 | `FreeLayoutBehavior` | On a [free page](layout.md#free-pages): the grip, the eight handles, and the lines items stick to (`SnapDistance`, 0 to never stick) |
 | `ItemToolbarBehavior` | Automatic size, edit, remove; text size, bold, alignment; image fit |
 | `SelectionBehavior` | Click, Ctrl+click, selection box, arrows, Escape |

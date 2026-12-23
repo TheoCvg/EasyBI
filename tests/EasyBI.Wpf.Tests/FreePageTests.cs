@@ -393,10 +393,30 @@ public class FreePageTests
         public override TouchPointCollection GetIntermediateTouchPoints(IInputElement? relativeTo) => [GetTouchPoint(relativeTo)];
     }
 
-    // The manipulations are computed as time goes by
-    private static void Wait()
+    // The manipulations are computed as time goes by, sooner or later
+    private static void WaitUntil(Func<bool> done)
     {
-        Thread.Sleep(20);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        do
+        {
+            Settle();
+            if (done()) return;
+            Thread.Sleep(5);
+        }
+        while (DateTime.UtcNow < deadline);
+        Assert.True(done());
+    }
+
+    private static void Pinch(DashboardView view, Point at)
+    {
+        var scale = view.PageScale;
+        var one = new Finger(1, view).Down(new(at.X + 40, at.Y));
+        var two = new Finger(2, view).Down(new(at.X - 40, at.Y));
+        Settle();
+        two.Move(new(at.X - 80, at.Y));
+        WaitUntil(() => view.PageScale > scale * 1.2);
+        two.Up();
+        one.Up();
         Settle();
     }
 
@@ -411,26 +431,111 @@ public class FreePageTests
             Settle();
             var before = OnScreen(view, new());
             var one = new Finger(1, view).Down(new(400, 300));
-            Wait();
+            Settle();
             one.Move(new(360, 280));
-            Wait();
             one.Move(new(330, 260));
-            Wait();
-            var moved = OnScreen(view, new()) - before;
-            Assert.InRange(moved.X, -72, -60);
-            Assert.InRange(moved.Y, -42, -30);
-
-            var two = new Finger(2, view).Down(new(130, 260));
-            Wait();
-            two.Move(new(30, 260));
-            Wait();
-            two.Move(new(10, 260));
-            Wait();
-            Assert.InRange(view.PageScale, 1.3, 1.8);
-            two.Up();
+            WaitUntil(() => (OnScreen(view, new()) - before - new Vector(-70, -40)).Length < 2);
             one.Up();
-            Wait();
+            Settle();
+
+            Pinch(view, new(300, 200));
             Assert.Empty(view.SelectedItems);
+        });
+    });
+
+    [Fact]
+    public void A_table_leaves_the_fingers_to_the_page_once_scrolled() => Sta.Run(() =>
+    {
+        var context = EasyBIContext.Create().AddModel(SemanticModel.For(Enumerable.Range(0, 200).Select(i => new Sale($"Region {i}", i)).ToArray(), "sales"));
+        var table = new VisualDefinition { Id = "t", Model = "sales", Type = VisualType.Table, Axis = [new("Region")], Values = [new("Amount", Aggregation.Sum)] };
+        var view = new DashboardView { Context = context };
+        var report = Report(At("t", 0, 0, 1280, 400));
+        view.Load(report with { Pages = [report.Pages[0] with { Visuals = [table] }] });
+        InWindow(view, () =>
+        {
+            view.ZoomTo(1);
+            WaitUntil(() => Descendants(Item(view, "t")).OfType<DataGrid>().Any());
+            Settle();
+            var rows = Descendants(Descendants(Item(view, "t")).OfType<DataGrid>().First()).OfType<ScrollViewer>().First();
+            Assert.True(rows.ScrollableHeight > 0);
+            view.ScrollPage(new(-10000, -10000));
+            var finger = new Finger(1, view).Down(new(300, 300));
+            Settle();
+            finger.Move(new(300, 200));
+            WaitUntil(() => rows.VerticalOffset > 0);
+            finger.Up();
+            Settle();
+
+            Pinch(view, new(300, 200));
+        });
+    });
+
+    [Fact]
+    public void Dragging_the_page_leaves_the_selection_alone() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0), At("b", 400, 0)));
+        InWindow(view, () =>
+        {
+            view.Select(Item(view, "a"));
+            void Click(UIElement on, MouseButton button)
+            {
+                var press = new MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, button) { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseDownEvent };
+                on.RaiseEvent(press);
+                Assert.Equal(button == MouseButton.Middle || ZoomPan(view).IsSpaceDown(), press.Handled);
+                view.ReleaseMouseCapture();
+            }
+            Click(Item(view, "b"), MouseButton.Middle);
+            ZoomPan(view).IsSpaceDown = () => true;
+            Click(Item(view, "b"), MouseButton.Left);
+            Click(view.Panel, MouseButton.Left);
+            Assert.Same(Item(view, "a"), Assert.Single(view.SelectedItems));
+
+            ZoomPan(view).IsSpaceDown = () => false;
+            Click(Item(view, "b"), MouseButton.Left);
+            Assert.Same(Item(view, "b"), Assert.Single(view.SelectedItems));
+        });
+    });
+
+    [Fact]
+    public void The_zoom_ends_with_another_display_or_another_report_and_waits_for_a_drag() => Sta.Run(() =>
+    {
+        var view = new DashboardView { Zoom = 2 };
+        view.Load(Report(At("a", 0, 0)));
+        Assert.Equal(2, view.PageScale);
+        InWindow(view, () =>
+        {
+            view.SetPageDisplay(PageDisplay.ActualSize);
+            Assert.Equal((null, 1), (view.Zoom, view.PageScale));
+
+            DashboardOverlay.For(view).Lock(Item(view, "a"));
+            ZoomPan(view).OnWheelMessage(0x020A, Wheel(120, 8), new(100, 100), null);
+            Press(view, Key.Add, ModifierKeys.Control);
+            Assert.Equal(1, view.PageScale);
+            DashboardOverlay.For(view).Unlock();
+
+            view.ZoomTo(3);
+            view.Load(Report(At("b", 0, 0)));
+            Assert.Null(view.Zoom);
+        });
+    });
+
+    [Fact]
+    public void The_zoom_bar_follows_the_zoom_without_taking_the_focus() => Sta.Run(() =>
+    {
+        var editor = new ReportEditor { Context = EasyBIContext.Create() };
+        editor.Report = Report(At("a", 0, 0));
+        InWindow(editor, () =>
+        {
+            Button Of(ICommand command) => Descendants(editor).OfType<Button>().Single(b => b.Command == command);
+            Assert.False(Of(DashboardCommands.ResetZoom).IsEnabled);
+
+            // As a pinch: neither a key nor a click
+            editor.Dashboard.ZoomTo(DashboardView.MaxZoom);
+            WaitUntil(() => Of(DashboardCommands.ResetZoom).IsEnabled && !Of(DashboardCommands.ZoomIn).IsEnabled);
+
+            Assert.Equal(4d.ToString("P0", EasyBILocalization.FormatCulture), Of(DashboardCommands.ZoomToActualSize).Content);
+            Assert.All(new[] { DashboardCommands.ZoomIn, DashboardCommands.ZoomOut, DashboardCommands.ZoomToActualSize, DashboardCommands.ResetZoom }, c => Assert.False(Of(c).Focusable));
         });
     });
 

@@ -583,17 +583,24 @@
                             <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}"
                                     Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceAltBrushKey}}">
                                 <DockPanel>
-                                    <!-- Read-only too: the zoom changes nothing in the report -->
+                                    <!-- Read-only too: the zoom changes nothing in the report. Without focus: the keys stay with the page. -->
                                     <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.Zoom}" DockPanel.Dock="Right">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,8,0">
                                             <Button Content="−" Command="{x:Static dashboard:DashboardCommands.ZoomOut}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
-                                                    ToolTip="{bi:Localize ZoomOut}" Style="{StaticResource PageTabButton}" Padding="10,6" />
-                                            <Button Content="{Binding Dashboard.PageScale, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static dashboard:PercentConverter.Instance}}" Command="{x:Static dashboard:DashboardCommands.ZoomToActualSize}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
-                                                    ToolTip="{bi:Localize PageDisplayActual}" Style="{StaticResource PageTabButton}" Padding="10,6" MinWidth="56" />
+                                                    ToolTip="{bi:Localize ZoomOut}" Style="{StaticResource PageTabButton}" Padding="10,6" Focusable="False" />
+                                            <Button Command="{x:Static dashboard:DashboardCommands.ZoomToActualSize}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
+                                                    ToolTip="{bi:Localize PageDisplayActual}" Style="{StaticResource PageTabButton}" Padding="10,6" MinWidth="56" Focusable="False">
+                                                <Button.Content>
+                                                    <MultiBinding Converter="{x:Static dashboard:PercentConverter.Instance}">
+                                                        <Binding Path="Dashboard.PageScale" RelativeSource="{RelativeSource TemplatedParent}" />
+                                                        <Binding Path="[ZoomReset]" Source="{x:Static bi:LocalizedStrings.EasyBI}" />
+                                                    </MultiBinding>
+                                                </Button.Content>
+                                            </Button>
                                             <Button Content="+" Command="{x:Static dashboard:DashboardCommands.ZoomIn}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
-                                                    ToolTip="{bi:Localize ZoomIn}" Style="{StaticResource PageTabButton}" Padding="10,6" />
+                                                    ToolTip="{bi:Localize ZoomIn}" Style="{StaticResource PageTabButton}" Padding="10,6" Focusable="False" />
                                             <Button Content="⤢" Command="{x:Static dashboard:DashboardCommands.ResetZoom}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
-                                                    ToolTip="{bi:Localize ZoomReset}" Style="{StaticResource PageTabButton}" Padding="10,6" />
+                                                    ToolTip="{bi:Localize ZoomReset}" Style="{StaticResource PageTabButton}" Padding="10,6" Focusable="False" />
                                         </StackPanel>
                                     </bi:SlotHost>
                                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">

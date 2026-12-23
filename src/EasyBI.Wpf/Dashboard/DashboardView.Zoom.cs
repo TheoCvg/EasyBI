@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace EasyBI.Wpf.Dashboard;
 
-/// <summary>The zoom of the page, which the user changes to look closer; it is not saved in the report.</summary>
+/// <summary>The zoom of the page, which the user changes to look closer; it is not saved in the report, and ends when another one is loaded.</summary>
 public partial class DashboardView
 {
     /// <summary>The smallest <see cref="Zoom"/>.</summary>
@@ -19,7 +19,11 @@ public partial class DashboardView
     /// </summary>
     public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(
         nameof(Zoom), typeof(double?), typeof(DashboardView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
-            (d, _) => ((DashboardView)d).UpdateScale(),
+            (d, _) =>
+            {
+                ((DashboardView)d).UpdateScale();
+                System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            },
             (_, value) => value is double zoom ? double.IsNaN(zoom) ? null : Compat.Clamp(zoom, MinZoom, MaxZoom) : null));
 
     private static readonly DependencyPropertyKey PageScalePropertyKey = DependencyProperty.RegisterReadOnly(
