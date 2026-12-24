@@ -44,11 +44,11 @@ public class SampleReportTests
     [InlineData("fr-FR")]
     public void The_reports_are_valid_in_each_language(string language) => Sta.Run(() =>
     {
-        var session = new SampleSession();
+        var context = new SampleSession().NewScreen().Context;
         foreach (var id in DemoReports.All.Select(r => r.Id).Concat(DemoReports.Linked))
         {
             var report = DemoReports.Create(id, CultureInfo.GetCultureInfo(language))!;
-            Assert.Empty(session.Context.Validate(report));
+            Assert.Empty(context.Validate(report));
             // As the server sends it
             Assert.Equal(ReportSerializer.Serialize(report), ReportSerializer.Serialize(ReportSerializer.Deserialize(ReportSerializer.Serialize(report))));
         }
@@ -66,7 +66,7 @@ public class SampleReportTests
     // What the visuals of a report give their renderer, as JSON, by page and visual
     private static SortedDictionary<string, string> Draw(SampleSession session, string id)
     {
-        var context = session.Context;
+        var context = session.NewScreen().Context;
         var recorder = new Recorder(context.VisualTypes.Definitions.Select(t => t.Type));
         context.UseRenderer(recorder);
         context.ActiveRenderer = recorder;
