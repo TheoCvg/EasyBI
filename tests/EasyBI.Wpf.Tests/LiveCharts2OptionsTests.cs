@@ -43,6 +43,8 @@ public class LiveCharts2OptionsTests
         Assert.Equal(-0.5, axis.MinLimit);
         Assert.Equal(-0.5 + LiveCharts2Renderer.ScrollWindow, axis.MaxLimit);
         Assert.Single(charts[1].Sections);
+        // Both are dragged: the page leaves them the fingers
+        Assert.True(Dashboard.Behaviors.ZoomPanBehavior.GetKeepsInput(grid));
     });
 
     [Fact]

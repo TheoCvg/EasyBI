@@ -3,6 +3,9 @@
 The layout says where each visual of a page goes. It is saved in the report, with the page (`ReportPage.Layout`), and described without
 WPF: another client can place the visuals the same way.
 
+A page is a **grid** by default: its items share the room, without gaps. It can also be **[free](#free-pages)**: each visual has its place
+and its size, to the pixel, and may cover another, as in Power BI.
+
 ## Bands
 
 A dashboard is a stack of **bands**, each with a mode:
@@ -76,6 +79,43 @@ with `DashboardPanel.ColumnTiers`).
 Spans are scaled to the tier, and a line whose items would get less than 3 columns each is broken into several lines.
 Only the display adapts: the saved layout does not change, and a resize made on a narrow screen is saved in the
 layout's columns.
+
+## Free pages
+
+A free page has no edges: it goes on in every direction, and visuals go anywhere on it, at negative positions too. It opens on its visuals:
+
+| `PageDisplay` | |
+|---|---|
+| `Page` | They all show (default) |
+| `Width` | They fit the width, and the page scrolls down |
+| `ActualSize` | A pixel of the page is a pixel of the screen |
+
+They are made smaller to fit, never larger: users [zoom](using.md#zoom-and-move-the-page) for that. In a read-only dashboard, the page ends with its visuals.
+
+The items are listed from back to front:
+
+```csharp
+new PageLayout
+{
+    Free = new FreeLayout
+    {
+        Items =
+        [
+            new FreeItem { VisualId = sales.Id, X = 20, Y = 20, Width = 800, Height = 500 },
+            new FreeItem { VisualId = total.Id, X = 600, Y = 40, Width = 200, Height = 120 }, // over the chart
+        ],
+    },
+};
+```
+
+End users switch from one to the other in the menu of the page. Made free, the visuals of a grid stay where they are on the screen. Made a
+grid, a free page becomes the closest grid: the gaps and what covers another disappear. It is one change, which undo takes back.
+
+New pages are grids; set `NewPageLayout="Free"` on the `ReportEditor` or the `DashboardView` to make them free.
+
+From code, `DashboardView` has `SetLayoutKind`, `SetPageDisplay`, `AddFree`, `MoveSelectedBy`, `AlignSelected`,
+`DistributeSelected` and `StackSelected`. The rules are pure functions in `FreeLayoutEngine` (package `EasyBI`), conversions included
+(`FromGrid`, `ToGrid`), usable without any UI.
 
 ## Change it from code
 

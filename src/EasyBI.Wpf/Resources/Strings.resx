@@ -1503,4 +1503,76 @@
   <data name="SearchFilters" xml:space="preserve">
     <value>Search a filter</value>
   </data>
+  <data name="PageOptions" xml:space="preserve">
+    <value>Page layout</value>
+  </data>
+  <data name="PageMenu" xml:space="preserve">
+    <value>Page ▾</value>
+  </data>
+  <data name="PageGrid" xml:space="preserve">
+    <value>Grid, without gaps</value>
+  </data>
+  <data name="PageFree" xml:space="preserve">
+    <value>Free, placed to the pixel</value>
+  </data>
+  <data name="PageDisplayPage" xml:space="preserve">
+    <value>Show all the visuals</value>
+  </data>
+  <data name="PageDisplayWidth" xml:space="preserve">
+    <value>Fit to width</value>
+  </data>
+  <data name="PageDisplayActual" xml:space="preserve">
+    <value>Actual size</value>
+  </data>
+  <data name="ArrangeMenu" xml:space="preserve">
+    <value>Arrange ▾</value>
+  </data>
+  <data name="ArrangeItems" xml:space="preserve">
+    <value>Align, spread, bring to front</value>
+  </data>
+  <data name="StackToFront" xml:space="preserve">
+    <value>Bring to front</value>
+  </data>
+  <data name="StackForward" xml:space="preserve">
+    <value>Bring forward</value>
+  </data>
+  <data name="StackBackward" xml:space="preserve">
+    <value>Send backward</value>
+  </data>
+  <data name="StackToBack" xml:space="preserve">
+    <value>Send to back</value>
+  </data>
+  <data name="AlignItemsLeft" xml:space="preserve">
+    <value>Align left</value>
+  </data>
+  <data name="AlignItemsCenter" xml:space="preserve">
+    <value>Align center</value>
+  </data>
+  <data name="AlignItemsRight" xml:space="preserve">
+    <value>Align right</value>
+  </data>
+  <data name="AlignItemsTop" xml:space="preserve">
+    <value>Align top</value>
+  </data>
+  <data name="AlignItemsMiddle" xml:space="preserve">
+    <value>Align middle</value>
+  </data>
+  <data name="AlignItemsBottom" xml:space="preserve">
+    <value>Align bottom</value>
+  </data>
+  <data name="DistributeAcross" xml:space="preserve">
+    <value>Spread horizontally</value>
+  </data>
+  <data name="DistributeDown" xml:space="preserve">
+    <value>Spread vertically</value>
+  </data>
+  <data name="ZoomIn" xml:space="preserve">
+    <value>Zoom in (Ctrl++)</value>
+  </data>
+  <data name="ZoomOut" xml:space="preserve">
+    <value>Zoom out (Ctrl+-)</value>
+  </data>
+  <data name="ZoomReset" xml:space="preserve">
+    <value>Fit the page again (Ctrl+0)</value>
+  </data>
 </root>

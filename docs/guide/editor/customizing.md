@@ -33,7 +33,7 @@ The editor is made of named **slots**: put your content before, after or instead
 The slots of the editor, and of its panes:
 
 ```
-ReportEditor   Toolbar, Panes ─ FiltersPane, VisualizationsPane, DataPane; PageTabs
+ReportEditor   Toolbar, Panes ─ FiltersPane, VisualizationsPane, DataPane; PageTabs ─ Zoom
 VisualEditor   Toolbar, Preview, Panes ─ FiltersPane, VisualizationsPane, DataPane
 FiltersPane         VisualFilters, PageFilters, ReportFilters
 VisualizationsPane  VisualTypes, Wells ─ AxisWell, LegendWell, XWell, ValuesWell, SizeWell, TooltipWell; Field; Format

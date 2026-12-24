@@ -29,6 +29,7 @@ public sealed class TextEditBehavior : DashboardBehavior
     {
         _editor.PreviewKeyDown += OnKeyDown;
         _editor.LostKeyboardFocus += (_, _) => End(commit: true);
+        DashboardOverlay.SetScalesWithPage(_editor, true);
         AddToOverlay(_editor, Place);
         View.TextEditRequested += OnTextEditRequested;
         View.PageChanging += OnPageChanging;
@@ -90,7 +91,7 @@ public sealed class TextEditBehavior : DashboardBehavior
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount != 2 || !CanEdit || DashboardView.ItemOf(e.OriginalSource as DependencyObject) is not { Kind: DashboardItemKind.Text } item) return;
+        if (e.Handled || e.ClickCount != 2 || !CanEdit || DashboardView.ItemOf(e.OriginalSource as DependencyObject) is not { Kind: DashboardItemKind.Text } item) return;
         Begin(item);
         e.Handled = true;
     }

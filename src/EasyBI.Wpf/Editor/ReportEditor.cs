@@ -45,6 +45,10 @@ public class ReportEditor : Control, IDesignerRules
         nameof(PageId), typeof(string), typeof(ReportEditor),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
+    /// <summary>What the pages the user adds are: a grid (default) or free; see <see cref="DashboardView.NewPageLayoutProperty"/>.</summary>
+    public static readonly DependencyProperty NewPageLayoutProperty = DependencyProperty.Register(
+        nameof(NewPageLayout), typeof(PageLayoutKind), typeof(ReportEditor), new PropertyMetadata(PageLayoutKind.Grid));
+
     public static readonly DependencyProperty FilterContextProperty = VisualView.FilterContextProperty.AddOwner(
         typeof(ReportEditor),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits,
@@ -87,6 +91,7 @@ public class ReportEditor : Control, IDesignerRules
         // A logical child: it inherits the editor's properties and resources wherever the template shows it
         AddLogicalChild(Dashboard);
         Dashboard.SetBinding(DashboardView.ContextProperty, new Binding(nameof(Context)) { Source = this });
+        Dashboard.SetBinding(DashboardView.NewPageLayoutProperty, new Binding(nameof(NewPageLayout)) { Source = this });
         Dashboard.SetBinding(DashboardView.PageIdProperty, new Binding(nameof(PageId)) { Source = this, Mode = BindingMode.TwoWay });
         Dashboard.SetBinding(DashboardView.ReportProperty, new Binding(nameof(Report)) { Source = this, Mode = BindingMode.TwoWay });
         Pages = new PageTabs(Dashboard);
@@ -161,6 +166,12 @@ public class ReportEditor : Control, IDesignerRules
     {
         get => (string?)GetValue(PageIdProperty);
         set => SetValue(PageIdProperty, value);
+    }
+
+    public PageLayoutKind NewPageLayout
+    {
+        get => (PageLayoutKind)GetValue(NewPageLayoutProperty);
+        set => SetValue(NewPageLayoutProperty, value);
     }
 
     /// <summary>The filters around the visuals (inherited, as by every visual). The editor saves them in the <see cref="Report"/>.</summary>
@@ -382,4 +393,7 @@ public static class ReportEditorSlots
 
     /// <summary>The tabs of the pages, under the page. Its content takes the <see cref="PageTabs"/> as data context.</summary>
     public const string PageTabs = "ReportEditor.PageTabs";
+
+    /// <summary>The zoom of the page, beside the tabs: inside <see cref="PageTabs"/>.</summary>
+    public const string Zoom = "ReportEditor.Zoom";
 }

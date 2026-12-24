@@ -11,7 +11,7 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 /// without stopping the click, so that charts still cross-filter. Ctrl+click adds or removes the item, unless it picks
 /// an element of a chart (<see cref="VisualView.DataSelectedEvent"/>), which then extends the cross-filtering; a click on the
 /// background unselects everything and a drag from it draws a selection box (Ctrl adds to the selection). Arrows go to
-/// the nearest item in their direction (Shift adds it), Escape unselects. Delete, Ctrl+D and Ctrl+A are commands of the
+/// the nearest item in their direction (Shift adds it; with Ctrl on a free page, where the arrows move the items), Escape unselects. Delete, Ctrl+D and Ctrl+A are commands of the
 /// view (<see cref="ApplicationCommands.Delete"/>, <see cref="DashboardCommands.Duplicate"/>, <see cref="ApplicationCommands.SelectAll"/>);
 /// moving and extending items with the keyboard is <see cref="KeyboardLayoutBehavior"/>'s.
 /// </summary>
@@ -51,7 +51,8 @@ public class SelectionBehavior : DashboardBehavior
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         _toggleOnRelease = null;
-        if (!CanEdit) return;
+        // Taken to drag the page
+        if (e.Handled || !CanEdit) return;
         if (DashboardView.ItemOf(e.OriginalSource as DependencyObject) is { } item && item.Parent == Panel)
         {
             // The chart only knows whether a bar was hit once it gets the click
@@ -80,9 +81,11 @@ public class SelectionBehavior : DashboardBehavior
     // background, its scroll viewer), not an item, a control of the overlay or a slot's content
     private bool IsBackground(object? source) => source is Visual element && (element == Panel || Panel.IsDescendantOf(element));
 
+    internal bool CanDrawBoxFrom(object? source) => CanEdit && IsBackground(source);
+
     private bool CanDrawBox() => CanEdit && IsBackground(Mouse.DirectlyOver);
 
-    private void OnBoxStarted(Point start)
+    internal void OnBoxStarted(Point start)
     {
         _adding = Ctrl;
         _before = View.SelectedItems.ToArray();
@@ -90,7 +93,7 @@ public class SelectionBehavior : DashboardBehavior
         Overlay.Refresh();
     }
 
-    private void OnBoxMoved(Point position, Vector delta)
+    internal void OnBoxMoved(Point position, Vector delta)
     {
         var box = new Rect(position - delta, position);
         _boxBounds = box;
@@ -99,7 +102,7 @@ public class SelectionBehavior : DashboardBehavior
         Overlay.Refresh();
     }
 
-    private void OnBoxEnded(bool commit)
+    internal void OnBoxEnded(bool commit)
     {
         if (!commit) View.Select(_before);
         _boxBounds = null;
@@ -110,8 +113,9 @@ public class SelectionBehavior : DashboardBehavior
     {
         // Typing in a text box (in-place text editing, a slot's content) is not for the selection
         if (!CanEdit || e.OriginalSource is TextBoxBase || View.SelectedItems.Count == 0) return;
-        // Arrows with Ctrl (or Alt, reported as a system key) are KeyboardLayoutBehavior's
-        if (Ctrl) return;
+        // Arrows with Ctrl (or Alt, reported as a system key) are KeyboardLayoutBehavior's; on a free page, those without Ctrl are
+        if (e.Key != Key.Escape && Ctrl != Panel.IsFree) return;
+        if (e.Key == Key.Escape && Ctrl) return;
         switch (e.Key)
         {
             case Key.Escape:

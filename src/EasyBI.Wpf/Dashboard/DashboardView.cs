@@ -42,7 +42,7 @@ public enum DashboardSelectionMode
 /// owns the panel, so the items exist before the template is applied.
 /// </para>
 /// </remarks>
-public class DashboardView : Control
+public partial class DashboardView : Control
 {
     public static readonly DependencyProperty ContextProperty = DependencyProperty.Register(
         nameof(Context), typeof(EasyBIContext), typeof(DashboardView),
@@ -106,6 +106,8 @@ public class DashboardView : Control
     private readonly ObservableCollection<DashboardItem> _selected = [];
     private ScrollViewer? _viewer;
     private bool _viewportQueued;
+    private bool _isLoadedOnce;
+    private bool _isLoading;
 
     static DashboardView() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(DashboardView), new FrameworkPropertyMetadata(typeof(DashboardView)));
@@ -119,7 +121,11 @@ public class DashboardView : Control
         // Keyboard shortcuts (Ctrl+Z...) need the focus inside the view
         Focusable = true;
         FocusVisualStyle = null;
-        Panel.ArrangementChanged += (_, _) => Commit();
+        Panel.ArrangementChanged += (_, _) =>
+        {
+            FollowLayoutKind();
+            Commit();
+        };
         Panel.Arranged += (_, _) => QueueViewportUpdate();
         BindCommands();
         Show(new ReportDefinition());
@@ -224,10 +230,13 @@ public class DashboardView : Control
     /// <summary>The behaviors attached by default, in a new instance each time.</summary>
     public static IReadOnlyList<Behavior> CreateDefaultBehaviors() =>
     [
+        // First: it takes the button that drags the page
+        new ZoomPanBehavior(),
         new AddButtonsBehavior(),
         new FreeSpaceBehavior(),
         new FieldDropBehavior(),
         new MoveBehavior(),
+        new FreeLayoutBehavior(),
         new ResizeBehavior(),
         new ItemToolbarBehavior(),
         new SelectionBehavior(),
@@ -264,6 +273,12 @@ public class DashboardView : Control
             context.Hierarchies.Load(report.Hierarchies);
         }
         else (_pendingMeasures, _pendingVariables, _pendingReport) = (report.Measures, report.Variables, report);
+        // Another report than the one zoomed shows as it says
+        _isLoading = true;
+        if (_isLoadedOnce) Zoom = null;
+        _isLoading = false;
+        _framedFor = null;
+        _isLoadedOnce = true;
         _isBlank = report.Pages.Count == 0;
         Show(report);
         ReportLoaded?.Invoke(this, EventArgs.Empty);
@@ -302,7 +317,7 @@ public class DashboardView : Control
             var ids = new HashSet<string>();
             report = report with { Pages = [.. report.Pages.Select(p => ids.Add(p.Id) ? p : p with { Id = Guid.NewGuid().ToString("N") })] };
         }
-        var page = report.Pages.FirstOrDefault(p => p.Id == pageId) ?? report.Pages.FirstOrDefault() ?? new ReportPage();
+        var page = report.Pages.FirstOrDefault(p => p.Id == pageId) ?? report.Pages.FirstOrDefault() ?? NewPage();
         _report = report.Pages.Count > 0 ? report : report with { Pages = [page] };
         var isOther = page.Id != _page.Id;
         _page = page;
@@ -339,6 +354,8 @@ public class DashboardView : Control
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
+        // A page to read ends with its visuals
+        if (e.Property == IsReadOnlyProperty) QueueViewportUpdate();
         if (e.Property != VisualView.FilterContextProperty) return;
         // The filters may come after the report, and those left behind no longer show this page
         if (e.OldValue is FilterContext old)
@@ -381,7 +398,7 @@ public class DashboardView : Control
         EndTyping();
         var report = Capture();
         var index = IndexOfPage(report, _page.Id) + 1;
-        var page = new ReportPage { Title = title ?? FreeTitle(report, index, Strings.PageDefaultTitle, index + 1) };
+        var page = NewPage() with { Title = title ?? FreeTitle(report, index, Strings.PageDefaultTitle, index + 1) };
         ChangePages(report => ReportPages.Insert(report, page, index), page.Id, _page.Id);
         return page;
     }
@@ -495,6 +512,8 @@ public class DashboardView : Control
     {
         _editDepth--;
         if (_editDepth > 0) return;
+        // Its bounds waited for the end
+        if (Panel.IsFree) QueueViewportUpdate();
         var next = _nextPageId;
         if (commit) Commit();
         else Show(_committed, _page.Id);
@@ -514,7 +533,7 @@ public class DashboardView : Control
         _committed = after;
         _isBlank = false;
         PushReport();
-        Changed?.Invoke(this, new DashboardChangedEventArgs(before, after, _page.Id));
+        Changed?.Invoke(this, new DashboardChangedEventArgs(before, after, _page.Id) { ContinuesPrevious = _continuesPrevious });
     }
 
     private void OnReportChanged(ReportDefinition? report)
@@ -580,7 +599,21 @@ public class DashboardView : Control
 
     // --- Loading the visible items ---
 
-    private void OnScrollChanged(object sender, ScrollChangedEventArgs e) => QueueViewportUpdate();
+    private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        // Moved by anything but its framing (the wheel, a scroll bar, a drag near the edge), the page stays there from now on. Shortened, it
+        // may only have been brought back to its end.
+        var isResized = e.ExtentWidthChange != 0 || e.ExtentHeightChange != 0 || e.ViewportWidthChange != 0 || e.ViewportHeightChange != 0;
+        if (!_isFraming && _viewer is { } viewer && e.OriginalSource == viewer
+            && (e.HorizontalChange != 0 && (!isResized || viewer.HorizontalOffset < viewer.ScrollableWidth - 1)
+                || e.VerticalChange != 0 && (!isResized || viewer.VerticalOffset < viewer.ScrollableHeight - 1)))
+            _isFramed = false;
+        QueueViewportUpdate();
+        PageScrolled?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised when the page moves in its room.</summary>
+    internal event EventHandler? PageScrolled;
 
     // Once per layout pass: arranging the items may move them again
     private void QueueViewportUpdate()
@@ -590,6 +623,9 @@ public class DashboardView : Control
         Dispatcher.InvokeAsync(() =>
         {
             _viewportQueued = false;
+            // The first time, the panel only finds its scroll viewer now
+            UpdateScale();
+            ScrollToFrame();
             UpdateViewport();
         }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
@@ -628,7 +664,7 @@ public class DashboardView : Control
         var viewer = ScrollViewerOfPanel();
         var visible = viewer is null
             ? new Rect(Panel.RenderSize)
-            : new Rect(viewer.TranslatePoint(new Point(), Panel), new Size(viewer.ViewportWidth, viewer.ViewportHeight));
+            : DragAndDrop.AutoScroller.ViewportOf(viewer, Panel);
         var margin = ViewportMargin;
         visible.Inflate(visible.Width * margin, visible.Height * margin);
         return visible;
@@ -645,9 +681,13 @@ public class DashboardView : Control
 
     // --- Items ---
 
-    /// <summary>Adds an empty item next to another one (see <see cref="PageLayoutEngine.AddNextTo"/>).</summary>
+    /// <summary>
+    /// Adds an empty item next to another one (see <see cref="PageLayoutEngine.AddNextTo"/>); on a free page, beside it with its size, or
+    /// where there is room.
+    /// </summary>
     public DashboardItem AddNextTo(DashboardItem anchor, ItemSide side)
     {
+        if (Panel.IsFree) return AddFreeNextTo(anchor, side);
         var item = NewItem(null);
         DashboardLayout.AddNextTo(anchor, item, side);
         return item;
@@ -672,9 +712,13 @@ public class DashboardView : Control
     /// <summary>Adds an empty item at the end of a band.</summary>
     public DashboardItem AddItem(int band) => InsertLine(band, int.MaxValue);
 
-    /// <summary>Inserts a line holding an empty item before line <paramref name="index"/> of a grid band (a position in other bands).</summary>
+    /// <summary>
+    /// Inserts a line holding an empty item before line <paramref name="index"/> of a grid band (a position in other bands); on a free page, adds it
+    /// where there is room.
+    /// </summary>
     public DashboardItem InsertLine(int band, int index)
     {
+        if (Panel.IsFree) return AddFree();
         var item = NewItem(null);
         DashboardLayout.InsertAt(Panel, item, band, index);
         return item;
@@ -869,13 +913,13 @@ public class DashboardView : Control
         return removed;
     }
 
-    /// <summary>Duplicates the selected items as one change, each to the right of its original, and selects the copies.</summary>
+    /// <summary>Duplicates the selected items as one change, each to the right of its original (a little further on a free page), and selects the copies.</summary>
     public IReadOnlyList<DashboardItem> DuplicateSelected()
     {
         using var edit = BeginEdit();
         var copies = _selected.ToArray().Select(item =>
         {
-            var copy = AddNextTo(item, ItemSide.Right);
+            var copy = Panel.IsFree ? DuplicateFree(item) : AddNextTo(item, ItemSide.Right);
             copy.Visual = item.Visual is { } visual ? visual with { Id = Guid.NewGuid().ToString("N") } : null;
             return copy;
         }).ToArray();
@@ -886,10 +930,15 @@ public class DashboardView : Control
 
     /// <summary>
     /// Moves the selected item one step (Ctrl+arrows, Ctrl+Shift+Up/Down for a new band; see
-    /// <see cref="PageLayoutEngine.Step"/>) as one change; false when several or no items are selected, or nothing moved.
+    /// <see cref="PageLayoutEngine.Step"/>) as one change; on a free page, the selected ones one pixel (<see cref="MoveSelectedBy"/>). False when several or no items are selected, or nothing moved.
     /// </summary>
     public bool MoveSelected(ItemSide direction, bool toNewBand = false)
     {
+        if (Panel.IsFree)
+        {
+            var (dx, dy) = DashboardCommands.OffsetOf(direction);
+            return !toNewBand && MoveSelectedBy(dx, dy);
+        }
         if (IsReadOnly || _selected is not [var item]) return false;
         var before = LayoutJson();
         DashboardLayout.Step(item, direction, toNewBand);
@@ -903,7 +952,7 @@ public class DashboardView : Control
     /// </summary>
     public bool ExtendSelected(bool width)
     {
-        if (IsReadOnly || _selected.Count == 0) return false;
+        if (IsReadOnly || _selected.Count == 0 || Panel.IsFree) return false;
         var before = LayoutJson();
         using var edit = BeginEdit();
         foreach (var item in _selected) DashboardLayout.Fill(item, width);
@@ -1001,7 +1050,11 @@ public class DashboardView : Control
             Children = node.Children.Select(Remap).ToArray(),
         };
         // Visuals left out leave the copied layout
-        var layout = PageLayoutEngine.Extract(copied with { Bands = copied.Bands.Select(b => b with { Items = b.Items.Select(Remap).ToArray() }).ToArray() },
+        var layout = PageLayoutEngine.Extract(copied with
+        {
+            Free = copied.Free is { } free ? free with { Items = [.. free.Items.Select(i => i with { VisualId = i.VisualId is { } id ? ids.GetValueOrDefault(id) : null })] } : null,
+            Bands = copied.Bands.Select(b => b with { Items = b.Items.Select(Remap).ToArray() }).ToArray(),
+        },
             ids.Values.ToHashSet());
 
         var report = Capture();
@@ -1016,6 +1069,7 @@ public class DashboardView : Control
         edit.Commit();
         var pasted = Items.Where(i => i.Visual?.Id is { } id && ids.ContainsValue(id)).ToArray();
         Select(pasted);
+        if (Panel.IsFree) Reveal(pasted);
         return pasted;
     }
 
@@ -1072,9 +1126,10 @@ public class DashboardView : Control
 
     // --- Bands ---
 
-    /// <summary>Inserts a band holding one empty item.</summary>
+    /// <summary>Inserts a band holding one empty item; a free page has none, and the item goes where there is room.</summary>
     public DashboardItem InsertBand(int index, BandMode mode = BandMode.Fit)
     {
+        if (Panel.IsFree) return AddFree();
         var item = NewItem(null);
         DashboardLayout.InsertBand(Panel, index, mode, item);
         return item;
@@ -1083,6 +1138,7 @@ public class DashboardView : Control
     /// <summary>Removes a band, its items and their visuals.</summary>
     public void RemoveBand(int index)
     {
+        if (Panel.IsFree) return;
         using var edit = BeginEdit();
         ClearSelectionOf(Panel.ChildrenOf(index).OfType<DashboardItem>());
         DashboardLayout.RemoveBand(Panel, index);
@@ -1093,10 +1149,10 @@ public class DashboardView : Control
     /// <summary>Changes the mode of a band; items keep their size on screen.</summary>
     public void SetBandMode(int index, BandMode mode) => DashboardLayout.SetBandMode(Panel, index, mode);
 
-    /// <summary>There is always an item to start from.</summary>
+    /// <summary>There is always an item to start from in a grid.</summary>
     private void EnsureNotEmpty()
     {
-        if (Panel.Children.Count == 0) DashboardLayout.Add(Panel, NewItem(null), 0);
+        if (Panel.Children.Count == 0 && !Panel.IsFree) DashboardLayout.Add(Panel, NewItem(null), 0);
     }
 
     /// <summary>A removed visual can no longer filter the others.</summary>
@@ -1131,6 +1187,7 @@ public class DashboardView : Control
             (_, e) => e.CanExecute = !IsReadOnly && CanPaste(e.Parameter as IDataObject)));
         CommandBindings.Add(new CommandBinding(ApplicationCommands.SelectAll, (_, _) => SelectAll(), (_, e) => e.CanExecute = !IsReadOnly));
         BindSide(DashboardCommands.MoveItem, single: true, _ => true, side => MoveSelected(side));
+        BindFreePageCommands();
         BindSide(DashboardCommands.MoveItemToNewBand, single: true, side => side is ItemSide.Above or ItemSide.Below, side => MoveSelected(side, toNewBand: true));
         BindSide(DashboardCommands.ExtendItem, single: false, _ => true, side => ExtendSelected(width: side is ItemSide.Left or ItemSide.Right));
     }
@@ -1149,7 +1206,7 @@ public class DashboardView : Control
     private void BindSide(ICommand command, bool single, Func<ItemSide, bool> accepts, Action<ItemSide> execute)
     {
         ItemSide? Side(object? parameter) =>
-            !IsReadOnly && (single ? _selected.Count == 1 : _selected.Count > 0)
+            !IsReadOnly && (single && !Panel.IsFree ? _selected.Count == 1 : _selected.Count > 0)
             && DashboardCommands.SideOf(parameter) is { } side && accepts(side) ? side : null;
         CommandBindings.Add(new CommandBinding(command,
             (_, e) => { if (Side(e.Parameter) is { } side) execute(side); },

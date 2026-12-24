@@ -212,7 +212,7 @@ public sealed record ReportPage
     /// <summary>The filters of this page only, added to those of the report (<see cref="ReportDefinition.Filters"/>).</summary>
     public IReadOnlyList<ReportFilter> Filters { get; init; } = [];
 
-    /// <summary>The arrangement of the visuals; null places them two per line.</summary>
+    /// <summary>The arrangement of the visuals, in a grid or free; null places them two per line.</summary>
     public PageLayout? Layout { get; init; }
 }
 

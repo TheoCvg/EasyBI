@@ -506,6 +506,44 @@
         }
       }
     },
+    "FreeItem": {
+      "description": "An item of a free page: a visual (or an empty place to fill) and its bounds, in device-independent pixels before scaling. Positions may be negative.",
+      "type": "object",
+      "properties": {
+        "visualId": {
+          "type": "string",
+          "description": "Id of the shown VisualDefinition; null for an empty item."
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      }
+    },
+    "FreeLayout": {
+      "description": "The arrangement of a free page (free): the visuals where the user put them, on a page that goes on in every direction. See FreeLayoutEngine for its operations.",
+      "type": "object",
+      "properties": {
+        "display": {
+          "$ref": "#/$defs/PageDisplay"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FreeItem"
+          },
+          "description": "The items, from the back to the front: one covers those before it."
+        }
+      }
+    },
     "GaugeSettings": {
       "description": "The scale of a gauge: its minimum (null: 0), its maximum (null: a round number a little above the value and the target) and a target marked on the arc.",
       "type": "object",
@@ -686,8 +724,17 @@
         "width"
       ]
     },
+    "PageDisplay": {
+      "description": "How a free page shows in the room it has, before the user moves or zooms it. It is never enlarged by itself.",
+      "type": "string",
+      "enum": [
+        "Page",
+        "Width",
+        "ActualSize"
+      ]
+    },
     "PageLayout": {
-      "description": "The arrangement of the visuals of a page (layout): a stack of bands, each with its own BandMode. Items only reference visuals by id. Widths in grid bands are counted in columns, heights in rows of rowHeight. See PageLayoutEngine for its operations and BandArrangement for where the items go.",
+      "description": "The arrangement of the visuals of a page (layout): a page where they are placed freely (free), or a grid, a stack of bands, each with its own BandMode. Items only reference visuals by id. Widths in grid bands are counted in columns, heights in rows of rowHeight. See PageLayoutEngine for its operations and BandArrangement for where the items go.",
       "type": "object",
       "properties": {
         "columns": {
@@ -703,6 +750,10 @@
           "items": {
             "$ref": "#/$defs/BandLayout"
           }
+        },
+        "free": {
+          "$ref": "#/$defs/FreeLayout",
+          "description": "The page is free: its visuals are where the user put them, and it has no bands. Null for a grid."
         }
       }
     },
@@ -889,7 +940,7 @@
         },
         "layout": {
           "$ref": "#/$defs/PageLayout",
-          "description": "The arrangement of the visuals; null places them two per line."
+          "description": "The arrangement of the visuals, in a grid or free; null places them two per line."
         }
       }
     },

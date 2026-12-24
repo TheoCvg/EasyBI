@@ -100,7 +100,6 @@ public sealed class DragGesture
         var panel = _view.Panel;
         if (_scroller is null)
         {
-            _viewer = ScrollViewerOf(panel);
             _scroller = new AutoScroller(ScrollBy);
             // The content moved under a still pointer: the target changes
             _scroller.Scrolled += (_, _) =>
@@ -108,7 +107,14 @@ public sealed class DragGesture
                 if (IsStarted) _moved(Mouse.GetPosition(panel), Mouse.GetPosition(panel) - _start);
             };
         }
+        // Another one once the template of the view changes
+        if (_viewer is null || !panel.IsDescendantOf(_viewer)) _viewer = ScrollViewerOf(panel);
         var band = panel.BandAt(position.Y);
+        if (panel.IsFree)
+        {
+            if (_viewer is not null) _scroller.Update(AutoScroller.ViewportOf(_viewer, panel), position);
+            return;
+        }
         var horizontal = ScrollsBands && band < panel.Bands.Count && panel.Bands[band].CanScroll;
         // Vertically the visible part of the view; horizontally the band, as wide as the panel
         var viewport = _viewer is null ? new Rect(panel.RenderSize) : AutoScroller.ViewportOf(_viewer, panel);
@@ -126,6 +132,13 @@ public sealed class DragGesture
             // Applied at the next layout pass: run it now so that the gesture sees the new position
             viewer.UpdateLayout();
             scrolled |= viewer.VerticalOffset != before;
+        }
+        if (offset.X != 0 && panel.IsFree && _viewer is { } wide)
+        {
+            var before = wide.HorizontalOffset;
+            wide.ScrollToHorizontalOffset(before + offset.X);
+            wide.UpdateLayout();
+            scrolled |= wide.HorizontalOffset != before;
         }
         var band = panel.BandAt(Mouse.GetPosition(panel).Y);
         if (offset.X != 0 && ScrollsBands && band < panel.Bands.Count && panel.Bands[band] is { CanScroll: true } definition)

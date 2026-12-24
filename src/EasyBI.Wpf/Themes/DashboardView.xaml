@@ -12,15 +12,34 @@
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
                         <bi:SlotHost Slot="{x:Static local:DashboardSlots.Body}" Orientation="Vertical">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ScrollViewer x:Name="Viewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                                 <!-- Behaviors draw their controls (grips, "+" buttons, toolbars...) in this adorner layer, above the panel -->
                                 <AdornerDecorator>
                                     <!-- Left margin: room for the band menus; bottom margin: room for the "+" adding a band at the end -->
-                                    <ContentPresenter Content="{Binding Panel, RelativeSource={RelativeSource TemplatedParent}}" Margin="28,12,16,40" />
+                                    <Border x:Name="Page" Margin="28,12,16,40">
+                                        <ContentPresenter Content="{Binding Panel, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    </Border>
                                 </AdornerDecorator>
                             </ScrollViewer>
                         </bi:SlotHost>
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- A free page has no edges -->
+                        <Trigger Property="LayoutKind" Value="Free">
+                            <Setter TargetName="Viewer" Property="HorizontalScrollBarVisibility" Value="Auto" />
+                            <Setter TargetName="Page" Property="HorizontalAlignment" Value="Center" />
+                            <Setter TargetName="Page" Property="VerticalAlignment" Value="Top" />
+                        </Trigger>
+                        <!-- Edited, it goes on in every direction: a scroll bar would say nothing -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="LayoutKind" Value="Free" />
+                                <Condition Property="local:DashboardView.IsReadOnly" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Viewer" Property="HorizontalScrollBarVisibility" Value="Hidden" />
+                            <Setter TargetName="Viewer" Property="VerticalScrollBarVisibility" Value="Hidden" />
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

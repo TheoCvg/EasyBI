@@ -29,6 +29,8 @@ public static class DashboardLayout
         LayoutNode Visual(LayoutNode node) => node.IsItem
             ? node with { VisualId = panel.ElementOf(node.Id) is { } element ? visualIdOf(element) : null }
             : node with { Children = node.Children.Select(Visual).ToArray() };
+        if (panel.Layout.Free is { } free)
+            return panel.Layout with { Free = free with { Items = [.. free.Items.Select(i => i with { VisualId = panel.ElementOf(i.Id) is { } element ? visualIdOf(element) : null })] } };
         return panel.Layout with { Bands = panel.Layout.Bands.Select(b => b with { Items = b.Items.Select(Visual).ToArray() }).ToArray() };
     }
 
@@ -39,7 +41,7 @@ public static class DashboardLayout
     public static void SetLayout(DashboardPanel panel, PageLayout layout, Func<LayoutNode, UIElement> elementFor)
     {
         layout = PageLayoutEngine.Normalize(layout);
-        var elements = layout.Bands.SelectMany(b => b.Items).SelectMany(n => n.Items()).ToDictionary(i => i.Id, elementFor);
+        var elements = ItemsOf(layout).ToDictionary(i => i.Id, elementFor);
         Write(panel, layout, elements);
     }
 
@@ -176,7 +178,7 @@ public static class DashboardLayout
     private static void Write(DashboardPanel panel, PageLayout layout, IReadOnlyDictionary<string, UIElement> elements)
     {
         var placed = new HashSet<UIElement>();
-        foreach (var item in layout.Bands.SelectMany(b => b.Items).SelectMany(n => n.Items()))
+        foreach (var item in ItemsOf(layout))
         {
             if (!elements.TryGetValue(item.Id, out var element)) continue;
             DashboardPanel.SetItemId(element, item.Id);
@@ -186,7 +188,21 @@ public static class DashboardLayout
         foreach (var child in panel.Children.Cast<UIElement>().Where(c => !placed.Contains(c)).ToList())
             panel.Children.Remove(child);
         panel.Layout = layout;
+        Stack(panel);
         panel.RaiseEvent(new RoutedEventArgs(DashboardPanel.ArrangementChangedEvent, panel));
+    }
+
+    // Those of a free page as the items of a grid are, for whoever only needs what they show
+    private static IEnumerable<LayoutNode> ItemsOf(PageLayout layout) => layout.Free is { } free
+        ? free.Items.Select(i => LayoutNode.Item(i.VisualId) with { Id = i.Id })
+        : layout.Bands.SelectMany(b => b.Items).SelectMany(n => n.Items());
+
+    // The items of a free page cover each other in their order
+    internal static void Stack(DashboardPanel panel)
+    {
+        var order = panel.Layout.Free?.Items.Select((i, z) => (i.Id, z)).ToDictionary(i => i.Id, i => i.z);
+        foreach (UIElement child in panel.Children)
+            System.Windows.Controls.Panel.SetZIndex(child, order is not null && DashboardPanel.GetItemId(child) is { } id && order.TryGetValue(id, out var z) ? z : 0);
     }
 
     /// <summary>Makes <paramref name="target"/> equal to <paramref name="items"/> with minimal moves, keeping instances.</summary>
@@ -226,6 +242,7 @@ public sealed class DashboardLayoutSnapshot
         foreach (var child in _children)
             if (!_panel.Children.Contains(child)) _panel.Children.Add(child);
         _panel.Layout = _layout;
+        DashboardLayout.Stack(_panel);
         foreach (var (band, offset) in _offsets) band.HorizontalOffset = offset;
         _panel.RaiseEvent(new RoutedEventArgs(DashboardPanel.ArrangementChangedEvent, _panel));
     }

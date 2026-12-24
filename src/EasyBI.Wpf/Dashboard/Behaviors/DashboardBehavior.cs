@@ -23,6 +23,9 @@ public abstract class DashboardBehavior : Behavior<DashboardView>
     /// <summary>False when the dashboard is read-only: editing chrome stays hidden.</summary>
     protected bool CanEdit => !AssociatedObject.IsReadOnly;
 
+    /// <summary><see cref="CanEdit"/>, and the page is a grid: what only makes sense there stays hidden on a free page.</summary>
+    protected bool CanEditGrid => CanEdit && !Panel.IsFree;
+
     protected sealed override void OnAttached()
     {
         base.OnAttached();

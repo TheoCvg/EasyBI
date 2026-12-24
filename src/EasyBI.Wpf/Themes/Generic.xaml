@@ -244,6 +244,30 @@
         </Setter>
     </Style>
 
+    <Style x:Key="{ComponentResourceKey TypeInTargetAssembly={x:Type behaviors:DashboardOverlay}, ResourceId=Handle}" TargetType="ContentControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <!-- Easier to grab than it looks -->
+                    <Border Background="Transparent" Width="14" Height="14">
+                        <Border Width="8" Height="8" CornerRadius="1" Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceBrushKey}}"
+                                BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" BorderThickness="1.5" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="{ComponentResourceKey TypeInTargetAssembly={x:Type behaviors:DashboardOverlay}, ResourceId=SnapGuide}" TargetType="ContentControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Rectangle Fill="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="{ComponentResourceKey TypeInTargetAssembly={x:Type behaviors:DashboardOverlay}, ResourceId=FreeSpace}" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />

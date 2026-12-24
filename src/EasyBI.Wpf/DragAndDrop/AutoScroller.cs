@@ -49,11 +49,9 @@ public sealed class AutoScroller
     });
 
     /// <summary>The visible part of a <see cref="ScrollViewer"/>'s content, in the coordinates of <paramref name="element"/>.</summary>
-    public static Rect ViewportOf(ScrollViewer viewer, Visual element)
-    {
-        var origin = viewer.TranslatePoint(new Point(), (UIElement)element);
-        return new Rect(origin, new Size(viewer.ViewportWidth, viewer.ViewportHeight));
-    }
+    public static Rect ViewportOf(ScrollViewer viewer, Visual element) =>
+        // The element may be scaled in the viewer
+        viewer.TransformToDescendant(element).TransformBounds(new Rect(0, 0, viewer.ViewportWidth, viewer.ViewportHeight));
 
     /// <summary>
     /// Scrolling speed (pixels per second) for a pointer in <paramref name="viewport"/>: zero in the middle, growing

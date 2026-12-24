@@ -66,7 +66,7 @@ public sealed class BandScrollBehavior : DashboardBehavior
     {
         if (index >= Panel.Bands.Count || !Panel.Bands[index].CanScroll) return null;
         var bounds = Panel.GetBandBounds(index);
-        return new Rect(bounds.Left, bounds.Bottom + 2, bounds.Width, 10);
+        return new Rect(bounds.Left, bounds.Bottom + 2, bounds.Width, 10 / View.PageScale);
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
