@@ -27,6 +27,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   Filters pane, reset them, and nothing of it is saved. Filters are locked or hidden for them (`ReportFilter.IsLocked`, `IsHidden`, optional in
   `easybi/v2`). `EasyBIContext.ForbidEditing` only lets reports be read: every change of the report is refused, not just hidden. The rules are in
   `FilterContext` (`StartReading`, `StopReading`, `Reset`), without WPF. See [Reading view](guide/editor/index.md#reading-view).
+- **Report themes**: a report has its own colors, font and default look of its visuals, for all of them or by type (`ReportDefinition.Theme`,
+  optional in `easybi/v2`), with other colors for a dark application. The **Theme** button of the report editor shows the themes offered, applies them to the page at
+  once, customizes them, and reads and writes them as files (`easybi-theme/v1`, with its JSON schema). `EasyBIContext.ReportThemes` is the catalog, which the
+  application extends; `DashboardView.SetReportTheme` changes the theme from code, and `EasyBITheme.ReportTheme` gives one to visuals outside of a report. The Format
+  tab shows what the theme gives, and resetting a card goes back to it. `BiTheme` has a `FontFamily` and a `FontSize`, which the connectors
+  follow. See [Report themes](customization/report-themes.md).
 - **Enlarge a visual** over the whole page, read or edited: `DashboardView.Enlarge`, `Shrink`, and the ⛶ button of `EnlargeBehavior`. See
   [The item toolbar](dashboard/using.md#the-item-toolbar).
 - **The tree of the Data pane**: every model with its fields under it, those that the selected visual shows checked. Checking a field adds it to the

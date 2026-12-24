@@ -53,6 +53,7 @@ nav = [
   ] },
   { "Customization" = [
     { "Theming" = "customization/theming.md" },
+    { "Report themes" = "customization/report-themes.md" },
     { "Slots" = "customization/slots.md" },
     { "Localization" = "customization/localization.md" },
     { "Chart connectors" = "customization/connectors.md" },

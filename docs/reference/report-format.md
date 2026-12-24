@@ -95,6 +95,22 @@ A scatter chart can have a measure on `x` and one for the `size` of its points, 
 }
 ```
 
+`theme`, at the root of the report, is its [theme](../customization/report-themes.md): the colors, the font and the default look of its visuals, written
+like `format`. The report has the whole theme, so that it looks the same everywhere; `id` is that of the catalog it comes from, omitted
+for a theme of its own. The same object is also a file, with `"schema": "easybi-theme/v1"`.
+
+```json
+"theme": {
+  "id": "acme.brand",
+  "name": "Acme",
+  "colors": { "palette": [ "#0B5FA5", "#E07A1F" ], "pageBackground": "#F4F7FB" },
+  "dark": { "pageBackground": "#0E1621" },
+  "font": { "family": "Georgia", "size": 13 },
+  "visuals": { "title": { "alignment": "Center" } },
+  "types": { "Kpi": { "frame": { "borderWidth": 0 } } }
+}
+```
+
 `extensions` holds settings the format does not know, by owner: the [options of a connector](../customization/connectors.md#renderer-options)
 under its name, those of a visual type under its id, those of your application. Each one is an object, or a text.
 

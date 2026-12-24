@@ -4,6 +4,9 @@ Every EasyBI control (designer, dashboard, filter bar, field list, KPI and table
 with **resources looked up dynamically**: an application restyles EasyBI by defining them, and switches theme at runtime
 by replacing the dictionary that defines them. Charts follow too, without querying their data again.
 
+This page is about the look of the application. A report can also have [its own theme](report-themes.md), which its page and its visuals take over
+the application's.
+
 === "EasyBI, light"
 
     ![The designer in EasyBI's light theme](../images/customization/theme-easybi-light.png)
@@ -140,4 +143,4 @@ public sealed class MyTheme() : EasyBIThemeMapping(new Dictionary<ComponentResou
 `VisualView` passes the theme to renderers in `IVisualHost.Theme` (`BiTheme`): the palette, and the `Foreground`,
 `MutedForeground`, `GridLine` and `Background` colors (hexadecimal, null when unknown). It is built by
 `EasyBITheme.ChartTheme(element)` from the resources above. A palette or colors set on `EasyBIContext.Theme` take
-precedence over the resources.
+precedence over the resources, and the [theme of the report](report-themes.md) over both.
