@@ -1,0 +1,22 @@
+<UserControl x:Class="EasyBI.Sample.Views.CustomEditorScreen"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bi="https://github.com/TheoCvg/EasyBI"
+             xmlns:local="clr-namespace:EasyBI.Sample">
+    <bi:ReportEditor x:Name="Editor" Context="{Binding Context}" IsFiltersPaneOpen="False" IsDataPaneOpen="False">
+        <bi:Slots.Items>
+            <!-- A button of the application in the bar -->
+            <bi:Slot Name="{x:Static bi:ReportEditorSlots.Toolbar}">
+                <Button Content="{bi:Localize Custom_ShowJson, Source={x:Static local:App.Texts}}" Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center" Click="OnShowJson" />
+            </bi:Slot>
+            <!-- A pane of the application, beside EasyBI's -->
+            <bi:Slot Name="{x:Static bi:ReportEditorSlots.Panes}">
+                <bi:EditorPane Header="{bi:Localize Custom_Notes, Source={x:Static local:App.Texts}}" OpenWidth="220">
+                    <TextBox x:Name="Notes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" Margin="10" VerticalAlignment="Top" />
+                </bi:EditorPane>
+            </bi:Slot>
+            <!-- A part left out -->
+            <bi:Slot Name="{x:Static bi:VisualizationsPaneSlots.TooltipWell}" Mode="Hide" />
+        </bi:Slots.Items>
+    </bi:ReportEditor>
+</UserControl>

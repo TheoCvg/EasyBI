@@ -1,0 +1,55 @@
+<UserControl x:Class="EasyBI.Sample.Views.ExchangesScreen"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bi="https://github.com/TheoCvg/EasyBI"
+             xmlns:views="clr-namespace:EasyBI.Sample.Views"
+             xmlns:local="clr-namespace:EasyBI.Sample">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="8" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <!-- In local mode, nothing travels -->
+        <TextBlock Text="{bi:Localize Exchanges_Local, Source={x:Static local:App.Texts}}" TextWrapping="Wrap" Margin="0,0,0,12" FontWeight="SemiBold">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRemote}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <ListView x:Name="List" Grid.Row="1" ItemsSource="{Binding Exchanges}">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="{bi:Localize Exchanges_Time, Source={x:Static local:App.Texts}}" Width="90" DisplayMemberBinding="{Binding Time, StringFormat=HH:mm:ss}" />
+                    <GridViewColumn Header="{bi:Localize Exchanges_Request, Source={x:Static local:App.Texts}}" Width="360">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock><Run Text="{Binding Method, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Path, Mode=OneWay}" /></TextBlock>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="{bi:Localize Exchanges_Status, Source={x:Static local:App.Texts}}" Width="80" DisplayMemberBinding="{Binding Status}" />
+                    <GridViewColumn Header="{bi:Localize Exchanges_Duration, Source={x:Static local:App.Texts}}" Width="110" DisplayMemberBinding="{Binding Duration.TotalMilliseconds, StringFormat={}{0:N0} ms}" />
+                    <GridViewColumn Header="{bi:Localize Exchanges_Size, Source={x:Static local:App.Texts}}" Width="130" DisplayMemberBinding="{Binding Size, StringFormat={}{0:N0}}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <TextBox Text="{Binding SelectedItem.Request, ElementName=List, Mode=OneWay, Converter={x:Static views:IndentedJsonConverter.Instance}}" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
+            <TextBox Grid.Column="2" Text="{Binding SelectedItem.Response, ElementName=List, Mode=OneWay, Converter={x:Static views:IndentedJsonConverter.Instance}}" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
+        </Grid>
+    </Grid>
+</UserControl>

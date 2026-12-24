@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using System.IO;
 
-namespace EasyBI.Sample.Sales;
+namespace EasyBI.Sample.Data;
 
 public sealed class ProductRow
 {

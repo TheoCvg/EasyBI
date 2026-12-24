@@ -1,6 +1,6 @@
 using System.Resources;
 
-namespace EasyBI.Sample.Sales;
+namespace EasyBI.Sample.Data;
 
 public sealed record Product(string Name, string Category, decimal UnitPrice);
 
@@ -44,9 +44,9 @@ public static class SalesData
     public static IReadOnlyList<string> Customers { get; } =
         [.. LastNames.SelectMany(last => FirstNames.Select(first => $"{first} {last}"))];
 
-    public static IReadOnlyList<Sale> Generate(int count = 20_000)
+    public static IReadOnlyList<Sale> Generate(int count = 20_000, int seed = 42)
     {
-        var random = new Random(42);
+        var random = new Random(seed);
         var start = new DateTime(2023, 1, 1);
         var days = (new DateTime(2025, 12, 31) - start).Days;
         var sales = new List<Sale>(count);
@@ -69,7 +69,7 @@ public static class SalesData
     }
 
     /// <summary>Captions of the demo's fields in its languages: the captions given to the models are their keys.</summary>
-    public static ResourceManager Captions { get; } = new("EasyBI.Sample.Sales.Resources.Captions", typeof(SalesData).Assembly);
+    public static ResourceManager Captions { get; } = new("EasyBI.Sample.Resources.Captions", typeof(SalesData).Assembly);
 
     public static QueryableSemanticModel<Sale> CreateModel(IEnumerable<Sale> sales) =>
         SemanticModel.For(sales, "sales", "Sales")

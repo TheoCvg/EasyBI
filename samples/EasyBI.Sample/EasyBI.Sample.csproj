@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EasyBI.Wpf.OxyPlot\EasyBI.Wpf.OxyPlot.csproj" />
@@ -8,19 +8,25 @@
     <!-- Control libraries the demo switches between: EasyBI.Wpf follows them without depending on them -->
     <PackageReference Include="MaterialDesignThemes" Version="5.3.2" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <!-- Large data source of the demo: millions of sales in a SQLite database -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The demo's sales and their model, in memory or in a SQLite database of millions of rows -->
-    <ProjectReference Include="..\EasyBI.Sample.Sales\EasyBI.Sample.Sales.csproj" />
+    <!-- The same program is its own server (the "server" argument): nothing else to build or start. An application has them apart -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- An image that a report embeds -->
+    <EmbeddedResource Include="Resources\bicycle.png" />
   </ItemGroup>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <StartupObject>EasyBI.Sample.Program</StartupObject>
   </PropertyGroup>
 
 </Project>
