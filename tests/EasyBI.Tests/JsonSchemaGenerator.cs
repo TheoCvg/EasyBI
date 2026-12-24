@@ -43,16 +43,21 @@ internal sealed class JsonSchemaGenerator
     }
 
     /// <summary>A theme in a file of its own (<see cref="ReportSerializer.SerializeTheme"/>).</summary>
-    public static JsonObject Theme()
+    public static JsonObject Theme() => File(typeof(ReportTheme), ReportSerializer.ThemeSchema, "easybi-theme.json", "EasyBI report theme");
+
+    /// <summary>The configuration of an editor in a file of its own (<see cref="ReportSerializer.SerializeEditor"/>).</summary>
+    public static JsonObject Editor() => File(typeof(EditorConfiguration), ReportSerializer.EditorSchema, "easybi-editor.json", "EasyBI editor configuration");
+
+    private static JsonObject File(Type type, string version, string file, string title)
     {
         var generator = new JsonSchemaGenerator(ReportSerializer.Options, isData: false);
-        generator.Reference(typeof(ReportTheme));
-        var theme = generator._definitions[nameof(ReportTheme)]!;
-        generator._definitions.Remove(nameof(ReportTheme));
-        theme["properties"]!["schema"] = new JsonObject { ["const"] = ReportSerializer.ThemeSchema, ["description"] = "The version of the format." };
-        theme["properties"]!["$schema"] = new JsonObject { ["type"] = "string", ["description"] = "The address of this schema, for an editor: EasyBI ignores it." };
-        theme["required"] = new JsonArray("schema");
-        return generator.Document("easybi-theme.json", "EasyBI report theme", theme);
+        generator.Reference(type);
+        var root = generator._definitions[type.Name]!;
+        generator._definitions.Remove(type.Name);
+        root["properties"]!["schema"] = new JsonObject { ["const"] = version, ["description"] = "The version of the format." };
+        root["properties"]!["$schema"] = new JsonObject { ["type"] = "string", ["description"] = "The address of this schema, for an editor: EasyBI ignores it." };
+        root["required"] = new JsonArray("schema");
+        return generator.Document(file, title, root);
     }
 
     /// <summary>What a client and a server exchange (<see cref="DataSerializer"/>): one definition for each contract.</summary>
@@ -62,7 +67,7 @@ internal sealed class JsonSchemaGenerator
         foreach (var type in new[]
                  {
                      typeof(VisualDataRequest), typeof(VisualData), typeof(ModelMetadata), typeof(DistinctValuesRequest), typeof(DistinctValues),
-                     typeof(VisualDescription), typeof(DataSelection), typeof(InteractionContext), typeof(VisualTypeDefinition), typeof(TimeCatalog), typeof(AggregationDefinition), typeof(ShowAsDefinition),
+                     typeof(VisualDescription), typeof(DataSelection), typeof(InteractionContext), typeof(PickedCommand), typeof(VisualTypeDefinition), typeof(TimeCatalog), typeof(AggregationDefinition), typeof(ShowAsDefinition),
                  })
             generator.Reference(type);
         return generator.Document("easybi-data.json", "EasyBI data exchange", new JsonObject

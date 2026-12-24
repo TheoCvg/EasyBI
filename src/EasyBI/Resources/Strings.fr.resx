@@ -771,4 +771,22 @@
   <data name="ThemeColorBlind" xml:space="preserve">
     <value>Adapté aux daltoniens</value>
   </data>
+  <data name="VisualIsLocked" xml:space="preserve">
+    <value>Ce visuel est verrouillé</value>
+  </data>
+  <data name="VisualTypeIsLocked" xml:space="preserve">
+    <value>Le type de ce visuel ne peut pas changer</value>
+  </data>
+  <data name="VisualFieldsAreLocked" xml:space="preserve">
+    <value>Les champs de ce visuel ne peuvent pas changer</value>
+  </data>
+  <data name="VisualTypeNotOffered" xml:space="preserve">
+    <value>Ce type de visuel n'est pas proposé ici</value>
+  </data>
+  <data name="WellTakesNoField" xml:space="preserve">
+    <value>« {0} » n'accepte pas de champ ici</value>
+  </data>
+  <data name="WellTooltips" xml:space="preserve">
+    <value>Infobulle</value>
+  </data>
 </root>

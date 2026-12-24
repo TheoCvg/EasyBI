@@ -1390,6 +1390,10 @@
           "$ref": "#/$defs/VisualFormat",
           "description": "The look of the visual: title, frame, axes, data labels, colors; null for EasyBI's."
         },
+        "isLocked": {
+          "type": "boolean",
+          "description": "Whether the visual stays as it is in the editor: not changed, moved by the user or removed. Its data still filters, and is still explored. It keeps users from changing it by mistake, not who writes the report's file."
+        },
         "extensions": {
           "type": "object",
           "additionalProperties": {

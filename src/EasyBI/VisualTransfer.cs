@@ -206,7 +206,7 @@ public static class VisualTransfer
 
         return pasted
             .Select(v => left.Count == 0 ? v : v with { Axis = [.. v.Axis.Select(a => left.Any(l => l.Name is not null && RelatedSemanticModel.NameIn(v.Model, l.Model, l.Name) == a.Hierarchy) && Drilling.HierarchyOf(metadata!(v.Model)!, a) is null ? a with { Hierarchy = null } : a)] })
-            .Select(v => new PastedVisual(v.Id, Rename(v, renamed, captions, metadata?.Invoke(v.Model)) with { Id = Guid.NewGuid().ToString("N") }))
+            .Select(v => new PastedVisual(v.Id, Rename(v, renamed, captions, metadata?.Invoke(v.Model)) with { Id = Guid.NewGuid().ToString("N"), IsLocked = false }))
             .ToArray();
     }
 

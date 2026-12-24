@@ -378,6 +378,16 @@
         "values"
       ]
     },
+    "CommandPlace": {
+      "description": "Where a command shows.",
+      "type": "string",
+      "enum": [
+        "Visual",
+        "Element",
+        "Field",
+        "Toolbar"
+      ]
+    },
     "ComparisonOutput": {
       "description": "What a comparison shows from the value and the compared one, such as the change in %. What describes it travels as JSON (DataSerializer); its code (compute) stays in the application that computes.",
       "type": "object",
@@ -1458,6 +1468,32 @@
         "width"
       ]
     },
+    "PickedCommand": {
+      "description": "A command the user picked (EditorCommand), with what it is about. It is data only, and travels as JSON (DataSerializer).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id of the command."
+        },
+        "place": {
+          "$ref": "#/$defs/CommandPlace",
+          "description": "Where it was picked."
+        },
+        "interaction": {
+          "$ref": "#/$defs/InteractionContext",
+          "description": "The visual, the element under the pointer and everything that restricts its data. From the bar, the visual selected on the page; null without one."
+        },
+        "field": {
+          "type": "string",
+          "description": "The name of the field, in the model of the visual, whose menu was open; null for the other places."
+        }
+      },
+      "required": [
+        "id",
+        "place"
+      ]
+    },
     "PointDescription": {
       "description": "A point, a bar or a slice: its value, null when it is missing.",
       "type": "object",
@@ -2530,6 +2566,10 @@
         "format": {
           "$ref": "#/$defs/VisualFormat",
           "description": "The look of the visual: title, frame, axes, data labels, colors; null for EasyBI's."
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "Whether the visual stays as it is in the editor: not changed, moved by the user or removed. Its data still filters, and is still explored. It keeps users from changing it by mistake, not who writes the report's file."
         },
         "extensions": {
           "type": "object",

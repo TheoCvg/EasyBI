@@ -27,13 +27,17 @@ public static class ReportPages
         return report with { Pages = pages };
     }
 
+    /// <summary>Whether the user can remove a page: it is not the last one, and none of its visuals is locked (<see cref="VisualDefinition.IsLocked"/>).</summary>
+    public static bool CanRemove(ReportDefinition report, string pageId) =>
+        report.Pages.Count > 1 && report.Pages.FirstOrDefault(p => p.Id == pageId)?.Visuals.Any(v => v.IsLocked) == false;
+
     /// <summary>The report without the page <paramref name="pageId"/>.</summary>
     public static ReportDefinition Remove(ReportDefinition report, string pageId) =>
         report with { Pages = [.. report.Pages.Where(p => p.Id != pageId)] };
 
     /// <summary>
     /// A copy of <paramref name="page"/> titled <paramref name="title"/>: its own id, and its visuals theirs, the layout following them, so that what
-    /// the user does in a visual (a selection, a drill) stays in it.
+    /// the user does in a visual (a selection, a drill) stays in it. The copies are not locked.
     /// </summary>
     public static ReportPage Copy(ReportPage page, string title)
     {
@@ -48,7 +52,7 @@ public static class ReportPages
         {
             Id = Guid.NewGuid().ToString("N"),
             Title = title,
-            Visuals = [.. page.Visuals.Select(v => v with { Id = ids[v.Id] })],
+            Visuals = [.. page.Visuals.Select(v => v with { Id = ids[v.Id], IsLocked = false })],
             Layout = page.Layout is { } layout
                 ? layout with
                 {
