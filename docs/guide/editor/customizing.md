@@ -12,6 +12,7 @@ restyle an editor of a setting, draw your own icons.
 | [Add entries to the menu of a field](#add-entries-to-the-menu-of-a-field) | `FieldMenuBuilding` |
 | [Restyle an editor of a setting](#restyle-an-editor-of-a-setting) | A `DataTemplate` with a `DesignerPropertyTemplates` key |
 | [Change the icon of a type](#change-the-icon-of-a-type) | A `Geometry` with a `VisualTypeIconKey` |
+| Choose the panes and the types, lock, add commands, without code | The [configuration](configuration.md) |
 | [Fold the panes](#fold-the-panes) | `IsFiltersPaneOpen`, `IsVisualizationsPaneOpen`, `IsDataPaneOpen` |
 
 ## Add your own buttons
@@ -33,7 +34,7 @@ The editor is made of named **slots**: put your content before, after or instead
 The slots of the editor, and of its panes:
 
 ```
-ReportEditor   Toolbar, ReadingMode, Panes ─ FiltersPane, VisualizationsPane, DataPane; PageTabs ─ Zoom
+ReportEditor   Toolbar ─ Commands, ReadingMode, Panes ─ FiltersPane, VisualizationsPane, DataPane; PageTabs ─ Zoom
 VisualEditor   Toolbar, Preview, Panes ─ FiltersPane, VisualizationsPane, DataPane
 FiltersPane         VisualFilters, PageFilters, ReportFilters
 VisualizationsPane  VisualTypes, Wells ─ AxisWell, LegendWell, XWell, ValuesWell, SizeWell, TooltipWell; Field; Format

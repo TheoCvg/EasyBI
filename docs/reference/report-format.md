@@ -95,6 +95,9 @@ A scatter chart can have a measure on `x` and one for the `size` of its points, 
 }
 ```
 
+`"isLocked": true` on a visual keeps it from being changed, moved or removed in the [editor](../guide/editor/configuration.md#locked-visuals) until it is
+unlocked; omitted otherwise.
+
 `theme`, at the root of the report, is its [theme](../customization/report-themes.md): the colors, the font and the default look of its visuals, written
 like `format`. The report has the whole theme, so that it looks the same everywhere; `id` is that of the catalog it comes from, omitted
 for a theme of its own. The same object is also a file, with `"schema": "easybi-theme/v1"`.

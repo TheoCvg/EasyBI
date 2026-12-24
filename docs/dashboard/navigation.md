@@ -1,46 +1,45 @@
 # Tutorial: navigation between reports
 
-A right click on a bar of the overview offers **Go to ›** and the reports it links to: the chosen report opens on the
+A right click on a bar of the overview offers the reports it links to (**Go to › Sales details**): the chosen report opens on the
 data of that bar (its region, its month...) with the filters of the page, then a **Back** button and a breadcrumb lead
 back to the overview, as the user left it.
 
 EasyBI does not ship this navigation: it gives the building blocks, and the sample builds it in four small classes
 (`samples/EasyBI.Sample/Navigation`, [source](https://github.com/TheoCvg/EasyBI/tree/develop/samples/EasyBI.Sample/Navigation)).
 This page walks through them; copy them into your application and change them to fit it (open the target in a new
-tab, offer links on a double click...). Their three texts come from the sample's resources (`App.Texts["NavigationGoTo"]`,
-`["NavigationBack"]`, `["NavigationBackTooltip"]`): take them from your application's own.
+tab, offer links on a double click...). Their two texts come from the sample's resources (`App.Texts["NavigationBack"]`,
+`["NavigationBackTooltip"]`): take them from your application's own.
 
 | Building block | What it gives |
 |---|---|
-| `EasyBIContext.VisualMenuOpening` | The [menu of a visual](../customization/visual-menu.md), to add **Go to ›** |
-| `InteractionContext` (`e.Interaction`) | The filters selecting the data the user points at, and the values of the parameters |
+| `EditorConfiguration.Commands`, `EasyBIContext.CommandPicked` | The links in the [menu of a visual](../customization/visual-menu.md), and the one picked |
+| `InteractionContext` (`e.Command.Interaction`) | The filters selecting the data the user points at, and the values of the parameters |
 | `FilterContext.Impose`, `VariableContext.Impose` | Opening a report on those values without saving them into it |
 
 ## 1. Offer the links in the menu of a visual
 
-A link (`ReportLink`) names the report to open and the visuals that offer it. When a menu opens on a visual of the
-dashboard, the links that apply become entries of **Go to ›**:
+A link (`ReportLink`) names the report to open and the visuals that offer it. It is a
+[command](../guide/editor/configuration.md#commands) of the menu of the visuals:
 
 ```csharp
-context.VisualMenuOpening += (_, e) =>
+public EditorCommand Command => new("navigation." + Target, Caption)
 {
-    if (!dashboard.IsAncestorOf(e.View)) return;            // a visual of this dashboard only
-    var links = Links.Where(l => l.AppliesTo(e.Interaction)).ToArray();
-    if (links.Length == 0) return;
-
-    var goTo = new MenuItem { Header = "Go to" };           // the sample takes it from its Strings.resx
-    foreach (var link in links)
-    {
-        var item = new MenuItem { Header = link.Caption };
-        item.Click += (_, _) => Follow(link, e.Interaction);
-        goTo.Items.Add(item);
-    }
-    e.Menu.Items.Add(goTo);
+    Model = Model,                                                          // the visuals of this model only
+    Place = RequiresElement ? CommandPlace.Element : CommandPlace.Visual,   // on a bar, a row... or anywhere on the visual
 };
 ```
 
-`AppliesTo` checks the model of the visual and, when the link requires one, that the user points at an element (a
-bar, a row) rather than at the visual as a whole.
+The commands go in the configuration of the context, which says when one is picked:
+
+```csharp
+context.Editor = new() { Commands = [.. navigation.Commands] };
+
+context.CommandPicked += (_, e) =>
+{
+    if (e.Command.Interaction is { } interaction && Links.FirstOrDefault(l => l.Command.Id == e.Command.Id) is { } link)
+        Follow(link, interaction);
+};
+```
 
 ## 2. Turn what the user points at into filters
 
@@ -92,6 +91,7 @@ dispose it when the dashboard goes away (a closed tab or window).
 var navigation = new DashboardNavigation(dashboard, filters, LoadReport);
 navigation.Links.Add(new ReportLink("details", "Sales details") { Model = "sales" });
 navigation.Links.Add(new ReportLink("products", "Products") { Model = "sales", RequiresElement = true });
+context.Editor = new() { Commands = [.. navigation.Commands] };
 navigation.Start("overview");                         // shows the first report
 
 ReportDefinition? LoadReport(string id) => id switch
@@ -115,7 +115,7 @@ A report opened from a file starts a new path with `navigation.Start(fileName, r
 | `ReportLink` | |
 |---|---|
 | `Target` | The id of the report to open, given to the loader |
-| `Caption` | What the menu shows |
+| `Caption` | What the menu shows, in several languages |
 | `Model` | The model whose visuals offer the link; null for every visual |
 | `RequiresElement` | Offer it only on an element (a bar, a row), not on the visual as a whole |
 | `TargetModel` | The model of the target's filters, when it is not the visual's |

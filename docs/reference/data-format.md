@@ -19,6 +19,7 @@ them as plain JSON, so that the server can be written in .NET or in any other la
 | Ways of showing a value (% of total...) | `Serialize(ShowAsCatalog)` | `DeserializeShowAs(json)` |
 | A visual ready to draw | `Serialize(VisualDescription)` | `DeserializeDescription(json)` |
 | What the user points at | `Serialize(InteractionContext)` | `DeserializeInteraction(json)` |
+| A [command](../guide/editor/configuration.md#commands) the user picked | `Serialize(PickedCommand)` | `DeserializeCommand(json)` |
 
 `DataSerializer.Options` reads and writes the same JSON with `JsonSerializer` directly: on a stream, with ASP.NET Core's
 `Results.Json`, `HttpClient`'s `ReadFromJsonAsync`...

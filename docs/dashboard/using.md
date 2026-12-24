@@ -83,6 +83,7 @@ On hover or selection, an item shows its toolbar:
 |---|---|
 | Visual | ⛶ enlarge it over the whole page (`DashboardView.Enlarge`, `Shrink`); ++escape++ comes back. The only button of a read-only dashboard |
 | Any | ↔ automatic size (once resized, in a grid), ⧉ arrange (on a free page), ✎ edit, ✕ remove |
+| Any, while editing | 🔒 lock it: it is not changed, moved or removed until 🔓 (see [Locked visuals](../guide/editor/configuration.md#locked-visuals)) |
 | Text | Size, bold, alignment; double-click edits the text in place |
 | Image | Fit: contain, cover, stretch |
 

@@ -18,6 +18,7 @@ nav = [
     { "The report editor" = [
       "guide/editor/index.md",
       { "Building a visual" = "guide/editor/building-a-visual.md" },
+      { "Configuration" = "guide/editor/configuration.md" },
       { "Rules" = "guide/editor/rules.md" },
       { "Customizing" = "guide/editor/customizing.md" },
     ] },

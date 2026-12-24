@@ -4,6 +4,10 @@ Rules decide what the end user may change in the visual: keep its type, its fiel
 anything else. A refused change does not happen, and the Visualizations pane says why, above the wells. They apply in the
 `ReportEditor` and in the `VisualEditor` alike.
 
+!!! tip
+    Locking the type or the fields, or limiting the fields of a well, needs no code: describe it in the
+    [configuration of the editor](configuration.md#rules). This page is about rules in code, for one editor or for what a description cannot say.
+
 ## Ready-made rules
 
 Three rules come with EasyBI, declared as behaviors of the editor:
@@ -82,8 +86,8 @@ Derive from `DesignerRuleBehavior` to declare a rule in XAML, on a `ReportEditor
         change.Changes(v => v.Type) && !allowed.Contains(change.After.Type) ? "Bars, lines and pies only" : null);
     ```
 
-    The other types stay in the gallery, greyed. To remove them from the gallery of every editor instead, hide them
-    from the context: `context.VisualTypes.Hide(VisualType.Waterfall)` (see [Custom visual types](../../customization/visual-types.md)).
+    The other types stay in the gallery, greyed. To remove them from the gallery of every editor instead,
+    list the types offered in its [configuration](configuration.md#visual-types).
 
 ??? example "Some fields only for some users"
 

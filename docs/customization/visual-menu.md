@@ -4,8 +4,11 @@ A right click on a visual, or on one of its elements (a bar, a slice, a row, a c
 puts there the moves in the [hierarchy](../visuals/hierarchies.md) of the visual, when it has one: your application adds entries that act on the data the user points at, such as opening another report
 on the same filters, showing the rows behind a bar or exporting them. Without entries, no menu opens.
 
+An entry that only has a text and an id does not need this event: describe a [command](../guide/editor/configuration.md#commands) in
+the configuration of the editor, and `EasyBIContext.CommandPicked` tells you when the user picks it, with the same `InteractionContext`.
+
 !!! tip
-    The sample uses this menu to go from report to report: see
+    The sample uses such commands to go from report to report: see
     [Tutorial: navigation between reports](../dashboard/navigation.md).
 
 ```csharp

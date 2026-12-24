@@ -27,6 +27,13 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   Filters pane, reset them, and nothing of it is saved. Filters are locked or hidden for them (`ReportFilter.IsLocked`, `IsHidden`, optional in
   `easybi/v2`). `EasyBIContext.ForbidEditing` only lets reports be read: every change of the report is refused, not just hidden. The rules are in
   `FilterContext` (`StartReading`, `StopReading`, `Reset`), without WPF. See [Reading view](guide/editor/index.md#reading-view).
+- **Editor configuration**: what the editor shows and allows is described as data (`EditorConfiguration`, given through `EasyBIContext.Editor`), in C# or in a
+  file (`easybi-editor/v1`, with its JSON schema): the panes open, folded or absent, the visual types offered, read only, rules (type or fields locked, most
+  fields of each well) and the commands of the application, in the menus and the bar. `EasyBIContext.CommandPicked` gives the application the id of the
+  command and what it is about, which travels as JSON (`PickedCommand`). `EditorRules` (EasyBI, without WPF) computes it for every client. See
+  [Editor configuration](guide/editor/configuration.md).
+- **Locked visuals**: 🔒 keeps a visual of the report from being changed, moved or removed (`VisualDefinition.IsLocked`, optional in `easybi/v2`;
+  `DashboardView.SetLocked`). See [Locked visuals](guide/editor/configuration.md#locked-visuals).
 - **Report themes**: a report has its own colors, font and default look of its visuals, for all of them or by type (`ReportDefinition.Theme`,
   optional in `easybi/v2`), with other colors for a dark application. The **Theme** button of the report editor shows the themes offered, applies them to the page at
   once, customizes them, and reads and writes them as files (`easybi-theme/v1`, with its JSON schema). `EasyBIContext.ReportThemes` is the catalog, which the

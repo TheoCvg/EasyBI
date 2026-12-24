@@ -48,6 +48,7 @@ Ctrl+Z and Ctrl+Y undo and redo it from the page and from the panes; `Undo` and 
 | `PageId` | The page shown (two-way). |
 | `IsReading` | Whether the report is read rather than edited (two-way): see [Reading view](#reading-view). |
 | `Rules` | What the end user may change in a visual: see [Rules](rules.md). |
+| `Context.Editor` | What the editor shows and allows, described as data: see [Editor configuration](configuration.md). |
 | `NewPageLayout` | What the pages the end user adds are: a grid (default), or [free](../../dashboard/layout.md#free-pages). |
 | `IsFiltersPaneOpen`, `IsVisualizationsPaneOpen`, `IsDataPaneOpen` | Whether each pane is open (two-way). A folded pane keeps a strip with its title. |
 | `Dashboard` | The page: a `DashboardView`, with its events, its selection and its [behaviors](../../dashboard/customizing.md). |

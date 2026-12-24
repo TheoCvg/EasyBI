@@ -43,7 +43,7 @@ The code is written once, in the C# of the repository, for every target:
 
 ## JSON schemas
 
-The schemas of the report format and of the data exchange (`docs/schemas`) are generated from the contracts, with their XML
+The schemas of the report format, of the themes, of the editor configuration and of the data exchange (`docs/schemas`) are generated from the contracts, with their XML
 docs as descriptions. A test fails when a contract changes without them: update them, and review the difference as a
 change of the format.
 
