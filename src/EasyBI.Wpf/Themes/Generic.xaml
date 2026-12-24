@@ -52,16 +52,16 @@
                                              HorizontalAlignment="Center" VerticalAlignment="Center"
                                              DataContext="{Binding RelativeSource={RelativeSource TemplatedParent}}">
                                     <WrapPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Button Content="{bi:Localize AddVisual}" Margin="4" Padding="12,6" Cursor="Hand"
+                                        <Button x:Name="AddVisual" Content="{bi:Localize AddVisual}" Margin="4" Padding="12,6" Cursor="Hand"
                                                 Command="{x:Static local:DashboardCommands.AddVisual}"
                                                 CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
-                                        <Button Content="{bi:Localize AddText}" Margin="4" Padding="12,6" Cursor="Hand"
+                                        <Button x:Name="AddText" Content="{bi:Localize AddText}" Margin="4" Padding="12,6" Cursor="Hand"
                                                 Command="{x:Static local:DashboardCommands.AddText}"
                                                 CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
-                                        <Button Content="{bi:Localize AddImage}" Margin="4" Padding="12,6" Cursor="Hand"
+                                        <Button x:Name="AddImage" Content="{bi:Localize AddImage}" Margin="4" Padding="12,6" Cursor="Hand"
                                                 Command="{x:Static local:DashboardCommands.AddImage}"
                                                 CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
-                                        <Button Content="{bi:Localize AddVariable}" Margin="4" Padding="12,6" Cursor="Hand"
+                                        <Button x:Name="AddVariable" Content="{bi:Localize AddVariable}" Margin="4" Padding="12,6" Cursor="Hand"
                                                 Command="{x:Static local:DashboardCommands.AddVariable}"
                                                 CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
                                     </WrapPanel>
@@ -87,6 +87,19 @@
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="TextPlaceholder" Property="Visibility" Value="Visible" />
                         </MultiDataTrigger>
+                        <!-- What the application does not offer (EasyBIContext.Editor) -->
+                        <Trigger SourceName="AddVisual" Property="IsEnabled" Value="False">
+                            <Setter TargetName="AddVisual" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger SourceName="AddText" Property="IsEnabled" Value="False">
+                            <Setter TargetName="AddText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger SourceName="AddImage" Property="IsEnabled" Value="False">
+                            <Setter TargetName="AddImage" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger SourceName="AddVariable" Property="IsEnabled" Value="False">
+                            <Setter TargetName="AddVariable" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="SelectionRing" Property="Visibility" Value="Visible" />
                         </Trigger>

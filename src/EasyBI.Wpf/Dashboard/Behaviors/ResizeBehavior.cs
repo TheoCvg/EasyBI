@@ -31,7 +31,7 @@ public sealed class ResizeBehavior : DashboardBehavior
     private Rect? Place(DashboardOverlay overlay, Size size)
     {
         // Hidden during another gesture (a move); kept during its own, which needs the mouse capture
-        if (!CanEditGrid || overlay.HoveredItem is null || (overlay.IsLocked && _item is null)) return null;
+        if (!CanEditGrid || overlay.HoveredItem is not { IsLocked: false } || (overlay.IsLocked && _item is null)) return null;
         var bounds = overlay.HoveredBounds;
         return new Rect(bounds.Right - size.Width, bounds.Bottom - size.Height, size.Width, size.Height);
     }
@@ -39,7 +39,7 @@ public sealed class ResizeBehavior : DashboardBehavior
     // The item under the handle when it is pressed: the pointer may leave it before the gesture starts
     private bool CanBegin()
     {
-        _pressed = CanEditGrid ? Overlay.HoveredItem : null;
+        _pressed = CanEditGrid && Overlay.HoveredItem is { IsLocked: false } item ? item : null;
         return _pressed is not null;
     }
 

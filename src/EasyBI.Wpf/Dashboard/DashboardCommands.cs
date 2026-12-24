@@ -21,6 +21,9 @@ public static class DashboardCommands
 
     public static RoutedCommand RemoveItem { get; } = new(nameof(RemoveItem), typeof(DashboardCommands));
 
+    /// <summary>Locks the visual of an item, or unlocks it (<see cref="DashboardView.SetLocked"/>), when the application lets the user do so.</summary>
+    public static RoutedCommand ToggleLock { get; } = new(nameof(ToggleLock), typeof(DashboardCommands));
+
     /// <summary>Removes the size constraints of an item (see <see cref="DashboardView.SetAutoSize"/>).</summary>
     public static RoutedCommand ResetSize { get; } = new(nameof(ResetSize), typeof(DashboardCommands));
 

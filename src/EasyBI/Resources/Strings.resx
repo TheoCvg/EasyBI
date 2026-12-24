@@ -771,4 +771,22 @@
   <data name="ThemeColorBlind" xml:space="preserve">
     <value>Color-blind safe</value>
   </data>
+  <data name="VisualIsLocked" xml:space="preserve">
+    <value>This visual is locked</value>
+  </data>
+  <data name="VisualTypeIsLocked" xml:space="preserve">
+    <value>The type of this visual cannot change</value>
+  </data>
+  <data name="VisualFieldsAreLocked" xml:space="preserve">
+    <value>The fields of this visual cannot change</value>
+  </data>
+  <data name="VisualTypeNotOffered" xml:space="preserve">
+    <value>This type of visual is not available here</value>
+  </data>
+  <data name="WellTakesNoField" xml:space="preserve">
+    <value>{0} takes no field here</value>
+  </data>
+  <data name="WellTooltips" xml:space="preserve">
+    <value>Tooltip</value>
+  </data>
 </root>

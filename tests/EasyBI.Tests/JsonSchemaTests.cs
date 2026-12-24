@@ -25,10 +25,11 @@ public class JsonSchemaTests
     [InlineData("easybi-v2.json")]
     [InlineData("easybi-data.json")]
     [InlineData("easybi-theme.json")]
+    [InlineData("easybi-editor.json")]
     public void The_published_schemas_are_those_of_the_contracts(string file)
     {
         var path = Path.Combine(Root, "docs", "schemas", file);
-        var schema = (file switch { "easybi-v2.json" => JsonSchemaGenerator.Report(), "easybi-theme.json" => JsonSchemaGenerator.Theme(), _ => JsonSchemaGenerator.Data() }).ToJsonString(Readable).ReplaceLineEndings("\n") + "\n";
+        var schema = (file switch { "easybi-v2.json" => JsonSchemaGenerator.Report(), "easybi-theme.json" => JsonSchemaGenerator.Theme(), "easybi-editor.json" => JsonSchemaGenerator.Editor(), _ => JsonSchemaGenerator.Data() }).ToJsonString(Readable).ReplaceLineEndings("\n") + "\n";
         if (Environment.GetEnvironmentVariable("UPDATE_SCHEMAS") == "1")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -162,7 +163,7 @@ public class JsonSchemaTests
                     new() { Type = new VisualType("acme.treemap") },
                     new() { Type = VisualType.Text, Text = new TextContent { Text = "Hello", IsBold = true } },
                     new() { Type = VisualType.Image, Image = new ImageContent { Data = "AQID", MediaType = "image/png" } },
-                    new() { Type = VisualType.Variable, Variable = "N" },
+                    new() { Type = VisualType.Variable, Variable = "N", IsLocked = true },
                 ],
                 Title = "Overview",
                 Filters = [new("sales", new("Region", FilterOperator.In, ["North"]))],
@@ -202,6 +203,16 @@ public class JsonSchemaTests
         var schema = Published("easybi-theme.json");
         Assert.Empty(Errors(schema, schema, JsonNode.Parse(ReportSerializer.SerializeTheme(FullTheme))));
         Assert.NotEmpty(Errors(schema, schema, JsonNode.Parse("""{"colors":{"palette":"#112233"}}""")));
+    }
+
+    [Fact]
+    public void An_editor_configuration_using_everything_follows_its_schema()
+    {
+        var schema = Published("easybi-editor.json");
+        Assert.Empty(Errors(schema, schema, JsonNode.Parse(ReportSerializer.SerializeEditor(new()))));
+        Assert.Empty(Errors(schema, schema, JsonNode.Parse(ReportSerializer.SerializeEditor(EditorConfigurationTests.Full))));
+        Assert.NotEmpty(Errors(schema, schema, JsonNode.Parse("""{"schema":"easybi-editor/v1","panes":{"data":"Hidden"}}""")));
+        Assert.Empty(DataErrors(nameof(PickedCommand), DataSerializer.Serialize(new PickedCommand("export", CommandPlace.Field) { Interaction = new(Visual), Field = "Amount" })));
     }
 
     [Fact]

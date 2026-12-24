@@ -2,14 +2,17 @@
 namespace EasyBI.Sample.Navigation;
 
 /// <summary>
-/// A link from the visuals of a report to another report, offered in their menu ("Go to ›"): the target report opens
+/// A link from the visuals of a report to another report, offered in their menu (<see cref="Command"/>): the target report opens
 /// on the data the user points at. Fields and parameters go by their name; <see cref="Fields"/> and
 /// <see cref="Parameters"/> map those named otherwise in the target.
 /// </summary>
 /// <param name="Target">The id of the report to open, which the application's loader knows.</param>
 /// <param name="Caption">What the menu shows.</param>
-public sealed record ReportLink(string Target, string Caption)
+public sealed record ReportLink(string Target, LocalizedText Caption)
 {
+    /// <summary>What tells the link from the others: to give when two links open the same report.</summary>
+    public string Id { get; init; } = Target;
+
     /// <summary>The model whose visuals offer the link; null for any.</summary>
     public string? Model { get; init; }
 
@@ -25,9 +28,12 @@ public sealed record ReportLink(string Target, string Caption)
     /// <summary>Parameters of the source named otherwise in the target: source name → target name.</summary>
     public IReadOnlyDictionary<string, string> Parameters { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>Whether the menu of <paramref name="interaction"/> offers the link.</summary>
-    public bool AppliesTo(InteractionContext interaction) =>
-        (Model is null || Model == interaction.Visual.Model) && (!RequiresElement || interaction.Element is not null);
+    /// <summary>The command offering the link in the menu of the visuals (<see cref="EditorConfiguration.Commands"/>).</summary>
+    public EditorCommand Command => new("navigation." + Id, Caption)
+    {
+        Model = Model,
+        Place = RequiresElement ? CommandPlace.Element : CommandPlace.Visual,
+    };
 
     /// <summary>
     /// What the target receives from <paramref name="interaction"/>: the filters selecting the data the user points at

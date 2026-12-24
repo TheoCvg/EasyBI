@@ -331,7 +331,8 @@ public partial class DashboardView
         return AddFree(bounds with { X = bounds.X + FreeLayoutEngine.CopyOffset, Y = bounds.Y + FreeLayoutEngine.CopyOffset });
     }
 
-    private HashSet<string> SelectedIds() => [.. _selected.Select(DashboardPanel.GetItemId).OfType<string>()];
+    // Without the locked ones, which stay where they are
+    private HashSet<string> SelectedIds() => [.. Movable.Select(DashboardPanel.GetItemId).OfType<string>()];
 
     /// <summary>
     /// Moves the selected items of a free page together by an offset, in its pixels (the arrow keys). Moves that follow each other at once
@@ -372,7 +373,7 @@ public partial class DashboardView
         var menu = new ContextMenu();
         void Add(string header, Action choose, int atLeast = 1)
         {
-            var item = new MenuItem { Header = header, IsEnabled = !IsReadOnly && _selected.Count >= atLeast };
+            var item = new MenuItem { Header = header, IsEnabled = !IsReadOnly && Movable.Count() >= atLeast };
             item.Click += (_, _) => choose();
             menu.Items.Add(item);
         }
@@ -408,13 +409,13 @@ public partial class DashboardView
         BindArranging<SplitDirection>(DashboardCommands.DistributeItems, 3, DistributeSelected);
         BindArranging<StackingMove>(DashboardCommands.StackItems, 1, StackSelected);
         BindMenu(DashboardCommands.ShowPageMenu, () => true, PageMenu);
-        BindMenu(DashboardCommands.ShowArrangeMenu, () => LayoutKind == PageLayoutKind.Free && _selected.Count > 0, ArrangeMenu);
+        BindMenu(DashboardCommands.ShowArrangeMenu, () => LayoutKind == PageLayoutKind.Free && Movable.Any(), ArrangeMenu);
     }
 
     // The parameter is a value of the enumeration, or its name
     private void BindArranging<T>(System.Windows.Input.ICommand command, int atLeast, Action<T> execute) where T : struct, Enum
     {
-        T? Value(object? parameter) => !CanEditPage || LayoutKind != PageLayoutKind.Free || _selected.Count < atLeast ? null
+        T? Value(object? parameter) => !CanEditPage || LayoutKind != PageLayoutKind.Free || Movable.Count() < atLeast ? null
             : parameter is T value ? value
             : parameter is string name && Enum.TryParse<T>(name, ignoreCase: true, out var parsed) ? parsed : null;
         CommandBindings.Add(new(command,

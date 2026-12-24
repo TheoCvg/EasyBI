@@ -184,6 +184,13 @@ public sealed record VisualDefinition
     public VisualFormat? Format { get; init; }
 
     /// <summary>
+    /// Whether the visual stays as it is in the editor: not changed, moved by the user or removed. Its data still filters, and is still explored.
+    /// It keeps users from changing it by mistake, not who writes the report's file.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsLocked { get; init; }
+
+    /// <summary>
     /// Settings the contract does not know, by owner: a renderer (its options, under its name), a visual type, the
     /// application. Each one is the text of a JSON object, written as an object in the report.
     /// </summary>

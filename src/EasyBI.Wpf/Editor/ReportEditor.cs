@@ -33,7 +33,7 @@ public class ReportEditor : Control, IDesignerRules
 {
     public static readonly DependencyProperty ContextProperty = DependencyProperty.Register(
         nameof(Context), typeof(EasyBIContext), typeof(ReportEditor),
-        new PropertyMetadata(null, (d, e) => ((ReportEditor)d).OnContextChanged((EasyBIContext?)e.NewValue)));
+        new PropertyMetadata(null, (d, e) => ((ReportEditor)d).OnContextChanged((EasyBIContext?)e.OldValue, (EasyBIContext?)e.NewValue)));
 
     /// <summary>The report being edited (two-way). Setting it opens the report, with a new history of changes.</summary>
     public static readonly DependencyProperty ReportProperty = DependencyProperty.Register(
@@ -59,6 +59,18 @@ public class ReportEditor : Control, IDesignerRules
 
     public static readonly DependencyProperty StateProperty = StatePropertyKey.DependencyProperty;
 
+    private static readonly DependencyPropertyKey PanesPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(Panes), typeof(EditorPanes), typeof(ReportEditor), new PropertyMetadata(new EditorPanes()));
+
+    /// <summary>The panes the application gives the editor (<see cref="EditorConfiguration.Panes"/>), for its template: an absent one does not show.</summary>
+    public static readonly DependencyProperty PanesProperty = PanesPropertyKey.DependencyProperty;
+
+    private static readonly DependencyPropertyKey CommandsPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(Commands), typeof(IReadOnlyList<CommandButton>), typeof(ReportEditor), new PropertyMetadata(Array.Empty<CommandButton>()));
+
+    /// <summary>The commands of the application in the bar (<see cref="EditorConfiguration.Commands"/>), for its template.</summary>
+    public static readonly DependencyProperty CommandsProperty = CommandsPropertyKey.DependencyProperty;
+
     /// <summary>Whether the pane of the filters is open (two-way; true by default).</summary>
     public static readonly DependencyProperty IsFiltersPaneOpenProperty = RegisterPane(nameof(IsFiltersPaneOpen));
 
@@ -71,7 +83,7 @@ public class ReportEditor : Control, IDesignerRules
     /// <summary>
     /// Whether the report is read rather than edited (two-way; false by default). A reader goes from page to page, filters and selects without
     /// changing the <see cref="Report"/>; editing again brings back its filters. Always true when the application forbids editing
-    /// (<see cref="EasyBIContext.ForbidEditing"/>) or makes the editor read-only (<see cref="DashboardView.IsReadOnlyProperty"/>).
+    /// (<see cref="EasyBIContext.ForbidEditing"/>) or makes the editor read-only (<see cref="EditorConfiguration.IsReadOnly"/>, <see cref="DashboardView.IsReadOnlyProperty"/>).
     /// </summary>
     public static readonly DependencyProperty IsReadingProperty = DependencyProperty.Register(
         nameof(IsReading), typeof(bool), typeof(ReportEditor),
@@ -142,6 +154,8 @@ public class ReportEditor : Control, IDesignerRules
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => History?.Redo(), (_, e) => e.CanExecute = CanEdit && History?.CanRedo == true));
         CommandBindings.Add(new CommandBinding(ToggleReadingCommand, (_, _) => { if (!MustRead) SetCurrentValue(IsReadingProperty, !IsReading); }, (_, e) => e.CanExecute = Context is not null && !MustRead));
         CommandBindings.Add(new CommandBinding(ResetFiltersCommand, (_, _) => ResetFilters(), (_, e) => e.CanExecute = CanResetFilters));
+        // The captions of the commands follow the language (weak: it lives as long as the application)
+        System.ComponentModel.PropertyChangedEventManager.AddHandler(LocalizedStrings.EasyBI, OnLanguageChanged, string.Empty);
         InputBindings.Add(new KeyBinding(ApplicationCommands.Redo, Key.Z, ModifierKeys.Control | ModifierKeys.Shift));
         Loaded += (_, _) =>
         {
@@ -223,8 +237,12 @@ public class ReportEditor : Control, IDesignerRules
         set => SetValue(IsDataPaneOpenProperty, value);
     }
 
+    public EditorPanes Panes => (EditorPanes)GetValue(PanesProperty);
+
+    public IReadOnlyList<CommandButton> Commands => (IReadOnlyList<CommandButton>)GetValue(CommandsProperty);
+
     /// <summary>
-    /// The rules every change made in the panes must pass (see <see cref="DesignerContext.Rules"/>): each returns null to
+    /// The rules every change made in the panes must pass, after those of the application's configuration (<see cref="EasyBIContext.Editor"/>; see <see cref="DesignerContext.Rules"/>): each returns null to
     /// accept the change, or the message telling why it is refused. They stay when the <see cref="Context"/> changes.
     /// </summary>
     public ObservableCollection<Func<VisualChange, string?>> Rules { get; } = [];
@@ -245,7 +263,7 @@ public class ReportEditor : Control, IDesignerRules
     private bool CanEdit => Context is { CanEditReports: true } && !IsReading && !Dashboard.IsReadOnly;
 
     // The application says so, not the user
-    private bool MustRead => IsForbidden || Dashboard is { AsksReadOnly: true };
+    private bool MustRead => IsForbidden || Context?.Editor.IsReadOnly == true || Dashboard is { AsksReadOnly: true };
 
     private bool IsForbidden => _isForbidden || Context?.CanEditReports == false;
 
@@ -301,8 +319,40 @@ public class ReportEditor : Control, IDesignerRules
     private DashboardItem NewItem() =>
         Dashboard.Items.ToArray() is [{ Kind: DashboardItemKind.Empty } only] ? only : Dashboard.InsertBand(Dashboard.Panel.BandCount);
 
-    private void OnContextChanged(EasyBIContext? context)
+    // --- The configuration of the application ---
+
+    private void OnEditorChanged(object? sender, EventArgs e) => FollowConfiguration();
+
+    private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => ShowCommands();
+
+    private void FollowConfiguration()
     {
+        var panes = Context?.Editor.Panes ?? new();
+        PaneStates.Apply(this, Panes, panes, IsFiltersPaneOpenProperty, IsVisualizationsPaneOpenProperty, IsDataPaneOpenProperty);
+        SetValue(PanesPropertyKey, panes);
+        CoerceValue(IsReadingProperty);
+        ShowCommands();
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void ShowCommands() => SetValue(CommandsPropertyKey, Context is { } context
+        ? context.Editor.CommandsFor(CommandPlace.Toolbar, null, IsReading)
+            .Select(c => new CommandButton(c, new RelayCommand(
+                () => context.Pick(new PickedCommand(c.Id, CommandPlace.Toolbar) { Interaction = SelectedInteraction() }, this),
+                () => c.IsFor(SelectedVisual?.Visual)))).ToArray()
+        : Array.Empty<CommandButton>());
+
+    private DashboardItem? SelectedVisual => Dashboard.SelectedItems is [{ Visual: not null } only] ? only : null;
+
+    // As its view shows it, with the filters of the page
+    private InteractionContext? SelectedInteraction() => SelectedVisual is not { Visual: { } visual } item ? null
+        : Descendants(item).OfType<VisualView>().FirstOrDefault()?.InteractionFor(null)
+            ?? InteractionContext.Create(visual, null, null, FilterContext, Context?.Variables);
+
+    private void OnContextChanged(EasyBIContext? previous, EasyBIContext? context)
+    {
+        if (previous is not null) WeakEventManager<EasyBIContext, EventArgs>.RemoveHandler(previous, nameof(EasyBIContext.EditorChanged), OnEditorChanged);
+        if (context is not null) WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.EditorChanged), OnEditorChanged);
         _isForbidden |= context?.CanEditReports == false;
         CoerceValue(IsReadingProperty);
         if (State is { } old)
@@ -316,9 +366,11 @@ public class ReportEditor : Control, IDesignerRules
         {
             state.Edited += OnEdited;
             state.TypeChosen += OnTypeChosen;
+            state.Host = (this, SelectedInteraction);
         }
         SetValue(StatePropertyKey, state);
         ShareRules();
+        FollowConfiguration();
         _item = null;
         _known = null;
         Follow();
@@ -347,7 +399,7 @@ public class ReportEditor : Control, IDesignerRules
         {
             // Known before the visual loads: the panes tell a visual from a new one as it shows
             state.HasVisual = visual is not null;
-            if (visual is null) state.Start(VisualType.Bar);
+            if (visual is null) state.Start(state.NewType);
             else if (item == _item) state.Show(visual);
             else state.Load(visual);
             // A visual of a model the application does not have cannot be changed: it is left as it is
@@ -419,6 +471,7 @@ public class ReportEditor : Control, IDesignerRules
             Dashboard.SetReading(false, staysReadOnly: false);
         }
         Follow();
+        ShowCommands();
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -505,6 +558,9 @@ public static class ReportEditorSlots
 {
     /// <summary>The bar above the page while it is edited: new visual, undo, redo.</summary>
     public const string Toolbar = "ReportEditor.Toolbar";
+
+    /// <summary>The commands of the application above the page (<see cref="EditorConfiguration.Commands"/>), while it is edited or read.</summary>
+    public const string Commands = "ReportEditor.Commands";
 
     /// <summary>The button going from editing to reading and back, above the page; hidden when the application only lets reports be read.</summary>
     public const string ReadingMode = "ReportEditor.ReadingMode";

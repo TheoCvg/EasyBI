@@ -52,10 +52,13 @@ public static class ReportSerializer
     public static string Serialize(ReportDefinition report) => JsonSerializer.Serialize(report, Options);
 
     /// <summary>A theme as a file of its own, with its version. Its JSON schema is <c>schemas/easybi-theme.json</c>.</summary>
-    public static string SerializeTheme(ReportTheme theme)
+    public static string SerializeTheme(ReportTheme theme) => WithSchema(theme, ThemeSchema);
+
+    // The version first
+    private static string WithSchema<T>(T content, string schema)
     {
-        var json = new JsonObject { ["schema"] = ThemeSchema };
-        var properties = JsonSerializer.SerializeToNode(theme, Options)!.AsObject();
+        var json = new JsonObject { ["schema"] = schema };
+        var properties = JsonSerializer.SerializeToNode(content, Options)!.AsObject();
         foreach (var name in properties.Select(p => p.Key).ToArray())
         {
             var value = properties[name];
@@ -72,6 +75,31 @@ public static class ReportSerializer
     {
         CheckSchema(json, ThemeSchema);
         return JsonSerializer.Deserialize<ReportTheme>(json, Options) ?? throw new JsonException("Empty theme.");
+    }
+
+    /// <summary>The version of the format of the configuration of an editor.</summary>
+    public const string EditorSchema = "easybi-editor/v1";
+
+    /// <summary>The configuration of an editor as a file of its own, with its version. Its JSON schema is <c>schemas/easybi-editor.json</c>.</summary>
+    public static string SerializeEditor(EditorConfiguration editor) => WithSchema(editor, EditorSchema);
+
+    /// <summary>Reads a configuration of an editor; what it does not say is as by default. A missing caption reads as the id of the command.</summary>
+    /// <exception cref="JsonException">The text is not the JSON of a configuration, or a command has no id.</exception>
+    /// <exception cref="NotSupportedException">The configuration has another schema than <see cref="EditorSchema"/>.</exception>
+    public static EditorConfiguration DeserializeEditor(string json)
+    {
+        CheckSchema(json, EditorSchema);
+        var editor = JsonSerializer.Deserialize<EditorConfiguration>(json, Options) ?? throw new JsonException("Empty configuration.");
+        // A property written as null has no default value
+        return editor with
+        {
+            Panes = editor.Panes ?? new(),
+            VisualTypes = editor.VisualTypes ?? new(),
+            Rules = [.. (editor.Rules ?? []).Where(r => r is not null)],
+            Commands = [.. (editor.Commands ?? []).Select(c => string.IsNullOrEmpty(c?.Id)
+                ? throw new JsonException("A command has an \"id\".")
+                : c! with { Caption = c.Caption ?? c.Id })],
+        };
     }
 
     /// <exception cref="JsonException">The text is not the JSON of a report.</exception>

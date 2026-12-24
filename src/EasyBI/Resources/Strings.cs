@@ -36,6 +36,12 @@ internal static class Strings
     public static string ThemeForest => Get();
     public static string ThemeSunset => Get();
     public static string ThemeColorBlind => Get();
+    public static string VisualIsLocked => Get();
+    public static string VisualTypeIsLocked => Get();
+    public static string VisualFieldsAreLocked => Get();
+    public static string VisualTypeNotOffered => Get();
+    public static string WellTakesNoField => Get();
+    public static string WellTooltips => Get();
     public static string Blank => Get();
     public static string Yes => Get();
     public static string No => Get();

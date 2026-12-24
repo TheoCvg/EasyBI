@@ -27,7 +27,7 @@ public class VisualEditor : Control, IDesignerRules
 {
     public static readonly DependencyProperty ContextProperty = DependencyProperty.Register(
         nameof(Context), typeof(EasyBIContext), typeof(VisualEditor),
-        new PropertyMetadata(null, (d, e) => ((VisualEditor)d).OnContextChanged((EasyBIContext?)e.NewValue)));
+        new PropertyMetadata(null, (d, e) => ((VisualEditor)d).OnContextChanged((EasyBIContext?)e.OldValue, (EasyBIContext?)e.NewValue)));
 
     /// <summary>
     /// The visual being edited (two-way). Setting it loads the visual (a new history of changes; null starts a new one); every change of the end
@@ -42,6 +42,12 @@ public class VisualEditor : Control, IDesignerRules
         nameof(State), typeof(DesignerContext), typeof(VisualEditor), new PropertyMetadata(null));
 
     public static readonly DependencyProperty StateProperty = StatePropertyKey.DependencyProperty;
+
+    private static readonly DependencyPropertyKey PanesPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(Panes), typeof(EditorPanes), typeof(VisualEditor), new PropertyMetadata(new EditorPanes()));
+
+    /// <summary>The panes the application gives the editor (<see cref="EditorConfiguration.Panes"/>), for its template: an absent one does not show.</summary>
+    public static readonly DependencyProperty PanesProperty = PanesPropertyKey.DependencyProperty;
 
     /// <summary>Whether the pane of the filters is open (two-way; true by default).</summary>
     public static readonly DependencyProperty IsFiltersPaneOpenProperty = RegisterPane(nameof(IsFiltersPaneOpen));
@@ -101,8 +107,10 @@ public class VisualEditor : Control, IDesignerRules
         set => SetValue(IsDataPaneOpenProperty, value);
     }
 
+    public EditorPanes Panes => (EditorPanes)GetValue(PanesProperty);
+
     /// <summary>
-    /// The rules every change of the visual must pass (see <see cref="DesignerContext.Rules"/>): each returns null to accept the change, or the
+    /// The rules every change of the visual must pass, after those of the application's configuration (<see cref="EasyBIContext.Editor"/>; see <see cref="DesignerContext.Rules"/>): each returns null to accept the change, or the
     /// message telling why it is refused. They stay when the <see cref="Context"/> changes.
     /// </summary>
     public ObservableCollection<Func<VisualChange, string?>> Rules { get; } = [];
@@ -113,10 +121,23 @@ public class VisualEditor : Control, IDesignerRules
     /// </summary>
     public DesignerContext? State => (DesignerContext?)GetValue(StateProperty);
 
-    private void OnContextChanged(EasyBIContext? context)
+    private void OnEditorChanged(object? sender, EventArgs e) => FollowConfiguration();
+
+    private void FollowConfiguration()
     {
+        var panes = Context?.Editor.Panes ?? new();
+        PaneStates.Apply(this, Panes, panes, IsFiltersPaneOpenProperty, IsVisualizationsPaneOpenProperty, IsDataPaneOpenProperty);
+        SetValue(PanesPropertyKey, panes);
+    }
+
+    private void OnContextChanged(EasyBIContext? previous, EasyBIContext? context)
+    {
+        if (previous is not null) WeakEventManager<EasyBIContext, EventArgs>.RemoveHandler(previous, nameof(EasyBIContext.EditorChanged), OnEditorChanged);
+        if (context is not null) WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.EditorChanged), OnEditorChanged);
+        FollowConfiguration();
         if (State is { } old) old.PropertyChanged -= OnStatePropertyChanged;
         var state = context is null ? null : new DesignerContext(context) { ReportTheme = EasyBITheme.GetReportTheme(this) };
+        if (state is not null) state.Host = (this, () => null);
         SetValue(StatePropertyKey, state);
         if (state is null) return;
         foreach (var rule in Rules) state.Rules.Add(rule);
@@ -142,7 +163,8 @@ public class VisualEditor : Control, IDesignerRules
         _syncing = true;
         try
         {
-            if (visual is null) state.Clear();
+            // A new visual starts with a type offered, whatever the one before
+            if (visual is null) state.Start(state.Context.Editor.VisualTypes.Includes(state.SelectedType) ? state.SelectedType : state.NewType);
             else state.Load(visual);
         }
         finally

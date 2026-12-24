@@ -75,10 +75,10 @@ public sealed class FreeLayoutBehavior : DashboardBehavior
         _ => Cursors.SizeNESW,
     };
 
-    private DashboardItem? Resized => View.SelectedItems is [var only] ? only : null;
+    private DashboardItem? Resized => View.SelectedItems is [{ IsLocked: false } only] ? only : null;
 
     // A finger does not hover: the item it selected has its grip too
-    private DashboardItem? Gripped => Overlay.HoveredItem ?? Resized;
+    private DashboardItem? Gripped => Overlay.HoveredItem is { } hovered ? hovered.IsLocked ? null : hovered : Resized;
 
     private Rect? PlaceGrip(DashboardOverlay overlay, Size size)
     {
@@ -111,10 +111,10 @@ public sealed class FreeLayoutBehavior : DashboardBehavior
 
     private void Start(ItemEdges edges)
     {
-        if (_pressed is not { } item || item.Parent != Panel || Panel.Layout.Free is not { } free) return;
-        // Those selected with it follow; another one becomes the selection
+        if (_pressed is not { IsLocked: false } item || item.Parent != Panel || Panel.Layout.Free is not { } free) return;
+        // Those selected with it follow, but the locked ones; another one becomes the selection
         if (!item.IsSelected) View.Select(item);
-        HashSet<string> ids = [.. View.SelectedItems.Select(DashboardPanel.GetItemId).OfType<string>()];
+        HashSet<string> ids = [.. View.SelectedItems.Where(i => !i.IsLocked).Select(DashboardPanel.GetItemId).OfType<string>()];
         Overlay.Lock(item);
         _drag = new(item, ids, edges, Panel.Layout, FreeLayoutEngine.BoundsOf(free.Items.Where(i => ids.Contains(i.Id)).Select(i => i.Bounds)), View.BeginEdit());
     }

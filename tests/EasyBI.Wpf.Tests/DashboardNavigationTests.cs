@@ -111,9 +111,13 @@ public class DashboardNavigationTests
     {
         var link = new ReportLink("target", "Target") { Model = "sales", RequiresElement = true };
 
-        Assert.True(link.AppliesTo(NorthWeb()));
-        Assert.False(link.AppliesTo(NorthWeb() with { Element = null }));
-        Assert.False((link with { Model = "other" }).AppliesTo(NorthWeb()));
+        bool Offered(ReportLink link, CommandPlace place) =>
+            new EditorConfiguration { Commands = [link.Command] }.CommandsFor(place, NorthWeb().Visual, isReading: true).Any();
+
+        Assert.True(Offered(link, CommandPlace.Element));
+        Assert.False(Offered(link, CommandPlace.Visual));
+        Assert.True(Offered(link with { RequiresElement = false }, CommandPlace.Visual));
+        Assert.False(Offered(link with { Model = "other" }, CommandPlace.Element));
     }
 
     [Fact]
@@ -219,7 +223,7 @@ public class DashboardNavigationTests
     });
 
     [Fact]
-    public void The_menu_of_a_visual_of_the_dashboard_offers_the_links_that_apply() => Sta.Run(() =>
+    public void The_menu_of_a_visual_offers_the_links_that_apply_and_follows_the_one_picked() => Sta.Run(() =>
     {
         // The context comes after the navigation, as through a binding
         var dashboard = new DashboardView();
@@ -228,6 +232,7 @@ public class DashboardNavigationTests
         dashboard.Context = context;
         navigation.Links.Add(new ReportLink("details", "Details") { Model = "sales" });
         navigation.Links.Add(new ReportLink("elsewhere", "Elsewhere") { Model = "other" });
+        context.Editor = new() { Commands = [.. navigation.Commands] };
         navigation.Start("start");
         // The dashboard's panel is part of its template: shown away from the screen
         var window = new System.Windows.Window { Content = dashboard, Width = 400, Height = 300, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
@@ -236,17 +241,17 @@ public class DashboardNavigationTests
         {
             var inside = new VisualView { Context = context, Definition = ByRegion };
             dashboard.Panel.Children.Add(inside);
-            var outside = new VisualView { Context = context, Definition = ByRegion };
-
             var menu = context.MenuForTests(inside);
 
             var goTo = Assert.IsType<System.Windows.Controls.MenuItem>(Assert.Single(menu!.Items));
-            Assert.Equal(["Details"], goTo.Items.OfType<System.Windows.Controls.MenuItem>().Select(i => i.Header));
-            Assert.Null(context.MenuForTests(outside));
+            Assert.Equal("Details", Assert.IsType<System.Windows.Controls.TextBlock>(goTo.Header).Text);
+            goTo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+            Assert.Equal(["start", "details"], navigation.History.Path.Select(p => p.ReportId));
 
             // Disposed, it no longer listens to the context
             navigation.Dispose();
-            Assert.Null(context.MenuForTests(inside));
+            goTo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+            Assert.Equal(2, navigation.History.Path.Count);
         }
         finally
         {

@@ -9,7 +9,7 @@ namespace EasyBI;
 /// Transport-neutral JSON of what travels between an application and a data source it reaches remotely: the
 /// <see cref="VisualDataRequest"/> of a visual, its <see cref="VisualData"/>, a model's <see cref="ModelMetadata"/>, the
 /// distinct values of a dimension, a visual ready to draw (<see cref="VisualDescription"/>) and what the user points at in
-/// it (<see cref="InteractionContext"/>), the visual types (<see cref="VisualTypeDefinition"/>), the comparisons over time
+/// it (<see cref="InteractionContext"/>, <see cref="PickedCommand"/>), the visual types (<see cref="VisualTypeDefinition"/>), the comparisons over time
 /// (<see cref="TimeCatalog"/>), the aggregations (<see cref="AggregationCatalog"/>) and the ways of showing a value (<see cref="ShowAsCatalog"/>). How the JSON travels (HTTP, gRPC, a queue...) is the application's business.
 /// Values keep their type through the trip: dates, date periods, numbers, texts and booleans. In a description and in
 /// what the user points at, which have no column to tell it, a date reads as its text, which filters the same.
@@ -77,6 +77,12 @@ public static class DataSerializer
 
     public static InteractionContext DeserializeInteraction(string json) =>
         JsonSerializer.Deserialize<InteractionContext>(json, Options) ?? throw new JsonException("Empty interaction context.");
+
+    /// <summary>A command the user picked, with what it is about.</summary>
+    public static string Serialize(PickedCommand command) => JsonSerializer.Serialize(command, Options);
+
+    public static PickedCommand DeserializeCommand(string json) =>
+        JsonSerializer.Deserialize<PickedCommand>(json, Options) ?? throw new JsonException("Empty command.");
 
     public static string Serialize(ModelMetadata metadata) => JsonSerializer.Serialize(metadata, Options);
 

@@ -20,6 +20,9 @@ public sealed record VisualChange(VisualDefinition Before, VisualDefinition Afte
     /// </summary>
     public bool FieldsChanged => !Fields(Before).SequenceEqual(Fields(After));
 
+    /// <summary>Whether the visual had fields before the change: without any, it is only being made.</summary>
+    internal bool HadFields => Fields(Before).Any();
+
     private static IEnumerable<string> Fields(VisualDefinition visual) =>
     [
         .. visual.Axis.Select(a => "axis:" + a.Field),
