@@ -365,12 +365,13 @@ public class EditorConfigurationUiTests
         dashboard.SelectAll();
 
         Assert.True(dashboard.MoveSelectedBy(10, 10));
-        Behavior<FreeLayoutBehavior>(editor).Simulate(Item(editor, "b"), ItemEdges.None, [new Vector(0, 100)], commit: true);
+        // Far from the lines of the other: it sticks to them from further away on a small screen, where the page is scaled down
+        Behavior<FreeLayoutBehavior>(editor).Simulate(Item(editor, "b"), ItemEdges.None, [new Vector(0, 400)], commit: true);
         Behavior<FreeLayoutBehavior>(editor).Simulate(Item(editor, "a"), ItemEdges.None, [new Vector(0, 100)], commit: true);
         dashboard.AlignSelected(ItemAlignment.Left);
 
         Assert.Equal(before, Bounds("a"));
-        Assert.Equal(110, Bounds("b").Y);
+        Assert.Equal(410, Bounds("b").Y);
     }, FreeReport(Sales("a", isLocked: true), Sales("b")));
 
     [Fact]
