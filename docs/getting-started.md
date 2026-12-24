@@ -169,11 +169,12 @@ See the [report format](reference/report-format.md).
       that fails. The bar shows how long the last refresh took.
     - The charting library, the control library, light or dark, and the language.
 
-    The server and the application also run apart, on two computers if you like:
+    The server and the application also run apart:
 
     ```
     dotnet run --project samples/EasyBI.Sample -- server http://localhost:5180
     dotnet run --project samples/EasyBI.Sample -- client http://localhost:5180
     ```
 
-    The server of the sample has no authentication: keep it on a network you trust.
+    On two computers, the server listens to `http://*:5180` and the client is given its address (`http://computer:5180`). The server of the sample
+    has no authentication: keep it on a network you trust.
