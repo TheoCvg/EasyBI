@@ -71,7 +71,7 @@ public partial class DashboardView : Control
             // A read-only dashboard has no selection to act on
             if (d is DashboardView view && (bool)e.NewValue) view.UnselectAll();
             CommandManager.InvalidateRequerySuggested();
-        }));
+        }, (d, value) => (bool)value || d is DashboardView { _staysReadOnly: true } or DashboardView { Context.CanEditReports: false }));
 
     /// <summary>
     /// True (default): only the visuals of the items in or near the visible part of the dashboard query their data (see
@@ -108,6 +108,10 @@ public partial class DashboardView : Control
     private bool _viewportQueued;
     private bool _isLoadedOnce;
     private bool _isLoading;
+    // The report is only read: it stays as it is, whatever changes what shows
+    private bool _isReading;
+    private bool _staysReadOnly;
+    private string? _readState;
 
     static DashboardView() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(DashboardView), new FrameworkPropertyMetadata(typeof(DashboardView)));
@@ -243,6 +247,7 @@ public partial class DashboardView : Control
         new KeyboardLayoutBehavior(),
         new BandMenuBehavior(),
         new BandScrollBehavior(),
+        new EnlargeBehavior(),
         new TextEditBehavior(),
         new UndoRedoBehavior(),
     ];
@@ -293,6 +298,7 @@ public partial class DashboardView : Control
     /// <param name="pageId">The page to show, such as the one the change was made on (<see cref="DashboardChangedEventArgs.PageId"/>); null for the current one.</param>
     public void Restore(ReportDefinition report, string? pageId = null)
     {
+        if (IsFrozen) return;
         if (pageId is not null && pageId != _page.Id) PageChanging?.Invoke(this, EventArgs.Empty);
         Show(report, pageId ?? _page.Id);
     }
@@ -304,6 +310,7 @@ public partial class DashboardView : Control
         _nextPageId = null;
         Apply(report, pageId);
         _committed = Capture();
+        _readState = IsFrozen ? ShownState() : null;
         PushReport();
         PruneSelection();
     }
@@ -376,7 +383,7 @@ public partial class DashboardView : Control
     {
         // Two dashboards may share their filters: those of the page of the other one are not this page's
         // Read-only, the user filters what shows without changing the report
-        if (sender is not FilterContext filters || filters.PageId != _page.Id || IsReadOnly) return;
+        if (sender is not FilterContext filters || filters.PageId != _page.Id || IsReadOnly || IsFrozen) return;
         _page = _page with { Filters = filters.PageFilters };
         _report = _report with { Pages = [.. _report.Pages.Select(p => p.Id == _page.Id ? p with { Filters = _page.Filters } : p)] };
         Commit();
@@ -385,6 +392,7 @@ public partial class DashboardView : Control
     /// <summary>Changes the filters of the whole report, as one change. They are saved only: the <see cref="EasyBI.FilterContext"/> applies them.</summary>
     internal void SetReportFilters(IReadOnlyList<ReportFilter> filters)
     {
+        if (IsFrozen) return;
         _report = _report with { Filters = filters };
         Commit();
     }
@@ -461,6 +469,7 @@ public partial class DashboardView : Control
     // A change of the pages, shown on the page `shown`; undone and redone on the page `changed` (the one the user was on, for a new page)
     private void ChangePages(Func<ReportDefinition, ReportDefinition> change, string shown, string changed)
     {
+        if (IsFrozen) return;
         if (_editDepth > 0) throw new InvalidOperationException("The pages of a report change outside of an edit (BeginEdit).");
         var before = Capture();
         var after = change(before);
@@ -471,9 +480,52 @@ public partial class DashboardView : Control
         Changed?.Invoke(this, new DashboardChangedEventArgs(before, _committed, changed) { PageIdAfter = shown });
     }
 
+    // --- Reading ---
+
+    /// <summary>
+    /// Whether changes of the report are refused, however they are made: the controls that make them are not shown either, but a tool may show
+    /// them. A report that <see cref="IsReadOnly"/> alone protects from the user can still be changed by the application.
+    /// </summary>
+    internal bool IsFrozen => _isReading || Context?.CanEditReports == false;
+
+    /// <summary>Whether it is read-only for its editor, not because the application says so.</summary>
+    internal bool StaysReadOnly => _staysReadOnly;
+
+    /// <summary>Whether the report is read or edited, for its editor.</summary>
+    /// <param name="isReading">Whether the report stays as it is.</param>
+    /// <param name="staysReadOnly">Whether <see cref="IsReadOnly"/> stays true too, whatever it is set to.</param>
+    internal void SetReading(bool isReading, bool staysReadOnly)
+    {
+        if (isReading && !_isReading)
+        {
+            EndTyping();
+            Freeze();
+        }
+        (_isReading, _staysReadOnly) = (isReading, staysReadOnly);
+        CoerceValue(IsReadOnlyProperty);
+    }
+
+    private void Freeze()
+    {
+        _report = _committed;
+        _page = _report.Pages.FirstOrDefault(p => p.Id == _page.Id) ?? _page;
+        _readState = ShownState();
+    }
+
+    // The visuals of the page and where they are, as they show
+    private string ShownState()
+    {
+        var layout = DashboardLayout.GetLayout(Panel, e => (e as DashboardItem)?.Visual?.Id);
+        return ReportSerializer.Serialize(new ReportDefinition
+        {
+            Pages = [new ReportPage { Id = "", Layout = layout, Visuals = [.. Items.Select(i => i.Visual).OfType<VisualDefinition>().OrderBy(v => v.Id, StringComparer.Ordinal)] }],
+        });
+    }
+
     /// <summary>The current report, with the page shown as it is now.</summary>
     public ReportDefinition Capture()
     {
+        if (IsFrozen) return _report;
         var layout = DashboardLayout.GetLayout(Panel, e => (e as DashboardItem)?.Visual?.Id);
         // Visuals are saved in reading order
         var visuals = Enumerable.Range(0, Panel.BandCount).SelectMany(Panel.ChildrenOf)
@@ -526,6 +578,12 @@ public partial class DashboardView : Control
     public void Commit()
     {
         if (_editDepth > 0) return;
+        if (IsFrozen)
+        {
+            // Refused: the page is put back
+            if (_readState != ShownState()) Show(_report, _page.Id);
+            return;
+        }
         var after = Capture();
         var before = _committed;
         PruneSelection();
@@ -573,6 +631,8 @@ public partial class DashboardView : Control
 
     private void OnContextChanged(EasyBIContext? context)
     {
+        if (context?.CanEditReports == false) Freeze();
+        CoerceValue(IsReadOnlyProperty);
         // A report loaded before the context brought its calculated measures and variables
         if (context is not null && _pendingMeasures is { } measures)
         {
@@ -1121,6 +1181,7 @@ public partial class DashboardView : Control
     // Removed items leave the selection
     private void PruneSelection()
     {
+        if (EnlargedItem is { } enlarged && (enlarged.Parent != Panel || enlarged.Kind != DashboardItemKind.Visual)) Shrink();
         if (_selected.Any(i => i.Parent != Panel)) SetSelection(_selected.Where(i => i.Parent == Panel).ToList());
     }
 
@@ -1188,6 +1249,7 @@ public partial class DashboardView : Control
         CommandBindings.Add(new CommandBinding(ApplicationCommands.SelectAll, (_, _) => SelectAll(), (_, e) => e.CanExecute = !IsReadOnly));
         BindSide(DashboardCommands.MoveItem, single: true, _ => true, side => MoveSelected(side));
         BindFreePageCommands();
+        BindEnlarging();
         BindSide(DashboardCommands.MoveItemToNewBand, single: true, side => side is ItemSide.Above or ItemSide.Below, side => MoveSelected(side, toNewBand: true));
         BindSide(DashboardCommands.ExtendItem, single: false, _ => true, side => ExtendSelected(width: side is ItemSide.Left or ItemSide.Right));
     }

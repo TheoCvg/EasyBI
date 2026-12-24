@@ -83,6 +83,12 @@ public static class DashboardCommands
     /// <summary>Shows the page as it says again: a free page around its visuals (<see cref="PageDisplay"/>), a grid at its size.</summary>
     public static RoutedCommand ResetZoom { get; } = new(nameof(ResetZoom), typeof(DashboardCommands));
 
+    /// <summary>Shows a visual over the whole page (<see cref="DashboardView.Enlarge"/>); the parameter is its item.</summary>
+    public static RoutedCommand Enlarge { get; } = new(nameof(Enlarge), typeof(DashboardCommands));
+
+    /// <summary>Shows the page again, in place of the visual enlarged (<see cref="DashboardView.Shrink"/>).</summary>
+    public static RoutedCommand Shrink { get; } = new(nameof(Shrink), typeof(DashboardCommands));
+
     internal static (double X, double Y) OffsetOf(ItemSide direction) => direction switch
     {
         ItemSide.Left => (-1, 0),

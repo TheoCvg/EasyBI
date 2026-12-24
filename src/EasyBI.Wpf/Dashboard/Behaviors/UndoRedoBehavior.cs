@@ -23,9 +23,9 @@ public sealed class UndoRedoBehavior : DashboardBehavior, INotifyPropertyChanged
     /// <summary>Number of changes that can be undone.</summary>
     public int MaxHistory { get; set; } = 50;
 
-    public bool CanUndo => CanEdit && _undo.Count > 0;
+    public bool CanUndo => !View.IsReadOnly && _undo.Count > 0;
 
-    public bool CanRedo => CanEdit && _redo.Count > 0;
+    public bool CanRedo => !View.IsReadOnly && _redo.Count > 0;
 
     protected override void OnAttach()
     {

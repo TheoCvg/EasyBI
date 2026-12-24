@@ -34,6 +34,7 @@
                     <Border Background="{DynamicResource {x:Static bi:EasyBITheme.SecondarySoftBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.SecondarySoftBorderBrushKey}}" BorderThickness="1" CornerRadius="13" Padding="10,3,4,3" Margin="3">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock VerticalAlignment="Center"><Run Text="{Binding Caption, Mode=OneWay}" /><Run Text="{bi:Localize LabelSuffix}" /></TextBlock>
+                            <TextBlock x:Name="Lock" Text="🔒" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="{bi:Localize FilterLocked}" Visibility="Collapsed" />
                             <ToggleButton x:Name="Toggle" Margin="6,0,0,0" Padding="6,1" FontSize="11"
                                           Content="{Binding Filter.Summary}"
                                           IsEnabled="{Binding Filter.IsLoading, Converter={x:Static designer:InverseBooleanConverter.Instance}}" />
@@ -44,10 +45,19 @@
                                     <designer:FilterEditor DataContext="{Binding Filter}" />
                                 </Border>
                             </Popup>
-                            <Button Style="{StaticResource ChipButton}" Command="{x:Static bi:FilterBar.RemoveFilterCommand}" ToolTip="{bi:Localize RemoveFilter}" />
+                            <Button x:Name="Remove" Style="{StaticResource ChipButton}" Command="{x:Static bi:FilterBar.RemoveFilterCommand}" ToolTip="{bi:Localize RemoveFilter}" />
                         </StackPanel>
                     </Border>
                 </bi:SlotHost>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsEditable}" Value="False">
+                        <Setter TargetName="Lock" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="Toggle" Property="IsEnabled" Value="False" />
+                    </DataTrigger>
+                    <Trigger SourceName="Remove" Property="IsEnabled" Value="False">
+                        <Setter TargetName="Remove" Property="Visibility" Value="Collapsed" />
+                    </Trigger>
+                </DataTemplate.Triggers>
             </DataTemplate>
         </Style.Resources>
         <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />

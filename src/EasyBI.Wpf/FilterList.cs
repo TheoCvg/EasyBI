@@ -93,8 +93,53 @@ public sealed class FilterList : ObservableObject, IDropHandler
     /// <summary>The filters shown, an empty one included until it is removed or another page shows.</summary>
     public ReadOnlyObservableCollection<Slicer> Slicers { get; }
 
-    /// <summary>Whether filters can be added: there are models and a <see cref="FilterContext"/>.</summary>
-    public bool CanAdd => _context is not null && _filterContext is not null;
+    /// <summary>Whether filters can be added: there are models and a <see cref="FilterContext"/>, and the report is not just read.</summary>
+    public bool CanAdd => _context is not null && _filterContext is { IsReading: false };
+
+    /// <summary>
+    /// Whether the report is read (<see cref="FilterContext.IsReading"/>): the filters are those of the report, less the hidden ones, and the user only
+    /// changes what those that are not locked keep.
+    /// </summary>
+    public bool IsReading
+    {
+        get => _isReading;
+        private set
+        {
+            if (!SetProperty(ref _isReading, value)) return;
+            OnPropertyChanged(nameof(CanAdd));
+        }
+    }
+
+    private bool _isReading;
+
+    /// <summary>Whether the list is for readers whatever the context says: locked filters do not change, hidden ones do not show.</summary>
+    internal bool IsForReaders { get; init; }
+
+    private bool ObeysAccess => IsForReaders || _filterContext?.IsReading == true;
+
+    private IReadOnlyList<ReportFilter> Opened =>
+        _filterContext is not { } filters ? [] : Level == FilterLevel.Page ? filters.OpenedPageFilters : filters.OpenedFilters;
+
+    // What the report says of a filter, which an imposed one or that of the reader does not
+    private (bool IsLocked, bool IsHidden) AccessOf(ReportFilter filter)
+    {
+        var opened = Opened.FirstOrDefault(f => IsOn(f, filter));
+        return (filter.IsLocked || opened?.IsLocked == true, filter.IsHidden || opened?.IsHidden == true);
+    }
+
+    private static bool IsOn(ReportFilter a, ReportFilter b) => a.Model == b.Model && a.Filter.Field == b.Filter.Field;
+
+    // The filters to show, as they are now: those of the report first, one the reader cleared included, to fill in again
+    private List<(ReportFilter Filter, bool IsCleared)> Shown()
+    {
+        var current = Filters;
+        if (!ObeysAccess) return [.. current.Select(f => (f, false))];
+        IEnumerable<(ReportFilter, bool)> all = _filterContext?.IsReading == true
+            ? Opened.Select(o => current.FirstOrDefault(f => IsOn(f, o)) is { } now ? (now, false) : (o, true))
+                .Concat(current.Where(f => !Opened.Any(o => IsOn(f, o))).Select(f => (f, false)))
+            : current.Select(f => (f, false));
+        return [.. all.Where(f => !AccessOf(f.Item1).IsHidden)];
+    }
 
     /// <summary>Opens the menu of the columns to filter on, under an element (the parameter); see <see cref="OpenAddMenu"/>.</summary>
     public ICommand AddCommand { get; }
@@ -107,10 +152,10 @@ public sealed class FilterList : ObservableObject, IDropHandler
 
     private IReadOnlyList<ReportFilter> Filters => _filterContext is not { } filters ? [] : Level == FilterLevel.Page ? filters.PageFilters : filters.Filters;
 
-    private void Set(string model, FilterSpec filter)
+    private void Set(ReportFilter filter)
     {
-        if (Level == FilterLevel.Page) _filterContext?.SetPageFilter(model, filter);
-        else _filterContext?.SetFilter(model, filter);
+        if (Level == FilterLevel.Page) _filterContext?.SetPageFilter(filter);
+        else _filterContext?.SetFilter(filter);
     }
 
     private void Unset(string model, string field)
@@ -131,8 +176,15 @@ public sealed class FilterList : ObservableObject, IDropHandler
         return slicer;
     }
 
-    /// <summary>Removes a filter.</summary>
+    /// <summary>Removes a filter; does nothing when the report is just read, or the filter locked for who uses the list.</summary>
     public void Remove(Slicer slicer)
+    {
+        if (CanRemove(slicer)) Discard(slicer);
+    }
+
+    internal bool CanRemove(Slicer slicer) => _filterContext?.IsReading != true && slicer.IsEditable;
+
+    private void Discard(Slicer slicer)
     {
         _slicers.Remove(slicer);
         Unset(slicer.Model, slicer.Filter.Field.Name);
@@ -214,13 +266,13 @@ public sealed class FilterList : ObservableObject, IDropHandler
         var name = slicer.Filter.Field.Name;
         // In its place, an empty one too, with the filter as it is now: the slicer only knows the operator it was made with
         var filter = Filters.FirstOrDefault(f => f.Model == slicer.Model && f.Filter.Field == name)?.Filter;
-        if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is not { } field) Remove(slicer);
+        if (model.Metadata.Fields.FirstOrDefault(f => f.Name == name) is not { } field) Discard(slicer);
         else if (filter?.Fits(field.DataType) == true)
-            Replace(slicer, Create(model, field, filter.Values, filter.Operator, filter.Grain));
+            Replace(slicer, Create(model, field, filter.Values, filter.Operator, filter.Grain, slicer));
         else
         {
             // Its formula gives something else: a range of numbers says nothing of texts, and every visual would fail
-            Replace(slicer, Create(model, field, null, DefaultOperator(field)));
+            Replace(slicer, Create(model, field, null, DefaultOperator(field), access: slicer));
             if (filter is not null) Unset(slicer.Model, name);
         }
     }
@@ -255,18 +307,33 @@ public sealed class FilterList : ObservableObject, IDropHandler
         var isOtherPage = Level == FilterLevel.Page && _pageId != filters.PageId;
         _pageId = filters.PageId;
 
-        var shown = _slicers.Select(s => s.ToReportFilter()).OfType<ReportFilter>().ToList();
-        if (!isOtherPage && shown.Count == Filters.Count && shown.Zip(Filters, Same).All(same => same)) return;
+        var isOtherMode = IsReading != filters.IsReading;
+        IsReading = filters.IsReading;
 
+        var expected = Shown();
+        var current = expected.Where(f => !f.IsCleared).Select(f => f.Filter).ToList();
+        var shown = _slicers.Select(s => s.ToReportFilter()).OfType<ReportFilter>().ToList();
+        if (!isOtherPage && !isOtherMode && shown.Count == current.Count && shown.Zip(current, Same).All(same => same)
+            // A reader's list has a place for each filter of the report, however they were cleared
+            && (!IsReading || _slicers.Count == expected.Count)) return;
+
+        var expanded = isOtherPage || isOtherMode ? [] : _slicers.Where(s => s.Filter.IsExpanded).Select(s => (s.Model, s.Filter.Field.Name)).ToList();
         _slicers.Clear();
-        foreach (var filter in Filters)
+        foreach (var (filter, isCleared) in expected)
         {
             if (Find(filter.Model) is not { } model || model.Metadata.Fields.FirstOrDefault(f => f.Name == filter.Filter.Field) is not { } field) continue;
-            _slicers.Add(Create(model, field, filter.Filter.Values, filter.Filter.Operator, filter.Filter.Grain));
+            var slicer = isCleared
+                ? Create(model, field, null, DefaultOperator(field))
+                : Create(model, field, filter.Filter.Values, filter.Filter.Operator, filter.Filter.Grain);
+            (var isLocked, var isHidden) = AccessOf(filter);
+            slicer.SetAccess(isLocked, isHidden, isEditable: !ObeysAccess || !isLocked);
+            slicer.Filter.IsExpanded = slicer.IsEditable && expanded.Contains((slicer.Model, slicer.Filter.Field.Name));
+            _slicers.Add(slicer);
         }
     }
 
-    private Slicer Create(ISemanticModel model, FieldDescriptor field, IEnumerable<string?>? values, FilterOperator @operator, DateGrain grain = DateGrain.None)
+    private Slicer Create(ISemanticModel model, FieldDescriptor field, IEnumerable<string?>? values, FilterOperator @operator, DateGrain grain = DateGrain.None,
+        Slicer? access = null)
     {
         Slicer? slicer = null;
         var caption = _context!.Models.Count > 1 ? $"{model.Metadata.Caption} › {field.Caption}" : field.Caption;
@@ -275,6 +342,8 @@ public sealed class FilterList : ObservableObject, IDropHandler
             {
                 FiltersOthers = _context.Relations.Relations.Any(r => r.To == model.Metadata.Name),
             });
+        if (access is not null) slicer.SetAccess(access.IsLocked, access.IsHidden, access.IsEditable);
+        slicer.AccessChanged = Apply;
         return slicer;
     }
 
@@ -282,7 +351,14 @@ public sealed class FilterList : ObservableObject, IDropHandler
     {
         // Replaced while its values were loading
         if (!_slicers.Contains(slicer)) return;
-        if (slicer.ToReportFilter() is { } filter) Set(filter.Model, filter.Filter);
+        if (!slicer.IsEditable)
+        {
+            // Refused, however it was changed: shows what applies again
+            _slicers.Clear();
+            Sync();
+            return;
+        }
+        if (slicer.ToReportFilter() is { } filter) Set(filter);
         else Unset(slicer.Model, slicer.Filter.Field.Name);
     }
 
@@ -292,7 +368,7 @@ public sealed class FilterList : ObservableObject, IDropHandler
 
     private static bool Same(ReportFilter a, ReportFilter b) =>
         a.Model == b.Model && a.Filter.Field == b.Filter.Field && a.Filter.Operator == b.Filter.Operator
-        && a.Filter.Grain == b.Filter.Grain
+        && a.Filter.Grain == b.Filter.Grain && a.IsLocked == b.IsLocked && a.IsHidden == b.IsHidden
         // The order of a list of values says nothing, the one of a minimum and a maximum does
         && (a.Filter.Operator is FilterOperator.In or FilterOperator.NotIn
             ? new HashSet<string?>(a.Filter.Values).SetEquals(b.Filter.Values)
@@ -300,13 +376,37 @@ public sealed class FilterList : ObservableObject, IDropHandler
 }
 
 /// <summary>A filter of the report or of a page: a field of a model and its checked values.</summary>
-public sealed class Slicer(string model, string caption, FilterItem filter)
+public sealed class Slicer(string model, string caption, FilterItem filter) : ObservableObject
 {
+    private bool _isLocked;
+    private bool _isHidden;
+
+    /// <summary>Readers see the filter without changing it (<see cref="ReportFilter.IsLocked"/>).</summary>
+    public bool IsLocked
+    {
+        get => _isLocked;
+        set { if (IsEditable && SetProperty(ref _isLocked, value)) AccessChanged?.Invoke(this); }
+    }
+
+    /// <summary>Readers do not see the filter (<see cref="ReportFilter.IsHidden"/>).</summary>
+    public bool IsHidden
+    {
+        get => _isHidden;
+        set { if (IsEditable && SetProperty(ref _isHidden, value)) AccessChanged?.Invoke(this); }
+    }
+
+    /// <summary>Whether whoever uses the list can change what the filter keeps: false for a reader and a locked filter.</summary>
+    public bool IsEditable { get; private set; } = true;
+
+    internal Action<Slicer>? AccessChanged { get; set; }
+
+    internal void SetAccess(bool isLocked, bool isHidden, bool isEditable) => (_isLocked, _isHidden, IsEditable) = (isLocked, isHidden, isEditable);
+
     public string Model { get; } = model;
 
     public string Caption { get; } = caption;
 
     public FilterItem Filter { get; } = filter;
 
-    public ReportFilter? ToReportFilter() => Filter.ToFilterSpec() is { } spec ? new ReportFilter(Model, spec) : null;
+    public ReportFilter? ToReportFilter() => Filter.ToFilterSpec() is { } spec ? new ReportFilter(Model, spec) { IsLocked = IsLocked, IsHidden = IsHidden } : null;
 }

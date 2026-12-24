@@ -56,6 +56,8 @@ public class ItemToolbarBehavior : DashboardBehavior
             });
         }
 
+        if (item.Kind == DashboardItemKind.Visual) yield return Button(EnlargeBehavior.Icon, "Enlarge", () => View.Enlarge(item));
+
         // On a free page, items cover each other and are aligned
         if (Panel.IsFree)
         {

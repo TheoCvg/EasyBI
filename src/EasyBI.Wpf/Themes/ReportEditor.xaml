@@ -293,6 +293,30 @@
                         </Setter.Value>
                     </Setter>
                 </Style>
+                <!-- Pale until it is checked -->
+                <Style x:Key="AccessButton" TargetType="ToggleButton">
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="FontSize" Value="11" />
+                    <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
+                    <Setter Property="Opacity" Value="0.35" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <Border Background="Transparent" Padding="3,0">
+                                    <ContentPresenter />
+                                </Border>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Opacity" Value="0.7" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Opacity" Value="1" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
                 <Style x:Key="FilterCard" TargetType="HeaderedContentControl">
                     <Setter Property="Focusable" Value="False" />
                     <Setter Property="Margin" Value="3" />
@@ -303,16 +327,17 @@
                                         BorderThickness="1" CornerRadius="4" Padding="6">
                                     <StackPanel>
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource ChipButton}" VerticalAlignment="Top" ToolTip="{bi:Localize RemoveFilter}"
+                                            <Button x:Name="Remove" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" VerticalAlignment="Top" ToolTip="{bi:Localize RemoveFilter}"
                                                     Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}" />
-                                            <Button DockPanel.Dock="Right" Content="↺" VerticalAlignment="Top" MinWidth="0" Padding="4,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
+                                            <ContentPresenter x:Name="Access" DockPanel.Dock="Right" VerticalAlignment="Top" Content="{TemplateBinding Tag}" />
+                                            <Button x:Name="Clear" DockPanel.Dock="Right" Content="↺" VerticalAlignment="Top" MinWidth="0" Padding="4,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
                                                     ToolTip="{bi:Localize ClearFilter}" AutomationProperties.Name="{bi:Localize ClearFilter}"
                                                     Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}"
                                                     Command="{Binding DataContext.ClearFilterCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
                                                     Visibility="{Binding Content.CanClear, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}" />
-                                            <ToggleButton Style="{StaticResource CardHeader}" IsChecked="{Binding Content.IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                            <ToggleButton x:Name="Header" Style="{StaticResource CardHeader}" IsChecked="{Binding Content.IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=HeaderedContentControl}}" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Text="{Binding Content.Summary, RelativeSource={RelativeSource AncestorType=HeaderedContentControl}}" FontSize="11" TextTrimming="CharacterEllipsis"
@@ -320,11 +345,19 @@
                                                 </StackPanel>
                                             </ToggleButton>
                                         </DockPanel>
-                                        <designer:FilterEditor DataContext="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" MinWidth="0" Margin="0,8,0,0"
+                                        <designer:FilterEditor x:Name="Editor" DataContext="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" MinWidth="0" Margin="0,8,0,0"
                                                                Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" />
                                     </StackPanel>
                                 </Border>
                                 <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsReading, RelativeSource={RelativeSource AncestorType=local:FiltersPane}}" Value="True">
+                                        <Setter TargetName="Remove" Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding DataContext.IsEditable, RelativeSource={RelativeSource Self}, FallbackValue=True}" Value="False">
+                                        <Setter TargetName="Clear" Property="Visibility" Value="Collapsed" />
+                                        <Setter TargetName="Header" Property="IsEnabled" Value="False" />
+                                        <Setter TargetName="Editor" Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Content.IsFound, RelativeSource={RelativeSource Self}}" Value="False">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
@@ -340,7 +373,27 @@
                     <HeaderedContentControl Style="{StaticResource FilterCard}" Header="{Binding Caption}" Content="{Binding}" />
                 </DataTemplate>
                 <DataTemplate x:Key="SlicerTemplate" DataType="{x:Type bi:Slicer}">
-                    <HeaderedContentControl Style="{StaticResource FilterCard}" Header="{Binding Caption}" Content="{Binding Filter}" />
+                    <!-- Whoever edits says what readers get: a filter they do not change, or do not see -->
+                    <HeaderedContentControl x:Name="Slicer" Style="{StaticResource FilterCard}" Header="{Binding Caption}" Content="{Binding Filter}">
+                        <HeaderedContentControl.Tag>
+                            <StackPanel Orientation="Horizontal">
+                                <ToggleButton x:Name="Lock" Style="{StaticResource AccessButton}" Content="🔒" IsChecked="{Binding IsLocked}" ToolTip="{bi:Localize LockFilter}"
+                                              AutomationProperties.Name="{bi:Localize LockFilter}" />
+                                <ToggleButton x:Name="Hide" Style="{StaticResource AccessButton}" Content="🚫" IsChecked="{Binding IsHidden}" ToolTip="{bi:Localize HideFilter}"
+                                              AutomationProperties.Name="{bi:Localize HideFilter}" />
+                                <TextBlock x:Name="Locked" Text="🔒" FontSize="11" Margin="4,0" ToolTip="{bi:Localize FilterLocked}" Visibility="Collapsed" />
+                            </StackPanel>
+                        </HeaderedContentControl.Tag>
+                    </HeaderedContentControl>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsReading, RelativeSource={RelativeSource AncestorType=local:FiltersPane}}" Value="True">
+                            <Setter TargetName="Lock" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Hide" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsEditable}" Value="False">
+                            <Setter TargetName="Locked" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
 
                 <!-- The filters of a level, where fields are dropped -->
@@ -355,11 +408,14 @@
                                         BorderThickness="1" CornerRadius="6" Padding="3">
                                     <StackPanel>
                                         <ItemsPresenter />
-                                        <TextBlock Text="{bi:Localize FilterDropHint}" FontStyle="Italic" FontSize="11" Margin="6" TextWrapping="Wrap" IsHitTestVisible="False"
+                                        <TextBlock x:Name="Hint" Text="{bi:Localize FilterDropHint}" FontStyle="Italic" FontSize="11" Margin="6" TextWrapping="Wrap" IsHitTestVisible="False"
                                                    Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                                     </StackPanel>
                                 </Border>
                                 <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsReading, RelativeSource={RelativeSource AncestorType=local:FiltersPane}}" Value="True">
+                                        <Setter TargetName="Hint" Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
                                     <Trigger Property="dnd:DropTarget.IsDragOver" Value="True">
                                         <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
                                     </Trigger>
@@ -382,9 +438,14 @@
                 <DataTemplate x:Key="LevelTemplate" DataType="{x:Type bi:FilterList}">
                     <StackPanel>
                         <ItemsControl Style="{StaticResource FilterZone}" ItemsSource="{Binding Slicers}" ItemTemplate="{StaticResource SlicerTemplate}" dnd:DropTarget.Handler="{Binding}" />
-                        <Button Content="{bi:Localize AddFilter}" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,2" Cursor="Hand" IsEnabled="{Binding CanAdd}"
+                        <Button x:Name="Add" Content="{bi:Localize AddFilter}" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,2" Cursor="Hand" IsEnabled="{Binding CanAdd}"
                                 Command="{Binding AddCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
                     </StackPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsReading}" Value="True">
+                            <Setter TargetName="Add" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </ResourceDictionary>
         </Style.Resources>
@@ -406,7 +467,11 @@
                                                IsHitTestVisible="False" Visibility="Collapsed" FontStyle="Italic"
                                                Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                                 </Grid>
-                                <bi:SlotHost Slot="{x:Static local:FiltersPaneSlots.VisualFilters}" Orientation="Vertical">
+                                <Button x:Name="Reset" Content="{bi:Localize ResetFilters}" ToolTip="{bi:Localize ResetFiltersHint}" Command="{x:Static local:ReportEditor.ResetFiltersCommand}"
+                                        HorizontalAlignment="Left" Padding="8,2" Margin="0,0,0,6" Cursor="Hand" Visibility="Collapsed" />
+                                <TextBlock x:Name="NoFilter" Text="{bi:Localize NoReaderFilter}" TextWrapping="Wrap" FontStyle="Italic" Visibility="Collapsed"
+                                           Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                                <bi:SlotHost x:Name="VisualLevel" Slot="{x:Static local:FiltersPaneSlots.VisualFilters}" Orientation="Vertical">
                                     <StackPanel>
                                         <TextBlock Text="{bi:Localize FiltersOnVisual}" Style="{StaticResource SectionHeader}" Margin="0,4,0,6" />
                                         <TextBlock x:Name="NoVisual" Text="{bi:Localize PaneNoVisualFilters}" TextWrapping="Wrap" FontStyle="Italic" FontSize="11" Visibility="Collapsed"
@@ -441,6 +506,32 @@
                         <Trigger Property="Search" Value="">
                             <Setter TargetName="SearchPlaceholder" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <!-- A reader filters the page and the report; a level without filters says nothing to them -->
+                        <Trigger Property="IsReading" Value="True">
+                            <Setter TargetName="VisualLevel" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Reset" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsReading, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding HasFilters, RelativeSource={RelativeSource Self}}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="NoFilter" Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsReading, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding PageFilters.Slicers.Count, RelativeSource={RelativeSource Self}}" Value="0" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="PageLevel" Property="Visibility" Value="Collapsed" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsReading, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding ReportFilters.Slicers.Count, RelativeSource={RelativeSource Self}}" Value="0" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="ReportLevel" Property="Visibility" Value="Collapsed" />
+                        </MultiDataTrigger>
                         <!-- A visual edited on its own: there is no page nor report to filter -->
                         <Trigger Property="FilterContext" Value="{x:Null}">
                             <Setter TargetName="PageLevel" Property="Visibility" Value="Collapsed" />
@@ -474,7 +565,7 @@
         </Setter>
     </Style>
 
-    <!-- The page and, beside it, the panes; a read-only page has none to show -->
+    <!-- The page and, beside it, the panes; a reader only has that of the filters -->
     <Style TargetType="local:ReportEditor">
         <Style.Resources>
             <!-- Flat buttons of the bar of the pages: drawn whole, like the chips -->
@@ -545,6 +636,47 @@
                     </Trigger>
                 </DataTemplate.Triggers>
             </DataTemplate>
+
+            <!-- What only exists while the report is edited: a reader has nothing hidden to bring back -->
+            <DataTemplate x:Key="EditingToolbar">
+                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.Toolbar}">
+                    <StackPanel Orientation="Horizontal" Margin="12,8">
+                        <Button Content="{bi:Localize NewVisual}" Command="{x:Static local:ReportEditor.NewVisualCommand}" Padding="10,4" Margin="0,0,10,0" Cursor="Hand" />
+                        <Button Content="↶" Command="{x:Static ApplicationCommands.Undo}" ToolTip="{bi:Localize DesignerUndo}" Padding="8,4" Margin="0,0,4,0" Cursor="Hand" />
+                        <Button Content="↷" Command="{x:Static ApplicationCommands.Redo}" ToolTip="{bi:Localize DesignerRedo}" Padding="8,4" Cursor="Hand" />
+                        <Button Content="{bi:Localize PageMenu}" Command="{x:Static dashboard:DashboardCommands.ShowPageMenu}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource AncestorType=local:ReportEditor}}"
+                                CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{bi:Localize PageOptions}" Padding="10,4" Margin="10,0,4,0" Cursor="Hand" />
+                        <Button x:Name="Arrange" Content="{bi:Localize ArrangeMenu}" Command="{x:Static dashboard:DashboardCommands.ShowArrangeMenu}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource AncestorType=local:ReportEditor}}"
+                                CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{bi:Localize ArrangeItems}" Padding="10,4" Cursor="Hand" />
+                    </StackPanel>
+                </bi:SlotHost>
+                <DataTemplate.Triggers>
+                    <!-- The items of a grid are not arranged by hand -->
+                    <DataTrigger Binding="{Binding Dashboard.LayoutKind, RelativeSource={RelativeSource AncestorType=local:ReportEditor}}" Value="Grid">
+                        <Setter TargetName="Arrange" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+            <DataTemplate x:Key="EditingPanes">
+                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.Panes}">
+                    <StackPanel Orientation="Horizontal">
+                        <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.FiltersPane}">
+                            <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" />
+                        </bi:SlotHost>
+                        <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.VisualizationsPane}">
+                            <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" />
+                        </bi:SlotHost>
+                        <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.DataPane}">
+                            <local:DataPane State="{Binding}" IsOpen="{Binding IsDataPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" />
+                        </bi:SlotHost>
+                    </StackPanel>
+                </bi:SlotHost>
+            </DataTemplate>
+            <DataTemplate x:Key="ReadingPanes">
+                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.FiltersPane}">
+                    <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" />
+                </bi:SlotHost>
+            </DataTemplate>
         </Style.Resources>
         <Setter Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.BackgroundBrushKey}}" />
         <Setter Property="Foreground" Value="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" />
@@ -553,30 +685,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="local:ReportEditor">
                     <DockPanel DataContext="{Binding State, RelativeSource={RelativeSource TemplatedParent}}" Background="{TemplateBinding Background}">
-                        <bi:SlotHost x:Name="Toolbar" Slot="{x:Static local:ReportEditorSlots.Toolbar}" DockPanel.Dock="Top">
-                            <StackPanel Orientation="Horizontal" Margin="12,8">
-                                <Button Content="{bi:Localize NewVisual}" Command="{x:Static local:ReportEditor.NewVisualCommand}" Padding="10,4" Margin="0,0,10,0" Cursor="Hand" />
-                                <Button Content="↶" Command="{x:Static ApplicationCommands.Undo}" ToolTip="{bi:Localize DesignerUndo}" Padding="8,4" Margin="0,0,4,0" Cursor="Hand" />
-                                <Button Content="↷" Command="{x:Static ApplicationCommands.Redo}" ToolTip="{bi:Localize DesignerRedo}" Padding="8,4" Cursor="Hand" />
-                                <Button Content="{bi:Localize PageMenu}" Command="{x:Static dashboard:DashboardCommands.ShowPageMenu}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
-                                        CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{bi:Localize PageOptions}" Padding="10,4" Margin="10,0,4,0" Cursor="Hand" />
-                                <Button x:Name="Arrange" Content="{bi:Localize ArrangeMenu}" Command="{x:Static dashboard:DashboardCommands.ShowArrangeMenu}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}"
-                                        CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{bi:Localize ArrangeItems}" Padding="10,4" Cursor="Hand" />
-                            </StackPanel>
-                        </bi:SlotHost>
-                        <bi:SlotHost x:Name="Panes" Slot="{x:Static local:ReportEditorSlots.Panes}" DockPanel.Dock="Right">
-                            <StackPanel Orientation="Horizontal">
-                                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.FiltersPane}">
-                                    <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
-                                </bi:SlotHost>
-                                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.VisualizationsPane}">
-                                    <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
-                                </bi:SlotHost>
-                                <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.DataPane}">
-                                    <local:DataPane State="{Binding}" IsOpen="{Binding IsDataPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
-                                </bi:SlotHost>
-                            </StackPanel>
-                        </bi:SlotHost>
+                        <DockPanel DockPanel.Dock="Top">
+                            <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.ReadingMode}" DockPanel.Dock="Right">
+                                <Button x:Name="Mode" Content="{bi:Localize ReadingMode}" ToolTip="{bi:Localize ReadingModeHint}" Command="{x:Static local:ReportEditor.ToggleReadingCommand}"
+                                        Padding="10,4" Margin="12,8" Cursor="Hand" />
+                            </bi:SlotHost>
+                            <ContentControl x:Name="Toolbar" Content="{Binding}" ContentTemplate="{StaticResource EditingToolbar}" Focusable="False" />
+                        </DockPanel>
+                        <ContentControl x:Name="Panes" DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource EditingPanes}" Focusable="False" />
                         <!-- The tabs of the pages, under the page (shown read-only too, to go from page to page) -->
                         <bi:SlotHost x:Name="PageTabs" Slot="{x:Static local:ReportEditorSlots.PageTabs}" DockPanel.Dock="Bottom"
                                      DataContext="{Binding Pages, RelativeSource={RelativeSource TemplatedParent}}">
@@ -624,16 +740,18 @@
                         <ContentPresenter Content="{Binding Dashboard, RelativeSource={RelativeSource TemplatedParent}}" />
                     </DockPanel>
                     <ControlTemplate.Triggers>
-                        <!-- The items of a grid are not arranged by hand -->
-                        <DataTrigger Binding="{Binding Dashboard.LayoutKind, RelativeSource={RelativeSource TemplatedParent}}" Value="Grid">
-                            <Setter TargetName="Arrange" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <!-- Set on the editor or on its page: inherited downwards only -->
-                        <DataTrigger Binding="{Binding Dashboard.(dashboard:DashboardView.IsReadOnly), RelativeSource={RelativeSource TemplatedParent}}" Value="True">
-                            <Setter TargetName="Toolbar" Property="Visibility" Value="Collapsed" />
-                            <Setter TargetName="Panes" Property="Visibility" Value="Collapsed" />
+                        <Trigger Property="IsReading" Value="True">
+                            <Setter TargetName="Toolbar" Property="ContentTemplate" Value="{x:Null}" />
+                            <Setter TargetName="Toolbar" Property="Content" Value="{x:Null}" />
+                            <Setter TargetName="Panes" Property="ContentTemplate" Value="{StaticResource ReadingPanes}" />
                             <Setter TargetName="AddPage" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
+                            <Setter TargetName="Mode" Property="Content" Value="{bi:Localize EditingMode}" />
+                            <Setter TargetName="Mode" Property="ToolTip" Value="{bi:Localize EditingModeHint}" />
+                        </Trigger>
+                        <!-- The application only lets the report be read -->
+                        <Trigger SourceName="Mode" Property="IsEnabled" Value="False">
+                            <Setter TargetName="Mode" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

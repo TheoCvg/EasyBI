@@ -25,6 +25,23 @@ public sealed class EasyBIContext
 
     public static EasyBIContext Create() => new();
 
+    /// <summary>Whether reports can be edited; false once <see cref="ForbidEditing"/> was called.</summary>
+    public bool CanEditReports { get; private set; } = true;
+
+    /// <summary>
+    /// Reports are only read, for good: editors stay in reading mode, dashboards are read-only, and both refuse any change of their report. Call it
+    /// before the controls get the context.
+    /// </summary>
+    /// <remarks>
+    /// It keeps users from editing with the controls, tools that show or change them at runtime included. It is no protection against who controls
+    /// the process: check who saves a report where it is saved, and filter confidential data in the model or on the server.
+    /// </remarks>
+    public EasyBIContext ForbidEditing()
+    {
+        CanEditReports = false;
+        return this;
+    }
+
     /// <summary>Raised when the active renderer or the theme changes: visuals redraw.</summary>
     public event EventHandler? Changed;
 
