@@ -46,6 +46,8 @@ and checking a value found filter on the values found, unless **Add current sele
 A selection is saved as the shorter list: the values kept (`In`) or those left out (`NotIn`). Every value unchecked
 keeps no row (`In` without values).
 
+A filter of the report or of a page stays in the report before it is filled in, for a reader to do it (`NotIn` without values, `ReportFilter.Empty`).
+
 A filter lists the first 10,000 values (`DistinctValuesRequest.DefaultLimit`). Beyond, it says so, and its search asks
 the model for the values containing the longest word typed (`DistinctValuesRequest.Search`): a column of a million
 customers stays searchable. The values not listed keep the state of the filter: kept when it filters "all except",

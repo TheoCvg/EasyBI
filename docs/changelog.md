@@ -192,6 +192,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 ### Fixed
 
 - The total of a LiveCharts2 waterfall was drawn hollow.
+- A filter of the report or of a page on the current period ("This month") was removed as soon as it was chosen.
+- A filter of the report or of a page that was added and not filled in yet went away with another page, or when the report was opened again. It is now
+  in the report (`ReportFilter.Empty`, `IsEmpty`), and queries go without it: `FilterContext.Filters` and `PageFilters` may have some.
 - "This month" on the 28th, 29th or 30th of March, compared with the month before, left out the last day of February.
 - A filter on dates up to 9999-12-31 failed with a comparison or a total over time.
 - A total over time compared with another period was empty on the dates where that period has no row: the total of February 2024 is the one of

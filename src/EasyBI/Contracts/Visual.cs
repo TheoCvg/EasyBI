@@ -194,6 +194,13 @@ public sealed record VisualDefinition
 /// <summary>Report filter: applies to every visual querying the model <paramref name="Model"/>.</summary>
 public sealed record ReportFilter(string Model, FilterSpec Filter)
 {
+    /// <summary>A filter on a column that keeps every row until someone fills it in: "all except" nothing.</summary>
+    public static ReportFilter Empty(string model, string field) => new(model, new FilterSpec(field, FilterOperator.NotIn, []));
+
+    /// <summary>Whether the filter keeps every row, as an <see cref="Empty"/> one: it has its place in the report, and queries go without it.</summary>
+    [JsonIgnore]
+    public bool IsEmpty => Filter is { Operator: FilterOperator.NotIn, Values.Count: 0 };
+
     /// <summary>Readers of the report see the filter but do not change it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsLocked { get; init; }

@@ -139,4 +139,33 @@ public class ReadingFiltersTests
         Assert.DoesNotContain("isHidden", json);
         Assert.True(ReportSerializer.Deserialize(json).Filters[0].IsLocked);
     }
+
+    [Fact]
+    public void The_current_period_is_a_filter_though_it_has_no_value()
+    {
+        var filters = new FilterContext();
+        filters.LoadPage(new ReportPage { Id = "one" });
+        foreach (var @operator in new[] { FilterOperator.Previous, FilterOperator.Current })
+        {
+            filters.SetFilter("sales", PeriodFilters.Relative("Day", @operator, DateGrain.Month));
+            filters.SetPageFilter("sales", PeriodFilters.Relative("Day", @operator, DateGrain.Month));
+            Assert.Equal([@operator, @operator], filters.FiltersOn("sales").Select(f => f.Operator));
+        }
+    }
+
+    [Fact]
+    public void An_empty_filter_has_its_place_in_the_report_and_not_in_the_queries()
+    {
+        var filters = new FilterContext();
+        filters.LoadPage(new ReportPage { Id = "one" });
+        filters.SetFilter(ReportFilter.Empty("sales", "Region") with { IsLocked = true });
+        filters.SetPageFilter(ReportFilter.Empty("sales", "Channel"));
+
+        Assert.True(Assert.Single(filters.SavedFilters) is { IsEmpty: true, IsLocked: true });
+        Assert.True(Assert.Single(filters.PageFilters).IsEmpty);
+        Assert.Empty(filters.FiltersOn("sales"));
+
+        filters.SetFilter("sales", new("Region", FilterOperator.NotIn, []));
+        Assert.Empty(filters.Filters);
+    }
 }

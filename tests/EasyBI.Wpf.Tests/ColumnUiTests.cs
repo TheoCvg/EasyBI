@@ -495,7 +495,7 @@ public class ColumnUiTests
             context.Columns.Set(Net with { Formula = after });
             Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0] != slicer);
             Pump();
-            Assert.Equal(isKept ? 1 : 0, filters.Filters.Count);
+            Assert.Equal(!isKept, Assert.Single(filters.Filters).IsEmpty);
             Assert.Equal(isKept, Assert.Single(bar.Slicers).ToReportFilter() is not null);
         });
     });
@@ -521,7 +521,7 @@ public class ColumnUiTests
             context.Columns.Set(Net with { Formula = after });
             Wait(() => bar.Slicers.Count == 1 && bar.Slicers[0] != slicer);
             Pump();
-            Assert.Equal(isKept ? 1 : 0, filters.Filters.Count);
+            Assert.Equal(!isKept, Assert.Single(filters.Filters).IsEmpty);
             Assert.Equal(isKept ? FilterOperator.Between : null, Assert.Single(bar.Slicers).ToReportFilter()?.Filter.Operator);
         });
     });

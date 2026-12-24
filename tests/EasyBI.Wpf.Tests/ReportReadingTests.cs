@@ -275,7 +275,7 @@ public class ReportReadingTests
         Settle();
         var pane = All<FiltersPane>(editor).Single();
         pane.PageFilters.Slicers.Single().Filter.Clear();
-        Assert.Empty(editor.FilterContext!.PageFilters);
+        Assert.True(Assert.Single(editor.FilterContext!.PageFilters).IsEmpty);
         editor.PageId = "two";
         Settle();
         Assert.Empty(pane.PageFilters.Slicers);
@@ -373,5 +373,212 @@ public class ReportReadingTests
             editor.IsReading = false;
             Settle();
         }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_visual_edited_elsewhere_does_not_enter_a_report_that_is_read_meanwhile(bool isForbidden) => Shown(editor =>
+    {
+        EditVisualRequestedEventArgs? request = null;
+        editor.Dashboard.EditVisualRequested += (_, e) => request = e;
+        editor.Dashboard.EditVisual(Item(editor, "a"));
+        editor.PageId = "two";
+        if (isForbidden) editor.Context = Context().ForbidEditing();
+        else editor.IsReading = true;
+        var before = Json(editor.Dashboard.Report!);
+        request!.Complete(Sales("a") with { Title = "Other" });
+        Assert.Equal(before, Json(editor.Dashboard.Report!));
+
+        request = null;
+        editor.Dashboard.EditVisual(Item(editor, "c"));
+        Assert.Null(request);
+    });
+
+    [Fact]
+    public void Editing_stays_forbidden_whatever_context_comes_next() => Shown(editor =>
+    {
+        var before = Json(editor.Dashboard.Report!);
+        foreach (var context in new[] { null, Context() })
+        {
+            editor.Context = context;
+            Settle();
+            Assert.True(editor.IsReading && editor.Dashboard.IsReadOnly);
+            Assert.Single(All<DesignerPane>(editor));
+            editor.Dashboard.Remove(editor.Dashboard.Items.First());
+            Assert.Equal(before, Json(editor.Dashboard.Report!));
+        }
+    }, context: Context().ForbidEditing());
+
+    [Fact]
+    public void Read_only_and_reading_come_and_go_in_any_order() => Shown(editor =>
+    {
+        void Is(bool isReading)
+        {
+            Settle();
+            Assert.Equal((isReading, isReading, isReading), (editor.IsReading, editor.Dashboard.IsReadOnly, editor.Dashboard.IsFrozen));
+            Assert.Equal(isReading ? 1 : 3, All<DesignerPane>(editor).Length);
+        }
+        // The user reads, then the application takes the right to edit away
+        editor.IsReading = true;
+        DashboardView.SetIsReadOnly(editor, true);
+        ReportEditor.ToggleReadingCommand.Execute(null, editor);
+        Is(true);
+        editor.IsReading = false;
+        Is(true);
+        DashboardView.SetIsReadOnly(editor, false);
+        Is(false);
+
+        // The other way round
+        DashboardView.SetIsReadOnly(editor, true);
+        Is(true);
+        editor.IsReading = true;
+        DashboardView.SetIsReadOnly(editor, false);
+        Is(true);
+        Assert.True(ReportEditor.ToggleReadingCommand.CanExecute(null, editor));
+        editor.IsReading = false;
+        Is(false);
+    });
+
+    [Fact]
+    public void What_was_changed_before_reading_is_kept() => Shown(editor =>
+    {
+        editor.Context!.Variables.SetValue("N", "9");
+        editor.Context.Measures.Set(new CalculatedMeasure { Name = "M", Model = "sales", Formula = "1" });
+        var tab = editor.Pages.Tabs[0];
+        tab.IsRenaming = true;
+        tab.Draft = "Summary";
+
+        editor.IsReading = true;
+        Assert.False(ReportEditor.ResetFiltersCommand.CanExecute(null, editor));
+        editor.Context.Variables.SetValue("N", "12");
+        editor.IsReading = false;
+
+        var report = editor.Dashboard.Capture();
+        Assert.Equal(("9", "M", "Summary"), (report.Variables[0].Value, report.Measures.Single().Name, report.Pages[0].Title));
+        Assert.Equal("9", editor.Context.Variables.Find("N")!.Value);
+    });
+
+    [Fact]
+    public void An_edit_open_when_reading_starts_is_put_back() => Shown(editor =>
+    {
+        var before = Json(editor.Dashboard.Report!);
+        var edit = editor.Dashboard.BeginEdit();
+        editor.Dashboard.InsertBand(0);
+        editor.IsReading = true;
+        edit.Commit();
+        edit.Dispose();
+        Settle();
+        Assert.Equal(2, editor.Dashboard.Items.Count());
+        editor.IsReading = false;
+        Assert.Equal(before, Json(editor.Dashboard.Capture()));
+    });
+
+    [Fact]
+    public void A_slider_moved_just_before_editing_again_changes_nothing() => Shown(editor =>
+    {
+        editor.IsReading = true;
+        Settle();
+        All<Slider>(editor.Dashboard).Single().Value = 12;
+        editor.IsReading = false;
+        All<VariableView>(editor.Dashboard).Single().CommitPending();
+        Assert.Null(editor.Context!.Variables.Find("N")!.Value);
+    }, Report with
+    {
+        Variables = [new() { Name = "N", Formula = "5 BETWEEN 1 AND 20" }],
+        Pages = [new() { Id = "one", Visuals = [new() { Id = "v", Type = VisualType.Variable, Variable = "N" }] }],
+    });
+
+    [Fact]
+    public void Under_an_enlarged_visual_no_command_changes_the_page() => Shown(editor =>
+    {
+        var view = editor.Dashboard;
+        view.Enlarge(Item(editor, "a"));
+        ApplicationCommands.SelectAll.Execute(null, view);
+        ApplicationCommands.Delete.Execute(null, view);
+        Assert.Equal(2, view.Items.Count());
+
+        // A new visual shows
+        editor.NewVisual();
+        Assert.Null(view.EnlargedItem);
+    });
+
+    [Fact]
+    public void After_an_enlarged_visual_the_page_loads_again() => Shown(editor =>
+    {
+        editor.IsReading = true;
+        Settle();
+        editor.Dashboard.Enlarge(Item(editor, "a"));
+        Settle();
+        Window.GetWindow(editor)!.Width = 900;
+        Settle();
+        editor.Dashboard.Shrink();
+        Settle();
+        Assert.All(editor.Dashboard.Items, item => Assert.True(item.IsInViewport));
+    });
+
+    [Fact]
+    public void A_filter_bar_does_not_replace_a_hidden_filter_nor_change_an_imposed_one_that_is_locked() => Sta.Run(() =>
+    {
+        var filters = new FilterContext();
+        filters.Load([new("sales", Keeps("Region", "North")) { IsLocked = true }, new("sales", Keeps("Channel", "Web")) { IsHidden = true }]);
+        filters.Impose([new("sales", Keeps("Region", "South"))]);
+        var list = new FilterList(FilterLevel.Report) { IsForReaders = true, Context = Context(), FilterContext = filters };
+
+        Assert.Null(list.Add("sales", "Channel"));
+        var region = Assert.Single(list.Slicers);
+        Assert.False(region.IsEditable);
+        list.Remove(region);
+        Assert.Equal("Region=South; Channel=Web", Values(filters.Filters));
+    });
+
+    [Fact]
+    public void A_dashboard_does_not_save_the_filters_of_a_reader() => Sta.Run(() =>
+    {
+        var filters = new FilterContext();
+        var view = new DashboardView { Context = Context(), Report = Report };
+        VisualView.SetFilterContext(view, filters);
+        filters.StartReading();
+        filters.SetPageFilter("sales", Keeps("Channel", "Shop"));
+        Assert.Equal("Channel=Web", Values(view.Report!.Pages[0].Filters));
+    });
+
+    [Fact]
+    public void An_editor_leaves_the_memory() => Sta.Run(() =>
+    {
+        static WeakReference Make() => new(new ReportEditor());
+        var editor = Make();
+        for (var i = 0; i < 5 && editor.IsAlive; i++)
+        {
+            Settle();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        Assert.False(editor.IsAlive);
+    });
+
+    [Fact]
+    public void A_filter_not_filled_in_yet_stays_on_its_page_and_is_there_for_readers() => Shown(editor =>
+    {
+        FilterList Page() => All<FiltersPane>(editor).Single().PageFilters;
+        editor.PageId = "two";
+        Settle();
+        Page().Add("sales", "Region");
+        Settle();
+        editor.PageId = "one";
+        Settle();
+        editor.PageId = "two";
+        editor.IsReading = true;
+        Settle();
+
+        var filter = Assert.Single(Page().Slicers).Filter;
+        Assert.Equal("Region", filter.Field.Name);
+        Assert.False(filter.CanClear);
+        Assert.Empty(editor.FilterContext!.FiltersOn("sales").Where(f => f.Values.Count == 0));
+
+        editor.IsReading = false;
+        Settle();
+        Page().Remove(Page().Slicers.Single());
+        Assert.Empty(editor.Dashboard.Report!.Pages[1].Filters);
     });
 }

@@ -175,14 +175,20 @@ public sealed class FilterContext
     }
 
     /// <summary>Adds or replaces the filter of the page on this field; one without values is removed, as with <see cref="SetFilter(string, FilterSpec)"/>.</summary>
-    public void SetPageFilter(string model, FilterSpec filter) =>
-        SetPageFilter((Find(PageFilters, model, filter.Field) ?? new ReportFilter(model, filter)) with { Filter = filter });
+    public void SetPageFilter(string model, FilterSpec filter)
+    {
+        if (IsRemoval(filter)) RemovePageFilter(model, filter.Field);
+        else SetPageFilter((Find(PageFilters, model, filter.Field) ?? new ReportFilter(model, filter)) with { Filter = filter });
+    }
 
-    /// <summary>Adds or replaces the filter of the page on this field, whether readers see it and change it included.</summary>
+    /// <summary>
+    /// Adds or replaces the filter of the page on this field, whether readers see it and change it included. An empty one
+    /// (<see cref="ReportFilter.Empty"/>) stays, to be filled in.
+    /// </summary>
     public void SetPageFilter(ReportFilter set)
     {
         var (model, filter) = (set.Model, set.Filter);
-        if (IsRemoval(filter))
+        if (!set.IsEmpty && IsRemoval(filter))
         {
             RemovePageFilter(model, filter.Field);
             return;
@@ -213,7 +219,7 @@ public sealed class FilterContext
     }
 
     /// <summary>The filters of the report and of the page shown on a model, without the selections.</summary>
-    public IReadOnlyList<FilterSpec> FiltersOn(string model) => [.. _filters.Concat(PageFilters).Where(f => f.Model == model).Select(f => f.Filter)];
+    public IReadOnlyList<FilterSpec> FiltersOn(string model) => [.. _filters.Concat(PageFilters).Where(f => f.Model == model && !f.IsEmpty).Select(f => f.Filter)];
 
     /// <summary>
     /// Selections made in visuals, one per source visual (Ctrl+click in another visual adds one). A visual is filtered
@@ -278,18 +284,26 @@ public sealed class FilterContext
     /// </summary>
     public void SetFilter(string model, FilterSpec filter)
     {
+        if (IsRemoval(filter))
+        {
+            RemoveFilter(model, filter.Field);
+            return;
+        }
         var known = _replaced.TryGetValue((model, filter.Field), out var replaced) && replaced is not null ? replaced : Find(_filters, model, filter.Field);
         SetFilter((known ?? new ReportFilter(model, filter)) with { Filter = filter });
     }
 
-    /// <summary>Adds or replaces the global filter on this field, whether readers see it and change it included.</summary>
+    /// <summary>
+    /// Adds or replaces the global filter on this field, whether readers see it and change it included. An empty one
+    /// (<see cref="ReportFilter.Empty"/>) stays, to be filled in.
+    /// </summary>
     public void SetFilter(ReportFilter set)
     {
         var (model, filter) = (set.Model, set.Filter);
         if (IsRefused(_opened, model, filter.Field)) return;
         _replaced.Remove((model, filter.Field));
         var index = _filters.FindIndex(f => f.Model == model && f.Filter.Field == filter.Field);
-        if (IsRemoval(filter))
+        if (!set.IsEmpty && IsRemoval(filter))
         {
             if (index >= 0) RemoveFilter(model, filter.Field);
             return;
@@ -333,8 +347,8 @@ public sealed class FilterContext
     /// </summary>
     public bool IsReading => _opened is not null;
 
-    /// <summary>The filters of the report without what the reader changed; <see cref="Filters"/> when the report is not being read.</summary>
-    public IReadOnlyList<ReportFilter> OpenedFilters => _opened ?? _filters;
+    /// <summary>The filters of the report without what the reader changed; <see cref="SavedFilters"/>.</summary>
+    public IReadOnlyList<ReportFilter> OpenedFilters => SavedFilters;
 
     /// <summary>The filters of the page shown without what the reader changed; <see cref="PageFilters"/> when the report is not being read.</summary>
     public IReadOnlyList<ReportFilter> OpenedPageFilters => IsReading ? _openedPage : PageFilters;
@@ -486,7 +500,8 @@ public sealed class FilterContext
         return extra.Count == 0 ? visual : visual with { Filters = [.. visual.Filters, .. extra] };
     }
 
-    private static bool IsRemoval(FilterSpec filter) => filter.Values.Count == 0 && filter.Operator != FilterOperator.In;
+    // "One of" nothing keeps no row, and the current period has no value to give
+    private static bool IsRemoval(FilterSpec filter) => filter.Values.Count == 0 && filter.Operator is not (FilterOperator.In or FilterOperator.Current);
 
     private static bool SameFilter(FilterSpec a, FilterSpec b) =>
         a.Field == b.Field && a.Operator == b.Operator && a.Grain == b.Grain && a.Values.SequenceEqual(b.Values);
