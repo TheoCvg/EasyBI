@@ -192,7 +192,19 @@ public sealed record VisualDefinition
 }
 
 /// <summary>Report filter: applies to every visual querying the model <paramref name="Model"/>.</summary>
-public sealed record ReportFilter(string Model, FilterSpec Filter);
+public sealed record ReportFilter(string Model, FilterSpec Filter)
+{
+    /// <summary>Readers of the report see the filter but do not change it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsLocked { get; init; }
+
+    /// <summary>
+    /// Readers of the report do not see the filter, which applies. It hides nothing from who can read the report's file or its data: what a user
+    /// must not know is filtered in the model, or on the server.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsHidden { get; init; }
+}
 
 /// <summary>
 /// A page of a report: its visuals, what filters them and where they go. The measures, the columns, the variables and the hierarchies are

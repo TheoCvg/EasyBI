@@ -883,6 +883,14 @@
         },
         "filter": {
           "$ref": "#/$defs/FilterSpec"
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "Readers of the report see the filter but do not change it."
+        },
+        "isHidden": {
+          "type": "boolean",
+          "description": "Readers of the report do not see the filter, which applies. It hides nothing from who can read the report's file or its data: what a user must not know is filtered in the model, or on the server."
         }
       },
       "required": [
