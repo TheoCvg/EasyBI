@@ -123,11 +123,11 @@
         },
         "lockType": {
           "type": "boolean",
-          "description": "The type of the visual cannot change."
+          "description": "The type of the visual cannot change, once it has fields."
         },
         "lockFields": {
           "type": "boolean",
-          "description": "The fields of the visual cannot change (none added, removed or moved); their settings can."
+          "description": "The fields of the visual cannot change (none added, removed or moved), once it has some; their settings can."
         },
         "maxFields": {
           "$ref": "#/$defs/WellLimits",
