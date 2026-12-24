@@ -105,26 +105,17 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     // Visual settings the designer does not edit (yet): kept as-is when editing
     private IReadOnlyDictionary<string, string>? _extensions;
+    private bool _isLocked;
     private IReadOnlyList<FilterSpec> _hiddenFilters = [];
 
     public DesignerContext(EasyBIContext context)
     {
         Context = context;
-        TypeOptions = context.VisualTypes.Definitions
-            .Where(d => d.Group is not null)
-            .Select(d => new VisualTypeOption(d.Type, d.Group!.Value, d.Caption.ToString))
-            .ToArray();
-        TypeGroups = TypeOptions.GroupBy(o => o.Group).Select(g => new VisualTypeOptionGroup(g.Key, g.ToArray())).ToArray();
-        foreach (var option in TypeOptions) option.Choosing = type =>
-        {
-            SelectedType = type;
-            IsTypeGalleryOpen = false;
-            // Picking the type it already has says nothing to a visual, but may start a new one
-            if (SelectedType == type) TypeChosen?.Invoke(this, EventArgs.Empty);
-        };
+        OfferTypes();
+        _selectedType = NewType;
         SyncSelectedType();
         Models = context.Models.Select(m => new Option<ISemanticModel>(m, () => m.Metadata.Caption)).ToArray();
-        AddFilterCommand = new RelayCommand<UIElement>(OpenFilterMenu);
+        AddFilterCommand = new RelayCommand<UIElement>(OpenFilterMenu, _ => !_isLocked);
         ClearFilterCommand = new RelayCommand<FilterItem>(filter => filter.Clear());
         RemoveCommand = new RelayCommand<object>(Remove, item => item is not null && RemoveRefusal(item) is null);
         SelectCommand = new RelayCommand<object?>(item => SelectedItem = item);
@@ -133,6 +124,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         AddFieldCommand = new RelayCommand<object?>(item => { if (item is FieldDescriptor or ModelField or ModelHierarchy) Add(item); });
         // Weak: a designer (a dialog's) may be shorter-lived than the shared context
         WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.Changed), OnContextChanged);
+        WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.EditorChanged), OnEditorChanged);
         WeakEventManager<MeasureContext, EventArgs>.AddHandler(context.Measures, nameof(MeasureContext.Changed), OnMeasuresChanged);
         WeakEventManager<ComparisonContext, EventArgs>.AddHandler(context.Comparisons, nameof(ComparisonContext.Changed), OnComparisonsChanged);
         WeakEventManager<HierarchyContext, EventArgs>.AddHandler(context.Hierarchies, nameof(HierarchyContext.Changed), OnHierarchiesChanged);
@@ -155,6 +147,37 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         SelectedModel = context.Models.FirstOrDefault();
     }
 
+    // The types of the gallery: those the application offers (EasyBIContext.Editor)
+    private void OfferTypes()
+    {
+        TypeOptions = [.. Context.Editor.Offered(Context.VisualTypes).Select(OptionOf)];
+        TypeGroups = TypeOptions.GroupBy(o => o.Group).Select(g => new VisualTypeOptionGroup(g.Key, g.ToArray())).ToArray();
+        foreach (var option in TypeOptions) option.Choosing = type =>
+        {
+            SelectedType = type;
+            IsTypeGalleryOpen = false;
+            // Picking the type it already has says nothing to a visual, but may start a new one
+            if (SelectedType == type) TypeChosen?.Invoke(this, EventArgs.Empty);
+        };
+    }
+
+    private static VisualTypeOption OptionOf(VisualTypeDefinition definition) =>
+        new(definition.Type, definition.Group ?? VisualTypeGroup.Comparison, definition.Caption.ToString);
+
+    /// <summary>The type of a new visual: bars, unless they are not offered.</summary>
+    internal VisualType NewType => TypeOptions.Any(o => o.Type == VisualType.Bar) ? VisualType.Bar : TypeOptions.FirstOrDefault()?.Type ?? VisualType.Bar;
+
+    private void OnEditorChanged(object? sender, EventArgs e)
+    {
+        OfferTypes();
+        OnPropertyChanged(nameof(TypeOptions));
+        OnPropertyChanged(nameof(TypeGroups));
+        // A visual not made yet has no type to keep
+        if (!HasFields && Title.Length == 0 && !Context.Editor.VisualTypes.Includes(_selectedType)) Start(NewType);
+        else SyncSelectedType();
+        RefreshAvailability();
+    }
+
     private void OnContextChanged(object? sender, EventArgs e)
     {
         RefreshAvailability();
@@ -169,7 +192,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// dropped, a property edited...): each returns null to accept the change, or the message telling why it is refused.
     /// The first refusal wins: the visual stays as it was and <see cref="Refusal"/> shows the message. What a rule
     /// would refuse is shown unavailable beforehand (the types of the gallery, the wells while a field is dragged, the
-    /// remove buttons). A rule is called to try changes: it must be quick and have no side effect.
+    /// remove buttons). Those of the application's configuration (<see cref="EasyBIContext.Editor"/>) come before them. A rule is called to try changes: it must be quick and have no side effect.
     /// <see cref="Load"/>, <see cref="Clear"/>, <see cref="Undo"/> and <see cref="Redo"/> do not go through the rules.
     /// </summary>
     public ObservableCollection<Func<VisualChange, string?>> Rules { get; } = [];
@@ -196,22 +219,23 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// <summary>Whether the wells hold something: without it, the visual shows nothing yet.</summary>
     internal bool HasFields => ShownChips.Any() || TooltipValues.Count > 0 || Filters.Count > 0 || _hiddenFilters.Count > 0;
 
-    /// <summary>The message of the last change a rule refused; null once a change is accepted.</summary>
+    /// <summary>The message of the last change a rule refused, or why the visual cannot be changed at all; null once a change is accepted.</summary>
     public string? Refusal
     {
-        get => _refusal;
+        get => _refusal ?? EditorRules.LockRefusal(Visual);
         private set => SetProperty(ref _refusal, value);
     }
 
     public IReadOnlyList<Option<ISemanticModel>> Models { get; }
 
-    public IReadOnlyList<VisualTypeOption> TypeOptions { get; }
+    /// <summary>The visual types to choose from, in their order: those the application offers (<see cref="EditorConfiguration.VisualTypes"/>).</summary>
+    public IReadOnlyList<VisualTypeOption> TypeOptions { get; private set; } = [];
 
     /// <summary>The <see cref="TypeOptions"/> by group, as the visual type gallery shows them.</summary>
-    public IReadOnlyList<VisualTypeOptionGroup> TypeGroups { get; }
+    public IReadOnlyList<VisualTypeOptionGroup> TypeGroups { get; private set; } = [];
 
     /// <summary>The option of the <see cref="SelectedType"/> (shown on the button opening the gallery).</summary>
-    public VisualTypeOption SelectedTypeOption => TypeOptions.FirstOrDefault(o => o.Type == _selectedType) ?? TypeOptions[0];
+    public VisualTypeOption SelectedTypeOption => TypeOptions.FirstOrDefault(o => o.Type == _selectedType) ?? OptionOf(Context.VisualTypes.Get(_selectedType));
 
     /// <summary>Whether the visual type gallery is open.</summary>
     public bool IsTypeGalleryOpen
@@ -986,6 +1010,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         OnPropertyChanged(nameof(Top));
         OnPropertyChanged(nameof(TopVariable));
         _extensions = null;
+        _isLocked = false;
         _hiddenFilters = [];
         _suspended = false;
         Rebuild();
@@ -1071,6 +1096,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _axisScale = visual.AxisScale;
         OnPropertyChanged(nameof(AxisScale));
         _extensions = visual.Extensions;
+        _isLocked = visual.IsLocked;
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(SelectedType));
         SyncSelectedType();
@@ -1250,6 +1276,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
             AxisScale = type.IsCartesian() ? _axisScale : AxisScale.Auto,
             Format = _format.Simplified(),
             Extensions = _extensions,
+            IsLocked = _isLocked,
         };
     }
 
@@ -1257,19 +1284,23 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
 
     private string? RefusalOf(VisualDefinition before, VisualDefinition after)
     {
-        if (Rules.Count == 0) return null;
+        if (!HasRules) return null;
         var change = new VisualChange(before, after);
-        return Rules.Select(rule => rule(change)).FirstOrDefault(refusal => refusal is not null);
+        return Context.Editor.Refusal(change, Context.VisualTypes) ?? Rules.Select(rule => rule(change)).FirstOrDefault(refusal => refusal is not null);
     }
+
+    // The gallery only has the types offered, but a rule may be asked about another way of changing the type
+    private bool HasRules => Rules.Count > 0 || _isLocked || Context.Editor is { Rules.Count: > 0 } or { VisualTypes: not { Only: null, Except: null } };
 
     // What the rules would say of a visual made from the current one, before the user makes it
     private string? Try(VisualDefinition? candidate) =>
-        Rules.Count == 0 || Visual is not { } current || candidate is null ? null : RefusalOf(current, candidate);
+        !HasRules || Visual is not { } current || candidate is null ? null : RefusalOf(current, candidate);
 
     /// <summary>What the rules say of a field or a chip dropped on a well (a chip moved within its well is checked once moved).</summary>
     private string? DropRefusal(object item, Shelf shelf)
     {
-        if (Rules.Count == 0 || shelf == Shelf.Filters) return null;
+        if (_isLocked) return EditorRules.LockRefusal(Visual);
+        if (!HasRules || shelf == Shelf.Filters) return null;
         var lists = Lists();
         switch (Unwrap(item))
         {
@@ -1297,7 +1328,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     /// <summary>What the rules say of a chip or a filter removed.</summary>
     private string? RemoveRefusal(object item)
     {
-        if (Rules.Count == 0) return null;
+        if (!HasRules) return null;
         var lists = Lists();
         if (item is ShelfItem chip) lists[chip.Shelf].Remove(chip);
         return Try(Build(SelectedType, lists,
@@ -1656,6 +1687,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         _redo.Clear();
         _current = Visual;
         _currentJson = Json(Visual);
+        // The visual shown may be a locked one
+        OnPropertyChanged(nameof(Refusal));
         OnHistoryChanged();
     }
 
@@ -1702,7 +1735,8 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
-        CommandManager.InvalidateRequerySuggested();
+        // What the rules refuse depends on the visual
+        RefreshAvailability();
     }
 
     private void SyncSelectedType()
@@ -1721,7 +1755,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         foreach (var option in TypeOptions)
         {
             option.UnavailableReason = Context.ResolveRenderer(option.Type) is null ? Strings.NotSupportedByRenderer
-                : option.Type == _selectedType ? null
+                : option.Type == _selectedType || !HasRules ? null
                 : Try(Build(option.Type, Lists(), Filters));
             option.IsAvailable = option.UnavailableReason is null;
         }

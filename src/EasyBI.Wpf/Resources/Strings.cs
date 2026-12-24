@@ -12,6 +12,9 @@ internal static class Strings
     public static string RuleVisualTypeLocked => Get();
     public static string RuleFieldsLocked => Get();
     public static string RuleReadOnly => Get();
+    public static string LockVisual => Get();
+    public static string UnlockVisual => Get();
+    public static string VisualLocked => Get();
     public static string GaugeMinimum => Get();
     public static string GaugeMaximum => Get();
     public static string GaugeTarget => Get();

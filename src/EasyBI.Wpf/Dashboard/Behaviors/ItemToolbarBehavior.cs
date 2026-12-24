@@ -5,7 +5,7 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 
 /// <summary>
 /// Toolbar at the top-right corner of the hovered item: text formatting (size, bold, alignment) for a text, fit for an
-/// image, automatic size (for a resized item), edit and remove. Override <see cref="CreateButtons"/> to change the buttons,
+/// image, automatic size (for a resized item), edit, lock and remove; only the padlock and the enlarging for a locked one. Override <see cref="CreateButtons"/> to change the buttons,
 /// or fill the slot <see cref="DashboardSlots.ItemToolbar"/> (its content takes the hovered item as data context).
 /// </summary>
 public class ItemToolbarBehavior : DashboardBehavior
@@ -25,6 +25,7 @@ public class ItemToolbarBehavior : DashboardBehavior
         Overlay.HoverChanged += OnHoverChanged;
         Panel.ArrangementChanged += OnArrangementChanged;
         View.Changed += OnChanged;
+        View.EditorChanged += OnEditorChanged;
     }
 
     protected override void OnDetach()
@@ -32,11 +33,23 @@ public class ItemToolbarBehavior : DashboardBehavior
         Overlay.HoverChanged -= OnHoverChanged;
         Panel.ArrangementChanged -= OnArrangementChanged;
         View.Changed -= OnChanged;
+        View.EditorChanged -= OnEditorChanged;
     }
 
     /// <summary>The buttons shown for an item.</summary>
     protected virtual IEnumerable<FrameworkElement> CreateButtons(DashboardItem item)
     {
+        // A locked visual only shows, larger when asked, until it is unlocked
+        if (item.IsLocked)
+        {
+            if (item.Kind == DashboardItemKind.Visual) yield return Button(EnlargeBehavior.Icon, "Enlarge", () => View.Enlarge(item));
+            var locked = Button("🔒", View.CanChangeLocks ? "UnlockVisual" : "VisualLocked", () => { if (View.CanChangeLocks) View.SetLocked([item], false); });
+            locked.IsEnabled = View.CanChangeLocks;
+            ToolTipService.SetShowOnDisabled(locked, true);
+            yield return locked;
+            yield break;
+        }
+
         // Buttons read the item's content when clicked: it may have changed since they were created
         if (item.Kind == DashboardItemKind.Text)
         {
@@ -83,6 +96,8 @@ public class ItemToolbarBehavior : DashboardBehavior
         };
         if (editTip is not null) yield return Button("✎", editTip, () => View.EditItem(item));
 
+        if (item.Visual is not null && View.CanChangeLocks) yield return Button("🔓", "LockVisual", () => View.SetLocked([item], true));
+
         var remove = Button("✕", "RemoveItem", () => View.Remove(item));
         remove.FontSize = 10;
         yield return remove;
@@ -113,6 +128,8 @@ public class ItemToolbarBehavior : DashboardBehavior
     private void OnArrangementChanged(object sender, RoutedEventArgs e) => Rebuild();
 
     private void OnChanged(object? sender, DashboardChangedEventArgs e) => Rebuild();
+
+    private void OnEditorChanged(object? sender, EventArgs e) => Rebuild();
 
     /// <summary>Recreates the buttons for the hovered item (after its content changed).</summary>
     protected void Rebuild()

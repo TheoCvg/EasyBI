@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows;
 using EasyBI.Wpf.Resources;
 
 namespace EasyBI.Wpf.Designer;
@@ -14,7 +15,7 @@ public sealed partial class DesignerContext
 
     /// <summary>
     /// The menu of a field of the wells, as it is now: remove, rename for this visual, move within its well, then its aggregation, its
-    /// calculation over time, its granularity, its hierarchy and its sort when it has them, and its other settings.
+    /// calculation over time, its granularity, its hierarchy and its sort when it has them, its other settings, and the commands of the application (<see cref="EditorConfiguration.Commands"/>).
     /// </summary>
     public IReadOnlyList<FieldMenuItem> FieldMenu(ShelfItem chip)
     {
@@ -57,9 +58,21 @@ public sealed partial class DesignerContext
         if (settings.Count > 0) items.AddRange([FieldMenuItem.Separator, .. settings]);
 
         items.AddRange([FieldMenuItem.Separator, new(FieldMenuIds.Settings, () => Strings.FieldMenuSettings, () => SelectedItem = chip)]);
+        var commands = Context.Editor.CommandsFor(CommandPlace.Field, Visual, isReading: false).ToArray();
+        if (commands.Length > 0)
+            items.AddRange([FieldMenuItem.Separator, .. commands.Select(c => new FieldMenuItem(c.Id, c.Caption.ToString, () => Pick(c, chip)))]);
         FieldMenuBuilding?.Invoke(this, new FieldMenuEventArgs(this, chip, items));
         return items;
     }
+
+    /// <summary>The editor showing the wells, and what its user points at in the visual, for the commands of the application; null without an editor.</summary>
+    internal (FrameworkElement Editor, Func<InteractionContext?> Interaction)? Host { get; set; }
+
+    private void Pick(EditorCommand command, ShelfItem chip) => Context.Pick(new PickedCommand(command.Id, CommandPlace.Field)
+    {
+        Interaction = Host?.Interaction() ?? (Visual is { } visual ? InteractionContext.Create(visual, null, null, variables: Context.Variables) : null),
+        Field = chip.Field.Name,
+    }, Host?.Editor);
 
     // Up, down, to the top, to the bottom of its well; none when it is alone there
     private FieldMenuItem? MoveMenu(ShelfItem chip)

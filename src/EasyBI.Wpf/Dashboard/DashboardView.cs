@@ -46,7 +46,7 @@ public partial class DashboardView : Control
 {
     public static readonly DependencyProperty ContextProperty = DependencyProperty.Register(
         nameof(Context), typeof(EasyBIContext), typeof(DashboardView),
-        new PropertyMetadata(null, (d, e) => ((DashboardView)d).OnContextChanged((EasyBIContext?)e.NewValue)));
+        new PropertyMetadata(null, (d, e) => ((DashboardView)d).OnContextChanged((EasyBIContext?)e.OldValue, (EasyBIContext?)e.NewValue)));
 
     /// <summary>The report (two-way), of which the dashboard shows a page. Setting it shows another report.</summary>
     public static readonly DependencyProperty ReportProperty = DependencyProperty.Register(
@@ -496,7 +496,9 @@ public partial class DashboardView : Control
     {
         EndTyping();
         var report = Capture();
-        if (report.Pages.Count < 2 || IndexOfPage(report, pageId) is not (>= 0 and var index)) return;
+        // The last page stays, and so does one with a locked visual
+        if (!ReportPages.CanRemove(report, pageId)) return;
+        var index = IndexOfPage(report, pageId);
         var shown = pageId != _page.Id ? _page.Id : report.Pages[index + 1 < report.Pages.Count ? index + 1 : index - 1].Id;
         ChangePages(r => ReportPages.Remove(r, pageId), shown, pageId);
     }
@@ -542,7 +544,7 @@ public partial class DashboardView : Control
 
     private bool IsForbidden => _isForbidden || Context?.CanEditReports == false;
 
-    /// <summary>What <see cref="IsReadOnly"/> was set to, or inherits, whatever keeps it true.</summary>
+    /// <summary>What <see cref="IsReadOnly"/> was set to, or inherits, or what the application's configuration says, whatever keeps it true.</summary>
     internal bool AsksReadOnly { get; private set; }
 
     /// <summary>Raised when <see cref="IsReadOnly"/> or <see cref="AsksReadOnly"/> changes.</summary>
@@ -551,6 +553,7 @@ public partial class DashboardView : Control
     private bool CoerceReadOnly(bool asked)
     {
         var stays = _staysReadOnly || IsForbidden;
+        asked |= Context?.Editor.IsReadOnly == true;
         if (AsksReadOnly != asked)
         {
             AsksReadOnly = asked;
@@ -701,8 +704,21 @@ public partial class DashboardView : Control
         Updated?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnContextChanged(EasyBIContext? context)
+    private void OnEditorChanged(object? sender, EventArgs e)
     {
+        CoerceValue(IsReadOnlyProperty);
+        EditorChanged?.Invoke(this, EventArgs.Empty);
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    /// <summary>Raised when what the application lets the user do changes (<see cref="EasyBIContext.Editor"/>).</summary>
+    internal event EventHandler? EditorChanged;
+
+    private void OnContextChanged(EasyBIContext? old, EasyBIContext? context)
+    {
+        // Weak: the context usually lives as long as the application
+        if (old is not null) WeakEventManager<EasyBIContext, EventArgs>.RemoveHandler(old, nameof(EasyBIContext.EditorChanged), OnEditorChanged);
+        if (context is not null) WeakEventManager<EasyBIContext, EventArgs>.AddHandler(context, nameof(EasyBIContext.EditorChanged), OnEditorChanged);
         if (context?.CanEditReports == false)
         {
             Freeze();
@@ -862,9 +878,10 @@ public partial class DashboardView : Control
         return item;
     }
 
-    /// <summary>Removes an item and its visual, unless <see cref="ItemRemoving"/> cancels it.</summary>
+    /// <summary>Removes an item and its visual, unless it is locked or <see cref="ItemRemoving"/> cancels it.</summary>
     public bool Remove(DashboardItem item)
     {
+        if (item.IsLocked) return false;
         var args = new ItemRemovingEventArgs(item);
         ItemRemoving?.Invoke(this, args);
         if (args.Cancel) return false;
@@ -878,20 +895,48 @@ public partial class DashboardView : Control
     }
 
     /// <summary>Removes the size constraints of an item: it takes the room its neighbours leave again.</summary>
-    public void SetAutoSize(DashboardItem item) => DashboardLayout.SetAuto(item);
+    public void SetAutoSize(DashboardItem item)
+    {
+        if (!item.IsLocked) DashboardLayout.SetAuto(item);
+    }
 
-    /// <summary>Shows a visual (chart, text or image) in an item; null empties it.</summary>
+    /// <summary>
+    /// Shows a visual (chart, text or image) in an item; null empties it. A locked visual (<see cref="VisualDefinition.IsLocked"/>) stays as it is
+    /// until it is given unlocked (<see cref="SetLocked"/>).
+    /// </summary>
     public void SetVisual(DashboardItem item, VisualDefinition? visual)
     {
+        if (StaysLocked(item.Visual, visual)) return;
         if (item.Visual is { } previous && previous.Id != visual?.Id) ClearSelectionOf([item]);
         item.Visual = visual;
         Commit();
     }
 
-    /// <summary>Edits the content of an item according to its kind.</summary>
-    public void EditItem(DashboardItem item)
+    private static bool StaysLocked(VisualDefinition? before, VisualDefinition? after) =>
+        before?.IsLocked == true && (after is null || after.Id != before.Id || EditorRules.Refusal(null, new VisualChange(before, after)) is not null);
+
+    /// <summary>
+    /// Whether the user can lock and unlock the visuals of the page (<see cref="EditorConfiguration.CanChangeLocks"/>).
+    /// </summary>
+    public bool CanChangeLocks => !IsReadOnly && Context?.Editor.CanChangeLocks != false;
+
+    /// <summary>
+    /// Locks the visuals of items or unlocks them, as one change. Locked, a visual is not changed, moved by the user or removed; the others may still
+    /// make it move, on a grid. It still filters, is explored and enlarged.
+    /// </summary>
+    public void SetLocked(IEnumerable<DashboardItem> items, bool isLocked)
     {
         if (IsFrozen) return;
+        using var edit = BeginEdit();
+        foreach (var item in items.ToArray())
+            if (item.Visual is { } visual && visual.IsLocked != isLocked) item.Visual = visual with { IsLocked = isLocked };
+        edit.Commit();
+    }
+
+    /// <summary>Edits the content of an item according to its kind, unless it is locked.</summary>
+    public void EditItem(DashboardItem item)
+    {
+        if (IsFrozen || item.IsLocked) return;
         switch (item.Kind)
         {
             case DashboardItemKind.Text: RequestTextEdit(item); break;
@@ -904,7 +949,7 @@ public partial class DashboardView : Control
     /// <summary>Opens the visual editor: <see cref="EditVisualRequested"/>, or the built-in designer dialog.</summary>
     public void EditVisual(DashboardItem item)
     {
-        if (IsFrozen) return;
+        if (IsFrozen || item.IsLocked) return;
         var (page, edited) = (_page.Id, item.Visual?.Id);
         var args = new EditVisualRequestedEventArgs(item, visual =>
         {
@@ -934,6 +979,7 @@ public partial class DashboardView : Control
                 : [.. page.Visuals, visual],
         };
         var before = Capture();
+        if (StaysLocked(before.Visuals.FirstOrDefault(v => v.Id == edited), visual)) return;
         var after = before with { Pages = [.. before.Pages.Select(p => p.Id == pageId ? Edited(p) : p)] };
         if (ReportSerializer.Serialize(after) == ReportSerializer.Serialize(before)) return;
         _report = after;
@@ -945,7 +991,7 @@ public partial class DashboardView : Control
     /// <summary>Turns an item into an empty text and starts editing it.</summary>
     public void AddText(DashboardItem item)
     {
-        if (IsFrozen) return;
+        if (IsFrozen || item.IsLocked) return;
         SetVisual(item, new VisualDefinition { Type = VisualType.Text, Text = new TextContent() });
         RequestTextEdit(item);
     }
@@ -956,7 +1002,7 @@ public partial class DashboardView : Control
     /// </summary>
     public void AddVariable(DashboardItem item)
     {
-        if (IsFrozen) return;
+        if (IsFrozen || item.IsLocked) return;
         if (Context is not { } context) return;
         var menu = new ContextMenu { PlacementTarget = item, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
         foreach (var variable in context.Variables.Variables)
@@ -980,7 +1026,7 @@ public partial class DashboardView : Control
     /// <summary>Edits the variable an item shows in the formula editor; a renamed variable stays shown.</summary>
     public void EditVariable(DashboardItem item)
     {
-        if (IsFrozen) return;
+        if (IsFrozen || item.IsLocked) return;
         if (Context is not { } context || item.Visual is not { Variable: { } name } visual || context.Variables.Find(name) is not { } variable) return;
         if ((context.Models.FirstOrDefault(m => m.Metadata.Name == variable.Model) ?? context.Models.FirstOrDefault()) is not { } model) return;
         if (Designer.CalculatedMeasureWindow.EditVariable(context, model, Window.GetWindow(this), variable) is { } edited && edited.Name != name)
@@ -993,7 +1039,7 @@ public partial class DashboardView : Control
     /// <summary>Picks an image for an item: <see cref="ImageRequested"/>, or the built-in file dialog.</summary>
     public void PickImage(DashboardItem item)
     {
-        if (IsFrozen) return;
+        if (IsFrozen || item.IsLocked) return;
         var args = new ImageRequestedEventArgs(item, image => SetVisual(item, item.Visual is { } visual && visual.Type == VisualType.Image
             ? visual with { Image = image }
             : new VisualDefinition { Type = VisualType.Image, Image = image }));
@@ -1051,7 +1097,7 @@ public partial class DashboardView : Control
 
     public void UnselectAll() => SetSelection([]);
 
-    /// <summary>Removes the selected items as one change (each one unless <see cref="ItemRemoving"/> cancels it); returns how many were removed.</summary>
+    /// <summary>Removes the selected items as one change (each one unless it is locked or <see cref="ItemRemoving"/> cancels it); returns how many were removed.</summary>
     public int RemoveSelected()
     {
         using var edit = BeginEdit();
@@ -1060,14 +1106,14 @@ public partial class DashboardView : Control
         return removed;
     }
 
-    /// <summary>Duplicates the selected items as one change, each to the right of its original (a little further on a free page), and selects the copies.</summary>
+    /// <summary>Duplicates the selected items as one change, each to the right of its original (a little further on a free page), and selects the copies, which are not locked.</summary>
     public IReadOnlyList<DashboardItem> DuplicateSelected()
     {
         using var edit = BeginEdit();
         var copies = _selected.ToArray().Select(item =>
         {
             var copy = Panel.IsFree ? DuplicateFree(item) : AddNextTo(item, ItemSide.Right);
-            copy.Visual = item.Visual is { } visual ? visual with { Id = Guid.NewGuid().ToString("N") } : null;
+            copy.Visual = item.Visual is { } visual ? visual with { Id = Guid.NewGuid().ToString("N"), IsLocked = false } : null;
             return copy;
         }).ToArray();
         edit.Commit();
@@ -1077,7 +1123,7 @@ public partial class DashboardView : Control
 
     /// <summary>
     /// Moves the selected item one step (Ctrl+arrows, Ctrl+Shift+Up/Down for a new band; see
-    /// <see cref="PageLayoutEngine.Step"/>) as one change; on a free page, the selected ones one pixel (<see cref="MoveSelectedBy"/>). False when several or no items are selected, or nothing moved.
+    /// <see cref="PageLayoutEngine.Step"/>) as one change; on a free page, the selected ones one pixel (<see cref="MoveSelectedBy"/>). False when several or no items are selected, the item is locked, or nothing moved.
     /// </summary>
     public bool MoveSelected(ItemSide direction, bool toNewBand = false)
     {
@@ -1086,7 +1132,7 @@ public partial class DashboardView : Control
             var (dx, dy) = DashboardCommands.OffsetOf(direction);
             return !toNewBand && MoveSelectedBy(dx, dy);
         }
-        if (IsReadOnly || _selected is not [var item]) return false;
+        if (IsReadOnly || _selected is not [{ IsLocked: false } item]) return false;
         var before = LayoutJson();
         DashboardLayout.Step(item, direction, toNewBand);
         item.BringIntoView();
@@ -1102,10 +1148,13 @@ public partial class DashboardView : Control
         if (IsReadOnly || _selected.Count == 0 || Panel.IsFree) return false;
         var before = LayoutJson();
         using var edit = BeginEdit();
-        foreach (var item in _selected) DashboardLayout.Fill(item, width);
+        foreach (var item in Movable) DashboardLayout.Fill(item, width);
         edit.Commit();
         return LayoutJson() != before;
     }
+
+    // Those the user can move, resize and remove
+    private IEnumerable<DashboardItem> Movable => _selected.Where(i => !i.IsLocked);
 
     // The layout as saved: operations always give a new instance, even when nothing changed
     private string LayoutJson() => System.Text.Json.JsonSerializer.Serialize(Panel.Layout, ReportSerializer.Options);
@@ -1120,9 +1169,11 @@ public partial class DashboardView : Control
     /// <see cref="VisualTransfer.ClipboardFormat"/> format and as their titles in text; null when no selected item shows
     /// a visual. <see cref="CopySelected"/> puts it on the clipboard.
     /// </summary>
-    public DataObject? CreateCopy()
+    public DataObject? CreateCopy() => CopyOf(_selected);
+
+    private DataObject? CopyOf(IEnumerable<DashboardItem> items)
     {
-        var visuals = _selected.Select(i => i.Visual).OfType<VisualDefinition>().ToArray();
+        var visuals = items.Select(i => i.Visual).OfType<VisualDefinition>().ToArray();
         if (visuals.Length == 0) return null;
         var data = new DataObject();
         data.SetData(VisualTransfer.ClipboardFormat, VisualTransfer.Copy(visuals, Context?.Measures ?? new MeasureContext(),
@@ -1135,9 +1186,11 @@ public partial class DashboardView : Control
     }
 
     /// <summary>Copies the selected items to the clipboard (<see cref="CreateCopy"/>); returns the copied data, or null when there is nothing to copy.</summary>
-    public DataObject? CopySelected()
+    public DataObject? CopySelected() => Copy(_selected);
+
+    private DataObject? Copy(IEnumerable<DashboardItem> items)
     {
-        if (CreateCopy() is not { } data) return null;
+        if (CopyOf(items) is not { } data) return null;
         try
         {
             Clipboard.SetDataObject(data, copy: true);
@@ -1149,10 +1202,10 @@ public partial class DashboardView : Control
         return data;
     }
 
-    /// <summary>Copies the selected items (<see cref="CopySelected"/>), then removes them (<see cref="RemoveSelected"/>).</summary>
+    /// <summary>Copies the selected items (<see cref="CopySelected"/>), then removes them (<see cref="RemoveSelected"/>); those that are locked stay, and are not copied.</summary>
     public DataObject? CutSelected()
     {
-        var data = CopySelected();
+        var data = Copy(Movable);
         if (data is not null) RemoveSelected();
         return data;
     }
@@ -1283,10 +1336,14 @@ public partial class DashboardView : Control
         return item;
     }
 
-    /// <summary>Removes a band, its items and their visuals.</summary>
+    /// <summary>Whether a band can be removed: it is there, and holds no locked visual.</summary>
+    public bool CanRemoveBand(int index) =>
+        !Panel.IsFree && index >= 0 && index < Panel.BandCount && !Panel.ChildrenOf(index).OfType<DashboardItem>().Any(i => i.IsLocked);
+
+    /// <summary>Removes a band, its items and their visuals, unless one of them is locked.</summary>
     public void RemoveBand(int index)
     {
-        if (Panel.IsFree) return;
+        if (!CanRemoveBand(index)) return;
         using var edit = BeginEdit();
         ClearSelectionOf(Panel.ChildrenOf(index).OfType<DashboardItem>());
         DashboardLayout.RemoveBand(Panel, index);
@@ -1318,21 +1375,24 @@ public partial class DashboardView : Control
 
     private void BindCommands()
     {
-        BindItem(DashboardCommands.AddVisual, EditVisual);
-        BindItem(DashboardCommands.AddText, AddText);
-        BindItem(DashboardCommands.AddImage, PickImage);
-        BindItem(DashboardCommands.AddVariable, AddVariable);
-        BindItem(DashboardCommands.EditItem, EditItem);
-        BindItem(DashboardCommands.RemoveItem, item => Remove(item));
-        BindItem(DashboardCommands.ResetSize, SetAutoSize);
+        // What the application does not offer (EasyBIContext.Editor) cannot be added
+        bool Offers(VisualType type) => Context?.Editor.VisualTypes.Includes(type) != false;
+        BindItem(DashboardCommands.AddVisual, EditVisual, item => !item.IsLocked && Context?.Editor.Offered(Context.VisualTypes).Any() != false);
+        BindItem(DashboardCommands.AddText, AddText, item => !item.IsLocked && Offers(VisualType.Text));
+        BindItem(DashboardCommands.AddImage, PickImage, item => !item.IsLocked && Offers(VisualType.Image));
+        BindItem(DashboardCommands.AddVariable, AddVariable, item => !item.IsLocked && Offers(VisualType.Variable));
+        BindItem(DashboardCommands.EditItem, EditItem, item => !item.IsLocked);
+        BindItem(DashboardCommands.RemoveItem, item => Remove(item), item => !item.IsLocked);
+        BindItem(DashboardCommands.ResetSize, SetAutoSize, item => !item.IsLocked);
+        BindItem(DashboardCommands.ToggleLock, item => SetLocked([item], !item.IsLocked), item => item.Visual is not null && CanChangeLocks);
         BindItem(DashboardCommands.AddRight, item => AddNextTo(item, ItemSide.Right));
         BindItem(DashboardCommands.AddBelow, item => AddNextTo(item, ItemSide.Below));
         BindBand(DashboardCommands.InsertBand, index => InsertBand(index));
-        BindBand(DashboardCommands.RemoveBand, RemoveBand);
-        BindSelection(ApplicationCommands.Delete, () => RemoveSelected());
+        BindBand(DashboardCommands.RemoveBand, RemoveBand, CanRemoveBand);
+        BindSelection(ApplicationCommands.Delete, () => RemoveSelected(), movableOnly: true);
         BindSelection(DashboardCommands.Duplicate, () => DuplicateSelected());
         BindSelection(ApplicationCommands.Copy, () => CopySelected());
-        BindSelection(ApplicationCommands.Cut, () => CutSelected());
+        BindSelection(ApplicationCommands.Cut, () => CutSelected(), movableOnly: true);
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Paste,
             (_, e) => Paste(e.Parameter as IDataObject),
             (_, e) => e.CanExecute = CanEditPage && CanPaste(e.Parameter as IDataObject)));
@@ -1344,31 +1404,34 @@ public partial class DashboardView : Control
         BindSide(DashboardCommands.ExtendItem, single: false, _ => true, side => ExtendSelected(width: side is ItemSide.Left or ItemSide.Right));
     }
 
-    private void BindItem(ICommand command, Action<DashboardItem> execute) =>
+    private void BindItem(ICommand command, Action<DashboardItem> execute, Func<DashboardItem, bool>? canExecute = null)
+    {
+        bool Can(DashboardItem item) => CanEditPage && canExecute?.Invoke(item) != false;
         CommandBindings.Add(new CommandBinding(command,
-            (_, e) => { if (Target(e) is { } item && CanEditPage) execute(item); },
-            (_, e) => e.CanExecute = CanEditPage && Target(e) is not null));
+            (_, e) => { if (Target(e) is { } item && Can(item)) execute(item); },
+            (_, e) => e.CanExecute = Target(e) is { } item && Can(item)));
+    }
 
-    private void BindSelection(ICommand command, Action execute) =>
+    private void BindSelection(ICommand command, Action execute, bool movableOnly = false) =>
         CommandBindings.Add(new CommandBinding(command,
             (_, _) => { if (CanEditPage) execute(); },
-            (_, e) => e.CanExecute = CanEditPage && _selected.Count > 0));
+            (_, e) => e.CanExecute = CanEditPage && (movableOnly ? Movable : _selected).Any()));
 
     // Commands on the selection taking a direction (an ItemSide or its name)
     private void BindSide(ICommand command, bool single, Func<ItemSide, bool> accepts, Action<ItemSide> execute)
     {
         ItemSide? Side(object? parameter) =>
-            CanEditPage && (single && !Panel.IsFree ? _selected.Count == 1 : _selected.Count > 0)
+            CanEditPage && (single && !Panel.IsFree ? _selected is [{ IsLocked: false }] : Movable.Any())
             && DashboardCommands.SideOf(parameter) is { } side && accepts(side) ? side : null;
         CommandBindings.Add(new CommandBinding(command,
             (_, e) => { if (Side(e.Parameter) is { } side) execute(side); },
             (_, e) => e.CanExecute = Side(e.Parameter) is not null));
     }
 
-    private void BindBand(ICommand command, Action<int> execute) =>
+    private void BindBand(ICommand command, Action<int> execute, Func<int, bool>? canExecute = null) =>
         CommandBindings.Add(new CommandBinding(command,
-            (_, e) => { if (BandIndex(e.Parameter) is { } index && CanEditPage) execute(index); },
-            (_, e) => e.CanExecute = CanEditPage && BandIndex(e.Parameter) is not null));
+            (_, e) => { if (BandIndex(e.Parameter) is { } index && CanEditPage && canExecute?.Invoke(index) != false) execute(index); },
+            (_, e) => e.CanExecute = CanEditPage && BandIndex(e.Parameter) is { } index && canExecute?.Invoke(index) != false));
 
     private static DashboardItem? Target(RoutedEventArgs e) =>
         (e as ExecutedRoutedEventArgs)?.Parameter as DashboardItem

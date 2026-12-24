@@ -1716,4 +1716,13 @@
   <data name="ColorFromTheme" xml:space="preserve">
     <value>From the theme</value>
   </data>
+  <data name="LockVisual" xml:space="preserve">
+    <value>Lock: the visual cannot be changed, moved or removed</value>
+  </data>
+  <data name="UnlockVisual" xml:space="preserve">
+    <value>Locked: click to unlock it</value>
+  </data>
+  <data name="VisualLocked" xml:space="preserve">
+    <value>This visual is locked</value>
+  </data>
 </root>

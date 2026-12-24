@@ -662,20 +662,20 @@
                 <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.Panes}">
                     <StackPanel Orientation="Horizontal">
                         <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.FiltersPane}">
-                            <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" />
+                            <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" Visibility="{Binding Panes.Filters, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Converter={x:Static local:PaneVisibilityConverter.Instance}}" />
                         </bi:SlotHost>
                         <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.VisualizationsPane}">
-                            <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" />
+                            <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" Visibility="{Binding Panes.Visualizations, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Converter={x:Static local:PaneVisibilityConverter.Instance}}" />
                         </bi:SlotHost>
                         <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.DataPane}">
-                            <local:DataPane State="{Binding}" IsOpen="{Binding IsDataPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" />
+                            <local:DataPane State="{Binding}" IsOpen="{Binding IsDataPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" Visibility="{Binding Panes.Data, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Converter={x:Static local:PaneVisibilityConverter.Instance}}" />
                         </bi:SlotHost>
                     </StackPanel>
                 </bi:SlotHost>
             </DataTemplate>
             <DataTemplate x:Key="ReadingPanes">
                 <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.FiltersPane}">
-                    <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" />
+                    <local:FiltersPane State="{Binding}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Mode=TwoWay}" Visibility="{Binding Panes.Filters, RelativeSource={RelativeSource AncestorType=local:ReportEditor}, Converter={x:Static local:PaneVisibilityConverter.Instance}}" />
                 </bi:SlotHost>
             </DataTemplate>
         </Style.Resources>
@@ -690,6 +690,24 @@
                             <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.ReadingMode}" DockPanel.Dock="Right">
                                 <Button x:Name="Mode" Content="{bi:Localize ReadingMode}" ToolTip="{bi:Localize ReadingModeHint}" Command="{x:Static local:ReportEditor.ToggleReadingCommand}"
                                         Padding="10,4" Margin="12,8" Cursor="Hand" />
+                            </bi:SlotHost>
+                            <!-- The commands of the application (EasyBIContext.Editor), for readers too -->
+                            <bi:SlotHost Slot="{x:Static local:ReportEditorSlots.Commands}" DockPanel.Dock="Right">
+                                <ItemsControl ItemsSource="{Binding Commands, RelativeSource={RelativeSource TemplatedParent}}" Focusable="False" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:CommandButton}">
+                                            <Button Command="{Binding Command}" ToolTip="{Binding Description}" AutomationProperties.Name="{Binding Caption}"
+                                                    ToolTipService.ShowOnDisabled="True" Padding="10,4" Margin="4,8,0,8" Cursor="Hand">
+                                                <TextBlock Text="{Binding Caption}" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </bi:SlotHost>
                             <ContentControl x:Name="Toolbar" Content="{Binding}" ContentTemplate="{StaticResource EditingToolbar}" Focusable="False" />
                         </DockPanel>
@@ -775,13 +793,13 @@
                             <StackPanel Orientation="Horizontal">
                                 <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.FiltersPane}">
                                     <!-- The filters of the visual only: not those of the application's page or report, inherited -->
-                                    <local:FiltersPane State="{Binding}" FilterContext="{x:Null}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                    <local:FiltersPane State="{Binding}" FilterContext="{x:Null}" IsOpen="{Binding IsFiltersPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Visibility="{Binding Panes.Filters, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static local:PaneVisibilityConverter.Instance}}" />
                                 </bi:SlotHost>
                                 <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.VisualizationsPane}">
-                                    <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                    <local:VisualizationsPane State="{Binding}" IsOpen="{Binding IsVisualizationsPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Visibility="{Binding Panes.Visualizations, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static local:PaneVisibilityConverter.Instance}}" />
                                 </bi:SlotHost>
                                 <bi:SlotHost Slot="{x:Static local:VisualEditorSlots.DataPane}">
-                                    <local:DataPane State="{Binding}" IsOpen="{Binding IsDataPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                                    <local:DataPane State="{Binding}" IsOpen="{Binding IsDataPaneOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Visibility="{Binding Panes.Data, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static local:PaneVisibilityConverter.Instance}}" />
                                 </bi:SlotHost>
                             </StackPanel>
                         </bi:SlotHost>

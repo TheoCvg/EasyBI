@@ -49,6 +49,9 @@ public class DashboardItem : Control
         set => SetValue(VisualProperty, value);
     }
 
+    /// <summary>Whether the visual is locked (<see cref="VisualDefinition.IsLocked"/>): the user does not change, move or remove it.</summary>
+    public bool IsLocked => Visual?.IsLocked == true;
+
     public EasyBIContext? Context
     {
         get => (EasyBIContext?)GetValue(ContextProperty);

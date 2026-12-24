@@ -49,7 +49,7 @@ public sealed class TextEditBehavior : DashboardBehavior
     /// <summary>Starts editing the text of an item.</summary>
     public void Begin(DashboardItem item)
     {
-        if (!CanEdit || item.Visual is not { } visual || visual.Type != VisualType.Text) return;
+        if (!CanEdit || item.IsLocked || item.Visual is not { } visual || visual.Type != VisualType.Text) return;
         End(commit: true);
         var text = visual.Text ?? new TextContent();
         _item = item;

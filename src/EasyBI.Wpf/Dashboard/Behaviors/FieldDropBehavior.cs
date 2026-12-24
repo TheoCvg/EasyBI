@@ -70,7 +70,11 @@ public sealed class FieldDropBehavior : DashboardBehavior
     /// </summary>
     public Func<VisualDefinition, ReportVariable, VisualDefinition?> AddVariable { get; set; }
 
-    private VisualDefinition? Create(object dragged) => dragged switch
+    // With a type the application offers (EasyBIContext.Editor); a dashboard without a context offers them all
+    private VisualDefinition? Create(object dragged) =>
+        NewVisual(dragged) is { } visual ? View.Context?.Editor.WithOfferedType(visual, View.Context.VisualTypes) ?? (View.Context is null ? visual : null) : null;
+
+    private VisualDefinition? NewVisual(object dragged) => dragged switch
     {
         ModelField field => field.IsBroken ? null : CreateVisual(field),
         ModelHierarchy hierarchy => hierarchy.IsBroken ? null : CreateHierarchyVisual(hierarchy),
@@ -78,7 +82,12 @@ public sealed class FieldDropBehavior : DashboardBehavior
         _ => null,
     };
 
-    private VisualDefinition? Add(VisualDefinition visual, object dragged) => dragged switch
+    // Unless the visual is locked, or a rule of the application refuses it
+    private VisualDefinition? Add(VisualDefinition visual, object dragged) =>
+        EditorRules.LockRefusal(visual) is null && WithDropped(visual, dragged) is { } changed
+        && View.Context?.Editor.Refusal(new VisualChange(visual, changed), View.Context.VisualTypes) is null ? changed : null;
+
+    private VisualDefinition? WithDropped(VisualDefinition visual, object dragged) => dragged switch
     {
         ModelField field => field.IsBroken ? null : AddField(visual, field),
         ModelHierarchy hierarchy => hierarchy.IsBroken ? null : AddHierarchy(visual, hierarchy),

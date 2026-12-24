@@ -24,7 +24,7 @@ public sealed class PageTabs : ObservableObject, IDropHandler
         ShowCommand = new RelayCommand<PageTab>(tab => _dashboard.PageId = tab.Id);
         RenameCommand = new RelayCommand<PageTab>(tab => tab.IsRenaming = true, _ => CanEdit);
         DuplicateCommand = new RelayCommand<PageTab>(tab => _dashboard.DuplicatePage(tab.Id), _ => CanEdit);
-        RemoveCommand = new RelayCommand<PageTab>(tab => _dashboard.RemovePage(tab.Id), _ => CanEdit && Tabs.Count > 1);
+        RemoveCommand = new RelayCommand<PageTab>(tab => _dashboard.RemovePage(tab.Id), tab => CanEdit && _dashboard.Report is { } report && ReportPages.CanRemove(report, tab.Id));
         _dashboard.Updated += (_, _) => Sync();
         Sync();
     }
@@ -44,7 +44,7 @@ public sealed class PageTabs : ObservableObject, IDropHandler
     /// <summary>Copies the page of a tab, after it.</summary>
     public ICommand DuplicateCommand { get; }
 
-    /// <summary>Removes the page of a tab; the last page stays.</summary>
+    /// <summary>Removes the page of a tab; the last page stays, and so does one with a locked visual.</summary>
     public ICommand RemoveCommand { get; }
 
     internal bool CanEdit => !_dashboard.IsReadOnly;

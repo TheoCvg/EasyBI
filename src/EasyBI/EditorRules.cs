@@ -14,18 +14,23 @@ public static class EditorRules
     /// <param name="types">The visual types of the application, for the names of the wells; EasyBI's when null.</param>
     public static string? Refusal(this EditorConfiguration? editor, VisualChange change, VisualTypeCatalog? types = null)
     {
-        if (change.Before.IsLocked && change.After.IsLocked && change.Changes(v => v)) return Strings.VisualIsLocked;
+        if (change.After.IsLocked && LockRefusal(change.Before) is { } locked && change.Changes(v => v)) return locked;
         if (editor is null) return null;
         foreach (var rule in editor.Rules)
             if (Refusal(rule, change, types) is { } refusal) return rule.Message?.ToString() ?? refusal;
         return change.Before.Type != change.After.Type && !editor.VisualTypes.Includes(change.After.Type) ? Strings.VisualTypeNotOffered : null;
     }
 
+    /// <summary>Why a visual cannot be changed, moved or removed: it is locked (<see cref="VisualDefinition.IsLocked"/>). Null when it is not.</summary>
+    public static string? LockRefusal(VisualDefinition? visual) => visual?.IsLocked == true ? Strings.VisualIsLocked : null;
+
     private static string? Refusal(EditorRule rule, VisualChange change, VisualTypeCatalog? types)
     {
         var applied = rule.AppliesTo?.Matches(change.Before) != false;
-        if (applied && rule.LockType && change.Before.Type != change.After.Type) return Strings.VisualTypeIsLocked;
-        if (applied && rule.LockFields && change.FieldsChanged) return Strings.VisualFieldsAreLocked;
+        // A visual without fields is being made: there is nothing to lock yet
+        var isMade = change.HadFields;
+        if (applied && isMade && rule.LockType && change.Before.Type != change.After.Type) return Strings.VisualTypeIsLocked;
+        if (applied && isMade && rule.LockFields && change.FieldsChanged) return Strings.VisualFieldsAreLocked;
         // Becoming one of the visuals concerned, it has to respect the limits too
         if (rule.MaxFields is not { } limits || !applied && rule.AppliesTo?.Matches(change.After) != true) return null;
         var definition = (types ?? VisualTypeCatalog.Default).Get(change.After.Type);

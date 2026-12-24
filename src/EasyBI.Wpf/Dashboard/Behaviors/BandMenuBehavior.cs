@@ -68,7 +68,7 @@ public sealed class BandMenuBehavior : DashboardBehavior
         var insert = new MenuItem { Header = Strings.InsertBand };
         insert.Click += (_, _) => View.InsertBand(band + 1);
         menu.Items.Add(insert);
-        var remove = new MenuItem { Header = Strings.RemoveBand };
+        var remove = new MenuItem { Header = Strings.RemoveBand, IsEnabled = View.CanRemoveBand(band) };
         remove.Click += (_, _) => View.RemoveBand(band);
         menu.Items.Add(remove);
         menu.Items.Add(new Separator());

@@ -1716,4 +1716,13 @@
   <data name="ColorFromTheme" xml:space="preserve">
     <value>Du thème</value>
   </data>
+  <data name="LockVisual" xml:space="preserve">
+    <value>Verrouiller : le visuel ne peut plus être modifié, déplacé ni supprimé</value>
+  </data>
+  <data name="UnlockVisual" xml:space="preserve">
+    <value>Verrouillé : cliquer pour le déverrouiller</value>
+  </data>
+  <data name="VisualLocked" xml:space="preserve">
+    <value>Ce visuel est verrouillé</value>
+  </data>
 </root>

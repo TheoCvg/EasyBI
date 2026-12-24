@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using EasyBI.Wpf.Dashboard;
 using EasyBI.Wpf.Renderers;
 
 namespace EasyBI.Wpf;
@@ -20,6 +21,7 @@ public sealed class EasyBIContext
     private readonly LiveCharts2Renderer _defaultRenderer = new();
     private IVisualRenderer? _activeRenderer;
     private BiTheme _theme = BiTheme.Default;
+    private EditorConfiguration _editor = new();
 
     public EasyBIContext() => Columns.Source = () => SetSource(null);
 
@@ -42,6 +44,32 @@ public sealed class EasyBIContext
         return this;
     }
 
+    /// <summary>
+    /// What the editor of reports shows and lets its users do: panes, visual types, rules, commands (see <see cref="EditorConfiguration"/>). It
+    /// can change while an editor shows.
+    /// </summary>
+    /// <remarks>It adds to the rules, behaviors and slots of the controls: what one of them refuses is refused.</remarks>
+    public EditorConfiguration Editor
+    {
+        get => _editor;
+        set
+        {
+            _editor = value ?? throw new ArgumentNullException(nameof(value));
+            EditorChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Raised when <see cref="Editor"/> is replaced.</summary>
+    public event EventHandler? EditorChanged;
+
+    /// <summary>
+    /// Raised when the user picks a command of the application (<see cref="EditorConfiguration.Commands"/>), with what it is about: a visual, one of its
+    /// elements, a field...
+    /// </summary>
+    public event EventHandler<CommandPickedEventArgs>? CommandPicked;
+
+    internal void Pick(PickedCommand command, System.Windows.FrameworkElement? source) => CommandPicked?.Invoke(this, new CommandPickedEventArgs(command, source));
+
     /// <summary>Raised when the active renderer or the theme changes: visuals redraw.</summary>
     public event EventHandler? Changed;
 
@@ -63,16 +91,26 @@ public sealed class EasyBIContext
     /// <summary>
     /// The menu of a visual is opening, for the whole visual or one of its elements: the application adds its entries,
     /// which act on what the user points at (see <see cref="VisualMenuOpeningEventArgs.Interaction"/>). Without entries,
-    /// no menu opens.
+    /// no menu opens. Entries that every client has are described instead (<see cref="EditorConfiguration.Commands"/>).
     /// </summary>
     public event EventHandler<VisualMenuOpeningEventArgs>? VisualMenuOpening;
 
-    /// <summary>The menu of a visual with the moves in its hierarchy and the application's entries (<see cref="VisualMenuOpening"/>); null when it has none.</summary>
+    /// <summary>The menu of a visual with the moves in its hierarchy, the commands of <see cref="Editor"/> and the application's entries (<see cref="VisualMenuOpening"/>); null when it has none.</summary>
     internal System.Windows.Controls.ContextMenu? MenuFor(VisualView view, InteractionContext interaction)
     {
         var args = new VisualMenuOpeningEventArgs(view, interaction, new System.Windows.Controls.ContextMenu());
         // The moves in the hierarchy of the visual first: the application sees them, and may remove them
         foreach (var move in view.DrillMenu(interaction)) args.Menu.Items.Add(move);
+        var place = interaction.Element is null ? CommandPlace.Visual : CommandPlace.Element;
+        var commands = Editor.CommandsFor(place, interaction.Visual, isReading: DashboardView.GetIsReadOnly(view)).ToArray();
+        if (commands.Length > 0 && args.Menu.Items.Count > 0) args.Menu.Items.Add(new System.Windows.Controls.Separator());
+        foreach (var command in commands)
+        {
+            // A text block: an underscore is not an access key
+            var item = new System.Windows.Controls.MenuItem { Header = new System.Windows.Controls.TextBlock { Text = command.Caption.ToString() }, ToolTip = command.Description?.ToString() };
+            item.Click += (_, _) => Pick(new PickedCommand(command.Id, command.Place) { Interaction = interaction }, view);
+            args.Menu.Items.Add(item);
+        }
         VisualMenuOpening?.Invoke(this, args);
         return args.Cancel || args.Menu.Items.Count == 0 ? null : args.Menu;
     }
@@ -350,6 +388,19 @@ public sealed class EasyBIContext
 public sealed class DataChangedEventArgs(string? model) : EventArgs
 {
     public string? Model { get; } = model;
+}
+
+/// <summary>A command of the application the user picked (see <see cref="EasyBIContext.CommandPicked"/>).</summary>
+public sealed class CommandPickedEventArgs(PickedCommand command, System.Windows.FrameworkElement? source) : EventArgs
+{
+    /// <summary>The command, and what it is about, as data.</summary>
+    public PickedCommand Command { get; } = command;
+
+    /// <summary>
+    /// The control it was picked in: the view of the visual (<see cref="VisualView"/>) for its menu, the editor for a field or the bar. It tells one
+    /// dashboard of the application from another. Null when a designer is used without an editor.
+    /// </summary>
+    public System.Windows.FrameworkElement? Source { get; } = source;
 }
 
 /// <summary>The tooltip about to open over a chart (see <see cref="EasyBIContext.TooltipOpening"/>).</summary>

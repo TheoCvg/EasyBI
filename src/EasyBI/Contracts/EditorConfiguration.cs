@@ -84,10 +84,10 @@ public sealed record EditorRule
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public VisualCondition? AppliesTo { get; init; }
 
-    /// <summary>The type of the visual cannot change.</summary>
+    /// <summary>The type of the visual cannot change, once it has fields.</summary>
     public bool LockType { get; init; }
 
-    /// <summary>The fields of the visual cannot change (none added, removed or moved); their settings can.</summary>
+    /// <summary>The fields of the visual cannot change (none added, removed or moved), once it has some; their settings can.</summary>
     public bool LockFields { get; init; }
 
     /// <summary>
