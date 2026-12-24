@@ -38,10 +38,10 @@ public sealed class GaugeRenderer : IVisualRenderer
         }
         if (gauge.Target is { } target)
             canvas.Children.Add(Tick(GaugeScale.Position(target, minimum, maximum)).Themed(Shape.StrokeProperty, EasyBITheme.ForegroundBrushKey));
-        canvas.Children.Add(Label(ValueFormatter.Format(minimum, format), CenterX - Radius, HorizontalAlignment.Center));
-        canvas.Children.Add(Label(ValueFormatter.Format(maximum, format), CenterX + Radius, HorizontalAlignment.Center));
+        canvas.Children.Add(Label(ValueFormatter.Format(minimum, format), CenterX - Radius, HorizontalAlignment.Center, host.Theme.Sized(11)));
+        canvas.Children.Add(Label(ValueFormatter.Format(maximum, format), CenterX + Radius, HorizontalAlignment.Center, host.Theme.Sized(11)));
 
-        var text = new TextBlock { FontSize = 26, FontWeight = style?.IsBold == true ? FontWeights.Bold : FontWeights.SemiBold, Foreground = color, HorizontalAlignment = HorizontalAlignment.Center };
+        var text = new TextBlock { FontSize = host.Theme.Sized(26), FontWeight = style?.IsBold == true ? FontWeights.Bold : FontWeights.SemiBold, Foreground = color, HorizontalAlignment = HorizontalAlignment.Center };
         if (style?.IsItalic == true) text.FontStyle = FontStyles.Italic;
         if (style?.Icon is { } icon) text.Inlines.Add(new Run(icon + " ") { Foreground = FormattedValue.Brush(style.IconColor) });
         text.Inlines.Add(new Run(value is { } shown ? ValueFormatter.Format(shown, format) : "—"));
@@ -52,13 +52,13 @@ public sealed class GaugeRenderer : IVisualRenderer
             center.Children.Add(new TextBlock
             {
                 Text = Strings.Format(Strings.GaugeTargetLabel, ValueFormatter.Format(goal, format)),
-                FontSize = 11,
+                FontSize = host.Theme.Sized(11),
                 HorizontalAlignment = HorizontalAlignment.Center,
             }.Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey));
         }
         Canvas.SetTop(center, CenterY - 40);
         canvas.Children.Add(center);
-        var caption = new TextBlock { Text = gauge.Value.Caption, FontSize = 13, Width = Width, TextAlignment = TextAlignment.Center }
+        var caption = new TextBlock { Text = gauge.Value.Caption, FontSize = host.Theme.Sized(13), Width = Width, TextAlignment = TextAlignment.Center }
             .Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey);
         Canvas.SetTop(caption, CenterY + 26);
         canvas.Children.Add(caption);
@@ -87,9 +87,9 @@ public sealed class GaugeRenderer : IVisualRenderer
     }
 
     // A value under an end of the arc
-    private static TextBlock Label(string text, double x, HorizontalAlignment alignment)
+    private static TextBlock Label(string text, double x, HorizontalAlignment alignment, double size)
     {
-        var label = new TextBlock { Text = text, FontSize = 11, Width = 80, TextAlignment = TextAlignment.Center, HorizontalAlignment = alignment }
+        var label = new TextBlock { Text = text, FontSize = size, Width = 80, TextAlignment = TextAlignment.Center, HorizontalAlignment = alignment }
             .Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey);
         Canvas.SetLeft(label, x - 40);
         Canvas.SetTop(label, CenterY + 6);

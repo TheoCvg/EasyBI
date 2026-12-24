@@ -345,7 +345,10 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     private const double GroupRowHeight = 26;
 
     // The axis labels' font, to measure them as they are drawn
-    private static readonly SKFont LabelFont = new(SKTypeface.Default, 12);
+    private static SKFont LabelFont(Axis axis) => new((axis.LabelsPaint as SolidColorPaint)?.SKTypeface ?? SKTypeface.Default, (float)axis.TextSize);
+
+    // The size of the texts of a chart, once it has its theme
+    private static double FontScale(Axis axis) => axis.TextSize / ReportTheme.DefaultFontSize;
 
     // The width the plot gives the categories: LiveCharts2's once it has drawn, an estimate before
     private static double PlotWidth(CartesianChart view) =>
@@ -358,10 +361,11 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         var pitch = PlotWidth(view) / Math.Max(1, max - min);
         var shown = new string[categories.Count];
         var end = double.NegativeInfinity;
+        using var font = LabelFont(categoryAxis);
         for (var i = 0; i < categories.Count; i++)
         {
             var center = (i - min) * pitch;
-            var half = LabelFont.MeasureText(categories[i]) / 2 + 4;
+            var half = font.MeasureText(categories[i]) / 2 + 4;
             shown[i] = center - half >= end ? categories[i] : "";
             if (shown[i].Length > 0) end = center + half;
         }
@@ -405,13 +409,14 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     {
         var (min, max) = (categoryAxis.MinLimit ?? -0.5, categoryAxis.MaxLimit ?? levels.Labels.Count - 0.5);
         var perCategory = PlotWidth(view) / Math.Max(1, max - min);
+        using var font = LabelFont(categoryAxis);
         for (var level = 0; level < groupAxes.Count; level++)
         {
             var axis = groupAxes[level];
             if (axis.MinLimit != min) axis.MinLimit = min;
             if (axis.MaxLimit != max) axis.MaxLimit = max;
             var groups = levels.Groups[level];
-            var widest = groups.Max(g => LabelFont.MeasureText(g.Label)) + 16;
+            var widest = groups.Max(g => font.MeasureText(g.Label)) + 16;
             var narrowest = groups.Where(g => g.First + g.Count > min && g.First < max).Select(g => g.Count).DefaultIfEmpty(1).Average() * perCategory;
             var step = Math.Max(1, (int)Math.Ceiling(widest / Math.Max(1, narrowest)));
             var shown = groups.Where((_, i) => i % step == 0).Select(g => g.Center).ToArray();
@@ -432,7 +437,8 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             ? visual with { X = x with { Categories = [.. categories.Take(Math.Max(1, (int)Math.Ceiling(range)))], Levels = null } }
             : visual;
         // Each group axis below the category labels takes a row of the height
-        var fit = ChartFitting.Cartesian(shown, view.ActualWidth, view.ActualHeight - (view.XAxes.Count() - 1) * GroupRowHeight);
+        var fit = ChartFitting.Cartesian(shown, view.ActualWidth, view.ActualHeight - (view.XAxes.Count() - 1) * GroupRowHeight * FontScale(categoryAxis),
+            fontScale: FontScale(categoryAxis));
         if (view.Tag is DataLabels dataLabels) dataLabels.Step = fit.DataLabelStep;
         foreach (var (axis, i) in view.YAxes.OfType<Axis>().Select((axis, i) => (axis, i)))
         {
@@ -528,14 +534,41 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         view.Background = System.Windows.Media.Brushes.Transparent;
         if (view is not LiveChartsCore.Kernel.Sketches.IChartView chart) return;
         // The size of the axis labels: the legend's pages (ChartFitting) are measured for it
-        chart.LegendTextSize = 13;
+        chart.LegendTextSize = theme.Sized(LegendTextSize);
+        chart.TooltipTextSize = theme.Sized(chart.TooltipTextSize);
         if (Parse(theme.Foreground) is { } text)
         {
             chart.LegendTextPaint = new SolidColorPaint(text);
             chart.TooltipTextPaint = new SolidColorPaint(text);
         }
         if (Parse(theme.Background) is { } background) chart.TooltipBackgroundPaint = new SolidColorPaint(background);
+        var axes = view is CartesianChart cartesian ? cartesian.XAxes.Concat(cartesian.YAxes).OfType<Axis>().Distinct().ToArray() : [];
+        foreach (var axis in axes) (axis.TextSize, axis.NameTextSize) = (theme.Sized(axis.TextSize), theme.Sized(axis.NameTextSize));
+        if (TypefaceOf(theme) is not { } typeface) return;
+        chart.LegendTextPaint = Written(chart.LegendTextPaint);
+        chart.TooltipTextPaint = Written(chart.TooltipTextPaint);
+        foreach (var axis in axes) (axis.LabelsPaint, axis.NamePaint) = (Written(axis.LabelsPaint), Written(axis.NamePaint));
+
+        TPaint Written<TPaint>(TPaint paint)
+        {
+            if (paint is SolidColorPaint text) text.SKTypeface = typeface;
+            return paint;
+        }
     }
+
+    // The size of the legend with plain texts at their usual size
+    private const double LegendTextSize = 13;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SKTypeface?> Typefaces = new();
+
+    /// <summary>The font of a theme: the first of its families that is installed; null for the library's.</summary>
+    private static SKTypeface? TypefaceOf(BiTheme theme) => theme.FontFamily is not { } families ? null
+        : Typefaces.GetOrAdd(families, names => names.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0)
+            .Select(n => SKFontManager.Default.MatchFamily(n)).FirstOrDefault(t => t is not null));
+
+    /// <summary>What a text of a chart is written with, in the font of the theme.</summary>
+    private static SolidColorPaint TextPaint(SKColor color, BiTheme theme) =>
+        TypefaceOf(theme) is { } typeface ? new SolidColorPaint(color) { SKTypeface = typeface } : new SolidColorPaint(color);
 
     private static SKColor? Parse(string? color) => color is null ? null : SKColor.Parse(color);
 
@@ -583,8 +616,8 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             Fill = new SolidColorPaint(color.WithAlpha(0x26)),
             Stroke = new SolidColorPaint(color.WithAlpha(0x99), 1),
             Label = band.Label,
-            LabelSize = 11,
-            LabelPaint = new SolidColorPaint(Parse(theme.MutedForeground) ?? color),
+            LabelSize = theme.Sized(11),
+            LabelPaint = TextPaint(Parse(theme.MutedForeground) ?? color, theme),
             ZIndex = -1,
         };
     }
@@ -610,13 +643,15 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         var paints = new Dictionary<string, SolidColorPaint>();
         SolidColorPaint? PaintOf(string? hex) =>
             hex is null ? null : paints.TryGetValue(hex, out var known) ? known : paints[hex] = new SolidColorPaint(SKColor.Parse(hex));
+        var texts = new Dictionary<string, SolidColorPaint>();
+        SolidColorPaint TextOf(string hex) => texts.TryGetValue(hex, out var known) ? known : texts[hex] = TextPaint(SKColor.Parse(hex), host.Theme);
         void Fade(IDrawnElement? point, IDrawnElement? label, int category)
         {
             if (point is null) return;
             // Written in a bar of another color than its series
             if (colored && label is BaseLabelGeometry text && source.LabelPosition is not (null or DataLabelPosition.OutsideEnd)
                 && (source.Type == VisualType.Bar || source.Type == VisualType.StackedBar))
-                text.Paint = PaintOf(BiTheme.TextOn(host.Theme.ColorOf(source.Points.ElementAtOrDefault(category)?.Color) ?? host.Theme.ColorOf(source, index)))!;
+                text.Paint = TextOf(BiTheme.TextOn(host.Theme.ColorOf(source.Points.ElementAtOrDefault(category)?.Color) ?? host.Theme.ColorOf(source, index)))!;
             if (host.Highlight is { Count: > 0 } highlight)
                 point.Opacity = highlight.IsEmphasized(category, index) ? 1f : (float)SelectionFilters.DimmedOpacity;
             if (colored && point is DrawnGeometry geometry)
@@ -721,8 +756,8 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
         var isBar = source.Type == VisualType.Bar || source.Type == VisualType.StackedBar;
         string Text(ChartPoint point) => point.Index % labels.Step == 0 ? source.Points.ElementAtOrDefault(point.Index)?.Label ?? "" : "";
         var paint = isBar && position != DataLabelPosition.OutsideEnd && fill is { } color
-            ? new SolidColorPaint(SKColor.Parse(BiTheme.TextOn(color.ToString())))
-            : new SolidColorPaint(Parse(theme.Foreground) ?? new SKColor(0x37, 0x41, 0x51));
+            ? TextPaint(SKColor.Parse(BiTheme.TextOn(color.ToString())), theme)
+            : TextPaint(Parse(theme.Foreground) ?? new SKColor(0x37, 0x41, 0x51), theme);
         if (series is LiveChartsCore.Kernel.Sketches.ICartesianSeries cartesian)
             cartesian.DataLabelsPosition = position switch
             {
@@ -734,8 +769,8 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             };
         // LiveCharts2 writes the labels at the start and at the end of a bar out of it, half of their height away: a negative one, whatever
         // the direction of the bar, brings them in
-        if (isBar && position is (DataLabelPosition.InsideEnd or DataLabelPosition.InsideBase)) series.DataLabelsPadding = new Padding(4, -19, 4, -19);
-        series.DataLabelsSize = 12;
+        if (isBar && position is (DataLabelPosition.InsideEnd or DataLabelPosition.InsideBase)) series.DataLabelsPadding = new Padding(4, (float)theme.Sized(-19), 4, (float)theme.Sized(-19));
+        series.DataLabelsSize = theme.Sized(12);
         series.DataLabelsPaint = paint;
         series.DataLabelsFormatter = Text;
         return series;
@@ -794,10 +829,10 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             {
                 var isOutside = position == DataLabelPosition.OutsideEnd;
                 slice.DataLabelsPosition = isOutside ? PolarLabelsPosition.Outer : PolarLabelsPosition.Middle;
-                slice.DataLabelsSize = 12;
-                slice.DataLabelsPaint = new SolidColorPaint(isOutside
+                slice.DataLabelsSize = host.Theme.Sized(12);
+                slice.DataLabelsPaint = TextPaint(isOutside
                     ? Parse(host.Theme.Foreground) ?? new SKColor(0x37, 0x41, 0x51)
-                    : SKColor.Parse(BiTheme.TextOn(color.ToString())));
+                    : SKColor.Parse(BiTheme.TextOn(color.ToString())), host.Theme);
                 slice.DataLabelsFormatter = _ => text;
             }
             slices[slice] = i;
@@ -820,7 +855,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             view.CoreChart is { DrawMarginSize: { Width: > 0 } size, DrawMarginLocation: var location }
                 ? new Rect(location.X, location.Y, size.Width, size.Height)
                 : null,
-            ValueFormatter.Format(total, source.Format), source.Name);
+            ValueFormatter.Format(total, source.Format), source.Name, host.Theme.FontScale);
         // LiveCharts2 measures the pie after WPF's layout
         view.UpdateFinished += _ => view.Dispatcher.InvokeAsync(label.Place);
         return label;
@@ -909,7 +944,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
     private static void FitPie(PieChart view, IReadOnlyDictionary<ISeries, int> slices, VisualDescription visual, LegendPager? pager)
     {
         if (view.ActualWidth <= 0) return;
-        var fit = ChartFitting.Pie(visual, view.ActualWidth, view.ActualHeight);
+        var fit = ChartFitting.Pie(visual, view.ActualWidth, view.ActualHeight, fontScale: view.LegendTextSize / LegendTextSize);
         var legend = Position(fit.Legend);
         if (view.LegendPosition != legend) view.LegendPosition = legend;
         var shown = ChartFitting.LegendEntries(fit, pager);

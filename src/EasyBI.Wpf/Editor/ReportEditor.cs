@@ -87,6 +87,9 @@ public class ReportEditor : Control, IDesignerRules
     /// <summary>Goes from editing to reading and back (<see cref="IsReading"/>); cannot when the application only lets reports be read.</summary>
     public static RoutedCommand ToggleReadingCommand { get; } = new(nameof(ToggleReadingCommand), typeof(ReportEditor));
 
+    /// <summary>Chooses the theme of the report (<see cref="EditTheme"/>).</summary>
+    public static RoutedCommand ThemeCommand { get; } = new(nameof(ThemeCommand), typeof(ReportEditor));
+
     /// <summary>Puts back the filters and the variables of the report, and clears the selections made in the charts (<see cref="ResetFilters"/>).</summary>
     public static RoutedCommand ResetFiltersCommand { get; } = new(nameof(ResetFiltersCommand), typeof(ReportEditor));
 
@@ -129,9 +132,11 @@ public class ReportEditor : Control, IDesignerRules
             e.Handled = true;
             Edit(e.Item);
         };
+        Dashboard.ReportThemeChanged += (_, _) => FollowTheme();
         Dashboard.ReadOnlyChanged += (_, _) => CoerceValue(IsReadingProperty);
         Rules.CollectionChanged += (_, _) => ShareRules();
         CommandBindings.Add(new CommandBinding(NewVisualCommand, (_, _) => NewVisual(), (_, e) => e.CanExecute = CanEdit));
+        CommandBindings.Add(new CommandBinding(ThemeCommand, (_, _) => EditTheme(), (_, e) => e.CanExecute = CanEdit));
         // Whatever has the keyboard, a pane or the page, there is one history (a text box being edited keeps its own)
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => History?.Undo(), (_, e) => e.CanExecute = CanEdit && History?.CanUndo == true));
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => History?.Redo(), (_, e) => e.CanExecute = CanEdit && History?.CanRedo == true));
@@ -280,6 +285,19 @@ public class ReportEditor : Control, IDesignerRules
         Dispatcher.InvokeAsync(() => item.BringIntoView(), DispatcherPriority.Loaded);
     }
 
+    /// <summary>
+    /// Opens the dialog choosing the theme of the report: the page shows each choice, and takes the last one on OK, as one change.
+    /// <see cref="DashboardView.SetReportTheme"/> does it from code.
+    /// </summary>
+    /// <returns>Whether the user confirmed.</returns>
+    public bool EditTheme() => CanEdit && Context is { } context && ReportThemeWindow.Edit(Dashboard, context);
+
+    // The Format tab says what the theme gives to the visual
+    private void FollowTheme()
+    {
+        if (State is { } state) state.ReportTheme = EasyBITheme.GetReportTheme(Dashboard);
+    }
+
     private DashboardItem NewItem() =>
         Dashboard.Items.ToArray() is [{ Kind: DashboardItemKind.Empty } only] ? only : Dashboard.InsertBand(Dashboard.Panel.BandCount);
 
@@ -293,7 +311,7 @@ public class ReportEditor : Control, IDesignerRules
             old.TypeChosen -= OnTypeChosen;
         }
         // The history is the page's
-        var state = context is null ? null : new DesignerContext(context) { KeepsHistory = false, HasVisual = false };
+        var state = context is null ? null : new DesignerContext(context) { KeepsHistory = false, HasVisual = false, ReportTheme = EasyBITheme.GetReportTheme(Dashboard) };
         if (state is not null)
         {
             state.Edited += OnEdited;

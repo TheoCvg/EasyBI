@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
@@ -25,11 +26,13 @@ public static class ReportSerializer
         // Not the lists a constructor takes (the values of a filter), which would read as null
         if (type.Type != typeof(ReportDefinition) && type.Type != typeof(ReportPage) && type.Type != typeof(LayoutNode) && type.Type != typeof(VisualDefinition) && type.Type != typeof(ValueFormat)
             && type.Type != typeof(TooltipSettings) && type.Type != typeof(FieldRef) && type.Type != typeof(ReportColumn)
+            && type.Type != typeof(ReportTheme) && type.Type != typeof(ReportThemeColors) && type.Type != typeof(ReportThemeFont)
             && type.Type != typeof(TitleFormat) && type.Type != typeof(AxisFormat) && type.Type != typeof(DataLabelFormat)) return;
         foreach (var property in type.Properties)
         {
             // An empty id or version is not the default one; the members of an empty set say that it is empty
-            if (property.Name is "id" or "schema" or "pages" or "visuals" or "setMembers") continue;
+            if (property.Name == "id" && type.Type != typeof(ReportTheme)) continue;
+            if (property.Name is "schema" or "pages" or "visuals" or "setMembers") continue;
             if (property.PropertyType == typeof(string)) property.ShouldSerialize = (_, value) => value is not (null or "");
             else if (typeof(System.Collections.IEnumerable).IsAssignableFrom(property.PropertyType))
                 property.ShouldSerialize = (_, value) => value is not (null or System.Collections.ICollection { Count: 0 });
@@ -43,7 +46,33 @@ public static class ReportSerializer
         foreach (var key in type.Properties.Where(p => p.Name == "key").ToList()) type.Properties.Remove(key);
     }
 
+    /// <summary>The version of the format of a theme in a file of its own.</summary>
+    public const string ThemeSchema = "easybi-theme/v1";
+
     public static string Serialize(ReportDefinition report) => JsonSerializer.Serialize(report, Options);
+
+    /// <summary>A theme as a file of its own, with its version. Its JSON schema is <c>schemas/easybi-theme.json</c>.</summary>
+    public static string SerializeTheme(ReportTheme theme)
+    {
+        var json = new JsonObject { ["schema"] = ThemeSchema };
+        var properties = JsonSerializer.SerializeToNode(theme, Options)!.AsObject();
+        foreach (var name in properties.Select(p => p.Key).ToArray())
+        {
+            var value = properties[name];
+            // A node has one parent
+            properties.Remove(name);
+            json[name] = value;
+        }
+        return json.ToJsonString(Options);
+    }
+
+    /// <exception cref="JsonException">The text is not the JSON of a theme.</exception>
+    /// <exception cref="NotSupportedException">The theme has another schema than <see cref="ThemeSchema"/>.</exception>
+    public static ReportTheme DeserializeTheme(string json)
+    {
+        CheckSchema(json, ThemeSchema);
+        return JsonSerializer.Deserialize<ReportTheme>(json, Options) ?? throw new JsonException("Empty theme.");
+    }
 
     /// <exception cref="JsonException">The text is not the JSON of a report.</exception>
     /// <exception cref="NotSupportedException">The report has another schema than <see cref="ReportDefinition.CurrentSchema"/>.</exception>

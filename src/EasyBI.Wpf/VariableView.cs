@@ -302,14 +302,28 @@ public class VariableView : ContentControl
             f.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
             f.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
             f.SetValue(MarginProperty, new Thickness(0, 1, 0, 1));
-            if (isValue) f.SetValue(TextBlock.FontSizeProperty, 20d);
         }) };
         _members = list;
+        _showsFigure = isValue;
+        SizeFigure();
         root.Children.Add(list);
         return root;
     }
 
     private ItemsControl? _members;
+    private bool _showsFigure;
+
+    // In proportion to the font of the report's theme
+    private void SizeFigure()
+    {
+        if (_showsFigure && _members is { } list) list.FontSize = EasyBITheme.ChartTheme(this, Context?.Theme).Sized(20);
+    }
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == EasyBITheme.ReportThemeProperty) SizeFigure();
+    }
 
     private async Task LoadMembersAsync(EasyBIContext context, ReportVariable variable)
     {

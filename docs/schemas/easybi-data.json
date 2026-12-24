@@ -479,10 +479,12 @@
       "type": "object",
       "properties": {
         "isShown": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the values are written; they are not unless it is true."
         },
         "position": {
-          "$ref": "#/$defs/DataLabelPosition"
+          "$ref": "#/$defs/DataLabelPosition",
+          "description": "Where they are written; Auto by default."
         },
         "numberFormat": {
           "type": "string",
@@ -2668,7 +2670,7 @@
       ]
     },
     "VisualFormat": {
-      "description": "The look of a visual (the Format tab of the editor): its title, its frame and, for a chart, its axes, its data labels and its colors. Everything is optional: what is null keeps EasyBI's look. A color is one of the theme's (ThemeColors), which follows light and dark themes, or #RRGGBB. The look of the values themselves is the measure's (format).",
+      "description": "The look of a visual (the Format tab of the editor): its title, its frame and, for a chart, its axes, its data labels and its colors. Everything is optional: what is null is the report theme's (ReportTheme), else EasyBI's look. A color is one of the theme's (ThemeColors), which follows light and dark themes, or #RRGGBB. The look of the values themselves is the measure's (format).",
       "type": "object",
       "properties": {
         "title": {

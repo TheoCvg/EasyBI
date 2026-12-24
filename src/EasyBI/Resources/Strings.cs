@@ -32,6 +32,10 @@ internal static class Strings
     public static string AggregationMaxBadge => Get();
     public static string AggregationCountBadge => Get();
     public static string AggregationDistinctCountBadge => Get();
+    public static string ThemeOcean => Get();
+    public static string ThemeForest => Get();
+    public static string ThemeSunset => Get();
+    public static string ThemeColorBlind => Get();
     public static string Blank => Get();
     public static string Yes => Get();
     public static string No => Get();

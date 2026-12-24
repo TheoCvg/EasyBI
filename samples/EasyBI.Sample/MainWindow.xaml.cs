@@ -38,6 +38,17 @@ public partial class MainWindow : Window
             .UseRenderer(new OxyPlotRenderer())
             // A visual type of the application, with the renderer drawing it
             .UseRenderer(new RankingRenderer());
+        // A theme of the application, offered for the reports after EasyBI's
+        Context.ReportThemes = new ReportThemeCatalog().Add(new ReportTheme
+        {
+            Id = "sample.magazine",
+            Name = new LocalizedText("Magazine", ("fr", "Magazine")),
+            Colors = new() { Palette = ["#8C2F39", "#2F6690", "#C98B2B", "#4F7942", "#6B4E90"], PageBackground = "#F3EDE4", VisualBackground = "#FFFDF9", Text = "#2B2118" },
+            Dark = new() { Palette = ["#D1606C", "#5B9BD0", "#C98B2B", "#6FA25F", "#9A7CC4"], PageBackground = "#17130F", VisualBackground = "#241E18", Text = "#F3EDE4" },
+            Font = new() { Family = "Georgia", Size = 13 },
+            Visuals = new() { Title = new() { Alignment = TextAlign.Center }, Frame = new() { CornerRadius = 0 } },
+            Types = new Dictionary<string, VisualFormat> { ["Kpi"] = new() { Frame = new() { BorderColor = ThemeColors.Accent, BorderWidth = 2 } } },
+        });
 
         // A visual whose query or renderer throws shows a short message, Retry and the details: log the failure, and
         // say what happened in the user's words when the application knows

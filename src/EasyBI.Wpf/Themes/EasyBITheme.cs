@@ -99,10 +99,38 @@ public static class EasyBITheme
     public static ComponentResourceKey CornerRadiusKey { get; } = Key("CornerRadius");
 
     /// <summary>
-    /// The colors charts are drawn with at <paramref name="element"/>: the theme's palette and colors, unless
-    /// <paramref name="theme"/> (an application's <see cref="EasyBIContext.Theme"/>) sets its own palette or colors.
+    /// The theme of the report an element shows (<see cref="ReportDefinition.Theme"/>), inherited by its descendants: visuals are drawn with it. A
+    /// dashboard and an editor set it for theirs; an application sets it around the visuals it shows on their own, or as the look of the reports
+    /// without a theme.
+    /// </summary>
+    public static readonly DependencyProperty ReportThemeProperty = DependencyProperty.RegisterAttached(
+        "ReportTheme", typeof(ReportTheme), typeof(EasyBITheme), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static ReportTheme? GetReportTheme(DependencyObject element) => (ReportTheme?)element.GetValue(ReportThemeProperty);
+
+    public static void SetReportTheme(DependencyObject element, ReportTheme? value) => element.SetValue(ReportThemeProperty, value);
+
+    /// <summary>Whether the application is dark at an element: a report theme then gives its <see cref="ReportTheme.Dark"/> colors.</summary>
+    internal static bool IsDark(FrameworkElement element) =>
+        element.TryFindResource(BackgroundBrushKey) is SolidColorBrush { Color: var color } && (0.299 * color.R) + (0.587 * color.G) + (0.114 * color.B) < 128;
+
+    /// <summary>Whether a report theme says what visuals are drawn on, or in which color they are written: the surfaces are then its own.</summary>
+    internal static bool HasSurface(FrameworkElement element, ReportTheme theme) =>
+        theme.HasSurface(IsDark(element));
+
+    /// <summary>
+    /// The colors and the font charts are drawn with at <paramref name="element"/>: those of the report's theme
+    /// (<see cref="ReportThemeProperty"/>), then those of <paramref name="theme"/> (an application's <see cref="EasyBIContext.Theme"/>), then the
+    /// resources'.
     /// </summary>
     public static BiTheme ChartTheme(FrameworkElement element, BiTheme? theme = null)
+    {
+        var application = ApplicationTheme(element, theme);
+        return GetReportTheme(element)?.Over(application, IsDark(element)) ?? application;
+    }
+
+    /// <summary>The colors at an element without those of the report's theme.</summary>
+    internal static BiTheme ApplicationTheme(FrameworkElement element, BiTheme? theme)
     {
         theme ??= BiTheme.Default;
         var palette = !ReferenceEquals(theme, BiTheme.Default) ? theme.Palette

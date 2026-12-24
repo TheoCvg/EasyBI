@@ -1617,4 +1617,103 @@
   <data name="ShrinkHint" xml:space="preserve">
     <value>Afficher à nouveau toute la page (Échap)</value>
   </data>
+  <data name="ThemeButton" xml:space="preserve">
+    <value>Thème</value>
+  </data>
+  <data name="ThemeButtonHint" xml:space="preserve">
+    <value>Couleurs, police et aspect de tout le rapport</value>
+  </data>
+  <data name="ThemeTitle" xml:space="preserve">
+    <value>Thème du rapport</value>
+  </data>
+  <data name="ThemeNone" xml:space="preserve">
+    <value>Aspect de l'application</value>
+  </data>
+  <data name="ThemeCustomized" xml:space="preserve">
+    <value>Personnalisé</value>
+  </data>
+  <data name="ThemeCustomizedName" xml:space="preserve">
+    <value>{0} (personnalisé)</value>
+  </data>
+  <data name="ThemeCustomize" xml:space="preserve">
+    <value>Personnaliser</value>
+  </data>
+  <data name="ThemeName" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="ThemeFont" xml:space="preserve">
+    <value>Police</value>
+  </data>
+  <data name="ThemeFontHint" xml:space="preserve">
+    <value>Vide pour la police de l'application</value>
+  </data>
+  <data name="ThemeFontSize" xml:space="preserve">
+    <value>Taille du texte</value>
+  </data>
+  <data name="ThemeFontSizeHint" xml:space="preserve">
+    <value>12 par défaut ; les titres et les chiffres suivent en proportion</value>
+  </data>
+  <data name="ThemeHasDark" xml:space="preserve">
+    <value>D'autres couleurs quand l'application est sombre</value>
+  </data>
+  <data name="ThemeEditDark" xml:space="preserve">
+    <value>Voir et modifier les couleurs sombres</value>
+  </data>
+  <data name="ThemePalette" xml:space="preserve">
+    <value>Couleurs des graphiques</value>
+  </data>
+  <data name="ThemeAddColor" xml:space="preserve">
+    <value>Ajouter une couleur</value>
+  </data>
+  <data name="ThemeOtherColors" xml:space="preserve">
+    <value>Autres couleurs</value>
+  </data>
+  <data name="ThemeColorClear" xml:space="preserve">
+    <value>Retirer cette couleur</value>
+  </data>
+  <data name="ThemePageBackground" xml:space="preserve">
+    <value>Fond de la page</value>
+  </data>
+  <data name="ThemeVisualBackground" xml:space="preserve">
+    <value>Fond des visuels</value>
+  </data>
+  <data name="ThemeText" xml:space="preserve">
+    <value>Texte</value>
+  </data>
+  <data name="ThemeMutedText" xml:space="preserve">
+    <value>Texte secondaire</value>
+  </data>
+  <data name="ThemeGridLine" xml:space="preserve">
+    <value>Lignes de la grille</value>
+  </data>
+  <data name="ThemeLook" xml:space="preserve">
+    <value>Aspect des visuels</value>
+  </data>
+  <data name="ThemeTitleAlignment" xml:space="preserve">
+    <value>Alignement des titres</value>
+  </data>
+  <data name="ThemeImport" xml:space="preserve">
+    <value>Ouvrir un fichier…</value>
+  </data>
+  <data name="ThemeExport" xml:space="preserve">
+    <value>Enregistrer dans un fichier…</value>
+  </data>
+  <data name="ThemeFilter" xml:space="preserve">
+    <value>Thème (*.json)|*.json</value>
+  </data>
+  <data name="ThemeUnreadable" xml:space="preserve">
+    <value>Ce fichier n'est pas un thème EasyBI.</value>
+  </data>
+  <data name="ThemeUpdate" xml:space="preserve">
+    <value>Mettre à jour</value>
+  </data>
+  <data name="ThemeUpdateHint" xml:space="preserve">
+    <value>Ce thème a changé depuis que le rapport a été enregistré.</value>
+  </data>
+  <data name="FormatFromThemeHint" xml:space="preserve">
+    <value>Donné par le thème : {0}</value>
+  </data>
+  <data name="ColorFromTheme" xml:space="preserve">
+    <value>Du thème</value>
+  </data>
 </root>

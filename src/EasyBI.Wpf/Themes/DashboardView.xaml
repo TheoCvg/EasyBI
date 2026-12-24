@@ -24,14 +24,14 @@
                             </ScrollViewer>
                         </bi:SlotHost>
                         <!-- One visual over the page (Enlarge) -->
-                        <Border x:Name="Enlarged" Margin="12" Padding="12" BorderThickness="1" CornerRadius="{DynamicResource {x:Static bi:EasyBITheme.CornerRadiusKey}}"
+                        <bi:VisualFrame x:Name="Enlarged" Visual="{Binding EnlargedItem.Visual, RelativeSource={RelativeSource TemplatedParent}}" Context="{TemplateBinding Context}" Margin="12" Padding="12" BorderThickness="1" CornerRadius="{DynamicResource {x:Static bi:EasyBITheme.CornerRadiusKey}}"
                                 Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}">
                             <DockPanel>
                                 <Button DockPanel.Dock="Top" HorizontalAlignment="Right" Content="{bi:Localize Shrink}" ToolTip="{bi:Localize ShrinkHint}" Padding="10,4" Margin="0,0,0,8" Cursor="Hand"
                                         Command="{x:Static local:DashboardCommands.Shrink}" />
                                 <ContentPresenter Content="{TemplateBinding EnlargedVisual}" />
                             </DockPanel>
-                        </Border>
+                        </bi:VisualFrame>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>

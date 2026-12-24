@@ -23,7 +23,7 @@ public sealed class KpiRenderer : IVisualRenderer
             var text = new TextBlock
             {
                 Text = value is null ? "—" : ValueFormatter.Format(value.Value, shown.Format),
-                FontSize = 40,
+                FontSize = host.Theme.Sized(40),
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(accent),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -52,7 +52,7 @@ public sealed class KpiRenderer : IVisualRenderer
             card.Children.Add(new TextBlock
             {
                 Text = shown.Caption,
-                FontSize = 14,
+                FontSize = host.Theme.Sized(14),
                 HorizontalAlignment = HorizontalAlignment.Center,
             }.Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey));
             panel.Children.Add(card);

@@ -25,6 +25,36 @@ public sealed partial class DesignerContext
         }
     }
 
+    private ReportTheme? _reportTheme;
+
+    /// <summary>
+    /// The theme of the report the visual is in: the Format tab shows what it gives to the visual, and giving a card its default settings back
+    /// goes back to it. Changing it does not change the visual.
+    /// </summary>
+    public ReportTheme? ReportTheme
+    {
+        get => _reportTheme;
+        set
+        {
+            if (EasyBI.ReportTheme.AreSame(_reportTheme, value)) return;
+            _reportTheme = value;
+            OnPropertyChanged();
+            SyncProperties();
+        }
+    }
+
+    // What the visual looks like where it chooses nothing
+    private VisualFormat ThemeFormat => _reportTheme?.DefaultsOf(SelectedType) ?? new();
+
+    // For a setting shown empty, or as "automatic": what the theme gives instead
+    private static string FromTheme(double? value, Func<string>? hint = null) =>
+        value is { } number ? Strings.Format(Strings.FormatFromThemeHint, number) : hint?.Invoke() ?? "";
+
+    private static string NoColor(string? themeColor) => themeColor is null ? Strings.ColorAutomatic : Strings.ColorFromTheme;
+
+    // The setting to keep: none when it says what the theme does
+    private static T? Chosen<T>(T value, T byDefault) where T : struct => EqualityComparer<T>.Default.Equals(value, byDefault) ? null : value;
+
     /// <summary>What the end user searches for in the settings of the visual: only the matching ones show, their cards unfolded.</summary>
     public string FormatSearch
     {
@@ -52,11 +82,11 @@ public sealed partial class DesignerContext
         {
             sections.Add(XAxisSection());
             sections.Add(ValueAxisSection(DesignerPropertySections.YAxis, () => Strings.PropertiesYAxis,
-                () => _format.YAxis, axis => _format with { YAxis = axis }, hasGridLines: true, () => true));
+                f => f.YAxis, axis => _format with { YAxis = axis }, hasGridLines: true, () => true));
         }
         if (hasRightAxis)
             sections.Add(ValueAxisSection(DesignerPropertySections.SecondaryAxis, () => Strings.PropertiesSecondaryAxis,
-                () => _format.SecondaryAxis, axis => _format with { SecondaryAxis = axis }, hasGridLines: false,
+                f => f.SecondaryAxis, axis => _format with { SecondaryAxis = axis }, hasGridLines: false,
                 () => Values.Count > 1 || Values.Any(v => v.SecondaryAxis)));
         if (hasRightAxis || isCircular)
             sections.Add(new(DesignerPropertySections.Legend, () => Strings.Legend,
@@ -76,16 +106,17 @@ public sealed partial class DesignerContext
     private DesignerPropertySection TitleSection()
     {
         TitleFormat Look() => _format.Title ?? new();
+        TextAlign ThemeAlignment() => ThemeFormat.Title?.Alignment ?? TextAlign.Left;
         void Set(TitleFormat title) => Format = _format with { Title = title };
         string Variables() => Context.Variables.Variables.Count > 0 ? Strings.Format(Strings.TitleVariablesHint, "{" + Context.Variables.Variables[0].Name + "}") : "";
         return new(DesignerPropertySections.Title, () => Strings.VisualTitle,
         [
             DesignerProperty.Text("Title", () => Strings.VisualTitle, () => Title, v => Title = v, description: Variables),
             DesignerProperty.Text("Subtitle", () => Strings.PropertySubtitle, () => Look().Subtitle ?? "", v => Set(Look() with { Subtitle = TextOrNull(v) }), description: Variables),
-            DesignerProperty.Number("TitleSize", () => Strings.PropertyTitleSize, () => Look().FontSize, v => Set(Look() with { FontSize = Positive(v, 200) })),
-            DesignerProperty.Choice("TitleAlignment", () => Strings.FormatAlignment, AlignmentOptions, () => Look().Alignment ?? TextAlign.Left,
-                v => Set(Look() with { Alignment = v == TextAlign.Left ? null : v })),
-            DesignerProperty.Color("TitleColor", () => Strings.PropertyTitleColor, () => Look().Color, v => Set(Look() with { Color = v }), () => Strings.ColorAutomatic, ColorTheme),
+            DesignerProperty.Number("TitleSize", () => Strings.PropertyTitleSize, () => Look().FontSize, v => Set(Look() with { FontSize = Positive(v, 200) }), description: () => FromTheme(ThemeFormat.Title?.FontSize)),
+            DesignerProperty.Choice("TitleAlignment", () => Strings.FormatAlignment, AlignmentOptions, () => Look().Alignment ?? ThemeAlignment(),
+                v => Set(Look() with { Alignment = Chosen(v, ThemeAlignment()) })),
+            DesignerProperty.Color("TitleColor", () => Strings.PropertyTitleColor, () => Look().Color, v => Set(Look() with { Color = v }), () => NoColor(ThemeFormat.Title?.Color), ColorTheme),
         ])
         {
             // The look only: the texts are the user's
@@ -122,20 +153,23 @@ public sealed partial class DesignerContext
     private DesignerPropertySection XAxisSection()
     {
         AxisFormat Axis() => _format.XAxis ?? new();
+        AxisFormat Theme() => ThemeFormat.XAxis ?? new();
+        bool IsHidden() => Axis().IsHidden ?? Theme().IsHidden ?? false;
+        bool HidesTitle() => Axis().HideTitle ?? Theme().HideTitle ?? false;
         void Set(AxisFormat axis) => Format = _format with { XAxis = axis };
         // Its numbers: those of a measure, or of a dimension along a scale
         bool HasNumbers() => X.Count > 0 || (HasAxisScale() && AxisScale == AxisScale.Continuous && this.Axis[0].Field.DataType == DataType.Number);
         return new(DesignerPropertySections.XAxis, () => Strings.PropertiesXAxis,
         [
-            ShowAxis(Axis, Set, () => true),
-            DesignerProperty.Toggle("ShowAxisTitle", () => Strings.PropertyShowAxisTitle, () => !Axis().HideTitle, v => Set(Axis() with { HideTitle = !v }), () => !Axis().IsHidden),
+            ShowAxis(Axis, Theme, Set, () => true),
+            DesignerProperty.Toggle("ShowAxisTitle", () => Strings.PropertyShowAxisTitle, () => !HidesTitle(), v => Set(Axis() with { HideTitle = Chosen(!v, Theme().HideTitle ?? false) }), () => !IsHidden()),
             DesignerProperty.Text("AxisTitle", () => Strings.PropertyAxisTitle, () => Axis().Title ?? "", v => Set(Axis() with { Title = TextOrNull(v) }),
-                () => Axis() is { IsHidden: false, HideTitle: false }, () => Strings.AxisTitleHint),
+                () => !IsHidden() && !HidesTitle(), () => Strings.AxisTitleHint),
             DesignerProperty.Choice("AxisScale", () => Strings.PropertyAxisScale, AxisScaleOptions,
                 () => AxisScale, v => AxisScale = v, HasAxisScale, () => Strings.AxisScaleHint),
             .. Bounds(Axis, Set, HasNumbers),
-            .. NumberFormat(DesignerPropertySections.XAxis, "NumberFormat", () => Axis().NumberFormat, v => Set(Axis() with { NumberFormat = v }), () => HasNumbers() && !Axis().IsHidden),
-            GridLines(Axis, Set, false, () => true),
+            .. NumberFormat(DesignerPropertySections.XAxis, "NumberFormat", () => Axis().NumberFormat, v => Set(Axis() with { NumberFormat = v }), () => HasNumbers() && !IsHidden()),
+            GridLines(Axis, Set, () => Theme().ShowGridLines ?? false, () => true),
         ])
         {
             IsExpanded = false,
@@ -149,18 +183,19 @@ public sealed partial class DesignerContext
         };
     }
 
-    private DesignerPropertySection ValueAxisSection(string key, Func<string> header, Func<AxisFormat?> get, Func<AxisFormat?, VisualFormat> with, bool hasGridLines, Func<bool> isUsed)
+    private DesignerPropertySection ValueAxisSection(string key, Func<string> header, Func<VisualFormat, AxisFormat?> get, Func<AxisFormat?, VisualFormat> with, bool hasGridLines, Func<bool> isUsed)
     {
-        AxisFormat Axis() => get() ?? new();
+        AxisFormat Axis() => get(_format) ?? new();
+        AxisFormat Theme() => get(ThemeFormat) ?? new();
         void Set(AxisFormat axis) => Format = with(axis);
-        bool IsShown() => isUsed() && !Axis().IsHidden;
+        bool IsShown() => isUsed() && !(Axis().IsHidden ?? Theme().IsHidden ?? false);
         return new(key, header,
         [
-            ShowAxis(Axis, Set, isUsed),
+            ShowAxis(Axis, Theme, Set, isUsed),
             Drawn(DesignerProperty.Text("AxisTitle", () => Strings.PropertyAxisTitle, () => Axis().Title ?? "", v => Set(Axis() with { Title = TextOrNull(v) }), IsShown), FormatFeature.Axes),
             .. Bounds(Axis, Set, isUsed),
             .. NumberFormat(key, "NumberFormat", () => Axis().NumberFormat, v => Set(Axis() with { NumberFormat = v }), IsShown),
-            GridLines(Axis, Set, hasGridLines, isUsed),
+            GridLines(Axis, Set, () => Theme().ShowGridLines ?? hasGridLines, isUsed),
         ])
         {
             IsExpanded = false,
@@ -173,12 +208,13 @@ public sealed partial class DesignerContext
         };
     }
 
-    private DesignerProperty ShowAxis(Func<AxisFormat> get, Action<AxisFormat> set, Func<bool> isAvailable) =>
-        Drawn(DesignerProperty.Toggle("ShowAxis", () => Strings.PropertyShowAxis, () => !get().IsHidden, v => set(get() with { IsHidden = !v }), isAvailable), FormatFeature.Axes);
+    private DesignerProperty ShowAxis(Func<AxisFormat> get, Func<AxisFormat> theme, Action<AxisFormat> set, Func<bool> isAvailable) =>
+        Drawn(DesignerProperty.Toggle("ShowAxis", () => Strings.PropertyShowAxis, () => !(get().IsHidden ?? theme().IsHidden ?? false),
+            v => set(get() with { IsHidden = Chosen(!v, theme().IsHidden ?? false) }), isAvailable), FormatFeature.Axes);
 
-    private DesignerProperty GridLines(Func<AxisFormat> get, Action<AxisFormat> set, bool byDefault, Func<bool> isAvailable) =>
-        Drawn(DesignerProperty.Toggle("GridLines", () => Strings.PropertyGridLines, () => get().ShowGridLines ?? byDefault,
-            v => set(get() with { ShowGridLines = v == byDefault ? null : v }), isAvailable), FormatFeature.Axes);
+    private DesignerProperty GridLines(Func<AxisFormat> get, Action<AxisFormat> set, Func<bool> byDefault, Func<bool> isAvailable) =>
+        Drawn(DesignerProperty.Toggle("GridLines", () => Strings.PropertyGridLines, () => get().ShowGridLines ?? byDefault(),
+            v => set(get() with { ShowGridLines = Chosen(v, byDefault()) }), isAvailable), FormatFeature.Axes);
 
     private static DesignerProperty[] Bounds(Func<AxisFormat> get, Action<AxisFormat> set, Func<bool> isAvailable) =>
     [
@@ -189,14 +225,17 @@ public sealed partial class DesignerContext
     private DesignerPropertySection DataLabelsSection()
     {
         DataLabelFormat Labels() => _format.DataLabels ?? new();
+        DataLabelFormat Theme() => ThemeFormat.DataLabels ?? new();
+        bool IsShown() => Labels().IsShown ?? Theme().IsShown ?? false;
+        DataLabelPosition ThemePosition() => Theme().Position ?? DataLabelPosition.Auto;
         void Set(DataLabelFormat labels) => Format = _format with { DataLabels = labels };
         IEnumerable<DesignerProperty> properties =
         [
-            DesignerProperty.Toggle("ShowDataLabels", () => Strings.PropertyShowDataLabels, () => Labels().IsShown, v => Set(Labels() with { IsShown = v }), description: () => Strings.DataLabelsHint),
+            DesignerProperty.Toggle("ShowDataLabels", () => Strings.PropertyShowDataLabels, IsShown, v => Set(Labels() with { IsShown = Chosen(v, Theme().IsShown ?? false) }), description: () => Strings.DataLabelsHint),
             // Over its steps in a waterfall: nothing to choose
-            DesignerProperty.Choice("DataLabelPosition", () => Strings.PropertyDataLabelPosition, DataLabelPositionOptions, () => Labels().Position,
-                v => Set(Labels() with { Position = v }), () => Labels().IsShown && SelectedType != VisualType.Waterfall),
-            .. NumberFormat(DesignerPropertySections.DataLabels, "DataLabelNumberFormat", () => Labels().NumberFormat, v => Set(Labels() with { NumberFormat = v }), () => Labels().IsShown),
+            DesignerProperty.Choice("DataLabelPosition", () => Strings.PropertyDataLabelPosition, DataLabelPositionOptions, () => Labels().Position ?? ThemePosition(),
+                v => Set(Labels() with { Position = Chosen(v, ThemePosition()) }), () => IsShown() && SelectedType != VisualType.Waterfall),
+            .. NumberFormat(DesignerPropertySections.DataLabels, "DataLabelNumberFormat", () => Labels().NumberFormat, v => Set(Labels() with { NumberFormat = v }), IsShown),
         ];
         return new(DesignerPropertySections.DataLabels, () => Strings.PropertiesDataLabels, properties.Select(p => Drawn(p, FormatFeature.DataLabels)))
         {
@@ -260,10 +299,10 @@ public sealed partial class DesignerContext
         void Set(FrameFormat frame) => Format = _format with { Frame = frame };
         return new(DesignerPropertySections.Frame, () => Strings.PropertiesFrame,
         [
-            DesignerProperty.Color("Background", () => Strings.PropertyBackground, () => Frame().Background, v => Set(Frame() with { Background = v }), () => Strings.ColorAutomatic, ColorTheme),
-            DesignerProperty.Color("BorderColor", () => Strings.PropertyBorderColor, () => Frame().BorderColor, v => Set(Frame() with { BorderColor = v }), () => Strings.ColorAutomatic, ColorTheme),
-            DesignerProperty.Number("BorderWidth", () => Strings.PropertyBorderWidth, () => Frame().BorderWidth, v => Set(Frame() with { BorderWidth = Positive(v, 50) }), description: () => Strings.BorderWidthHint),
-            DesignerProperty.Number("CornerRadius", () => Strings.PropertyCornerRadius, () => Frame().CornerRadius, v => Set(Frame() with { CornerRadius = Positive(v, 200) })),
+            DesignerProperty.Color("Background", () => Strings.PropertyBackground, () => Frame().Background, v => Set(Frame() with { Background = v }), () => NoColor(ThemeFormat.Frame?.Background), ColorTheme),
+            DesignerProperty.Color("BorderColor", () => Strings.PropertyBorderColor, () => Frame().BorderColor, v => Set(Frame() with { BorderColor = v }), () => NoColor(ThemeFormat.Frame?.BorderColor), ColorTheme),
+            DesignerProperty.Number("BorderWidth", () => Strings.PropertyBorderWidth, () => Frame().BorderWidth, v => Set(Frame() with { BorderWidth = Positive(v, 50) }), description: () => FromTheme(ThemeFormat.Frame?.BorderWidth, () => Strings.BorderWidthHint)),
+            DesignerProperty.Number("CornerRadius", () => Strings.PropertyCornerRadius, () => Frame().CornerRadius, v => Set(Frame() with { CornerRadius = Positive(v, 200) }), description: () => FromTheme(ThemeFormat.Frame?.CornerRadius)),
         ])
         {
             IsExpanded = false,
@@ -329,7 +368,7 @@ public sealed partial class DesignerContext
 
     private static string Example(double value, string format) => ValueFormatter.Format(value, format);
 
-    private static IReadOnlyList<Option<TextAlign>> AlignmentOptions { get; } =
+    internal static IReadOnlyList<Option<TextAlign>> AlignmentOptions { get; } =
     [
         new(TextAlign.Left, () => Strings.AlignLeft),
         new(TextAlign.Center, () => Strings.AlignCenter),

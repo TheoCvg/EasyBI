@@ -36,7 +36,7 @@ public sealed record ChartFit
 
     /// <summary>
     /// The width left for the plot of a cartesian chart, about: what the labels of a scale are chosen for
-    /// (<see cref="ChartFitting.ScaleTicks"/>).
+    /// (<see cref="ChartFitting.ScaleTicks"/>). With larger texts, the width they leave to texts of the usual size.
     /// </summary>
     public double PlotWidth { get; init; }
 
@@ -157,8 +157,15 @@ public static partial class ChartFitting
     }
 
     /// <summary>The fit of a cartesian chart of the given size: its legend, where the visual wants it if it can, and its labels.</summary>
-    public static ChartFit Cartesian(VisualDescription chart, double width, double height, LegendMetrics? metrics = null)
+    /// <param name="chart">The chart.</param>
+    /// <param name="width">Its width, in device-independent pixels.</param>
+    /// <param name="height">Its height.</param>
+    /// <param name="metrics">The legend entries of the library, with texts of the usual size.</param>
+    /// <param name="fontScale">How much larger than usual the texts are (<see cref="BiTheme.FontScale"/>).</param>
+    public static ChartFit Cartesian(VisualDescription chart, double width, double height, LegendMetrics? metrics = null, double fontScale = 1)
     {
+        // Larger texts leave the room of a smaller chart
+        (width, height) = (width / fontScale, height / fontScale);
         var preferred = chart.Legend?.Position ?? ChartLegend.Auto;
         // The labels under the axis: those of the innermost field when it has several
         // (on a scale too, for a connector that draws its categories side by side)
@@ -261,8 +268,10 @@ public static partial class ChartFitting
     }
 
     /// <summary>The fit of a pie, or of a <see cref="VisualType.Donut"/>, whose hole keeps half of the radius.</summary>
-    public static ChartFit Pie(VisualDescription chart, double width, double height, LegendMetrics? metrics = null)
+    /// <inheritdoc cref="Cartesian" path="/param"/>
+    public static ChartFit Pie(VisualDescription chart, double width, double height, LegendMetrics? metrics = null, double fontScale = 1)
     {
+        (width, height) = (width / fontScale, height / fontScale);
         var preferred = chart.Legend?.Position ?? ChartLegend.Auto;
         var slices = chart.X?.Categories ?? [];
         var legendWidth = LegendWidth(slices);
@@ -283,7 +292,7 @@ public static partial class ChartFitting
         {
             Legend = legend,
             LegendPages = LegendPages(slices, legend, width, height, metrics),
-            InnerRadius = chart.Type == VisualType.Donut ? Math.Max(0, Math.Min(pieWidth, pieHeight) / 2 * 0.5) : 0,
+            InnerRadius = chart.Type == VisualType.Donut ? Math.Max(0, Math.Min(pieWidth, pieHeight) / 2 * 0.5) * fontScale : 0,
         };
     }
 }

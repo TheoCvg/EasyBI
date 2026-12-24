@@ -1,7 +1,8 @@
 # Look of a visual
 
 The title, the frame, the axes, the data labels and the colors of a visual are set in the **Format** tab of the editor, or in code with
-`VisualDefinition.Format`. Everything is optional: what is not set keeps EasyBI's look.
+`VisualDefinition.Format`. Everything is optional: what is not set takes the look of the [theme of the report](../customization/report-themes.md), then
+EasyBI's.
 
 ```csharp
 new VisualDefinition
@@ -24,7 +25,7 @@ new VisualDefinition
 ## The Format tab
 
 Its settings are in cards that unfold. The search box shows only the settings matching a text. **↺** gives a card its default settings
-back, in one change that can be undone; for the title, it restores the look and keeps the texts.
+back (those of the report's theme, if it has one), in one change that can be undone; for the title, it restores the look and keeps the texts.
 
 | Card | Settings |
 |---|---|

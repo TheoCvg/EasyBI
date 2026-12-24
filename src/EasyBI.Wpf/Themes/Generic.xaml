@@ -35,7 +35,7 @@
                     <Grid>
                         <!-- The format of the visual may ask for another background, border and corners -->
                         <bi:VisualFrame x:Name="Card" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                Format="{Binding Visual.Format.Frame, RelativeSource={RelativeSource TemplatedParent}}" Context="{TemplateBinding Context}"
+                                Visual="{TemplateBinding Visual}" Context="{TemplateBinding Context}"
                                 BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource {x:Static bi:EasyBITheme.CornerRadiusKey}}"
                                 Padding="{TemplateBinding Padding}" ClipToBounds="True">
                             <Grid>

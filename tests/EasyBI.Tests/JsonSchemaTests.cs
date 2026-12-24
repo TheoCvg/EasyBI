@@ -24,10 +24,11 @@ public class JsonSchemaTests
     [Theory]
     [InlineData("easybi-v2.json")]
     [InlineData("easybi-data.json")]
+    [InlineData("easybi-theme.json")]
     public void The_published_schemas_are_those_of_the_contracts(string file)
     {
         var path = Path.Combine(Root, "docs", "schemas", file);
-        var schema = (file == "easybi-v2.json" ? JsonSchemaGenerator.Report() : JsonSchemaGenerator.Data()).ToJsonString(Readable).ReplaceLineEndings("\n") + "\n";
+        var schema = (file switch { "easybi-v2.json" => JsonSchemaGenerator.Report(), "easybi-theme.json" => JsonSchemaGenerator.Theme(), _ => JsonSchemaGenerator.Data() }).ToJsonString(Readable).ReplaceLineEndings("\n") + "\n";
         if (Environment.GetEnvironmentVariable("UPDATE_SCHEMAS") == "1")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -177,7 +178,31 @@ public class JsonSchemaTests
         Variables = [new() { Name = "N", Model = "sales", Formula = "10", Value = "12", Format = "N0" }],
         ComparisonPeriods = [new() { Id = "report.a", Caption = "Two years ago", Count = 2 }],
         ComparisonOutputs = [new() { Id = "report.b", Caption = "Index", Formula = "[Value] / [Compared]", Format = "N0", IsChange = true }],
+        Theme = FullTheme,
     };
+
+    private static ReportTheme FullTheme => new()
+    {
+        Id = "acme.brand",
+        Name = new("Acme", ("fr", "Acmé")),
+        Colors = new()
+        {
+            Palette = ["#112233"], Success = "#00AA00", Warning = "#AAAA00", Error = "#AA0000", Text = "#111111", MutedText = "#666666", GridLine = "#EEEEEE",
+            PageBackground = "#FAFAFA", VisualBackground = "#FFFFFF",
+        },
+        Dark = new() { PageBackground = "#101010" },
+        Font = new() { Family = "Georgia", Size = 14 },
+        Visuals = Visual.Format,
+        Types = new Dictionary<string, VisualFormat> { ["Kpi"] = new() { Frame = new() { BorderWidth = 0 } } },
+    };
+
+    [Fact]
+    public void A_theme_using_everything_follows_its_schema()
+    {
+        var schema = Published("easybi-theme.json");
+        Assert.Empty(Errors(schema, schema, JsonNode.Parse(ReportSerializer.SerializeTheme(FullTheme))));
+        Assert.NotEmpty(Errors(schema, schema, JsonNode.Parse("""{"colors":{"palette":"#112233"}}""")));
+    }
 
     [Fact]
     public void A_report_using_everything_follows_its_schema()

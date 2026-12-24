@@ -27,8 +27,8 @@ internal static class VisualFormatting
         if (start >= end) (start, end) = (minimum, maximum);
         return axis with
         {
-            Caption = format.IsHidden || format.HideTitle ? null : string.IsNullOrWhiteSpace(format.Title) ? axis.Caption : format.Title,
-            IsHidden = format.IsHidden,
+            Caption = format.IsHidden == true || format.HideTitle == true ? null : string.IsNullOrWhiteSpace(format.Title) ? axis.Caption : format.Title,
+            IsHidden = format.IsHidden == true,
             HasGridLines = format.ShowGridLines ?? axis.HasGridLines,
             Minimum = start,
             Maximum = end,
@@ -41,7 +41,7 @@ internal static class VisualFormatting
         var numbers = Readable(format.NumberFormat) ?? series.Format;
         return series with
         {
-            LabelPosition = PositionOf(series.Type, visual, format.Position),
+            LabelPosition = PositionOf(series.Type, visual, format.Position ?? DataLabelPosition.Auto),
             Points = [.. series.Points.Select(p => p.Value is { } value ? p with { Label = ValueFormatter.Format(value, numbers) } : p)],
         };
     }

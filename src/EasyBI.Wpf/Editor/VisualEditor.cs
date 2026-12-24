@@ -116,12 +116,19 @@ public class VisualEditor : Control, IDesignerRules
     private void OnContextChanged(EasyBIContext? context)
     {
         if (State is { } old) old.PropertyChanged -= OnStatePropertyChanged;
-        var state = context is null ? null : new DesignerContext(context);
+        var state = context is null ? null : new DesignerContext(context) { ReportTheme = EasyBITheme.GetReportTheme(this) };
         SetValue(StatePropertyKey, state);
         if (state is null) return;
         foreach (var rule in Rules) state.Rules.Add(rule);
         Load(state, Visual);
         state.PropertyChanged += OnStatePropertyChanged;
+    }
+
+    // The visual is shown as in its report (EasyBITheme.ReportTheme, set around the editor)
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == EasyBITheme.ReportThemeProperty && State is { } state) state.ReportTheme = (ReportTheme?)e.NewValue;
     }
 
     private void OnVisualChanged(VisualDefinition? visual)

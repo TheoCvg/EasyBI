@@ -55,6 +55,9 @@ public sealed class TextEditBehavior : DashboardBehavior
         _item = item;
         _editor.Text = text.Text;
         _editor.FontSize = text.FontSize;
+        // In the font of the report's theme, as it shows
+        if (ThemeFont.Of(EasyBITheme.ChartTheme(item, item.Context?.Theme)) is { } font) _editor.FontFamily = font;
+        else _editor.ClearValue(Control.FontFamilyProperty);
         _editor.FontWeight = text.IsBold ? FontWeights.Bold : FontWeights.Normal;
         _editor.TextAlignment = text.Alignment switch
         {
