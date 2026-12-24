@@ -60,7 +60,7 @@
                 <TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Margin="16,14,16,8">
                     <Run Text="EasyBI" Foreground="{DynamicResource {x:Static bi:EasyBITheme.AccentBrushKey}}" />
                 </TextBlock>
-                <ListBox x:Name="Menu" SelectionChanged="OnPageChanged" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox x:Name="Menu" IsSynchronizedWithCurrentItem="False" SelectionChanged="OnPageChanged" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.GroupStyle>
                         <GroupStyle>
                             <GroupStyle.HeaderTemplate>

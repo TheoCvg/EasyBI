@@ -78,7 +78,7 @@ public static partial class DemoReports
                 [
                     // Two models side by side, and a measure over both
                     Visual("budget", t["Model_Budget"], VisualType.Bar, [new("regions.Name")], new("Amount"), new("budgets.Amount"), new("achieved") { SeriesType = VisualType.Scatter, SecondaryAxis = true }),
-                    Visual("zones", t["Model_Zones"], VisualType.Matrix, [new("regions.Zone"), new("regions.Manager")], new("Amount"), new("budgets.Amount"), new("achieved")),
+                    Visual("zones", t["Model_Zones"], VisualType.Matrix, [new("regions.Zone"), new("regions.Manager")], new("Amount"), new("Amount") { ShowAs = SampleAdditions.PerThousand }, new("budgets.Amount"), new("achieved")),
                 ]),
             Page(t, "columns",
                 [

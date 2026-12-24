@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -22,11 +21,12 @@ public partial class MainWindow : Window
         DataContext = this;
         LanguagePicker.ItemsSource = App.Languages;
         LanguagePicker.SelectedItem = App.Languages.FirstOrDefault(l => l.Equals(EasyBILocalization.Culture));
-        Group();
+        var pages = new ListCollectionView((System.Collections.IList)_pages);
+        pages.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DemoPage.Group)));
+        Menu.ItemsSource = pages;
         // The titles of the groups are texts too
-        App.Texts.PropertyChanged += (_, _) => Group();
-        Session.PropertyChanged += OnSessionChanged;
-        Listen(Session.Context);
+        App.Texts.PropertyChanged += (_, _) => pages.Refresh();
+        Session.CommandPicked += OnCommandPicked;
         Menu.SelectedIndex = 0;
         if (Program.Server is not null) Loaded += (_, _) => ModePicker.SelectedIndex = 1;
     }
@@ -38,15 +38,6 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         await Session.Backend.DisposeAsync();
-    }
-
-    private void Group()
-    {
-        var selected = Menu.SelectedItem;
-        var view = new ListCollectionView((System.Collections.IList)_pages);
-        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DemoPage.Group)));
-        Menu.ItemsSource = view;
-        Menu.SelectedItem = selected;
     }
 
     private async void OnPageChanged(object sender, SelectionChangedEventArgs e)
@@ -65,42 +56,38 @@ public partial class MainWindow : Window
     {
         if (!IsLoaded || _isSettingPickers) return;
         var isRemote = ModePicker.SelectedIndex == 1;
-        Session.Status = isRemote ? App.Texts["ServerStarting"] : "";
-        if (!await RunAsync(() => isRemote ? Session.UseServerAsync(Program.Server) : Session.UseLocalAsync()))
-            SetPicker(ModePicker, Session.IsRemote ? 1 : 0);
-        else
-            SetPicker(SourcePicker, 0);
+        await RunAsync(isRemote ? App.Texts["ServerStarting"] : "", () => isRemote ? Session.UseServerAsync(Program.Server) : Session.UseLocalAsync());
     }
 
     private async void OnSourceChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _isSettingPickers || SourcePicker.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
         var source = Enum.Parse<SalesSource>(tag);
-        if (source is SalesSource.Database1M or SalesSource.Database5M) Session.Status = App.Texts["PreparingDatabase"];
-        await RunAsync(() => Session.UseSalesAsync(source));
+        await RunAsync(source is SalesSource.Database1M or SalesSource.Database5M ? App.Texts["PreparingDatabase"] : "", () => Session.UseSalesAsync(source));
     }
 
-    private async void OnAddSales(object sender, RoutedEventArgs e) => await RunAsync(() => Session.AddSalesAsync(2000));
+    private async void OnAddSales(object sender, RoutedEventArgs e) => await RunAsync("", () => Session.AddSalesAsync(2000));
 
     // The pickers wait for each other: two changes at once would not know which one wins
-    private async Task<bool> RunAsync(Func<Task> action)
+    private async Task RunAsync(string status, Func<Task> action)
     {
-        foreach (var control in new Control[] { ModePicker, SourcePicker, AddSalesButton }) control.IsEnabled = false;
+        ModePicker.IsEnabled = SourcePicker.IsEnabled = AddSalesButton.IsEnabled = false;
+        Session.Status = status;
         try
         {
             await action();
-            return true;
+            if (Session.Status == status) Session.Status = "";
         }
         catch (Exception e)
         {
             Session.Status = "";
             MessageBox.Show(this, e.Message, App.Texts["DataSourceUnavailable"], MessageBoxButton.OK, MessageBoxImage.Warning);
-            return false;
         }
-        finally
-        {
-            foreach (var control in new Control[] { ModePicker, SourcePicker, AddSalesButton }) control.IsEnabled = true;
-        }
+        // Where things are, whether it went well or not
+        SetPicker(ModePicker, Session.IsRemote ? 1 : 0);
+        SetPicker(SourcePicker, (int)Session.Backend.Sales);
+        ModePicker.IsEnabled = SourcePicker.IsEnabled = true;
+        AddSalesButton.IsEnabled = Session.Backend.Sales == SalesSource.Memory;
     }
 
     private void SetPicker(ComboBox picker, int index)
@@ -110,21 +97,7 @@ public partial class MainWindow : Window
         _isSettingPickers = false;
     }
 
-    private EasyBIContext? _listened;
-
-    private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(SampleSession.Context)) Listen(Session.Context);
-    }
-
     // --- The commands of the application, described in the configuration of the editor (EditorConfigurations) ---
-
-    private void Listen(EasyBIContext context)
-    {
-        if (_listened is not null) _listened.CommandPicked -= OnCommandPicked;
-        _listened = context;
-        context.CommandPicked += OnCommandPicked;
-    }
 
     private void OnCommandPicked(object? sender, CommandPickedEventArgs e)
     {
@@ -134,11 +107,8 @@ public partial class MainWindow : Window
         else if (e.Command.Interaction is { } interaction && Page.Content is not DashboardScreen
             && EditorConfigurations.Links.FirstOrDefault(l => l.Command.Id == e.Command.Id) is { } link)
         {
-            var page = _pages.First(p => p.Id == "dashboard");
-            var isNew = !_views.ContainsKey(page.Id);
-            Menu.SelectedItem = page;
-            // One already open followed the link itself, as it listens to the same context
-            if (isNew) ((DashboardScreen)_views[page.Id]).Follow(link, interaction);
+            Menu.SelectedItem = _pages.First(p => p.Id == "dashboard");
+            ((DashboardScreen)_views["dashboard"]).Follow(link, interaction);
         }
     }
 

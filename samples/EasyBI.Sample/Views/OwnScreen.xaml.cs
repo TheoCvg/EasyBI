@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using EasyBI.Wpf;
@@ -16,9 +17,9 @@ public partial class OwnScreen : UserControl, INotifyPropertyChanged, IDropHandl
     private EasyBIContext? _context;
     private int _year = 2025;
 
-    public OwnScreen(SampleSession session)
+    public OwnScreen(SampleScreen screen)
     {
-        Session = session;
+        Screen = screen;
         Follow();
         Columns.Add(Fields.First(f => f.Name == "Region"));
         Columns.Add(Fields.First(f => f.Name == "Amount"));
@@ -26,16 +27,18 @@ public partial class OwnScreen : UserControl, INotifyPropertyChanged, IDropHandl
         FilterOnYear();
         InitializeComponent();
         DataContext = this;
-        session.PropertyChanged += (_, e) =>
+        screen.PropertyChanged += (_, _) => Follow();
+        screen.Session.LanguageChanged += (_, _) =>
         {
-            if (e.PropertyName == nameof(SampleSession.Context)) Follow();
+            // The captions of the fields follow the language
+            for (var i = 0; i < Columns.Count; i++) Columns[i] = Fields.First(f => f.Name == Columns[i].Name);
+            Changed(null);
         };
-        App.Texts.PropertyChanged += (_, _) => Changed(null);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public SampleSession Session { get; }
+    public SampleScreen Screen { get; }
 
     public FilterContext Filters { get; } = new();
 
@@ -73,7 +76,7 @@ public partial class OwnScreen : UserControl, INotifyPropertyChanged, IDropHandl
     };
 
     /// <summary>The fields of the sales, as the model describes them.</summary>
-    public IReadOnlyList<FieldDescriptor> Fields => [.. Session.Context.GetModel("sales").Metadata.Fields.Where(f => f.DataType != DataType.Date)];
+    public IReadOnlyList<FieldDescriptor> Fields => [.. Screen.Context.GetModel("sales").Metadata.Fields.Where(f => f.DataType != DataType.Date)];
 
     public ObservableCollection<FieldDescriptor> Columns { get; } = [];
 
@@ -90,6 +93,24 @@ public partial class OwnScreen : UserControl, INotifyPropertyChanged, IDropHandl
 
     private void OnRemoveColumn(object sender, RoutedEventArgs e) => Columns.Remove((FieldDescriptor)((FrameworkElement)sender).DataContext);
 
+    // --- A report theme around visuals without a report, and what a client without WPF would draw ---
+
+    private void OnThemeToggled(object sender, RoutedEventArgs e) =>
+        EasyBITheme.SetReportTheme(this, ((CheckBox)sender).IsChecked == true ? Screen.Session.Backend.Catalogs.Themes[0] : null);
+
+    private async void OnDescribe(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var description = await VisualPipeline.DescribeAsync(Screen.Context.GetModel("sales"), Regions);
+            TextWindow.Show(this, App.Texts["Own_Describe"], JsonSerializer.Serialize(description, new JsonSerializerOptions(DataSerializer.Options) { WriteIndented = true }));
+        }
+        catch (Exception problem)
+        {
+            Screen.Session.Status = problem.Message;
+        }
+    }
+
     // --- What the application adds to the visuals ---
 
     private void Follow()
@@ -99,7 +120,7 @@ public partial class OwnScreen : UserControl, INotifyPropertyChanged, IDropHandl
             _context.TooltipOpening -= OnTooltipOpening;
             _context.VisualMenuOpening -= OnVisualMenuOpening;
         }
-        _context = Session.Context;
+        _context = Screen.Context;
         _context.TooltipOpening += OnTooltipOpening;
         _context.VisualMenuOpening += OnVisualMenuOpening;
     }
@@ -136,7 +157,7 @@ public partial class OwnScreen : UserControl, INotifyPropertyChanged, IDropHandl
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new VisualView
             {
-                Context = Session.Context,
+                Context = Screen.Context,
                 Margin = new Thickness(12),
                 Definition = new VisualDefinition
                 {

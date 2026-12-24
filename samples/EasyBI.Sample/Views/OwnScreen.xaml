@@ -21,9 +21,11 @@
         <StackPanel Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="{bi:Localize Own_Year, Source={x:Static local:App.Texts}}" VerticalAlignment="Center" Margin="0,0,8,0" />
             <ComboBox Width="100" ItemsSource="{Binding Years}" SelectedItem="{Binding Year}" />
+            <CheckBox Content="{bi:Localize Own_Theme, Source={x:Static local:App.Texts}}" VerticalAlignment="Center" Margin="18,0,0,0" Foreground="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" Click="OnThemeToggled" />
+            <Button Content="{bi:Localize Own_Describe, Source={x:Static local:App.Texts}}" Padding="10,3" Margin="18,0,0,0" Click="OnDescribe" />
         </StackPanel>
-        <bi:VisualView Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,8,0" Context="{Binding Session.Context}" Definition="{Binding Regions}" />
-        <bi:VisualView Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" Context="{Binding Session.Context}" Definition="{Binding Months}" />
+        <bi:VisualView Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,8,0" Context="{Binding Screen.Context}" Definition="{Binding Regions}" />
+        <bi:VisualView Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" Context="{Binding Screen.Context}" Definition="{Binding Months}" />
 
         <!-- EasyBI's drag and drop in the application's own lists -->
         <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{bi:Localize Own_Drag, Source={x:Static local:App.Texts}}" TextWrapping="Wrap" Margin="0,16,0,8" />
@@ -43,7 +45,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
-            <bi:VisualView Context="{Binding Session.Context}" Definition="{Binding Table}" />
+            <bi:VisualView Context="{Binding Screen.Context}" Definition="{Binding Table}" />
         </DockPanel>
     </Grid>
 </UserControl>

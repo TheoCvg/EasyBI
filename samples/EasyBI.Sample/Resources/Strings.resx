@@ -292,7 +292,7 @@
     <value>Editor of one visual</value>
   </data>
   <data name="Screen_visual_About" xml:space="preserve">
-    <value>A VisualEditor written in XAML only. A behavior keeps the visual a bar chart; the visual on the right is bound to it.</value>
+    <value>A VisualEditor written in XAML only. Behaviors keep the visual a bar chart of three measures at most; the visual on the right is bound to it.</value>
   </data>
   <data name="Screen_screen" xml:space="preserve">
     <value>Visuals in your screen</value>
@@ -836,5 +836,41 @@
   </data>
   <data name="Chart_TipTemplate" xml:space="preserve">
     <value>{category}: {value}, {Quantity} items</value>
+  </data>
+  <data name="DuplicateSelection" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="ConfirmRemove" xml:space="preserve">
+    <value>Remove this item?</value>
+  </data>
+  <data name="RuleMaxMeasures" xml:space="preserve">
+    <value>{0} measures at most</value>
+  </data>
+  <data name="ReportNotSaved" xml:space="preserve">
+    <value>The report could not be saved</value>
+  </data>
+  <data name="InvalidAddress" xml:space="preserve">
+    <value>'{0}' is not the address of a server (http://computer:5180).</value>
+  </data>
+  <data name="Own_Theme" xml:space="preserve">
+    <value>Magazine theme</value>
+  </data>
+  <data name="Own_Describe" xml:space="preserve">
+    <value>What a web client would draw</value>
+  </data>
+  <data name="Chart_Scroll" xml:space="preserve">
+    <value>A scroll bar (option of LiveCharts2): the 100 best customers</value>
+  </data>
+  <data name="Screen_panes" xml:space="preserve">
+    <value>Panes apart</value>
+  </data>
+  <data name="Screen_panes_About" xml:space="preserve">
+    <value>The Data and Visualizations panes laid out by the application around a visual, without an editor: they share a DesignerContext.</value>
+  </data>
+  <data name="Screen_reading" xml:space="preserve">
+    <value>Report to read</value>
+  </data>
+  <data name="Screen_reading_About" xml:space="preserve">
+    <value>A context where editing is forbidden: readers go from page to page, filter and select, and nothing changes the report.</value>
   </data>
 </root>

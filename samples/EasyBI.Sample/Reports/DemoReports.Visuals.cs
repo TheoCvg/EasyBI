@@ -1,3 +1,5 @@
+using EasyBI.Wpf.Renderers;
+
 namespace EasyBI.Sample.Reports;
 
 public static partial class DemoReports
@@ -87,7 +89,14 @@ public static partial class DemoReports
                 ]),
             Page(t, "scale",
                 [Visual("calendar", t["Chart_ScaleOn"], VisualType.Bar, [Month], new MeasureRef("Amount")) with { AxisScale = AxisScale.Continuous, Filters = [NotInSummer] }],
-                [Visual("side", t["Chart_ScaleOff"], VisualType.Bar, [Month], new MeasureRef("Amount")) with { AxisScale = AxisScale.Categories, Filters = [NotInSummer] }]),
+                [Visual("side", t["Chart_ScaleOff"], VisualType.Bar, [Month], new MeasureRef("Amount")) with { AxisScale = AxisScale.Categories, Filters = [NotInSummer] }],
+                // An option of the charting library, saved with the visual under its name; another library ignores it
+                [
+                    Visual("scroll", t["Chart_Scroll"], VisualType.Bar, [new("Customer")], new MeasureRef("Amount")) with
+                    {
+                        Sort = ByRevenue, Top = 100, Extensions = new Dictionary<string, string> { ["LiveCharts2"] = $$"""{"{{LiveCharts2Renderer.ScrollableOption}}":true}""" },
+                    },
+                ]),
             Page(t, "legends",
                 [
                     Visual("legendRight", t["Chart_LegendPages"], VisualType.StackedBar, [Quarter], new MeasureRef("Amount")) with { Legend = Product, LegendPosition = ChartLegend.Right },

@@ -3,8 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:bi="https://github.com/TheoCvg/EasyBI"
              xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:views="clr-namespace:EasyBI.Sample.Views"
              xmlns:local="clr-namespace:EasyBI.Sample">
-    <!-- An editor of one visual, without code: its context is bound, a behavior keeps the visual a bar chart, the buttons drive it with commands and
+    <!-- An editor of one visual, without code: its context is bound, behaviors keep the visual a bar chart of three measures at most, the buttons drive it with commands and
          the visual on the right is bound to its Visual -->
     <DockPanel>
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}" BorderThickness="0,0,0,1" Padding="16,10">
@@ -22,6 +23,7 @@
         <bi:VisualEditor x:Name="Designer" Context="{Binding Context}" IsFiltersPaneOpen="False">
             <b:Interaction.Behaviors>
                 <bi:LockVisualTypeBehavior />
+                <views:MaxMeasuresBehavior Max="3" />
             </b:Interaction.Behaviors>
         </bi:VisualEditor>
     </DockPanel>

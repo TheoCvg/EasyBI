@@ -10,8 +10,33 @@ using EasyBI.Wpf.Renderers;
 namespace EasyBI.Sample;
 
 /// <summary>
-/// What the views of the demo share: the backend in use and the EasyBI context made from it. Going from local to client-server gives another
-/// backend and another context; the views, bound to <see cref="Context"/>, do not know the difference.
+/// A screen of the demo and its EasyBI context. A context holds what the open report adds (its measures, columns, variables...): each screen with
+/// a report of its own has its own context. The models are shared.
+/// </summary>
+public sealed class SampleScreen(SampleSession session, bool canEdit, EasyBIContext context) : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public SampleSession Session { get; } = session;
+
+    /// <summary>False for a screen where reports are only read.</summary>
+    public bool CanEdit { get; } = canEdit;
+
+    /// <summary>What the EasyBI controls of the screen are bound to; another one comes with another backend.</summary>
+    public EasyBIContext Context
+    {
+        get => context;
+        internal set
+        {
+            context = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Context)));
+        }
+    }
+}
+
+/// <summary>
+/// What the screens of the demo share: the backend in use, the charting library and the configuration of the editors. Going from local to
+/// client-server gives another backend, and another context to each <see cref="SampleScreen"/>; bound to it, the controls do not know the difference.
 /// </summary>
 public sealed class SampleSession : INotifyPropertyChanged
 {
@@ -19,7 +44,10 @@ public sealed class SampleSession : INotifyPropertyChanged
 
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly IReadOnlyList<IVisualRenderer> _charts = [new LiveCharts2Renderer(), new OxyPlotRenderer()];
-    private EasyBIContext _context;
+    private readonly List<SampleScreen> _screens = [];
+    // Kept while a server is used: what was saved in it is there coming back
+    private readonly LocalBackend _local = new();
+    private IVisualRenderer _renderer;
     private string _status = "";
     private string _editor = "EditorEverything";
 
@@ -31,29 +59,28 @@ public sealed class SampleSession : INotifyPropertyChanged
         });
         Monitor.BatchCompleted += (_, batch) => Post(() =>
             Status = Format("LastRefresh", batch.Queries, batch.Duration.TotalMilliseconds, batch.Slowest.TotalMilliseconds));
-        Backend = new LocalBackend();
-        _context = CreateContext(Backend);
+        // Raised for the whole program: the screens answer on their thread
+        App.Texts.PropertyChanged += (_, _) => Post(() => LanguageChanged?.Invoke(this, EventArgs.Empty));
+        Backend = _local;
+        _renderer = _charts[0];
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Raised before another backend is used: the screens keep what the user has not saved.</summary>
+    public event EventHandler? BackendChanging;
+
+    /// <summary>Raised once the language has changed: the reports of the demo exist in both.</summary>
+    public event EventHandler? LanguageChanged;
+
+    /// <summary>Raised when the user picks a command of the application in a screen; the sender is the context of the screen.</summary>
+    public event EventHandler<CommandPickedEventArgs>? CommandPicked;
 
     /// <summary>Where the models, the reports and the catalogs come from.</summary>
     public ISampleBackend Backend { get; private set; }
 
     /// <summary>True when the backend is a server.</summary>
     public bool IsRemote => Backend is RemoteBackend;
-
-    /// <summary>What every EasyBI control of the demo is bound to.</summary>
-    public EasyBIContext Context
-    {
-        get => _context;
-        private set
-        {
-            _context = value;
-            Changed();
-            Changed(nameof(IsRemote));
-        }
-    }
 
     public QueryMonitor Monitor { get; } = new();
 
@@ -65,10 +92,11 @@ public sealed class SampleSession : INotifyPropertyChanged
 
     public IVisualRenderer Renderer
     {
-        get => _charts.FirstOrDefault(r => r == Context.ActiveRenderer) ?? _charts[0];
+        get => _renderer;
         set
         {
-            Context.ActiveRenderer = value;
+            _renderer = value;
+            foreach (var screen in _screens) screen.Context.ActiveRenderer = value;
             Changed();
         }
     }
@@ -80,7 +108,7 @@ public sealed class SampleSession : INotifyPropertyChanged
         set
         {
             _editor = value;
-            Context.Editor = Backend.Catalogs.Editors[value];
+            foreach (var screen in _screens) screen.Context.Editor = Backend.Catalogs.Editors[value];
             Changed();
         }
     }
@@ -96,13 +124,23 @@ public sealed class SampleSession : INotifyPropertyChanged
         }
     }
 
+    /// <summary>A screen with a context of its own.</summary>
+    /// <param name="canEdit">False to forbid any change of a report (<see cref="EasyBIContext.ForbidEditing"/>).</param>
+    public SampleScreen NewScreen(bool canEdit = true)
+    {
+        var screen = new SampleScreen(this, canEdit, CreateContext(Backend, canEdit));
+        _screens.Add(screen);
+        return screen;
+    }
+
     /// <summary>Everything in this process, in memory: no HTTP.</summary>
-    public Task UseLocalAsync() => UseAsync(new LocalBackend());
+    public Task UseLocalAsync() => UseAsync(_local);
 
     /// <summary>The data, the reports and the catalogs behind a server: a running one, or one started for the demo in its own process.</summary>
     public async Task UseServerAsync(Uri? address = null)
     {
         var process = address is null ? await ServerProcess.StartAsync() : null;
+        Exchanges.Clear();
         await UseAsync(await RemoteBackend.ConnectAsync(address ?? process!.Address, process, (_, exchange) => Post(() => Add(exchange))));
     }
 
@@ -110,38 +148,44 @@ public sealed class SampleSession : INotifyPropertyChanged
     public async Task UseSalesAsync(SalesSource source)
     {
         await Backend.UseSalesAsync(source);
-        Context.RefreshData("sales");
+        RefreshSales();
     }
 
     /// <summary>Sales come in: the visuals that show them ask again.</summary>
     public async Task AddSalesAsync(int count)
     {
         await Backend.AddSalesAsync(count);
-        Context.RefreshData("sales");
+        RefreshSales();
+    }
+
+    private void RefreshSales()
+    {
+        foreach (var screen in _screens) screen.Context.RefreshData("sales");
     }
 
     private async Task UseAsync(ISampleBackend backend)
     {
+        BackendChanging?.Invoke(this, EventArgs.Empty);
         var previous = Backend;
-        var context = CreateContext(backend);
-        context.ActiveRenderer = Renderer;
         Backend = backend;
-        Exchanges.Clear();
-        Context = context;
-        await previous.DisposeAsync();
+        foreach (var screen in _screens) screen.Context = CreateContext(backend, screen.CanEdit);
+        Changed(nameof(IsRemote));
+        if (previous != _local) await previous.DisposeAsync();
     }
 
     // --- All that EasyBI needs: the models, and what the application adds ---
 
-    private EasyBIContext CreateContext(ISampleBackend backend)
+    private EasyBIContext CreateContext(ISampleBackend backend, bool canEdit)
     {
         var context = EasyBIContext.Create();
+        if (!canEdit) context.ForbidEditing();
         // Wrapped to be timed: an application adds its models directly
         foreach (var model in backend.Models.Values) context.AddModel(new SwitchableModel(model, Monitor));
         foreach (var relation in ReferenceData.Relations) context.Relate(relation.Model, relation.Field, relation.To, relation.ToField, relation.BothWays);
         foreach (var renderer in _charts) context.UseRenderer(renderer);
         // It brings a visual type of the application
         context.UseRenderer(new RankingRenderer());
+        context.ActiveRenderer = _renderer;
 
         context.Time = backend.Catalogs.Time;
         context.Aggregations = backend.Catalogs.Aggregations;
@@ -158,6 +202,7 @@ public sealed class SampleSession : INotifyPropertyChanged
             if (e.Exception is TimeoutException) e.Message = App.Texts["SalesDatabaseNotAnswering"];
             else if (e.Exception is System.Net.Http.HttpRequestException) e.Message = App.Texts["SalesServerNotAnswering"];
         };
+        context.CommandPicked += (sender, e) => CommandPicked?.Invoke(sender, e);
         return context;
     }
 

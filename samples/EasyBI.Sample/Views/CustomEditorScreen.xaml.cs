@@ -15,11 +15,13 @@ public partial class CustomEditorScreen : UserControl
 
     private readonly SampleSession _session;
     private DesignerContext? _state;
+    private ReportDefinition? _opened;
+    private int _requests;
 
-    public CustomEditorScreen(SampleSession session)
+    public CustomEditorScreen(SampleScreen screen)
     {
-        _session = session;
-        DataContext = session;
+        _session = screen.Session;
+        DataContext = screen;
         InitializeComponent();
         Notes.Text = App.Texts["Custom_NotesText"];
         // What the editor changes a visual with is made again for each context
@@ -27,22 +29,28 @@ public partial class CustomEditorScreen : UserControl
         Follow();
         // A rule which a description could not say: the message tells the user why
         Editor.Rules.Add(change => change.After.Type == VisualType.Pie && change.After.Axis.Any(a => a.Field == "Customer") ? App.Texts["Custom_Rule"] : null);
-        session.PropertyChanged += (_, e) =>
+        screen.PropertyChanged += (_, _) => Load();
+        _session.LanguageChanged += (_, _) =>
         {
-            if (e.PropertyName == nameof(SampleSession.Context)) Load();
+            // The texts of a report are content: they stay once the user changed it
+            if (Editor.Report == _opened) Load();
         };
         Load();
     }
 
     private async void Load()
     {
+        var request = ++_requests;
         try
         {
-            Editor.Report = await _session.Backend.GetReportAsync("products", EasyBILocalization.UICulture);
+            var report = await _session.Backend.GetReportAsync("products", EasyBILocalization.UICulture);
+            if (request != _requests || report is null) return;
+            Editor.Report = report with { };
+            _opened = Editor.Report;
         }
         catch (Exception e)
         {
-            _session.Status = e.Message;
+            if (request == _requests) _session.Status = e.Message;
         }
     }
 
@@ -82,7 +90,6 @@ public partial class CustomEditorScreen : UserControl
 
     private void OnShowJson(object sender, RoutedEventArgs e)
     {
-        var json = new TextBox { Text = Editor.Report is { } report ? ReportSerializer.Serialize(report) : "", IsReadOnly = true, FontFamily = new("Consolas"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
-        new Window { Title = App.Texts["Custom_ShowJson"], Owner = Window.GetWindow(this), Width = 800, Height = 700, Content = json, WindowStartupLocation = WindowStartupLocation.CenterOwner }.Show();
+        if (Editor.Report is { } report) TextWindow.Show(this, App.Texts["Custom_ShowJson"], ReportSerializer.Serialize(report));
     }
 }

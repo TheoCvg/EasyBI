@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace EasyBI.Sample.Backend;
 
@@ -45,10 +46,17 @@ public sealed class ServerProcess : IAsyncDisposable
         }
     }
 
+    private const int ParentProcess = -1;
+
+    [DllImport("kernel32.dll")]
+    private static extern bool AttachConsole(int process);
+
     /// <summary>The program run as a server, until it is stopped.</summary>
     public static async Task RunAsync(string[] arguments)
     {
         var isAttached = arguments.Contains(Attached);
+        // A program with windows has no console: this one writes in the one it was started from, whose Ctrl+C stops it
+        if (!isAttached) AttachConsole(ParentProcess);
         await using var server = await BackendServer.StartAsync(
             isAttached ? "http://127.0.0.1:0" : arguments.FirstOrDefault() ?? "http://localhost:5180",
             // The application reads the address in the output: nothing else goes there

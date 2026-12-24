@@ -18,7 +18,9 @@ public sealed record Exchange(DateTime Time, string Method, string Path, int Sta
 
 /// <summary>
 /// The backend of the demo over HTTP (<see cref="BackendServer"/>). Only JSON comes and goes, no code. What the server adds to
-/// the catalogs is offered here from its description, and computed there.
+/// the catalogs is offered here from its description, and computed there. The totals of a visual over several models are computed here, once their
+/// results are put together: an entry written in code is then needed on this side too, and <see cref="RemoteModel"/> gets those of
+/// <see cref="Reports.SampleAdditions"/>, which both sides share. A client without them (another language) leaves such entries to visuals of one model.
 /// </summary>
 public sealed class RemoteBackend : ISampleBackend
 {
@@ -54,6 +56,7 @@ public sealed class RemoteBackend : ISampleBackend
             var models = new Dictionary<string, QuerySemanticModel>();
             foreach (var name in names) models[name] = await RemoteModel.ConnectAsync(backend, name, App.Languages, cancellationToken);
             backend.Models = models;
+            backend.Sales = Enum.Parse<SalesSource>(JsonSerializer.Deserialize<string>(await backend.GetAsync("sales/source", cancellationToken)) ?? "");
             backend.Catalogs = new SampleCatalogs(
                 DataSerializer.DeserializeTimeCatalog(await backend.GetAsync("catalogs/time", cancellationToken)),
                 DataSerializer.DeserializeAggregations(await backend.GetAsync("catalogs/aggregations", cancellationToken)),
@@ -87,8 +90,13 @@ public sealed class RemoteBackend : ISampleBackend
     public Task ResetReportAsync(string id, CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Delete, "reports/" + Uri.EscapeDataString(id), null, null, cancellationToken);
 
-    public Task UseSalesAsync(SalesSource source, CancellationToken cancellationToken = default) =>
-        SendAsync(HttpMethod.Put, "sales/source/" + source, null, null, cancellationToken);
+    public SalesSource Sales { get; private set; }
+
+    public async Task UseSalesAsync(SalesSource source, CancellationToken cancellationToken = default)
+    {
+        await SendAsync(HttpMethod.Put, "sales/source/" + source, null, null, cancellationToken);
+        Sales = source;
+    }
 
     public async Task<int> AddSalesAsync(int count, CancellationToken cancellationToken = default) =>
         int.Parse(await SendAsync(HttpMethod.Post, "sales/" + count.ToString(CultureInfo.InvariantCulture), null, null, cancellationToken), CultureInfo.InvariantCulture);

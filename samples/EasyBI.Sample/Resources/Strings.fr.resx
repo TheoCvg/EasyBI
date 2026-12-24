@@ -292,7 +292,7 @@
     <value>Éditeur d'un visuel</value>
   </data>
   <data name="Screen_visual_About" xml:space="preserve">
-    <value>Un VisualEditor écrit uniquement en XAML. Un comportement garde le visuel en barres ; le visuel de droite lui est lié.</value>
+    <value>Un VisualEditor écrit uniquement en XAML. Des comportements gardent le visuel en barres, avec trois mesures au maximum ; le visuel de droite lui est lié.</value>
   </data>
   <data name="Screen_screen" xml:space="preserve">
     <value>Visuels dans votre écran</value>
@@ -836,5 +836,41 @@
   </data>
   <data name="Chart_TipTemplate" xml:space="preserve">
     <value>{category} : {value}, {Quantity} articles</value>
+  </data>
+  <data name="DuplicateSelection" xml:space="preserve">
+    <value>Dupliquer</value>
+  </data>
+  <data name="ConfirmRemove" xml:space="preserve">
+    <value>Retirer cet élément ?</value>
+  </data>
+  <data name="RuleMaxMeasures" xml:space="preserve">
+    <value>{0} mesures au maximum</value>
+  </data>
+  <data name="ReportNotSaved" xml:space="preserve">
+    <value>Le rapport n'a pas pu être enregistré</value>
+  </data>
+  <data name="InvalidAddress" xml:space="preserve">
+    <value>« {0} » n'est pas l'adresse d'un serveur (http://ordinateur:5180).</value>
+  </data>
+  <data name="Own_Theme" xml:space="preserve">
+    <value>Thème Magazine</value>
+  </data>
+  <data name="Own_Describe" xml:space="preserve">
+    <value>Ce que dessinerait un client web</value>
+  </data>
+  <data name="Chart_Scroll" xml:space="preserve">
+    <value>Une barre de défilement (option de LiveCharts2) : les 100 meilleurs clients</value>
+  </data>
+  <data name="Screen_panes" xml:space="preserve">
+    <value>Volets séparés</value>
+  </data>
+  <data name="Screen_panes_About" xml:space="preserve">
+    <value>Les volets Données et Visualisations disposés par l'application autour d'un visuel, sans éditeur : ils partagent un DesignerContext.</value>
+  </data>
+  <data name="Screen_reading" xml:space="preserve">
+    <value>Rapport en lecture</value>
+  </data>
+  <data name="Screen_reading_About" xml:space="preserve">
+    <value>Un contexte où l'édition est interdite : on passe d'une page à l'autre, on filtre, on sélectionne, et rien ne modifie le rapport.</value>
   </data>
 </root>

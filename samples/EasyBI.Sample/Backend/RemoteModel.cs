@@ -1,4 +1,5 @@
 using System.Globalization;
+using EasyBI.Sample.Reports;
 
 namespace EasyBI.Sample.Backend;
 
@@ -21,7 +22,8 @@ public sealed class RemoteModel(RemoteBackend server, IReadOnlyDictionary<string
         var metadata = new Dictionary<string, ModelMetadata>();
         foreach (var language in languages)
             metadata[language.Name] = DataSerializer.DeserializeMetadata(await server.GetAsync($"models/{model}/metadata", cancellationToken, language));
-        return new RemoteModel(server, metadata);
+        var code = SampleAdditions.Create();
+        return new RemoteModel(server, metadata) { Time = code.Time, Aggregations = code.Aggregations, ShowAs = code.ShowAs };
     }
 
     public override async Task<VisualData> GetDataAsync(VisualDataRequest request, CancellationToken cancellationToken = default) =>

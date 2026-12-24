@@ -22,7 +22,15 @@ public static class Program
             ServerProcess.RunAsync(rest).GetAwaiter().GetResult();
             return;
         }
-        if (arguments is ["client", var address] && Uri.TryCreate(address, UriKind.Absolute, out var server)) Server = server;
+        if (arguments is ["client", var address])
+        {
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var server) || server.Scheme is not ("http" or "https"))
+            {
+                System.Windows.MessageBox.Show(string.Format(App.Texts["InvalidAddress"], address), "EasyBI");
+                return;
+            }
+            Server = server;
+        }
         var application = new App();
         application.InitializeComponent();
         application.Run();

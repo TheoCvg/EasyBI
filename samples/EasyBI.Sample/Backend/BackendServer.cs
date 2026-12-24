@@ -75,6 +75,7 @@ public static class BackendServer
         });
 
         // --- For the demo: where the sales come from, and new ones ---
+        app.MapGet("/sales/source", () => Results.Json(backend.Sales.ToString()));
         app.MapPut("/sales/source/{source}", async (SalesSource source, CancellationToken cancellationToken) =>
         {
             await backend.UseSalesAsync(source, cancellationToken);

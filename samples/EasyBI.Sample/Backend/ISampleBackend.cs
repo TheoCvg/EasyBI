@@ -35,6 +35,9 @@ public interface ISampleBackend : IAsyncDisposable
     /// <summary>Forgets what was saved of a report.</summary>
     Task ResetReportAsync(string id, CancellationToken cancellationToken = default);
 
+    /// <summary>Where the sales are now.</summary>
+    SalesSource Sales { get; }
+
     /// <summary>Takes the sales elsewhere. The first time, a database is generated.</summary>
     Task UseSalesAsync(SalesSource source, CancellationToken cancellationToken = default);
 

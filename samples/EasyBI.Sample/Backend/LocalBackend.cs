@@ -24,6 +24,8 @@ public sealed class LocalBackend : ISampleBackend
 
     public IReadOnlyDictionary<string, QuerySemanticModel> Models { get; }
 
+    public SalesSource Sales { get; private set; }
+
     public SampleCatalogs Catalogs { get; } = SampleAdditions.Create();
 
     // A model computes with the additions of the application: the editor only offers them
@@ -57,6 +59,7 @@ public sealed class LocalBackend : ISampleBackend
         };
         Compute(sales);
         _sales.Source = sales;
+        Sales = source;
     }
 
     public Task<int> AddSalesAsync(int count, CancellationToken cancellationToken = default) => Task.FromResult(_store.Add(count));

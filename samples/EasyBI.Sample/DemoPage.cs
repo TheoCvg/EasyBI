@@ -38,11 +38,13 @@ public sealed class DemoPage : INotifyPropertyChanged
 
     public static IReadOnlyList<DemoPage> CreateAll() =>
     [
-        .. DemoReports.All.Select(r => new DemoPage(r.Id, App.Localized("Menu_Reports"), r.Title, r.Description, s => new ReportView(s)) { Report = r }),
-        Of("dashboard", "Menu_Controls", s => new DashboardScreen(s)),
-        Of("visual", "Menu_Controls", s => new VisualEditorScreen { DataContext = s }),
-        Of("screen", "Menu_Controls", s => new OwnScreen(s)),
-        Of("custom", "Menu_Controls", s => new CustomEditorScreen(s)),
+        .. DemoReports.All.Select(r => new DemoPage(r.Id, App.Localized("Menu_Reports"), r.Title, r.Description, s => new ReportView(s.NewScreen())) { Report = r }),
+        Of("dashboard", "Menu_Controls", s => new DashboardScreen(s.NewScreen())),
+        Of("visual", "Menu_Controls", s => new VisualEditorScreen { DataContext = s.NewScreen() }),
+        Of("screen", "Menu_Controls", s => new OwnScreen(s.NewScreen())),
+        Of("custom", "Menu_Controls", s => new CustomEditorScreen(s.NewScreen())),
+        Of("panes", "Menu_Controls", s => new PanesScreen(s.NewScreen())),
+        Of("reading", "Menu_Controls", s => new ReadingScreen(s.NewScreen(canEdit: false))),
         Of("exchanges", "Menu_Backend", s => new ExchangesScreen { DataContext = s }),
     ];
 
