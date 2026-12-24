@@ -75,6 +75,15 @@ public class VisualView : ContentControl
     private static readonly DependencyProperty PaletteProbeProperty = DependencyProperty.Register(
         "PaletteProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, OnThemeChanged));
 
+    // Never the report theme's: tells whether the application is light or dark
+    private static readonly DependencyProperty BackgroundProbeProperty = DependencyProperty.Register(
+        "BackgroundProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, (d, e) =>
+        {
+            ((VisualView)d).UpdateReportTheme();
+            OnThemeChanged(d, e);
+        }));
+
+    private readonly ReportThemeResources _themeResources;
     private CancellationTokenSource? _pending;
     private bool _redrawQueued;
     private VisualData? _last;
@@ -94,6 +103,8 @@ public class VisualView : ContentControl
 
     public VisualView()
     {
+        _themeResources = new ReportThemeResources(this);
+        SetResourceReference(BackgroundProbeProperty, EasyBITheme.BackgroundBrushKey);
         SetResourceReference(ForegroundProbeProperty, EasyBITheme.ForegroundBrushKey);
         SetResourceReference(PaletteProbeProperty, EasyBITheme.ChartPaletteKey);
         // The menu key, or a right click the renderer left: the menu of the visual as a whole
@@ -106,6 +117,7 @@ public class VisualView : ContentControl
         Loaded += (_, _) =>
         {
             Subscribe(Context, FilterContext);
+            UpdateReportTheme();
             EasyBILocalization.CultureChanged += OnCultureChanged;
             Refresh();
         };
@@ -184,6 +196,23 @@ public class VisualView : ContentControl
         });
     }
 
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property != EasyBITheme.ReportThemeProperty) return;
+        UpdateReportTheme();
+        OnThemeChanged(this, e);
+    }
+
+    private void UpdateReportTheme()
+    {
+        // While the base class is being made, or before the view is in the page it is drawn in
+        if (IsLoaded) _themeResources.Update(Context?.Theme);
+    }
+
+    // The visual with the look the report's theme gives it
+    private VisualDefinition Themed(VisualDefinition visual) => EasyBITheme.GetReportTheme(this)?.Apply(visual) ?? visual;
+
     private BiTheme ChartTheme(EasyBIContext context) => EasyBITheme.ChartTheme(this, context.Theme);
 
     private static void OnFilterContextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -249,7 +278,11 @@ public class VisualView : ContentControl
     }
 
     // Renderer or theme: the data did not change, so only redraw.
-    private void OnContextUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Draw);
+    private void OnContextUpdated(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() =>
+    {
+        UpdateReportTheme();
+        Draw();
+    });
 
     // The data changed behind the same query: forget the last one so that it runs again
     private void OnDataChanged(object? sender, DataChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
@@ -436,7 +469,7 @@ public class VisualView : ContentControl
             return;
 
         var filters = FilterContext;
-        var shown = _resolved ?? filters?.Apply(visual) ?? visual;
+        var shown = Themed(_resolved ?? filters?.Apply(visual) ?? visual);
         if (visual.Type == VisualType.Variable)
         {
             // The same view while the variable is the same: changing its value must not interrupt the user
@@ -666,10 +699,11 @@ public class VisualView : ContentControl
 
     // What the visual shows, and around what
     private UIElement? _shownBody;
-    private (string Title, VisualFormat? Format, string? TitleColor, bool ShowTitle, bool ShowFrame)? _shownHeader;
+    private (string Title, VisualFormat? Format, string? TitleColor, ReportTheme? Theme, bool ShowTitle, bool ShowFrame)? _shownHeader;
 
     private void Show(VisualDefinition visual, UIElement body)
     {
+        visual = Themed(visual);
         Failure = null;
         _shownBody = body;
         _shownHeader = HeaderOf(visual);
@@ -697,13 +731,20 @@ public class VisualView : ContentControl
             root.Children.Add(chip);
         }
         root.Children.Add(body);
-        Content = !ShowFrame || visual.Format?.Frame is not { } frame ? root
-            : new VisualFrame { Format = frame, Context = Context, Padding = new Thickness(8), Child = root };
+        // Inherited by the texts that say nothing of theirs
+        var theme = EasyBITheme.ChartTheme(this, Context?.Theme);
+        if (ThemeFont.Of(theme) is { } font) TextElement.SetFontFamily(root, font);
+        if (theme.FontSize is { } size) TextElement.SetFontSize(root, size);
+        var hasSurface = EasyBITheme.GetReportTheme(this) is { } report && EasyBITheme.HasSurface(this, report);
+        if (hasSurface) TextElement.SetForeground(root, ThemeColor.Brush(theme, theme.Foreground));
+        Content = !ShowFrame || visual.Format?.Frame is null && !hasSurface ? root
+            : new VisualFrame { Visual = visual, Context = Context, Padding = new Thickness(8), Child = root };
     }
 
     // The title takes its color once: another theme makes another header
-    private (string Title, VisualFormat? Format, string? TitleColor, bool ShowTitle, bool ShowFrame) HeaderOf(VisualDefinition visual) =>
-        (visual.Title, visual.Format, ThemeColor.Hex(EasyBITheme.ChartTheme(this, Context?.Theme), visual.Format?.Title?.Color), ShowTitle, ShowFrame);
+    private (string Title, VisualFormat? Format, string? TitleColor, ReportTheme? Theme, bool ShowTitle, bool ShowFrame) HeaderOf(VisualDefinition visual) =>
+        (visual.Title, visual.Format, ThemeColor.Hex(EasyBITheme.ChartTheme(this, Context?.Theme), visual.Format?.Title?.Color ?? ThemeColors.Muted),
+            EasyBITheme.GetReportTheme(this), ShowTitle, ShowFrame);
 
     // The title and the line under it, one of them or null for none
     private StackPanel? Titles(VisualDefinition visual)
@@ -716,24 +757,25 @@ public class VisualView : ContentControl
             _ => TextAlignment.Left,
         };
         var panel = new StackPanel { Margin = new Thickness(4, 0, 4, 6) };
+        var theme = EasyBITheme.ChartTheme(this, Context?.Theme);
         if (!string.IsNullOrWhiteSpace(visual.Title))
         {
             var title = new TextBlock
             {
                 Text = visual.Title,
-                FontSize = format.FontSize is > 0 and var size ? size : 15,
+                FontSize = format.FontSize is > 0 and var size ? size : theme.Sized(15),
                 FontWeight = FontWeights.SemiBold,
                 TextAlignment = alignment,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
-            if (ThemeColor.Brush(EasyBITheme.ChartTheme(this, Context?.Theme), format.Color) is { } color) title.Foreground = color;
+            if (ThemeColor.Brush(theme, format.Color) is { } color) title.Foreground = color;
             panel.Children.Add(title);
         }
         if (!string.IsNullOrWhiteSpace(format.Subtitle))
             panel.Children.Add(new TextBlock
             {
                 Text = format.Subtitle,
-                FontSize = 12,
+                FontSize = theme.Sized(12),
                 TextAlignment = alignment,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             }.Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey));

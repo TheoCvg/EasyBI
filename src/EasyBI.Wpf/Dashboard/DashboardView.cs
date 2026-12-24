@@ -115,8 +115,15 @@ public partial class DashboardView : Control
     private bool _isForbidden;
     private string? _readState;
 
-    static DashboardView() =>
+    static DashboardView()
+    {
         DefaultStyleKeyProperty.OverrideMetadata(typeof(DashboardView), new FrameworkPropertyMetadata(typeof(DashboardView)));
+        // The page of a report is drawn on the background of its theme, whatever the one of the view
+        BackgroundProperty.OverrideMetadata(typeof(DashboardView), new FrameworkPropertyMetadata
+        {
+            CoerceValueCallback = (d, value) => ((DashboardView)d).PageBackground() ?? value,
+        });
+    }
 
     public DashboardView()
     {
@@ -328,6 +335,7 @@ public partial class DashboardView : Control
         }
         var page = report.Pages.FirstOrDefault(p => p.Id == pageId) ?? report.Pages.FirstOrDefault() ?? NewPage();
         _report = report.Pages.Count > 0 ? report : report with { Pages = [page] };
+        ApplyReportTheme();
         var isOther = page.Id != _page.Id;
         _page = page;
         var visuals = page.Visuals.GroupBy(v => v.Id).ToDictionary(g => g.Key, g => g.First());
@@ -369,6 +377,11 @@ public partial class DashboardView : Control
             QueueViewportUpdate();
             ReadOnlyChanged?.Invoke(this, EventArgs.Empty);
         }
+        if (e.Property == EasyBITheme.ReportThemeProperty)
+        {
+            CoerceValue(BackgroundProperty);
+            ReportThemeChanged?.Invoke(this, EventArgs.Empty);
+        }
         if (e.Property == EnlargedItemProperty) EnlargedItemChanged?.Invoke(this, EventArgs.Empty);
         if (e.Property != VisualView.FilterContextProperty) return;
         // The filters may come after the report, and those left behind no longer show this page
@@ -403,6 +416,33 @@ public partial class DashboardView : Control
         _report = _report with { Filters = filters };
         Commit();
     }
+
+    // --- Theme ---
+
+    /// <summary>
+    /// Gives the report another theme (<see cref="ReportDefinition.Theme"/>), as one change; null for the application's look. The visuals are drawn
+    /// again with their data.
+    /// </summary>
+    public void SetReportTheme(ReportTheme? theme)
+    {
+        if (IsFrozen) return;
+        _report = _report with { Theme = theme };
+        ApplyReportTheme();
+        Commit();
+    }
+
+    /// <summary>Raised when the page shows with another theme.</summary>
+    internal event EventHandler? ReportThemeChanged;
+
+    // Without a theme, the report takes the one the application set around the view, if any
+    private void ApplyReportTheme()
+    {
+        if (_report.Theme is not { } theme) ClearValue(EasyBITheme.ReportThemeProperty);
+        else if (ReadLocalValue(EasyBITheme.ReportThemeProperty) is not ReportTheme shown || !ReportTheme.AreSame(shown, theme)) EasyBITheme.SetReportTheme(this, theme);
+    }
+
+    private Brush? PageBackground() =>
+        EasyBITheme.GetReportTheme(this)?.PageBackground(EasyBITheme.IsDark(this)) is { } color ? ThemeColor.Brush(BiTheme.Default, color) : null;
 
     // --- Pages ---
 
@@ -872,6 +912,7 @@ public partial class DashboardView : Control
         var editor = new VisualEditorWindow(context, item.Kind == DashboardItemKind.Visual ? item.Visual : null) { Owner = Window.GetWindow(this) };
         // The dialog is not below the dashboard: it takes the slots the dashboard sees, for its designer
         if (GetValue(Slots.ItemsProperty) is SlotCollection slots) Slots.SetItems(editor, slots);
+        EasyBITheme.SetReportTheme(editor, EasyBITheme.GetReportTheme(this));
         if (editor.ShowDialog() == true && editor.Visual is { } visual)
             args.Complete(visual);
     }

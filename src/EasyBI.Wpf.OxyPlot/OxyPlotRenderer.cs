@@ -69,7 +69,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     {
         if (view.ActualWidth <= 0) return;
         var changed = visual.Type.IsCircular()
-            ? FitPie(model, ChartFitting.Pie(visual, view.ActualWidth, view.ActualHeight))
+            ? FitPie(model, ChartFitting.Pie(visual, view.ActualWidth, view.ActualHeight, fontScale: FontScale(model)))
             : FitCartesian(model, visual, view.ActualWidth, view.ActualHeight, pager);
         // Only redraw when something changed: SizeChanged fires continuously while a dashboard cell is resized
         if (changed) model.InvalidatePlot(false);
@@ -80,13 +80,16 @@ public sealed class OxyPlotRenderer : IVisualRenderer
 
     private const double GroupRowHeight = 24;
 
+    // The size of the texts of a chart, once it has its theme (12 is OxyPlot's own)
+    private static double FontScale(PlotModel model) => model.DefaultFontSize / 12;
+
     private static bool FitCartesian(PlotModel model, VisualDescription visual, double width, double height, LegendPager? pager)
     {
         // Several axis fields: the category labels are the innermost field's, each group axis below takes a row
         var groupAxes = model.Axes.OfType<GroupAxis>().OrderBy(a => a.PositionTier).ToArray();
         var x = visual.X!;
         var levels = x.Levels;
-        var fit = ChartFitting.Cartesian(visual, width, height - groupAxes.Length * GroupRowHeight, LegendSize);
+        var fit = ChartFitting.Cartesian(visual, width, height - groupAxes.Length * GroupRowHeight * FontScale(model), LegendSize, FontScale(model));
 
         var changed = FitLegend(model, visual, fit, pager);
         foreach (var label in model.Annotations.OfType<DataLabel>()) changed |= label.Fit(fit.DataLabelStep);
@@ -818,6 +821,9 @@ public sealed class OxyPlotRenderer : IVisualRenderer
     private static void ApplyTheme(PlotModel model, BiTheme theme)
     {
         model.TextColor = TextColor(theme);
+        if (!string.IsNullOrWhiteSpace(theme.FontFamily)) model.DefaultFont = theme.FontFamily;
+        model.DefaultFontSize = theme.Sized(model.DefaultFontSize);
+        foreach (var legend in model.Legends) legend.LegendFontSize = theme.Sized(double.IsNaN(legend.LegendFontSize) ? 12 : legend.LegendFontSize);
         var grid = Parse(theme.GridLine) ?? OxyColor.FromRgb(0xE5, 0xE7, 0xEB);
         foreach (var axis in model.Axes)
         {
