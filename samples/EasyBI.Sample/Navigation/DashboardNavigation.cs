@@ -1,15 +1,14 @@
 using System.ComponentModel;
-using System.Windows.Controls;
 using EasyBI.Wpf;
 using EasyBI.Wpf.Dashboard;
 
 namespace EasyBI.Sample.Navigation;
 
 /// <summary>
-/// Navigation from report to report in a <see cref="DashboardView"/>: the menu of its visuals offers the
-/// <see cref="Links"/> that apply ("Go to ›"), which open the target report on the data the user points at. The
+/// Navigation from report to report in a <see cref="DashboardView"/>: the menu of the visuals offers the
+/// <see cref="Links"/> that apply (<see cref="Commands"/>), which open the target report on the data the user points at. The
 /// filters and values it receives are imposed (shown and applied, not saved with it); going back restores the report
-/// left as it was. It only uses EasyBI's public API: the menu of a visual (<see cref="EasyBIContext.VisualMenuOpening"/>),
+/// left as it was. It only uses EasyBI's public API: commands (<see cref="EasyBIContext.CommandPicked"/>),
 /// what the user points at (<see cref="InteractionContext"/>) and imposed values (<see cref="FilterContext.Impose"/>,
 /// <see cref="VariableContext.Impose"/>).
 /// Dispose it when the dashboard goes away: it listens to the dashboard and to its context, which usually lives as
@@ -27,8 +26,8 @@ public sealed class DashboardNavigation : IDisposable
     private EasyBIContext? _context;
 
     /// <param name="dashboard">
-    /// The dashboard showing the reports. Its <see cref="DashboardView.Context"/> may come later (a binding): the menus
-    /// of the visuals follow it.
+    /// The dashboard showing the reports. Its <see cref="DashboardView.Context"/> may come later (a binding): the
+    /// navigation follows it.
     /// </param>
     /// <param name="filters">The filters of the dashboard's page, which the reports' filters are loaded into.</param>
     /// <param name="load">Gives the report of an id, as saved (null when there is none).</param>
@@ -42,24 +41,27 @@ public sealed class DashboardNavigation : IDisposable
         ContextDescriptor.AddValueChanged(dashboard, _contextChanged);
     }
 
-    /// <summary>Stops listening to the dashboard and to its context: the menus of its visuals no longer offer the links.</summary>
+    /// <summary>Stops listening to the dashboard and to its context: the commands of the links do nothing any more.</summary>
     public void Dispose()
     {
         ContextDescriptor.RemoveValueChanged(_dashboard, _contextChanged);
         Watch(null);
     }
 
-    // The menus of the visuals are those of the dashboard's current context
+    // The commands are picked in the dashboard's current context
     private void Watch(EasyBIContext? context)
     {
         if (_context == context) return;
-        if (_context is not null) _context.VisualMenuOpening -= OnMenuOpening;
+        if (_context is not null) _context.CommandPicked -= OnCommandPicked;
         _context = context;
-        if (_context is not null) _context.VisualMenuOpening += OnMenuOpening;
+        if (_context is not null) _context.CommandPicked += OnCommandPicked;
     }
 
     /// <summary>The links offered in the menu of the visuals.</summary>
     public IList<ReportLink> Links { get; } = [];
+
+    /// <summary>The commands offering the links, to give to the context (<see cref="EditorConfiguration.Commands"/>).</summary>
+    public IEnumerable<EditorCommand> Commands => Links.Select(l => l.Command);
 
     /// <summary>The path the user followed.</summary>
     public NavigationHistory History { get; } = new();
@@ -140,20 +142,9 @@ public sealed class DashboardNavigation : IDisposable
         if (arguments.Parameters.Count > 0) _dashboard.Context?.Variables.Impose(arguments.Parameters);
     }
 
-    // "Go to ›" and the links that apply, in the menu of the visuals of this dashboard
-    private void OnMenuOpening(object? sender, VisualMenuOpeningEventArgs e)
+    // Whatever the visual its menu was opened on: the dashboard shows the target
+    private void OnCommandPicked(object? sender, CommandPickedEventArgs e)
     {
-        if (!_dashboard.IsAncestorOf(e.View)) return;
-        var interaction = e.Interaction;
-        var links = Links.Where(l => l.AppliesTo(interaction)).ToArray();
-        if (links.Length == 0) return;
-        var goTo = new MenuItem { Header = App.Texts["NavigationGoTo"] };
-        foreach (var link in links)
-        {
-            var item = new MenuItem { Header = link.Caption };
-            item.Click += (_, _) => Follow(link, interaction);
-            goTo.Items.Add(item);
-        }
-        e.Menu.Items.Add(goTo);
+        if (e.Command.Interaction is { } interaction && Links.FirstOrDefault(l => l.Command.Id == e.Command.Id) is { } link) Follow(link, interaction);
     }
 }

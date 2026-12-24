@@ -39,6 +39,14 @@
                     <ComboBox x:Name="LanguagePicker" Width="150" DisplayMemberPath="NativeName" SelectionChanged="OnLanguageChanged" />
                     <TextBlock Text="{bi:Localize Renderer, Source={x:Static local:App.Texts}}" VerticalAlignment="Center" Margin="18,0,8,0" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                     <ComboBox x:Name="RendererPicker" Width="140" DisplayMemberPath="Name" SelectionChanged="OnRendererChanged" />
+                    <!-- What the editors show and allow (see EditorConfigurations.cs) -->
+                    <TextBlock Text="{bi:Localize EditorConfiguration, Source={x:Static local:App.Texts}}" VerticalAlignment="Center" Margin="18,0,8,0" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
+                    <ComboBox x:Name="ConfigurationPicker" Width="170" SelectionChanged="OnConfigurationChanged">
+                        <ComboBoxItem Tag="EditorEverything" Content="{bi:Localize EditorEverything, Source={x:Static local:App.Texts}}" />
+                        <ComboBoxItem Tag="EditorSimple" Content="{bi:Localize EditorSimple, Source={x:Static local:App.Texts}}" />
+                        <ComboBoxItem Tag="EditorLook" Content="{bi:Localize EditorLook, Source={x:Static local:App.Texts}}" />
+                        <ComboBoxItem Tag="EditorReadOnly" Content="{bi:Localize EditorReadOnly, Source={x:Static local:App.Texts}}" />
+                    </ComboBox>
                     <!-- Data source: the same sales in memory, in a SQLite database of millions of rows or behind a server -->
                     <TextBlock Text="{bi:Localize DataSource, Source={x:Static local:App.Texts}}" VerticalAlignment="Center" Margin="18,0,8,0" Foreground="{DynamicResource {x:Static bi:EasyBITheme.MutedForegroundBrushKey}}" />
                     <ComboBox x:Name="SourcePicker" Width="220" SelectionChanged="OnSourceChanged">

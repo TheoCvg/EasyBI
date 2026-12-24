@@ -106,6 +106,25 @@ public class EditorConfigurationTests
     }
 
     [Fact]
+    public void A_visual_without_fields_yet_takes_its_type_and_its_fields_whatever_is_locked()
+    {
+        var editor = new EditorConfiguration { Rules = [new() { LockType = true, LockFields = true }] };
+        var empty = Bars with { Axis = [], Values = [] };
+
+        Assert.Null(Refusal(editor, empty, empty with { Type = VisualType.Line }));
+        Assert.Null(Refusal(editor, empty, Bars));
+        Assert.NotNull(Refusal(editor, Bars, empty));
+    }
+
+    [Fact]
+    public void Why_a_visual_stays_as_it_is_is_said_before_any_change()
+    {
+        Assert.NotNull(EditorRules.LockRefusal(Bars with { IsLocked = true }));
+        Assert.Null(EditorRules.LockRefusal(Bars));
+        Assert.Null(EditorRules.LockRefusal(null));
+    }
+
+    [Fact]
     public void A_rule_can_be_for_some_visuals_only()
     {
         var editor = new EditorConfiguration { Rules = [new() { LockType = true, AppliesTo = VisualCondition.OfType(VisualType.Line) }] };

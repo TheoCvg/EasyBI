@@ -181,10 +181,10 @@
     <value>Share of the top {0} customers</value>
   </data>
   <data name="LinkSalesDetails" xml:space="preserve">
-    <value>Sales details</value>
+    <value>Go to › Sales details</value>
   </data>
   <data name="LinkProducts" xml:space="preserve">
-    <value>Products</value>
+    <value>Go to › Products</value>
   </data>
   <data name="DetailsTitle" xml:space="preserve">
     <value>Sales details</value>
@@ -207,13 +207,34 @@
   <data name="ProductsByRegion" xml:space="preserve">
     <value>Categories by region</value>
   </data>
-  <data name="NavigationGoTo" xml:space="preserve">
-    <value>Go to</value>
-  </data>
   <data name="NavigationBack" xml:space="preserve">
     <value>Back</value>
   </data>
   <data name="NavigationBackTooltip" xml:space="preserve">
     <value>Back to {0}</value>
+  </data>
+  <data name="EditorConfiguration" xml:space="preserve">
+    <value>Editor</value>
+  </data>
+  <data name="EditorEverything" xml:space="preserve">
+    <value>Everything</value>
+  </data>
+  <data name="EditorSimple" xml:space="preserve">
+    <value>Simple</value>
+  </data>
+  <data name="EditorLook" xml:space="preserve">
+    <value>Look only</value>
+  </data>
+  <data name="EditorReadOnly" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="RuleTwoMeasures" xml:space="preserve">
+    <value>Two measures at most here</value>
+  </data>
+  <data name="CommandInspect" xml:space="preserve">
+    <value>What the application receives</value>
+  </data>
+  <data name="CommandInspectHint" xml:space="preserve">
+    <value>Shows the command and its context as JSON</value>
   </data>
 </root>

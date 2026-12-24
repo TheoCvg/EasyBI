@@ -60,13 +60,22 @@ public partial class MainWindow : Window
         };
 
         InitializeComponent();
-        // Navigation from dashboard to dashboard (Navigation folder, built on the public API): "Go to ›" in the menu of a visual opens
+        // Navigation from dashboard to dashboard (Navigation folder, built on the public API): commands in the menu of a visual open
         // another report on the data the user points at
         // (created before DataContext is set: the window does not tell when its properties change)
         Navigation = new DashboardNavigation(Dashboard, Filters, LoadReport);
-        Navigation.Links.Add(new ReportLink("details", Text("LinkSalesDetails")) { Model = "sales" });
-        Navigation.Links.Add(new ReportLink("products", Text("LinkProducts")) { Model = "sales" });
+        Navigation.Links.Add(new ReportLink("details", App.Localized("LinkSalesDetails")) { Model = "sales" });
+        Navigation.Links.Add(new ReportLink("products", App.Localized("LinkProducts")) { Model = "sales" });
+        // Followed from the editor, a link opens in the dashboard
+        Navigation.Navigated += (_, _) => Tabs.SelectedIndex = 0;
         Navigation.Start("overview");
+        // What the editors show and allow, commands included, is described as data: the picker goes from a configuration to another
+        _configurations = EditorConfigurations.All([.. Navigation.Commands, .. EditorConfigurations.Inspect]);
+        ConfigurationPicker.SelectedIndex = 0;
+        Context.CommandPicked += (_, e) =>
+        {
+            if (e.Command.Id == "sample.inspect") MessageBox.Show(this, DataSerializer.Serialize(e.Command), Text("CommandInspect"));
+        };
         DataContext = this;
         // The charting libraries to choose from: not the renderer of the ranking alone
         RendererPicker.ItemsSource = Context.Renderers.Where(r => r.Capabilities.Types.Contains(VisualType.Bar)).ToArray();
@@ -148,6 +157,13 @@ public partial class MainWindow : Window
         {
             SourcePicker.IsEnabled = true;
         }
+    }
+
+    private readonly IReadOnlyDictionary<string, EditorConfiguration> _configurations;
+
+    private void OnConfigurationChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ConfigurationPicker.SelectedItem is ComboBoxItem { Tag: string key }) Context.Editor = _configurations[key];
     }
 
     private void OnRendererChanged(object sender, SelectionChangedEventArgs e) =>
