@@ -646,6 +646,7 @@
                         <Button Content="↷" Command="{x:Static ApplicationCommands.Redo}" ToolTip="{bi:Localize DesignerRedo}" Padding="8,4" Cursor="Hand" />
                         <Button Content="{bi:Localize PageMenu}" Command="{x:Static dashboard:DashboardCommands.ShowPageMenu}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource AncestorType=local:ReportEditor}}"
                                 CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{bi:Localize PageOptions}" Padding="10,4" Margin="10,0,4,0" Cursor="Hand" />
+                        <Button Content="{bi:Localize ThemeButton}" Command="{x:Static local:ReportEditor.ThemeCommand}" ToolTip="{bi:Localize ThemeButtonHint}" Padding="10,4" Margin="0,0,4,0" Cursor="Hand" />
                         <Button x:Name="Arrange" Content="{bi:Localize ArrangeMenu}" Command="{x:Static dashboard:DashboardCommands.ShowArrangeMenu}" CommandTarget="{Binding Dashboard, RelativeSource={RelativeSource AncestorType=local:ReportEditor}}"
                                 CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{bi:Localize ArrangeItems}" Padding="10,4" Cursor="Hand" />
                     </StackPanel>
@@ -692,7 +693,9 @@
                             </bi:SlotHost>
                             <ContentControl x:Name="Toolbar" Content="{Binding}" ContentTemplate="{StaticResource EditingToolbar}" Focusable="False" />
                         </DockPanel>
-                        <ContentControl x:Name="Panes" DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource EditingPanes}" Focusable="False" />
+                        <!-- The colors named after the theme, in the panes, are those of the page -->
+                        <ContentControl x:Name="Panes" DockPanel.Dock="Right" bi:EasyBITheme.ReportTheme="{Binding Dashboard.(bi:EasyBITheme.ReportTheme), RelativeSource={RelativeSource TemplatedParent}}"
+                                        Content="{Binding}" ContentTemplate="{StaticResource EditingPanes}" Focusable="False" />
                         <!-- The tabs of the pages, under the page (shown read-only too, to go from page to page) -->
                         <bi:SlotHost x:Name="PageTabs" Slot="{x:Static local:ReportEditorSlots.PageTabs}" DockPanel.Dock="Bottom"
                                      DataContext="{Binding Pages, RelativeSource={RelativeSource TemplatedParent}}">

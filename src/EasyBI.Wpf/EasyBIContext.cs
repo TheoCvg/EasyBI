@@ -146,6 +146,12 @@ public sealed class EasyBIContext
     public ShowAsCatalog ShowAs { get; set; } = ShowAsCatalog.Default;
 
     /// <summary>
+    /// The themes the editor offers for the reports (see <see cref="ReportThemeCatalog"/>): <see cref="ReportThemeCatalog.Default"/>, unless the
+    /// application gives another one.
+    /// </summary>
+    public ReportThemeCatalog ReportThemes { get; set; } = ReportThemeCatalog.Default;
+
+    /// <summary>
     /// The periods of comparison and the presentations the end user added to the open report: the designer offers them
     /// after those of <see cref="Time"/>, and visuals send those they use to their model. A
     /// <see cref="Dashboard.DashboardView"/> loads and saves them with its document.

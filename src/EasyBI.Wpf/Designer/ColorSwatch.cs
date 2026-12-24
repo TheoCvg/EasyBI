@@ -26,6 +26,12 @@ public sealed class ColorSwatch : FrameworkElement
         SetResourceReference(PaletteProbeProperty, EasyBITheme.ChartPaletteKey);
     }
 
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == EasyBITheme.ReportThemeProperty) InvalidateVisual();
+    }
+
     public string? Color
     {
         get => (string?)GetValue(ColorProperty);

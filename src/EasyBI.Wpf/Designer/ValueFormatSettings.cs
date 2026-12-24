@@ -77,7 +77,8 @@ public sealed class ColorChoice : ObservableObject
     /// <summary>The color as a format stores it; an unreadable custom color is none.</summary>
     public string? Value => IsCustom ? (IsHex(_hex) ? _hex : null) : _selected.Value;
 
-    private static bool IsHex(string text) =>
+    /// <summary>Whether a typed color can be read (#RRGGBB or #AARRGGBB).</summary>
+    internal static bool IsHex(string text) =>
         text.Length is 7 or 9 && text[0] == '#' && int.TryParse(text[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _);
 }
 
