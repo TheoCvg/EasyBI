@@ -201,6 +201,9 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **Published JSON schemas** of the [report format](reference/report-format.md) and of the
   [data exchange](reference/data-format.md#schema), made from the C# contracts: an editor completes and checks a report,
   and another language generates its types from them.
+- **One sample**: `samples/EasyBI.Sample` shows every feature, and replaces `EasyBI.Sample.Sales` and `EasyBI.Sample.Server`. It runs all in memory, or as
+  a client and its server: the same program, started a second time, serves the models, the results, the reports and the catalogs over HTTP. See
+  [Get started](getting-started.md).
 
 ### Fixed
 
