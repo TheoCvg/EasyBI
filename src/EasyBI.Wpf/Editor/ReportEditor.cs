@@ -76,7 +76,7 @@ public class ReportEditor : Control, IDesignerRules
     public static readonly DependencyProperty IsReadingProperty = DependencyProperty.Register(
         nameof(IsReading), typeof(bool), typeof(ReportEditor),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
-            (d, _) => ((ReportEditor)d).OnIsReadingChanged(), (d, value) => (bool)value || ((ReportEditor)d).MustRead));
+            (d, _) => ((ReportEditor)d).OnIsReadingChanged(), (d, value) => ((ReportEditor)d).CoerceReading((bool)value)));
 
     private static DependencyProperty RegisterPane(string name) => DependencyProperty.Register(
         name, typeof(bool), typeof(ReportEditor), new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
@@ -129,8 +129,7 @@ public class ReportEditor : Control, IDesignerRules
             e.Handled = true;
             Edit(e.Item);
         };
-        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(DashboardView.IsReadOnlyProperty, typeof(DashboardView))
-            .AddValueChanged(Dashboard, (_, _) => CoerceValue(IsReadingProperty));
+        Dashboard.ReadOnlyChanged += (_, _) => CoerceValue(IsReadingProperty);
         Rules.CollectionChanged += (_, _) => ShareRules();
         CommandBindings.Add(new CommandBinding(NewVisualCommand, (_, _) => NewVisual(), (_, e) => e.CanExecute = CanEdit));
         // Whatever has the keyboard, a pane or the page, there is one history (a text box being edited keeps its own)
@@ -241,7 +240,24 @@ public class ReportEditor : Control, IDesignerRules
     private bool CanEdit => Context is { CanEditReports: true } && !IsReading && !Dashboard.IsReadOnly;
 
     // The application says so, not the user
-    private bool MustRead => Context?.CanEditReports == false || Dashboard is { IsReadOnly: true, StaysReadOnly: false };
+    private bool MustRead => IsForbidden || Dashboard is { AsksReadOnly: true };
+
+    private bool IsForbidden => _isForbidden || Context?.CanEditReports == false;
+
+    // For good, whatever context comes next
+    private bool _isForbidden;
+    // What the property was set to
+    private bool _asksReading;
+
+    private bool CoerceReading(bool asked)
+    {
+        _asksReading = asked;
+        if (IsReading && Dashboard is { IsFrozen: true }) Dashboard.SetReading(true, StaysReadOnly);
+        return asked || MustRead;
+    }
+
+    // Read-only because of its editor, it stays so; because of the application, it is up to it
+    private bool StaysReadOnly => _asksReading || IsForbidden;
 
     private UndoRedoBehavior? History => Interaction.GetBehaviors(Dashboard).OfType<UndoRedoBehavior>().FirstOrDefault();
 
@@ -256,6 +272,8 @@ public class ReportEditor : Control, IDesignerRules
     /// <summary>Selects the visual of an item, or an empty one to fill, and opens the pane that changes it.</summary>
     public void Edit(DashboardItem item)
     {
+        // Not under another one
+        if (Dashboard.EnlargedItem != item) Dashboard.Shrink();
         Dashboard.Select(item);
         SetCurrentValue(IsVisualizationsPaneOpenProperty, true);
         // Once it has its place
@@ -267,6 +285,7 @@ public class ReportEditor : Control, IDesignerRules
 
     private void OnContextChanged(EasyBIContext? context)
     {
+        _isForbidden |= context?.CanEditReports == false;
         CoerceValue(IsReadingProperty);
         if (State is { } old)
         {
@@ -366,9 +385,12 @@ public class ReportEditor : Control, IDesignerRules
 
     private void OnIsReadingChanged()
     {
+        EndSliding();
         if (IsReading)
         {
-            Dashboard.SetReading(true, staysReadOnly: !MustRead);
+            // A title being typed is a change of whoever edited
+            foreach (var tab in Pages.Tabs.ToArray()) tab.EndRename(true);
+            Dashboard.SetReading(true, StaysReadOnly);
             FilterContext?.StartReading();
         }
         else
@@ -382,6 +404,12 @@ public class ReportEditor : Control, IDesignerRules
         CommandManager.InvalidateRequerySuggested();
     }
 
+    // A slider gives its value a little later: it belongs to the mode it was moved in
+    private void EndSliding()
+    {
+        foreach (var variable in Descendants(this).OfType<VariableView>().ToArray()) variable.CommitPending();
+    }
+
     private bool CanResetFilters => IsReading && (FilterContext?.CanReset == true || ChangedVariables().Any());
 
     /// <summary>
@@ -390,6 +418,7 @@ public class ReportEditor : Control, IDesignerRules
     public void ResetFilters()
     {
         if (!IsReading) return;
+        EndSliding();
         ResetVariables();
         FilterContext?.Reset();
         CommandManager.InvalidateRequerySuggested();

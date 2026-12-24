@@ -71,7 +71,7 @@ public partial class DashboardView : Control
             // A read-only dashboard has no selection to act on
             if (d is DashboardView view && (bool)e.NewValue) view.UnselectAll();
             CommandManager.InvalidateRequerySuggested();
-        }, (d, value) => (bool)value || d is DashboardView { _staysReadOnly: true } or DashboardView { Context.CanEditReports: false }));
+        }, (d, value) => d is DashboardView view ? view.CoerceReadOnly((bool)value) : value));
 
     /// <summary>
     /// True (default): only the visuals of the items in or near the visible part of the dashboard query their data (see
@@ -111,6 +111,8 @@ public partial class DashboardView : Control
     // The report is only read: it stays as it is, whatever changes what shows
     private bool _isReading;
     private bool _staysReadOnly;
+    // For good, whatever context comes next
+    private bool _isForbidden;
     private string? _readState;
 
     static DashboardView() =>
@@ -362,7 +364,12 @@ public partial class DashboardView : Control
     {
         base.OnPropertyChanged(e);
         // A page to read ends with its visuals
-        if (e.Property == IsReadOnlyProperty) QueueViewportUpdate();
+        if (e.Property == IsReadOnlyProperty)
+        {
+            QueueViewportUpdate();
+            ReadOnlyChanged?.Invoke(this, EventArgs.Empty);
+        }
+        if (e.Property == EnlargedItemProperty) EnlargedItemChanged?.Invoke(this, EventArgs.Empty);
         if (e.Property != VisualView.FilterContextProperty) return;
         // The filters may come after the report, and those left behind no longer show this page
         if (e.OldValue is FilterContext old)
@@ -383,7 +390,7 @@ public partial class DashboardView : Control
     {
         // Two dashboards may share their filters: those of the page of the other one are not this page's
         // Read-only, the user filters what shows without changing the report
-        if (sender is not FilterContext filters || filters.PageId != _page.Id || IsReadOnly || IsFrozen) return;
+        if (sender is not FilterContext filters || filters.PageId != _page.Id || IsReadOnly || IsFrozen || filters.IsReading) return;
         _page = _page with { Filters = filters.PageFilters };
         _report = _report with { Pages = [.. _report.Pages.Select(p => p.Id == _page.Id ? p with { Filters = _page.Filters } : p)] };
         Commit();
@@ -486,10 +493,27 @@ public partial class DashboardView : Control
     /// Whether changes of the report are refused, however they are made: the controls that make them are not shown either, but a tool may show
     /// them. A report that <see cref="IsReadOnly"/> alone protects from the user can still be changed by the application.
     /// </summary>
-    internal bool IsFrozen => _isReading || Context?.CanEditReports == false;
+    internal bool IsFrozen => _isReading || IsForbidden;
 
-    /// <summary>Whether it is read-only for its editor, not because the application says so.</summary>
-    internal bool StaysReadOnly => _staysReadOnly;
+    private bool IsForbidden => _isForbidden || Context?.CanEditReports == false;
+
+    /// <summary>What <see cref="IsReadOnly"/> was set to, or inherits, whatever keeps it true.</summary>
+    internal bool AsksReadOnly { get; private set; }
+
+    /// <summary>Raised when <see cref="IsReadOnly"/> or <see cref="AsksReadOnly"/> changes.</summary>
+    internal event EventHandler? ReadOnlyChanged;
+
+    private bool CoerceReadOnly(bool asked)
+    {
+        var stays = _staysReadOnly || IsForbidden;
+        if (AsksReadOnly != asked)
+        {
+            AsksReadOnly = asked;
+            // Nothing else tells it. Later: the property is being changed.
+            if (stays) Dispatcher.InvokeAsync(() => ReadOnlyChanged?.Invoke(this, EventArgs.Empty));
+        }
+        return asked || stays;
+    }
 
     /// <summary>Whether the report is read or edited, for its editor.</summary>
     /// <param name="isReading">Whether the report stays as it is.</param>
@@ -499,6 +523,9 @@ public partial class DashboardView : Control
         if (isReading && !_isReading)
         {
             EndTyping();
+            // Variables and measures change without telling the page: they are changes of whoever edited. An open edit is left out.
+            if (_editDepth == 0) Commit();
+            else if (!IsForbidden) Show(_committed, _page.Id);
             Freeze();
         }
         (_isReading, _staysReadOnly) = (isReading, staysReadOnly);
@@ -631,7 +658,11 @@ public partial class DashboardView : Control
 
     private void OnContextChanged(EasyBIContext? context)
     {
-        if (context?.CanEditReports == false) Freeze();
+        if (context?.CanEditReports == false)
+        {
+            Freeze();
+            _isForbidden = true;
+        }
         CoerceValue(IsReadOnlyProperty);
         // A report loaded before the context brought its calculated measures and variables
         if (context is not null && _pendingMeasures is { } measures)
@@ -693,6 +724,8 @@ public partial class DashboardView : Control
     /// <summary>Marks the items in or near the visible part of the dashboard (<see cref="DashboardItem.IsInViewport"/>).</summary>
     public void UpdateViewport()
     {
+        // Under a visual, the page is as it was left
+        if (EnlargedItem is not null) return;
         var viewport = Viewport();
         foreach (var item in Items)
         {
@@ -813,6 +846,7 @@ public partial class DashboardView : Control
     /// <summary>Edits the content of an item according to its kind.</summary>
     public void EditItem(DashboardItem item)
     {
+        if (IsFrozen) return;
         switch (item.Kind)
         {
             case DashboardItemKind.Text: RequestTextEdit(item); break;
@@ -825,6 +859,7 @@ public partial class DashboardView : Control
     /// <summary>Opens the visual editor: <see cref="EditVisualRequested"/>, or the built-in designer dialog.</summary>
     public void EditVisual(DashboardItem item)
     {
+        if (IsFrozen) return;
         var (page, edited) = (_page.Id, item.Visual?.Id);
         var args = new EditVisualRequestedEventArgs(item, visual =>
         {
@@ -844,6 +879,8 @@ public partial class DashboardView : Control
     // The editor of the application closes while another page shows: the visual goes to its own page
     private void SetVisualOf(string pageId, string? edited, VisualDefinition visual)
     {
+        // Opened before the report was only read
+        if (IsFrozen) return;
         ReportPage Edited(ReportPage page) => page with
         {
             Visuals = edited is not null && page.Visuals.Any(v => v.Id == edited)
@@ -862,6 +899,7 @@ public partial class DashboardView : Control
     /// <summary>Turns an item into an empty text and starts editing it.</summary>
     public void AddText(DashboardItem item)
     {
+        if (IsFrozen) return;
         SetVisual(item, new VisualDefinition { Type = VisualType.Text, Text = new TextContent() });
         RequestTextEdit(item);
     }
@@ -872,6 +910,7 @@ public partial class DashboardView : Control
     /// </summary>
     public void AddVariable(DashboardItem item)
     {
+        if (IsFrozen) return;
         if (Context is not { } context) return;
         var menu = new ContextMenu { PlacementTarget = item, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
         foreach (var variable in context.Variables.Variables)
@@ -895,6 +934,7 @@ public partial class DashboardView : Control
     /// <summary>Edits the variable an item shows in the formula editor; a renamed variable stays shown.</summary>
     public void EditVariable(DashboardItem item)
     {
+        if (IsFrozen) return;
         if (Context is not { } context || item.Visual is not { Variable: { } name } visual || context.Variables.Find(name) is not { } variable) return;
         if ((context.Models.FirstOrDefault(m => m.Metadata.Name == variable.Model) ?? context.Models.FirstOrDefault()) is not { } model) return;
         if (Designer.CalculatedMeasureWindow.EditVariable(context, model, Window.GetWindow(this), variable) is { } edited && edited.Name != name)
@@ -907,6 +947,7 @@ public partial class DashboardView : Control
     /// <summary>Picks an image for an item: <see cref="ImageRequested"/>, or the built-in file dialog.</summary>
     public void PickImage(DashboardItem item)
     {
+        if (IsFrozen) return;
         var args = new ImageRequestedEventArgs(item, image => SetVisual(item, item.Visual is { } visual && visual.Type == VisualType.Image
             ? visual with { Image = image }
             : new VisualDefinition { Type = VisualType.Image, Image = image }));
@@ -1226,6 +1267,9 @@ public partial class DashboardView : Control
 
     // --- Commands ---
 
+    // What a visual covers is not changed blindly
+    private bool CanEditPage => !IsReadOnly && EnlargedItem is null;
+
     private void BindCommands()
     {
         BindItem(DashboardCommands.AddVisual, EditVisual);
@@ -1245,8 +1289,8 @@ public partial class DashboardView : Control
         BindSelection(ApplicationCommands.Cut, () => CutSelected());
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Paste,
             (_, e) => Paste(e.Parameter as IDataObject),
-            (_, e) => e.CanExecute = !IsReadOnly && CanPaste(e.Parameter as IDataObject)));
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.SelectAll, (_, _) => SelectAll(), (_, e) => e.CanExecute = !IsReadOnly));
+            (_, e) => e.CanExecute = CanEditPage && CanPaste(e.Parameter as IDataObject)));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.SelectAll, (_, _) => SelectAll(), (_, e) => e.CanExecute = CanEditPage));
         BindSide(DashboardCommands.MoveItem, single: true, _ => true, side => MoveSelected(side));
         BindFreePageCommands();
         BindEnlarging();
@@ -1256,19 +1300,19 @@ public partial class DashboardView : Control
 
     private void BindItem(ICommand command, Action<DashboardItem> execute) =>
         CommandBindings.Add(new CommandBinding(command,
-            (_, e) => { if (Target(e) is { } item && !IsReadOnly) execute(item); },
-            (_, e) => e.CanExecute = !IsReadOnly && Target(e) is not null));
+            (_, e) => { if (Target(e) is { } item && CanEditPage) execute(item); },
+            (_, e) => e.CanExecute = CanEditPage && Target(e) is not null));
 
     private void BindSelection(ICommand command, Action execute) =>
         CommandBindings.Add(new CommandBinding(command,
-            (_, _) => { if (!IsReadOnly) execute(); },
-            (_, e) => e.CanExecute = !IsReadOnly && _selected.Count > 0));
+            (_, _) => { if (CanEditPage) execute(); },
+            (_, e) => e.CanExecute = CanEditPage && _selected.Count > 0));
 
     // Commands on the selection taking a direction (an ItemSide or its name)
     private void BindSide(ICommand command, bool single, Func<ItemSide, bool> accepts, Action<ItemSide> execute)
     {
         ItemSide? Side(object? parameter) =>
-            !IsReadOnly && (single && !Panel.IsFree ? _selected.Count == 1 : _selected.Count > 0)
+            CanEditPage && (single && !Panel.IsFree ? _selected.Count == 1 : _selected.Count > 0)
             && DashboardCommands.SideOf(parameter) is { } side && accepts(side) ? side : null;
         CommandBindings.Add(new CommandBinding(command,
             (_, e) => { if (Side(e.Parameter) is { } side) execute(side); },
@@ -1277,8 +1321,8 @@ public partial class DashboardView : Control
 
     private void BindBand(ICommand command, Action<int> execute) =>
         CommandBindings.Add(new CommandBinding(command,
-            (_, e) => { if (BandIndex(e.Parameter) is { } index && !IsReadOnly) execute(index); },
-            (_, e) => e.CanExecute = !IsReadOnly && BandIndex(e.Parameter) is not null));
+            (_, e) => { if (BandIndex(e.Parameter) is { } index && CanEditPage) execute(index); },
+            (_, e) => e.CanExecute = CanEditPage && BandIndex(e.Parameter) is not null));
 
     private static DashboardItem? Target(RoutedEventArgs e) =>
         (e as ExecutedRoutedEventArgs)?.Parameter as DashboardItem

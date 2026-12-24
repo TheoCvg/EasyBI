@@ -20,6 +20,8 @@ public partial class DashboardView
 
     public static readonly DependencyProperty EnlargedVisualProperty = EnlargedVisualPropertyKey.DependencyProperty;
 
+    internal event EventHandler? EnlargedItemChanged;
+
     /// <summary>The item whose visual shows over the whole page (<see cref="Enlarge"/>); null for none.</summary>
     public DashboardItem? EnlargedItem => (DashboardItem?)GetValue(EnlargedItemProperty);
 
@@ -57,6 +59,8 @@ public partial class DashboardView
         if (EnlargedItem is null) return;
         SetValue(EnlargedItemPropertyKey, null);
         SetValue(EnlargedVisualPropertyKey, null);
+        // Its room may have changed meanwhile
+        QueueViewportUpdate();
         CommandManager.InvalidateRequerySuggested();
     }
 

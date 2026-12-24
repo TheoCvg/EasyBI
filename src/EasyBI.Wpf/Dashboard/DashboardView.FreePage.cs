@@ -414,7 +414,7 @@ public partial class DashboardView
     // The parameter is a value of the enumeration, or its name
     private void BindArranging<T>(System.Windows.Input.ICommand command, int atLeast, Action<T> execute) where T : struct, Enum
     {
-        T? Value(object? parameter) => IsReadOnly || LayoutKind != PageLayoutKind.Free || _selected.Count < atLeast ? null
+        T? Value(object? parameter) => !CanEditPage || LayoutKind != PageLayoutKind.Free || _selected.Count < atLeast ? null
             : parameter is T value ? value
             : parameter is string name && Enum.TryParse<T>(name, ignoreCase: true, out var parsed) ? parsed : null;
         CommandBindings.Add(new(command,
@@ -426,11 +426,11 @@ public partial class DashboardView
         CommandBindings.Add(new(command,
             (_, e) =>
             {
-                if (IsReadOnly || !canShow()) return;
+                if (!CanEditPage || !canShow()) return;
                 var menu = create();
                 menu.PlacementTarget = e.Parameter as UIElement ?? this;
                 if (e.Parameter is UIElement) menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
                 menu.IsOpen = true;
             },
-            (_, e) => e.CanExecute = !IsReadOnly && canShow()));
+            (_, e) => e.CanExecute = CanEditPage && canShow()));
 }

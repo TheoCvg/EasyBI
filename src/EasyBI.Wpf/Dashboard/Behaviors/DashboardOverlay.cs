@@ -94,10 +94,9 @@ public sealed class DashboardOverlay : Adorner
         view.SelectionChanged += (_, _) => InvalidateArrange();
         // Some stay at the edge of what shows
         view.PageScrolled += (_, _) => InvalidateArrange();
-        DependencyPropertyDescriptor.FromProperty(DashboardView.IsReadOnlyProperty, typeof(DashboardView))
-            .AddValueChanged(view, (_, _) => InvalidateArrange());
-        DependencyPropertyDescriptor.FromProperty(DashboardView.EnlargedItemProperty, typeof(DashboardView))
-            .AddValueChanged(view, (_, _) => Track(null));
+        // Not through a DependencyPropertyDescriptor, which would keep the view in memory
+        view.ReadOnlyChanged += (_, _) => InvalidateArrange();
+        view.EnlargedItemChanged += (_, _) => Track(null);
     }
 
     /// <summary>Raised when <see cref="HoveredElement"/> or <see cref="HoveredBand"/> changes.</summary>

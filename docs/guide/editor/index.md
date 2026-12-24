@@ -87,11 +87,11 @@ var context = EasyBIContext.Create()
 
 1. For good, and before the controls get the context: `CanEditReports` has no setter.
 
-The panes and buttons that edit do not exist in reading, so that there is nothing hidden to show again, and the page refuses every change of the report,
-even when a tool such as Snoop calls it or changes the properties of the controls.
+The panes and buttons that edit do not exist in reading, so that there is nothing hidden to show again, and the page refuses every change of
+the report, even when a tool such as Snoop calls it, shows a control again or changes `IsReading`, `IsReadOnly` or `Context`.
 
 !!! warning "What protects a report, and its data"
-    All of this runs on the user's computer, and who controls the process can get around it. Check who may change a report **where it is saved**. A
+    All of this runs on the user's computer, and who controls the process can get around it: give the editor another `Report`, for instance. Check who may change a report **where it is saved**. A
     locked or hidden filter protects no data either: it is written in the report. Filter what a user must not see **in the model or on the server**
     (see [Data sources](../semantic-model.md#data-sources)).
 
