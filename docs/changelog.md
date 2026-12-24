@@ -23,6 +23,12 @@ opens older reports, and a report using a newer feature cannot be opened by an o
 - **Zoom**: the page is zoomed and moved with a mouse (Ctrl+wheel, middle button), a touchpad (pinch, two fingers), a touch screen or the keyboard, around
   what is under the pointer; the report editor has it at the bottom right. `DashboardView.Zoom`, `ZoomTo` and `ZoomPanBehavior`. See
   [Zoom and move the page](dashboard/using.md#zoom-and-move-the-page).
+- **Reading view**: the report editor shows a report as its readers see it, and back (`ReportEditor.IsReading`). Readers change what the filters keep in the
+  Filters pane, reset them, and nothing of it is saved. Filters are locked or hidden for them (`ReportFilter.IsLocked`, `IsHidden`, optional in
+  `easybi/v2`). `EasyBIContext.ForbidEditing` only lets reports be read: every change of the report is refused, not just hidden. The rules are in
+  `FilterContext` (`StartReading`, `StopReading`, `Reset`), without WPF. See [Reading view](guide/editor/index.md#reading-view).
+- **Enlarge a visual** over the whole page, read or edited: `DashboardView.Enlarge`, `Shrink`, and the ⛶ button of `EnlargeBehavior`. See
+  [The item toolbar](dashboard/using.md#the-item-toolbar).
 - **The tree of the Data pane**: every model with its fields under it, those that the selected visual shows checked. Checking a field adds it to the
   visual, unchecking it removes it (`DesignerContext.Toggle`, `IsUsed`), and the **+** of a model adds a measure, a column or a hierarchy to it. The first field of a
   visual gives it its model. `FieldList` does it anywhere with `IsTree` and `State`. See [Add fields](guide/editor/building-a-visual.md#add-fields).
