@@ -107,6 +107,7 @@ public partial class DashboardView : Control
     private ScrollViewer? _viewer;
     private bool _viewportQueued;
     private bool _isLoadedOnce;
+    private bool _isLoading;
 
     static DashboardView() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(DashboardView), new FrameworkPropertyMetadata(typeof(DashboardView)));
@@ -273,7 +274,9 @@ public partial class DashboardView : Control
         }
         else (_pendingMeasures, _pendingVariables, _pendingReport) = (report.Measures, report.Variables, report);
         // Another report than the one zoomed shows as it says
+        _isLoading = true;
         if (_isLoadedOnce) Zoom = null;
+        _isLoading = false;
         _framedFor = null;
         _isLoadedOnce = true;
         _isBlank = report.Pages.Count == 0;
@@ -509,6 +512,8 @@ public partial class DashboardView : Control
     {
         _editDepth--;
         if (_editDepth > 0) return;
+        // Its bounds waited for the end
+        if (Panel.IsFree) QueueViewportUpdate();
         var next = _nextPageId;
         if (commit) Commit();
         else Show(_committed, _page.Id);
@@ -596,6 +601,13 @@ public partial class DashboardView : Control
 
     private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        // Moved by anything but its framing (the wheel, a scroll bar, a drag near the edge), the page stays there from now on. Shortened, it
+        // may only have been brought back to its end.
+        var isResized = e.ExtentWidthChange != 0 || e.ExtentHeightChange != 0 || e.ViewportWidthChange != 0 || e.ViewportHeightChange != 0;
+        if (!_isFraming && _viewer is { } viewer && e.OriginalSource == viewer
+            && (e.HorizontalChange != 0 && (!isResized || viewer.HorizontalOffset < viewer.ScrollableWidth - 1)
+                || e.VerticalChange != 0 && (!isResized || viewer.VerticalOffset < viewer.ScrollableHeight - 1)))
+            _isFramed = false;
         QueueViewportUpdate();
         PageScrolled?.Invoke(this, EventArgs.Empty);
     }

@@ -46,6 +46,7 @@ public sealed class ZoomPanBehavior : DashboardBehavior
     private int _touchedAt;
     private bool _isOver;
     private bool _isInert;
+    private bool _isMany;
     // The box drawn after a long press, and where it started, in the panel
     private SelectionBehavior? _box;
     private Point _boxStart;
@@ -85,6 +86,8 @@ public sealed class ZoomPanBehavior : DashboardBehavior
     protected override void OnDetach()
     {
         EndDrag();
+        _box?.OnBoxEnded(commit: false);
+        _box = null;
         Listen(false);
         View.PreviewMouseWheel -= OnWheel;
         View.PreviewMouseDown -= OnMouseDown;
@@ -238,7 +241,14 @@ public sealed class ZoomPanBehavior : DashboardBehavior
     private void OnTouchDown(object? sender, TouchEventArgs e)
     {
         // The page still going by itself is stopped by another gesture
-        if (Manipulation.IsManipulationActive(View) && !_isInert) return;
+        if (Manipulation.IsManipulationActive(View) && !_isInert)
+        {
+            _isMany = true;
+            // Another finger ends the box rather than moving its corner between them
+            if (_box is not null) Finish();
+            return;
+        }
+        _isMany = false;
         _touched = e.OriginalSource as DependencyObject;
         _touchedAt = Environment.TickCount;
         // The grips and the handles, and what is dragged by itself, take the finger as a mouse
@@ -268,7 +278,7 @@ public sealed class ZoomPanBehavior : DashboardBehavior
             _travel += move;
             if (_travel.Length < TapTolerance && Math.Abs(e.CumulativeManipulation.Scale.X - 1) < 0.02) return;
             _moves = true;
-            if (IsLongPress && Math.Abs(e.CumulativeManipulation.Scale.X - 1) < 0.02 && Selection is { } selection && selection.CanDrawBoxFrom(_touched))
+            if (IsLongPress && !_isMany && Math.Abs(e.CumulativeManipulation.Scale.X - 1) < 0.02 && Selection is { } selection && selection.CanDrawBoxFrom(_touched))
             {
                 _box = selection;
                 _boxStart = View.TranslatePoint(e.ManipulationOrigin - _travel, Panel);
@@ -320,10 +330,10 @@ public sealed class ZoomPanBehavior : DashboardBehavior
             _box = null;
             return false;
         }
-        if (_moves || _touched is not { } touched) return false;
+        if (_moves || _isMany || _touched is not { } touched) return false;
         var isLong = IsLongPress;
-        // Selects by itself: the click may not come, and a finger has no Ctrl
-        if (CanEdit && Selection is { } selection)
+        // Selects by itself: the click may not come. With Ctrl, it is left to it: it adds the item, and would remove one just added.
+        if (CanEdit && (isLong || !ModifierKeysState.Ctrl) && Selection is { } selection)
         {
             if (DashboardView.ItemOf(touched) is { } item && item.Parent == Panel) View.Select(item, isLong ? DashboardSelectionMode.Toggle : DashboardSelectionMode.Replace);
             else if (!isLong && selection.CanDrawBoxFrom(touched)) View.UnselectAll();

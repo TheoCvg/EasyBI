@@ -21,7 +21,7 @@ public partial class DashboardView
         nameof(Zoom), typeof(double?), typeof(DashboardView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
             (d, _) =>
             {
-                ((DashboardView)d).UpdateScale();
+                ((DashboardView)d).OnZoomChanged();
                 System.Windows.Input.CommandManager.InvalidateRequerySuggested();
             },
             (_, value) => value is double zoom ? double.IsNaN(zoom) ? null : Compat.Clamp(zoom, MinZoom, MaxZoom) : null));
@@ -49,20 +49,35 @@ public partial class DashboardView
     /// <param name="center">The point to keep, in the coordinates of the view; its middle by default.</param>
     public void ZoomTo(double? zoom, Point? center = null)
     {
-        var viewer = ScrollViewerOfPanel();
-        if (viewer is null || zoom is null)
+        // Already as the page says, but moved since
+        if (zoom is null && Zoom is null && Panel.IsFree) Reframe();
+        _zoomCenter = center;
+        Zoom = zoom;
+        _zoomCenter = null;
+    }
+
+    private Point? _zoomCenter;
+
+    // However it is set: the scale alone would move the page out of sight
+    private void OnZoomChanged()
+    {
+        if (ScrollViewerOfPanel() is not { } viewer || _isLoading)
         {
-            Zoom = zoom;
-            if (zoom is null && Panel.IsFree) Reframe();
+            UpdateScale();
+            return;
+        }
+        if (Zoom is null && Panel.IsFree)
+        {
+            Reframe();
             return;
         }
         // What was to come first
         ScrollToFrame();
         _isFramed = false;
-        var kept = center ?? viewer.TranslatePoint(new Point(viewer.ViewportWidth / 2, viewer.ViewportHeight / 2), this);
+        var kept = _zoomCenter ?? viewer.TranslatePoint(new Point(viewer.ViewportWidth / 2, viewer.ViewportHeight / 2), this);
         var before = PageScale;
         var onPage = TranslatePoint(kept, Panel);
-        Zoom = zoom;
+        UpdateScale();
         if (before == PageScale) return;
         UpdateLayout();
         var moved = Panel.TranslatePoint(onPage, this) - kept;
@@ -84,7 +99,6 @@ public partial class DashboardView
     private bool MovePage(ScrollViewer viewer, Vector offset)
     {
         ScrollToFrame();
-        _isFramed = false;
         return Scroll(viewer, offset);
     }
 

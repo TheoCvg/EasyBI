@@ -128,6 +128,99 @@ public class FreePageTests
     });
 
     [Fact]
+    public void The_zoom_set_by_the_application_keeps_the_page_in_sight() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0), At("b", 300, 200)));
+        InWindow(view, () =>
+        {
+            var middle = new Point(view.ActualWidth / 2, view.ActualHeight / 2);
+            var framed = BoundsOnScreen(view, "a");
+            view.Zoom = 1.5;
+            Settle();
+            var a = BoundsOnScreen(view, "a");
+            Assert.InRange((a.TopLeft - middle - (framed.TopLeft - middle) * 1.5).Length, 0, 1);
+
+            view.Zoom = null;
+            Settle();
+            Assert.InRange((BoundsOnScreen(view, "a").TopLeft - framed.TopLeft).Length, 0, 1);
+        });
+    });
+
+    [Fact]
+    public void The_page_is_framed_in_another_template_and_after_its_display_is_undone() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0), At("b", 2000, 900)));
+        InWindow(view, () =>
+        {
+            var (framed, scale) = (BoundsOnScreen(view, "a"), view.PageScale);
+            var template = view.Template;
+            view.Template = null;
+            Settle();
+            view.Template = template;
+            Settle();
+            Settle();
+            Assert.InRange((BoundsOnScreen(view, "a").TopLeft - framed.TopLeft).Length, 0, 1);
+
+            view.SetPageDisplay(PageDisplay.ActualSize);
+            Assert.Equal(1, view.PageScale);
+            ApplicationCommands.Undo.Execute(null, view);
+            Settle();
+            Assert.Equal(scale, view.PageScale, 6);
+        });
+    });
+
+    [Fact]
+    public void Where_the_page_ends_with_its_visuals_it_follows_the_one_being_dragged() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0), At("b", 300, 0)));
+        var host = new StackPanel();
+        host.Children.Add(view);
+        InWindow(host, () =>
+        {
+            void Shown(double height)
+            {
+                Settle();
+                Assert.True(new Rect(view.Panel.RenderSize).Contains(view.Panel.GetItemBounds(Item(view, "a"))));
+                Assert.Equal(height, view.Panel.ActualHeight);
+            }
+            Mouse(view).SnapDistance = 0;
+            Mouse(view).Simulate(Item(view, "a"), ItemEdges.None, [new(0, 250)], commit: true, before: () => Shown(350));
+            Shown(350);
+            // Before its corner, once dropped
+            Mouse(view).Simulate(Item(view, "a"), ItemEdges.None, [new(0, -400)], commit: true, before: Settle);
+            Shown(250);
+        });
+    });
+
+    [Fact]
+    public void The_wheel_moves_the_page_for_good_and_what_moves_nothing_does_not() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0, 1200, 300)));
+        InWindow(view, () =>
+        {
+            view.PageViewer!.RaiseEvent(new MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, -120) { RoutedEvent = UIElement.MouseWheelEvent });
+            Settle();
+            var (top, scale) = (BoundsOnScreen(view, "a").Top, view.PageScale);
+            Assert.True(top < 0);
+            Window.GetWindow(view)!.Width = 500;
+            Settle();
+            Assert.Equal((top, scale), (BoundsOnScreen(view, "a").Top, view.PageScale));
+
+            view.IsReadOnly = true;
+            Settle();
+            scale = view.PageScale;
+            Assert.False(view.ScrollPage(new(10, 10)));
+            Window.GetWindow(view)!.Width = 300;
+            Settle();
+            Assert.True(view.PageScale < scale);
+        });
+    });
+
+    [Fact]
     public void What_is_added_goes_where_the_user_looks() => Sta.Run(() =>
     {
         var view = new DashboardView();
@@ -545,6 +638,17 @@ public class FreePageTests
             Tap(Middle("b"));
             WaitUntil(() => Selected() == "c");
 
+            // With Ctrl, the click that WPF makes of the tap adds the item: the tap itself leaves the selection alone
+            ZoomPan(view).LongPress = 100000;
+            using (ModifierKeysState.Simulate(ModifierKeys.Control))
+            {
+                Tap(Middle("a"));
+                Thread.Sleep(50);
+                Settle();
+            }
+            Assert.Equal("c", Selected());
+            ZoomPan(view).LongPress = 0;
+
             // From the background, over a and b
             var (from, to) = (new Point(BoundsOnScreen(view, "a").Left + 5, 250), new Point(BoundsOnScreen(view, "b").Left + 20, 60));
             var before = BoundsOnScreen(view, "a");
@@ -556,6 +660,18 @@ public class FreePageTests
             box.Up();
             Settle();
             Assert.Equal(before, BoundsOnScreen(view, "a"));
+
+            // Two fingers move the page, however long they rested
+            var (left, right) = (new Finger(1, view).Down(new(from.X, 350)), new Finger(2, view).Down(new(from.X + 100, 350)));
+            Settle();
+            left.Move(new(from.X, 300));
+            right.Move(new(from.X + 100, 300));
+            WaitUntil(() => BoundsOnScreen(view, "a").Top < before.Top - 40);
+            Assert.Equal("a b", Selected());
+            left.Up();
+            right.Up();
+            Settle();
+            view.ZoomTo(null);
 
             ZoomPan(view).LongPress = 100000;
             Tap(from);

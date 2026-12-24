@@ -28,9 +28,10 @@ public partial class DashboardView
     // The user did not move it since: it stays framed when the window changes
     private bool _isFramed;
     private bool _mustScroll;
+    private bool _isFraming;
     private double _fit = 1;
 
-    private sealed record FrameKey(string PageId, bool GoesOnAcross, bool GoesOnDown, bool IsReadOnly);
+    private sealed record FrameKey(string PageId, bool GoesOnAcross, bool GoesOnDown, bool IsReadOnly, PageDisplay Display);
 
     // The last move with the keyboard: those that follow it at once are the same step of the history
     private (HashSet<string> Items, ReportDefinition After, int At)? _lastNudge;
@@ -63,6 +64,13 @@ public partial class DashboardView
         UpdateScale();
     }
 
+    public override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        // The panel keeps its size from one template to the next: nothing else tells that it is in another scroll viewer
+        QueueViewportUpdate();
+    }
+
     protected override Size MeasureOverride(Size constraint)
     {
         _room = constraint;
@@ -92,19 +100,26 @@ public partial class DashboardView
         }
         if (ScrollViewerOfPanel() is { } viewer)
         {
-            if (viewer != _scaledIn)
+            // That of another template starts at its corner
+            var isOther = viewer != _scaledIn;
+            if (isOther)
             {
                 if (_scaledIn is not null) _scaledIn.SizeChanged -= OnRoomChanged;
                 _scaledIn = viewer;
                 viewer.SizeChanged += OnRoomChanged;
             }
             // It goes on to where there is a room to scroll in. Without one (in a StackPanel) or to read, it ends with its visuals.
-            var key = new FrameKey(_page.Id, !IsReadOnly && !double.IsInfinity(_room.Width), !IsReadOnly && !double.IsInfinity(_room.Height), IsReadOnly);
-            var isOther = key != _framedFor;
-            // Kept during a drag: its positions are those of the panel
-            if (isOther || _editDepth == 0)
+            var key = new FrameKey(_page.Id, !IsReadOnly && !double.IsInfinity(_room.Width), !IsReadOnly && !double.IsInfinity(_room.Height), IsReadOnly, free.Display);
+            isOther |= key != _framedFor;
+            var content = FreeLayoutEngine.ContentOf(free);
+            // Its corner is kept during a drag, whose positions are those of the panel: it only grows
+            if (!isOther && _editDepth > 0 && Panel.Canvas is { } canvas)
             {
-                var content = FreeLayoutEngine.ContentOf(free);
+                if (free.Items.Count > 0) canvas.Union(new Point(Math.Max(canvas.X, content.X + content.Width), Math.Max(canvas.Y, content.Y + content.Height)));
+                Panel.Canvas = canvas;
+            }
+            else
+            {
                 const double reach = FreeLayoutEngine.Reach;
                 Panel.Canvas = new Rect(
                     key.GoesOnAcross ? -reach : content.X, key.GoesOnDown ? -reach : content.Y,
@@ -144,7 +159,10 @@ public partial class DashboardView
         _mustScroll = false;
         if (Panel.Layout.Free is not { } free)
         {
+            _isFraming = true;
             viewer.ScrollToHome();
+            viewer.UpdateLayout();
+            _isFraming = false;
             return;
         }
         UpdateLayout();
@@ -153,7 +171,9 @@ public partial class DashboardView
         var room = viewer.ViewportWidth - margin.Left - margin.Right;
         var left = margin.Left + (free.Items.Count == 0 ? 0 : Math.Max(0, (room - content.Width * PageScale) / 2));
         var at = Panel.TranslatePoint(new Point(content.X, content.Y) - Panel.PageOrigin, viewer);
+        _isFraming = true;
         Scroll(viewer, new Vector(at.X - left, at.Y - margin.Top));
+        _isFraming = false;
     }
 
     // Frames the page again: the user asks for it
