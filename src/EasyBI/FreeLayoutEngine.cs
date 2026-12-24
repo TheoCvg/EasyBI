@@ -17,7 +17,7 @@ public readonly record struct SnapGuide(bool IsVertical, double Position, double
 public sealed record SnapResult(LayoutRect Bounds, IReadOnlyList<SnapGuide> Guides);
 
 /// <summary>
-/// Pure operations on a free page (<see cref="PageLayout.Free"/>): each returns a new layout whose items are all in the page. Items are
+/// Pure operations on a free page (<see cref="PageLayout.Free"/>): each returns a new layout. Items are
 /// identified by their <see cref="FreeItem.Id"/>; an operation on a grid leaves it as it is.
 /// </summary>
 public static class FreeLayoutEngine
@@ -25,8 +25,8 @@ public static class FreeLayoutEngine
     /// <summary>Smallest width and height of an item.</summary>
     public const double MinItemSize = 24;
 
-    /// <summary>Smallest width and height of a page.</summary>
-    public const double MinPageSize = 100;
+    /// <summary>How far from the origin items go, each way: further than anyone does, and near enough for pixels to be exact.</summary>
+    public const double Reach = 50_000;
 
     /// <summary>Size of an item added without one.</summary>
     public const double DefaultItemWidth = 400;
@@ -42,29 +42,25 @@ public static class FreeLayoutEngine
     private const double MinFlowWidth = 280;
 
     /// <summary>An empty free page.</summary>
-    public static PageLayout Create(double width = FreeLayout.DefaultWidth, double height = FreeLayout.DefaultHeight) =>
-        PageLayoutEngine.Normalize(new PageLayout { Free = new() { Width = width, Height = height } });
+    public static PageLayout Create() => PageLayoutEngine.Normalize(new PageLayout { Free = new() });
 
     // --- Normalizing and placing ---
 
-    internal static FreeLayout Normalize(FreeLayout free)
-    {
-        free = free with { Width = PageSize(free.Width, FreeLayout.DefaultWidth), Height = PageSize(free.Height, FreeLayout.DefaultHeight) };
-        return free with { Items = [.. free.Items.Select(i => i with { Bounds = Inside(free, i.Bounds) })] };
-    }
-
-    private static double PageSize(double size, double fallback) => IsFinite(size) && size > 0 ? Math.Max(MinPageSize, size) : fallback;
+    internal static FreeLayout Normalize(FreeLayout free) => free with { Items = [.. free.Items.Select(i => i with { Bounds = Valid(i.Bounds) })] };
 
     private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
-    /// <summary>The bounds, no larger than the page and moved into it.</summary>
-    public static LayoutRect Inside(FreeLayout free, LayoutRect bounds)
+    /// <summary>The bounds with a size that can be grabbed, within <see cref="Reach"/>.</summary>
+    public static LayoutRect Valid(LayoutRect bounds)
     {
-        double Size(double size, double page, double fallback) => Compat.Clamp(IsFinite(size) ? size : fallback, MinItemSize, page);
-        double Start(double start, double size, double page) => Compat.Clamp(IsFinite(start) ? start : 0, 0, page - size);
-        var (width, height) = (Size(bounds.Width, free.Width, DefaultItemWidth), Size(bounds.Height, free.Height, DefaultItemHeight));
-        return new(Start(bounds.X, width, free.Width), Start(bounds.Y, height, free.Height), width, height);
+        static double Size(double size, double fallback) => Compat.Clamp(IsFinite(size) ? size : fallback, MinItemSize, Reach);
+        static double Start(double start, double size) => Compat.Clamp(IsFinite(start) ? start : 0, -Reach, Reach - size);
+        var (width, height) = (Size(bounds.Width, DefaultItemWidth), Size(bounds.Height, DefaultItemHeight));
+        return new(Start(bounds.X, width), Start(bounds.Y, height), width, height);
     }
+
+    /// <summary>The bounds of all the items; empty at the origin without any.</summary>
+    public static LayoutRect ContentOf(FreeLayout free) => BoundsOf(free.Items.Select(i => i.Bounds));
 
     // The items of the visuals there are, and one for each visual without
     internal static FreeLayout Place(FreeLayout free, IEnumerable<string> visualIds)
@@ -79,29 +75,39 @@ public static class FreeLayoutEngine
         return free;
     }
 
-    /// <summary>Where a new item goes: the first room without any item, from the top left, or over the others, each time a little further.</summary>
-    public static LayoutRect FindPlace(FreeLayout free, double width = DefaultItemWidth, double height = DefaultItemHeight)
+    /// <summary>Where a new item goes: the first room without any item, from the top left, or else below the others.</summary>
+    /// <param name="free">The page.</param>
+    /// <param name="width">Width of the item.</param>
+    /// <param name="height">Height of the item.</param>
+    /// <param name="within">
+    /// What shows of the page: the item goes there, over the others when there is no room. Null for the whole page.
+    /// </param>
+    public static LayoutRect FindPlace(FreeLayout free, double width = DefaultItemWidth, double height = DefaultItemHeight, LayoutRect? within = null)
     {
         const double margin = 10;
         const double step = 10;
-        var size = Inside(free, new(0, 0, width, height));
-        for (var y = margin; y + size.Height + margin <= free.Height; y += step)
-            for (var x = margin; x + size.Width + margin <= free.Width; x += step)
+        var size = Valid(new(0, 0, width, height));
+        var content = ContentOf(free);
+        var area = within ?? BoundsOf([content, new(content.X, content.Y, PageLayoutEngine.ReferenceWidth, 0)]);
+        for (var y = area.Y + margin; y + size.Height + margin <= area.Y + area.Height; y += step)
+            for (var x = area.X + margin; x + size.Width + margin <= area.X + area.Width; x += step)
                 if (!free.Items.Any(i => x < i.X + i.Width + margin && i.X < x + size.Width + margin && y < i.Y + i.Height + margin && i.Y < y + size.Height + margin))
-                    return size with { X = x, Y = y };
-        return Unoccupied(free, size with { X = CopyOffset, Y = CopyOffset });
+                    return size with { X = Math.Round(x), Y = Math.Round(y) };
+        return within is null && free.Items.Count > 0
+            ? Valid(size with { X = content.X + margin, Y = content.Y + content.Height + margin })
+            : Unoccupied(free, size with { X = Math.Round(area.X) + margin, Y = Math.Round(area.Y) + margin });
     }
 
     // Not exactly over another item, which it would hide
     private static LayoutRect Unoccupied(FreeLayout free, LayoutRect bounds)
     {
-        for (var i = 0; i < free.Items.Count; i++)
+        while (free.Items.Any(o => Math.Abs(o.X - bounds.X) < 1 && Math.Abs(o.Y - bounds.Y) < 1))
         {
-            bounds = Inside(free, bounds);
-            if (!free.Items.Any(o => Math.Abs(o.X - bounds.X) < 1 && Math.Abs(o.Y - bounds.Y) < 1)) break;
-            bounds = bounds with { X = bounds.X + CopyOffset, Y = bounds.Y + CopyOffset };
+            var next = Valid(bounds with { X = bounds.X + CopyOffset, Y = bounds.Y + CopyOffset });
+            if (next == bounds) break;
+            bounds = next;
         }
-        return Inside(free, bounds);
+        return bounds;
     }
 
     // --- Items ---
@@ -109,28 +115,28 @@ public static class FreeLayoutEngine
     /// <summary>Adds an item in front of the others.</summary>
     public static PageLayout Add(PageLayout layout, FreeItem item) => Change(layout, free => free with { Items = [.. free.Items, item] });
 
-    /// <summary>Gives items other bounds, brought into the page.</summary>
+    /// <summary>Gives items other bounds.</summary>
     public static PageLayout SetBounds(PageLayout layout, IReadOnlyDictionary<string, LayoutRect> bounds) =>
         Change(layout, free => free with { Items = [.. free.Items.Select(i => bounds.TryGetValue(i.Id, out var to) ? i with { Bounds = to } : i)] });
 
-    /// <summary>Moves items together: the first one to reach the edge of the page stops them all.</summary>
+    /// <summary>Moves items together, keeping their places relative to each other.</summary>
     public static PageLayout Move(PageLayout layout, IReadOnlyCollection<string> ids, double dx, double dy) => Change(layout, free =>
     {
         var moved = free.Items.Where(i => ids.Contains(i.Id)).ToList();
         if (moved.Count == 0) return free;
         var group = BoundsOf(moved.Select(i => i.Bounds));
-        var to = Inside(free, group with { X = group.X + dx, Y = group.Y + dy });
+        var to = Valid(group with { X = group.X + dx, Y = group.Y + dy });
         return free with { Items = [.. free.Items.Select(i => ids.Contains(i.Id) ? i with { X = i.X + to.X - group.X, Y = i.Y + to.Y - group.Y } : i)] };
     });
 
-    /// <summary>The bounds once the pointer moved the given edges by an offset: in the page, never smaller than an item can be.</summary>
-    public static LayoutRect Resize(FreeLayout free, LayoutRect bounds, ItemEdges edges, double dx, double dy)
+    /// <summary>The bounds once the pointer moved the given edges by an offset, never smaller than an item can be.</summary>
+    public static LayoutRect Resize(LayoutRect bounds, ItemEdges edges, double dx, double dy)
     {
         var (left, top, right, bottom) = (bounds.X, bounds.Y, bounds.X + bounds.Width, bounds.Y + bounds.Height);
-        if (edges.HasFlag(ItemEdges.Left)) left = Math.Max(0, Math.Min(left + dx, right - MinItemSize));
-        if (edges.HasFlag(ItemEdges.Right)) right = Math.Min(free.Width, Math.Max(right + dx, left + MinItemSize));
-        if (edges.HasFlag(ItemEdges.Top)) top = Math.Max(0, Math.Min(top + dy, bottom - MinItemSize));
-        if (edges.HasFlag(ItemEdges.Bottom)) bottom = Math.Min(free.Height, Math.Max(bottom + dy, top + MinItemSize));
+        if (edges.HasFlag(ItemEdges.Left)) left = Math.Min(left + dx, right - MinItemSize);
+        if (edges.HasFlag(ItemEdges.Right)) right = Math.Max(right + dx, left + MinItemSize);
+        if (edges.HasFlag(ItemEdges.Top)) top = Math.Min(top + dy, bottom - MinItemSize);
+        if (edges.HasFlag(ItemEdges.Bottom)) bottom = Math.Max(bottom + dy, top + MinItemSize);
         return new(left, top, right - left, bottom - top);
     }
 
@@ -146,32 +152,24 @@ public static class FreeLayoutEngine
     // --- Aligning ---
 
     /// <summary>
-    /// Aligns bounds being moved, or whose <paramref name="edges"/> are being moved, with the edges and the centers of others and of the
-    /// page, when they are within <paramref name="tolerance"/>.
+    /// Aligns bounds being moved, or whose <paramref name="edges"/> are being moved, with the edges and the centers of others, when they
+    /// are within <paramref name="tolerance"/>.
     /// </summary>
-    /// <param name="free">The page.</param>
     /// <param name="bounds">The bounds as the pointer puts them.</param>
     /// <param name="others">What they may be aligned with: the other items.</param>
     /// <param name="tolerance">How far they may be moved, in the pixels of the page.</param>
     /// <param name="edges">The edges being moved; <see cref="ItemEdges.None"/> moves the whole.</param>
-    public static SnapResult Snap(FreeLayout free, LayoutRect bounds, IEnumerable<LayoutRect> others, double tolerance, ItemEdges edges = ItemEdges.None)
+    public static SnapResult Snap(LayoutRect bounds, IEnumerable<LayoutRect> others, double tolerance, ItemEdges edges = ItemEdges.None)
     {
-        LayoutRect[] targets = [new(0, 0, free.Width, free.Height), .. others];
+        LayoutRect[] targets = [.. others];
         var across = SnapAxis([.. targets.Select(t => (t.X, t.Width))], bounds.X, bounds.Width, tolerance, edges, ItemEdges.Left, ItemEdges.Right);
         var down = SnapAxis([.. targets.Select(t => (t.Y, t.Height))], bounds.Y, bounds.Height, tolerance, edges, ItemEdges.Top, ItemEdges.Bottom);
         var snapped = new LayoutRect(across.Start, down.Start, across.Size, down.Size);
-        // Rounding aside
-        var inside = Inside(free, snapped);
-        if (Math.Abs(inside.X - snapped.X) + Math.Abs(inside.Y - snapped.Y) + Math.Abs(inside.Width - snapped.Width) + Math.Abs(inside.Height - snapped.Height) > 1e-6)
-            return new(bounds, []);
-        snapped = inside;
 
         IEnumerable<SnapGuide> Guides(bool vertical, IEnumerable<double> positions) => positions.Select(position =>
         {
-            var aligned = targets.Skip(1).Where(t => Lines(vertical ? t.X : t.Y, vertical ? t.Width : t.Height).Any(l => Math.Abs(l - position) < 0.5)).Append(snapped).ToList();
+            var aligned = targets.Where(t => Lines(vertical ? t.X : t.Y, vertical ? t.Width : t.Height).Any(l => Math.Abs(l - position) < 0.5)).Append(snapped).ToList();
             var around = BoundsOf(aligned);
-            // Aligned with the page only: the line crosses it
-            if (aligned.Count == 1) around = targets[0];
             return vertical ? new SnapGuide(true, position, around.Y, around.Y + around.Height) : new SnapGuide(false, position, around.X, around.X + around.Width);
         });
         return new(snapped, [.. Guides(true, across.Guides), .. Guides(false, down.Guides)]);
@@ -201,12 +199,12 @@ public static class FreeLayoutEngine
         return (start, size, [.. moving.Select(m => m + offset).Where(m => lines.Any(l => Math.Abs(l - m) < 0.5)).Distinct()]);
     }
 
-    /// <summary>Aligns items with each other; a single one is aligned with the page.</summary>
+    /// <summary>Aligns items with each other; from two items on.</summary>
     public static PageLayout Align(PageLayout layout, IReadOnlyCollection<string> ids, ItemAlignment alignment) => Change(layout, free =>
     {
         var aligned = free.Items.Where(i => ids.Contains(i.Id)).ToList();
-        if (aligned.Count == 0) return free;
-        var on = aligned.Count == 1 ? new LayoutRect(0, 0, free.Width, free.Height) : BoundsOf(aligned.Select(i => i.Bounds));
+        if (aligned.Count < 2) return free;
+        var on = BoundsOf(aligned.Select(i => i.Bounds));
         return free with
         {
             Items = [.. free.Items.Select(i => !ids.Contains(i.Id) ? i : alignment switch
@@ -267,29 +265,28 @@ public static class FreeLayoutEngine
 
     // --- The page ---
 
-    /// <summary>Changes the size of the page; the items stay in it.</summary>
-    public static PageLayout SetPageSize(PageLayout layout, double width, double height) => Change(layout, free => free with { Width = width, Height = height });
-
     public static PageLayout SetDisplay(PageLayout layout, PageDisplay display) => Change(layout, free => free with { Display = display });
 
     /// <summary>
-    /// How much larger than its size a page shows in a room of the given size, less a vertical scroll bar when it needs one. A side without a limit
-    /// (infinite) leaves it to the other one.
+    /// How much smaller than its size a page shows for its items to fit a room, less a vertical scroll bar when it needs one; 1 at most. A side
+    /// without a limit (infinite) leaves it to the other one.
     /// </summary>
     public static double Scale(FreeLayout free, double width, double height, double scrollBar = 0)
     {
-        if (free.Display == PageDisplay.ActualSize || !(width > 0) || !(height > 0)) return 1;
-        if (double.IsInfinity(width)) return double.IsInfinity(height) ? 1 : height / free.Height;
-        var (across, down) = (width / free.Width, height / free.Height);
-        if (across <= down || free.Display == PageDisplay.Page) return Math.Min(across, down);
-        // Taller than the room: it scrolls, unless it is the scroll bar that makes it need one
-        return Math.Max(Math.Max(1, width - scrollBar) / free.Width, down);
+        var content = ContentOf(free);
+        if (free.Display == PageDisplay.ActualSize || content.Width <= 0 || content.Height <= 0 || !(width > 0) || !(height > 0)) return 1;
+        // An infinite side gives an infinite scale: the other one is smaller
+        var (across, down) = (width / content.Width, height / content.Height);
+        if (across > down && free.Display == PageDisplay.Width && !double.IsInfinity(width))
+            // Taller than the room: it scrolls, unless it is the scroll bar that makes it need one
+            down = Math.Max(Math.Max(1, width - scrollBar) / content.Width, down);
+        return Math.Min(1, Math.Min(across, down));
     }
 
     // --- From a grid and back ---
 
     /// <summary>
-    /// The free page showing the visuals where a grid shows them, once as wide as it: the bands follow each other, and one that scrolls
+    /// The free page showing the visuals where a grid shows them: the bands follow each other, and one that scrolls
     /// is wrapped. Empty items are left out.
     /// </summary>
     /// <param name="layout">The grid; a free page is returned as it is.</param>
@@ -300,7 +297,6 @@ public static class FreeLayoutEngine
         layout = PageLayoutEngine.Normalize(layout);
         if (layout.Free is not null) return layout;
         settings ??= new(PageLayoutEngine.ReferenceWidth, layout.Columns, layout.RowHeight, Gap, MinFlowWidth);
-        var scale = FreeLayout.DefaultWidth / Math.Max(1, settings.Width);
         var items = new List<FreeItem>();
         var top = 0d;
         foreach (var band in layout.Bands.Where(b => b.Items.Count > 0))
@@ -311,11 +307,11 @@ public static class FreeLayoutEngine
             {
                 var at = arrangement.Items[item.Id];
                 // Each edge is rounded, for the items to stay aligned
-                var (left, up) = (Math.Round(at.X * scale), Math.Round((at.Y + top) * scale));
+                var (left, up) = (Math.Round(at.X), Math.Round(at.Y + top));
                 items.Add(new()
                 {
                     Id = item.Id, VisualId = item.VisualId,
-                    Bounds = new(left, up, Math.Round((at.X + at.Width) * scale) - left, Math.Round((at.Y + top + at.Height) * scale) - up),
+                    Bounds = new(left, up, Math.Round(at.X + at.Width) - left, Math.Round(at.Y + top + at.Height) - up),
                 });
             }
             top += arrangement.Height;
@@ -323,7 +319,7 @@ public static class FreeLayoutEngine
         return PageLayoutEngine.Normalize(layout with
         {
             Bands = [],
-            Free = new() { Height = Math.Max(FreeLayout.DefaultHeight, Math.Ceiling(top * scale)), Display = PageDisplay.Width, Items = items },
+            Free = new() { Display = PageDisplay.Width, Items = items },
         });
     }
 
@@ -334,7 +330,7 @@ public static class FreeLayoutEngine
     /// <param name="layout">The free page; a grid is returned as it is.</param>
     /// <param name="scale">How much larger than its size the page shows (<see cref="Scale"/>): the visuals keep their height.</param>
     /// <param name="gap">Room between the items of the grid.</param>
-    public static PageLayout ToGrid(PageLayout layout, double scale = PageLayoutEngine.ReferenceWidth / FreeLayout.DefaultWidth, double gap = Gap)
+    public static PageLayout ToGrid(PageLayout layout, double scale = 1, double gap = Gap)
     {
         if (PageLayoutEngine.Normalize(layout) is not { Free: { } free } page) return PageLayoutEngine.Normalize(layout);
         var lines = Split([.. free.Items], SplitDirection.Column) is { Direction: SplitDirection.Column } stacked
@@ -435,27 +431,18 @@ public static class FreeLayoutEngine
 
     // --- Copying ---
 
-    // Pasted where they were copied from, or beside when something is there; smaller when the page is too small for them all
+    // Pasted where they were copied from, or beside when something is there
     internal static FreeLayout Insert(FreeLayout free, FreeLayout copied)
     {
         if (copied.Items.Count == 0) return free;
         var group = BoundsOf(copied.Items.Select(i => i.Bounds));
-        var fit = Math.Min(1, Math.Min(free.Width / group.Width, free.Height / group.Height));
-        if (fit < 1)
-        {
-            copied = copied with { Items = [.. copied.Items.Select(i => i with { X = i.X * fit, Y = i.Y * fit, Width = i.Width * fit, Height = i.Height * fit })] };
-            group = BoundsOf(copied.Items.Select(i => i.Bounds));
-        }
-        var to = Inside(free, group);
+        var to = group;
         for (var n = 0; n <= free.Items.Count; n++)
         {
             var (dx, dy) = (to.X - group.X, to.Y - group.Y);
             if (!copied.Items.Any(c => free.Items.Any(i => Math.Abs(i.X - c.X - dx) < 1 && Math.Abs(i.Y - c.Y - dy) < 1))) break;
-            var next = Inside(free, to with { X = to.X + CopyOffset, Y = to.Y + CopyOffset });
-            if (next == to) break;
-            to = next;
+            to = to with { X = to.X + CopyOffset, Y = to.Y + CopyOffset };
         }
-        to = Inside(free, to);
         return Normalize(free with { Items = [.. free.Items, .. copied.Items.Select(i => i with { X = i.X + to.X - group.X, Y = i.Y + to.Y - group.Y })] });
     }
 

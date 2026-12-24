@@ -35,6 +35,13 @@ public sealed class BandMenuBehavior : DashboardBehavior
         if (!CanEdit || overlay.IsLocked || overlay.HoveredBand < 0) return null;
         _band = overlay.HoveredBand;
         var bounds = Panel.GetBandBounds(_band);
+        if (Panel.IsFree)
+        {
+            // In the corner of what shows: the page has none
+            if (View.PageViewer is not { } viewer) return null;
+            var visible = DragAndDrop.AutoScroller.ViewportOf(viewer, Panel);
+            return new Rect(visible.X + 2 / View.PageScale, visible.Y + 2 / View.PageScale, size.Width, size.Height);
+        }
         // In the panel's left margin
         return new Rect(-size.Width - 4, bounds.Top + 4, size.Width, size.Height);
     }

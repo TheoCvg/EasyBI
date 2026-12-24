@@ -114,7 +114,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
 
     private Rect? PlaceholderBounds() =>
         _onItem is { } item ? Panel.GetItemBounds(item)
-        : _onPage is { } place ? new Rect(place.X, place.Y, place.Width, place.Height)
+        : _onPage is { } place ? new Rect(place.X - Panel.PageOrigin.X, place.Y - Panel.PageOrigin.Y, place.Width, place.Height)
         : _target is not null ? Panel.GetItemBounds(_pending)
         : null;
 
@@ -140,7 +140,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
     /// <summary>Finds and previews where the field goes; false when it cannot be dropped here.</summary>
     private bool Aim(object field, Point position)
     {
-        if (Panel.Layout.Free is { } free) return AimOnPage(field, position, free);
+        if (Panel.IsFree) return AimOnPage(field, position);
 
         // The place made for the new visual holds while the pointer is over it, since the items around it moved
         if (_target is { Kind: not DashboardDropKind.Flow } && Widened(Panel.GetItemBounds(_pending)).Contains(position)) return true;
@@ -178,7 +178,7 @@ public sealed class FieldDropBehavior : DashboardBehavior
     };
 
     // On a free page: into the item in front under the pointer, or a new one from there
-    private bool AimOnPage(object field, Point position, FreeLayout free)
+    private bool AimOnPage(object field, Point position)
     {
         _onPage = null;
         _onItem = Panel.Children.OfType<DashboardItem>().OrderByDescending(System.Windows.Controls.Panel.GetZIndex)
@@ -189,7 +189,8 @@ public sealed class FieldDropBehavior : DashboardBehavior
             return _onItem is not null;
         }
         if (Create(field) is null) return false;
-        _onPage = FreeLayoutEngine.Inside(free, new(Math.Round(position.X), Math.Round(position.Y), FreeLayoutEngine.DefaultItemWidth, FreeLayoutEngine.DefaultItemHeight));
+        position += Panel.PageOrigin;
+        _onPage = FreeLayoutEngine.Valid(new(Math.Round(position.X), Math.Round(position.Y), FreeLayoutEngine.DefaultItemWidth, FreeLayoutEngine.DefaultItemHeight));
         return true;
     }
 

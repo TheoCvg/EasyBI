@@ -6,12 +6,14 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using EasyBI.Wpf.Renderers;
+using Microsoft.Xaml.Behaviors;
 
 namespace EasyBI.Wpf.Dashboard.Behaviors;
 
 /// <summary>
 /// Zooms the page and moves it, with a mouse (Ctrl+wheel; the middle button, or Space and the left one, to drag the page), a touchpad (pinch, two
-/// fingers in any direction), a touch screen (pinch, a finger to move) and the keyboard (Ctrl with +, - and 0). The zoom keeps what is under the pointer
+/// fingers in any direction), a touch screen (pinch, a finger to move; a tap selects, a long press adds to the selection, or draws a box from
+/// the background) and the keyboard (Ctrl with +, - and 0). The zoom keeps what is under the pointer
 /// in place. Works in read-only dashboards too.
 /// </summary>
 public sealed class ZoomPanBehavior : DashboardBehavior
@@ -41,6 +43,12 @@ public sealed class ZoomPanBehavior : DashboardBehavior
     private DependencyObject? _touched;
     private Vector _travel;
     private bool _moves;
+    private int _touchedAt;
+    private bool _isOver;
+    private bool _isInert;
+    // The box drawn after a long press, and where it started, in the panel
+    private SelectionBehavior? _box;
+    private Point _boxStart;
     // What is left to scroll in a list that goes from row to row
     private Vector _rest;
 
@@ -49,6 +57,9 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     /// <summary>How far a finger moves before it is not a tap any more, in pixels.</summary>
     public double TapTolerance { get; set; } = 10;
+
+    /// <summary>How long a finger stays still for a long press, in milliseconds.</summary>
+    public int LongPress { get; set; } = 500;
 
     protected override void OnAttach()
     {
@@ -139,6 +150,11 @@ public sealed class ZoomPanBehavior : DashboardBehavior
             ZoomBy(e.Delta, e.GetPosition(View));
             e.Handled = true;
         }
+        // A free page has no scroll bar to go sideways
+        else if (ModifierKeysState.Shift && Panel.IsFree)
+        {
+            e.Handled = Pan(e.OriginalSource as DependencyObject, e.GetPosition(View), new Vector(-e.Delta / Notch * WheelPixels, 0));
+        }
         // A touchpad sends small steps, each of which WPF would take for a whole notch
         else if (!ModifierKeysState.Shift && e.Delta % (int)Notch != 0 && !IsIn<ChartLegendPager>(e.OriginalSource as DependencyObject) && !KeepsInput(e.OriginalSource as DependencyObject))
         {
@@ -221,8 +237,10 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private void OnTouchDown(object? sender, TouchEventArgs e)
     {
-        if (Manipulation.IsManipulationActive(View)) return;
+        // The page still going by itself is stopped by another gesture
+        if (Manipulation.IsManipulationActive(View) && !_isInert) return;
         _touched = e.OriginalSource as DependencyObject;
+        _touchedAt = Environment.TickCount;
         // The grips and the handles, and what is dragged by itself, take the finger as a mouse
         View.IsManipulationEnabled = !Overlay.IsLocked && !IsIn<DashboardOverlay>(_touched) && !IsIn<Thumb>(_touched) && !IsIn<TextBoxBase>(_touched) && !IsIn<Slider>(_touched) && !KeepsInput(_touched);
         if (!View.IsManipulationEnabled) return;
@@ -236,12 +254,13 @@ public sealed class ZoomPanBehavior : DashboardBehavior
         e.ManipulationContainer = View;
         e.Mode = ManipulationModes.Translate | ManipulationModes.Scale;
         e.Handled = true;
-        (_travel, _rest, _moves) = (default, default, false);
+        (_travel, _rest, _moves, _isOver, _isInert) = (default, default, false, false, false);
     }
 
     private void OnManipulationDelta(object? sender, ManipulationDeltaEventArgs e)
     {
         e.Handled = true;
+        if (_isOver) return;
         var move = e.DeltaManipulation.Translation;
         var scale = e.DeltaManipulation.Scale.X;
         if (!_moves)
@@ -249,8 +268,20 @@ public sealed class ZoomPanBehavior : DashboardBehavior
             _travel += move;
             if (_travel.Length < TapTolerance && Math.Abs(e.CumulativeManipulation.Scale.X - 1) < 0.02) return;
             _moves = true;
+            if (IsLongPress && Math.Abs(e.CumulativeManipulation.Scale.X - 1) < 0.02 && Selection is { } selection && selection.CanDrawBoxFrom(_touched))
+            {
+                _box = selection;
+                _boxStart = View.TranslatePoint(e.ManipulationOrigin - _travel, Panel);
+                _box.OnBoxStarted(_boxStart);
+            }
             move = _travel;
             scale = e.CumulativeManipulation.Scale.X;
+        }
+        if (_box is not null)
+        {
+            var to = View.TranslatePoint(e.ManipulationOrigin, Panel);
+            _box.OnBoxMoved(to, to - _boxStart);
+            return;
         }
         if (Math.Abs(scale - 1) > 0.0001) View.ZoomTo(View.PageScale * scale, e.ManipulationOrigin);
         // The page follows the fingers. Thrown, it stops at its edge.
@@ -259,6 +290,14 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private void OnInertia(object? sender, ManipulationInertiaStartingEventArgs e)
     {
+        if (!_moves || _box is not null)
+        {
+            // Not thrown. Once inert, WPF would not make a click of a tap any more.
+            if (Finish()) e.Cancel();
+            e.Handled = true;
+            return;
+        }
+        _isInert = true;
         // 10 inches per second, each second
         e.TranslationBehavior.DesiredDeceleration = 10 * 96 / 1_000_000d;
         e.Handled = true;
@@ -266,11 +305,35 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private void OnManipulationCompleted(object? sender, ManipulationCompletedEventArgs e)
     {
-        // A tap: WPF gives it again as a click, which selects
-        if (!_moves) e.Cancel();
-        _touched = null;
         e.Handled = true;
+        if (Finish()) e.Cancel();
     }
+
+    // Ends what the fingers did; true for a tap, which WPF then gives again as a click, for what is under it: a bar, a button
+    private bool Finish()
+    {
+        if (_isOver) return false;
+        _isOver = true;
+        if (_box is not null)
+        {
+            _box.OnBoxEnded(commit: true);
+            _box = null;
+            return false;
+        }
+        if (_moves || _touched is not { } touched) return false;
+        var isLong = IsLongPress;
+        // Selects by itself: the click may not come, and a finger has no Ctrl
+        if (CanEdit && Selection is { } selection)
+        {
+            if (DashboardView.ItemOf(touched) is { } item && item.Parent == Panel) View.Select(item, isLong ? DashboardSelectionMode.Toggle : DashboardSelectionMode.Replace);
+            else if (!isLong && selection.CanDrawBoxFrom(touched)) View.UnselectAll();
+        }
+        return !isLong;
+    }
+
+    private bool IsLongPress => unchecked(Environment.TickCount - _touchedAt) >= LongPress;
+
+    private SelectionBehavior? Selection => Interaction.GetBehaviors(View).OfType<SelectionBehavior>().FirstOrDefault();
 
     // --- Moving ---
 

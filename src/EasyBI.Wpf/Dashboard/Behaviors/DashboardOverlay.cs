@@ -90,6 +90,10 @@ public sealed class DashboardOverlay : Adorner
         view.MouseLeave += (_, _) => Track(null);
         view.Panel.Arranged += (_, _) => InvalidateArrange();
         view.PageScaleChanged += (_, _) => ApplyScale();
+        // The handles, without a pointer that moves
+        view.SelectionChanged += (_, _) => InvalidateArrange();
+        // Some stay at the edge of what shows
+        view.PageScrolled += (_, _) => InvalidateArrange();
         DependencyPropertyDescriptor.FromProperty(DashboardView.IsReadOnlyProperty, typeof(DashboardView))
             .AddValueChanged(view, (_, _) => InvalidateArrange());
     }

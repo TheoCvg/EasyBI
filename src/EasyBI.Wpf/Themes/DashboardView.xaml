@@ -24,15 +24,21 @@
                         </bi:SlotHost>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <!-- A free page has its own size: its edges show, in the middle of the room -->
+                        <!-- A free page has no edges -->
                         <Trigger Property="LayoutKind" Value="Free">
                             <Setter TargetName="Viewer" Property="HorizontalScrollBarVisibility" Value="Auto" />
                             <Setter TargetName="Page" Property="HorizontalAlignment" Value="Center" />
                             <Setter TargetName="Page" Property="VerticalAlignment" Value="Top" />
-                            <Setter TargetName="Page" Property="BorderThickness" Value="1" />
-                            <Setter TargetName="Page" Property="BorderBrush" Value="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}" />
-                            <Setter TargetName="Page" Property="Background" Value="{DynamicResource {x:Static bi:EasyBITheme.SurfaceAltBrushKey}}" />
                         </Trigger>
+                        <!-- Edited, it goes on in every direction: a scroll bar would say nothing -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="LayoutKind" Value="Free" />
+                                <Condition Property="local:DashboardView.IsReadOnly" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Viewer" Property="HorizontalScrollBarVisibility" Value="Hidden" />
+                            <Setter TargetName="Viewer" Property="VerticalScrollBarVisibility" Value="Hidden" />
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

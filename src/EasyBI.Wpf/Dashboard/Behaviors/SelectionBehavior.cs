@@ -81,9 +81,11 @@ public class SelectionBehavior : DashboardBehavior
     // background, its scroll viewer), not an item, a control of the overlay or a slot's content
     private bool IsBackground(object? source) => source is Visual element && (element == Panel || Panel.IsDescendantOf(element));
 
+    internal bool CanDrawBoxFrom(object? source) => CanEdit && IsBackground(source);
+
     private bool CanDrawBox() => CanEdit && IsBackground(Mouse.DirectlyOver);
 
-    private void OnBoxStarted(Point start)
+    internal void OnBoxStarted(Point start)
     {
         _adding = Ctrl;
         _before = View.SelectedItems.ToArray();
@@ -91,7 +93,7 @@ public class SelectionBehavior : DashboardBehavior
         Overlay.Refresh();
     }
 
-    private void OnBoxMoved(Point position, Vector delta)
+    internal void OnBoxMoved(Point position, Vector delta)
     {
         var box = new Rect(position - delta, position);
         _boxBounds = box;
@@ -100,7 +102,7 @@ public class SelectionBehavior : DashboardBehavior
         Overlay.Refresh();
     }
 
-    private void OnBoxEnded(bool commit)
+    internal void OnBoxEnded(bool commit)
     {
         if (!commit) View.Select(_before);
         _boxBounds = null;

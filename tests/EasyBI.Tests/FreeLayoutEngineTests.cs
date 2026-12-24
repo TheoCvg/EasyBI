@@ -6,7 +6,7 @@ public class FreeLayoutEngineTests
     private static FreeItem Item(string id, double x, double y, double width = 100, double height = 100) =>
         new() { Id = id, VisualId = id, X = x, Y = y, Width = width, Height = height };
 
-    private static PageLayout Page(params FreeItem[] items) => new() { Free = new() { Width = 1000, Height = 600, Items = items } };
+    private static PageLayout Page(params FreeItem[] items) => new() { Free = new() { Items = items } };
 
     private static string Show(PageLayout layout) => string.Join("; ", layout.Free!.Items.Select(i => $"{i.Id} {i.X:0.##},{i.Y:0.##} {i.Width:0.##}x{i.Height:0.##}"));
 
@@ -18,7 +18,7 @@ public class FreeLayoutEngineTests
     [Fact]
     public void A_side_without_a_limit_leaves_the_scale_to_the_other()
     {
-        var page = Page().Free!;
+        var page = Page(Item("a", -200, 50, 1000, 600)).Free!;
         Assert.Equal(0.5, FreeLayoutEngine.Scale(page, 500, double.PositiveInfinity));
         Assert.Equal(0.5, FreeLayoutEngine.Scale(page with { Display = PageDisplay.Width }, double.PositiveInfinity, 300));
         Assert.Equal(1, FreeLayoutEngine.Scale(page, double.PositiveInfinity, double.PositiveInfinity));
@@ -40,14 +40,6 @@ public class FreeLayoutEngineTests
     }
 
     [Fact]
-    public void Items_copied_from_a_larger_page_are_pasted_smaller_rather_than_piled_up()
-    {
-        var page = PageLayoutEngine.Insert(Page(), Page(Item("a", 0, 0, 500, 600), Item("b", 0, 600, 500, 600)) with { Free = new() { Width = 1000, Height = 1200, Items = [Item("a", 0, 0, 500, 600), Item("b", 0, 600, 500, 600)] } }, null);
-
-        Assert.Equal([new(0, 0, 250, 300), new(0, 300, 250, 300)], page.Free!.Items.Select(i => i.Bounds));
-    }
-
-    [Fact]
     public void A_free_page_is_saved_with_its_report()
     {
         var report = new ReportDefinition { Pages = [new() { Visuals = [new() { Id = "a" }], Layout = Page(Item("a", 10, 20.5)) with { RowHeight = 100 } }, new() { Layout = new() }] };
@@ -62,12 +54,11 @@ public class FreeLayoutEngineTests
     }
 
     [Fact]
-    public void Items_stay_in_the_page_with_a_size_that_can_be_grabbed()
+    public void Items_go_anywhere_with_a_size_that_can_be_grabbed()
     {
-        var layout = PageLayoutEngine.Normalize(Page(Item("out", 950, -20), Item("huge", 0, 0, 5000, 5000), Item("tiny", 5, 5, 1, double.NaN)));
+        var layout = PageLayoutEngine.Normalize(Page(Item("far", -9000, 7000), Item("tiny", 5, 5, 1, double.NaN), Item("lost", double.PositiveInfinity, 1e9)));
 
-        Assert.Equal("out 900,0 100x100; huge 0,0 1000x600; tiny 5,5 24x280", Show(layout));
-        Assert.Equal((1280, 100), (PageLayoutEngine.Normalize(new() { Free = new() { Width = -1, Height = 3 } }).Free!.Width, PageLayoutEngine.Normalize(new() { Free = new() { Height = 3 } }).Free!.Height));
+        Assert.Equal("far -9000,7000 100x100; tiny 5,5 24x280; lost 0,49900 100x100", Show(layout));
     }
 
     [Fact]
@@ -76,77 +67,78 @@ public class FreeLayoutEngineTests
         var placed = PageLayoutEngine.Place(Page(Item("a", 0, 0, 500, 600), Item("gone", 500, 0)), ["a", "b"]).Free!;
 
         Assert.Equal(["a", "b"], placed.Items.Select(i => i.VisualId));
-        Assert.True(placed.Items[1].X >= 500);
+        Assert.True(placed.Items[1].Bounds.X >= 500);
         Assert.Empty(PageLayoutEngine.Place(FreeLayoutEngine.Create(), []).Free!.Items);
     }
 
     [Fact]
-    public void On_a_full_page_new_items_do_not_hide_each_other()
+    public void New_items_go_below_the_others_or_in_what_shows_of_the_page()
     {
-        var free = Page(Item("a", 0, 0, 1000, 600)).Free!;
+        var free = Page(Item("a", -500, 0, 3000, 600)).Free!;
+        Assert.Equal(new(-490, 610, 400, 280), FreeLayoutEngine.FindPlace(free));
+
+        // Where the user looks, even over another one, but not exactly over each other
         var places = new List<LayoutRect>();
         for (var i = 0; i < 3; i++)
         {
-            places.Add(FreeLayoutEngine.FindPlace(free));
+            places.Add(FreeLayoutEngine.FindPlace(free, within: new(100, 100, 700, 450)));
             free = free with { Items = [.. free.Items, new() { Bounds = places[^1] }] };
         }
-
-        Assert.Equal(3, places.Distinct().Count());
+        Assert.Equal([(110, 110), (130, 130), (150, 150)], places.Select(p => (p.X, p.Y)));
+        Assert.Equal((5010, 5010), (FreeLayoutEngine.FindPlace(free, within: new(5000, 5000, 700, 450)).X, FreeLayoutEngine.FindPlace(free, within: new(5000, 5000, 700, 450)).Y));
     }
 
     [Fact]
-    public void Items_move_together_and_stop_at_the_edge_of_the_page()
+    public void Items_move_together_in_every_direction()
     {
         var layout = Page(Item("a", 10, 10), Item("b", 200, 50), Item("c", 500, 500));
 
-        Assert.Equal("a 0,40 100x100; b 190,80 100x100; c 500,500 100x100", Show(FreeLayoutEngine.Move(layout, ["a", "b"], -50, 30)));
+        Assert.Equal("a -40,40 100x100; b 150,80 100x100; c 500,500 100x100", Show(FreeLayoutEngine.Move(layout, ["a", "b"], -50, 30)));
     }
 
     [Fact]
-    public void An_edge_or_a_corner_resizes_within_the_page()
+    public void An_edge_or_a_corner_resizes()
     {
-        var free = Page().Free!;
         var bounds = new LayoutRect(100, 100, 200, 200);
 
-        Assert.Equal(new(50, 100, 250, 230), FreeLayoutEngine.Resize(free, bounds, ItemEdges.Left | ItemEdges.Bottom, -50, 30));
-        Assert.Equal(new(0, 100, 300, 200), FreeLayoutEngine.Resize(free, bounds, ItemEdges.Left, -500, 0));
+        Assert.Equal(new(50, 100, 250, 230), FreeLayoutEngine.Resize(bounds, ItemEdges.Left | ItemEdges.Bottom, -50, 30));
+        Assert.Equal(new(-400, 100, 700, 200), FreeLayoutEngine.Resize(bounds, ItemEdges.Left, -500, 0));
         // Not turned over
-        Assert.Equal(new(100, 276, 200, 24), FreeLayoutEngine.Resize(free, bounds, ItemEdges.Top, 0, 900));
+        Assert.Equal(new(100, 276, 200, 24), FreeLayoutEngine.Resize(bounds, ItemEdges.Top, 0, 900));
     }
 
     [Fact]
     public void A_moved_item_snaps_to_edges_and_centers_and_says_to_which()
     {
-        var free = Page().Free!;
         var other = new LayoutRect(300, 100, 100, 100);
 
-        var snapped = FreeLayoutEngine.Snap(free, new(297, 252, 60, 40), [other], tolerance: 5);
+        var snapped = FreeLayoutEngine.Snap(new(297, 252, 60, 40), [other], tolerance: 5);
         Assert.Equal(new(300, 252, 60, 40), snapped.Bounds);
         Assert.Equal(new SnapGuide(true, 300, 100, 292), Assert.Single(snapped.Guides));
 
-        // The middle of the page, and nothing beyond the tolerance
-        Assert.Equal(470, FreeLayoutEngine.Snap(free, new(472, 210, 60, 40), [], 5).Bounds.X);
-        Assert.Empty(FreeLayoutEngine.Snap(free, new(480, 210, 60, 40), [other], 5).Guides);
-        // Against the far edges
-        Assert.Equal(new(900.3 - 0.3, 500, 100, 100), FreeLayoutEngine.Snap(free, new(897.7, 496.1, 100, 100), [], 5).Bounds);
+        // Its center, and nothing beyond the tolerance
+        Assert.Equal(320, FreeLayoutEngine.Snap(new(322, 252, 60, 40), [other], 5).Bounds.X);
+        Assert.Empty(FreeLayoutEngine.Snap(new(480, 210, 60, 40), [other], 5).Guides);
+        // Alone, it goes anywhere
+        Assert.Equal(new(-3, 1, 100, 100), FreeLayoutEngine.Snap(new(-3, 1, 100, 100), [], 5).Bounds);
     }
 
     [Fact]
     public void A_resized_edge_snaps_alone()
     {
-        var snapped = FreeLayoutEngine.Snap(Page().Free!, new(100, 100, 197, 50), [new(300, 300, 50, 50)], 5, ItemEdges.Right);
+        var snapped = FreeLayoutEngine.Snap(new(100, 100, 197, 50), [new(300, 300, 50, 50)], 5, ItemEdges.Right);
 
         Assert.Equal(new(100, 100, 200, 50), snapped.Bounds);
     }
 
     [Fact]
-    public void Items_are_aligned_with_each_other_and_one_with_the_page()
+    public void Items_are_aligned_with_each_other()
     {
         var layout = Page(Item("a", 100, 10), Item("b", 300, 200, 50, 50));
 
         Assert.Equal("a 250,10 100x100; b 300,200 50x50", Show(FreeLayoutEngine.Align(layout, ["a", "b"], ItemAlignment.Right)));
         Assert.Equal("a 100,80 100x100; b 300,105 50x50", Show(FreeLayoutEngine.Align(FreeLayoutEngine.Align(layout, ["a", "b"], ItemAlignment.Middle), [], ItemAlignment.Top)));
-        Assert.Equal("a 450,10 100x100; b 300,200 50x50", Show(FreeLayoutEngine.Align(layout, ["a"], ItemAlignment.Center)));
+        Assert.Equal(Show(layout), Show(FreeLayoutEngine.Align(layout, ["a"], ItemAlignment.Center)));
     }
 
     [Fact]
@@ -172,13 +164,14 @@ public class FreeLayoutEngineTests
 
     [Theory]
     [InlineData(PageDisplay.Page, 500, 600, 0.5)]
-    [InlineData(PageDisplay.Page, 2000, 600, 1)]
-    [InlineData(PageDisplay.Width, 2000, 600, 1.98)]
+    [InlineData(PageDisplay.Page, 800, 300, 0.5)]
+    [InlineData(PageDisplay.Page, 2000, 1300, 1)]
+    [InlineData(PageDisplay.Width, 820, 300, 0.8)]
     [InlineData(PageDisplay.Width, 500, 600, 0.5)]
     [InlineData(PageDisplay.ActualSize, 500, 600, 1)]
-    public void A_page_is_scaled_to_the_room_it_has(PageDisplay display, double width, double height, double scale)
+    public void The_visuals_are_scaled_to_the_room_they_have(PageDisplay display, double width, double height, double scale)
     {
-        Assert.Equal(scale, FreeLayoutEngine.Scale(Page().Free! with { Display = display }, width, height, scrollBar: 20), 6);
+        Assert.Equal(scale, FreeLayoutEngine.Scale(Page(Item("a", -300, 40), Item("b", 600, 540)).Free! with { Display = display }, width, height, scrollBar: 20), 6);
     }
 
     [Fact]
@@ -199,7 +192,7 @@ public class FreeLayoutEngineTests
         Assert.Equal(new(647, 0, 633, 358), free.Items[1].Bounds);
         // The band that scrolled wraps, and the empty item is gone
         Assert.Equal(8, free.Items.Count);
-        Assert.All(free.Items, i => Assert.True(i.X + i.Width <= 1280 && i.Y + i.Height <= free.Height));
+        Assert.All(free.Items, i => Assert.True(i.X + i.Width <= 1280));
         Assert.Equal(PageDisplay.Width, free.Display);
     }
 

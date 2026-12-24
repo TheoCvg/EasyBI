@@ -274,6 +274,7 @@ public partial class DashboardView : Control
         else (_pendingMeasures, _pendingVariables, _pendingReport) = (report.Measures, report.Variables, report);
         // Another report than the one zoomed shows as it says
         if (_isLoadedOnce) Zoom = null;
+        _framedFor = null;
         _isLoadedOnce = true;
         _isBlank = report.Pages.Count == 0;
         Show(report);
@@ -350,6 +351,8 @@ public partial class DashboardView : Control
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
+        // A page to read ends with its visuals
+        if (e.Property == IsReadOnlyProperty) QueueViewportUpdate();
         if (e.Property != VisualView.FilterContextProperty) return;
         // The filters may come after the report, and those left behind no longer show this page
         if (e.OldValue is FilterContext old)
@@ -591,7 +594,14 @@ public partial class DashboardView : Control
 
     // --- Loading the visible items ---
 
-    private void OnScrollChanged(object sender, ScrollChangedEventArgs e) => QueueViewportUpdate();
+    private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        QueueViewportUpdate();
+        PageScrolled?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised when the page moves in its room.</summary>
+    internal event EventHandler? PageScrolled;
 
     // Once per layout pass: arranging the items may move them again
     private void QueueViewportUpdate()
@@ -603,6 +613,7 @@ public partial class DashboardView : Control
             _viewportQueued = false;
             // The first time, the panel only finds its scroll viewer now
             UpdateScale();
+            ScrollToFrame();
             UpdateViewport();
         }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
@@ -1046,6 +1057,7 @@ public partial class DashboardView : Control
         edit.Commit();
         var pasted = Items.Where(i => i.Visual?.Id is { } id && ids.ContainsValue(id)).ToArray();
         Select(pasted);
+        if (Panel.IsFree) Reveal(pasted);
         return pasted;
     }
 

@@ -29,6 +29,8 @@ public class FreePageTests
         return string.Join("; ", visuals.Items.Select(i => $"{i.VisualId} {i.X},{i.Y} {i.Width}x{i.Height}"));
     }
 
+    private static Rect BoundsOnScreen(DashboardView view, string id) => Item(view, id).TransformToAncestor(view).TransformBounds(new Rect(Item(view, id).RenderSize));
+
     private static void InWindow(FrameworkElement content, Action body, double width = 700, double height = 500)
     {
         // As in an application: what a query gives comes back to this thread
@@ -57,47 +59,118 @@ public class FreePageTests
     }
 
     [Fact]
-    public void Items_are_where_the_page_says_and_the_page_fits_the_room() => Sta.Run(() =>
+    public void The_page_opens_on_its_visuals_in_the_middle_of_the_room() => Sta.Run(() =>
     {
         var view = new DashboardView();
-        view.Load(Report(At("a", 100, 50), At("b", 1000, 600)));
+        view.Load(Report(At("a", -3000, 50), At("b", -2000, 600)));
         InWindow(view, () =>
         {
-            Assert.Equal(new Rect(100, 50, 200, 100), view.Panel.GetItemBounds(Item(view, "a")));
-            Assert.InRange(view.PageScale, 0.3, 0.55);
-            var viewer = Descendants(view).OfType<ScrollViewer>().First();
-            Assert.Equal((0, 0), (viewer.ScrollableWidth, viewer.ScrollableHeight));
-            // Scaled as a whole: the item is smaller on the screen
-            Assert.Equal(200 * view.PageScale, Item(view, "a").TransformToAncestor(view).TransformBounds(new Rect(0, 0, 200, 100)).Width, 3);
+            // 1200 x 650 in 700 x 500, less the margins
+            Assert.InRange(view.PageScale, 0.5, 0.58);
+            var (a, b) = (BoundsOnScreen(view, "a"), BoundsOnScreen(view, "b"));
+            Assert.Equal(200 * view.PageScale, a.Width, 3);
+            Assert.InRange(a.Left - (view.ActualWidth - b.Right), 10, 14); // the left margin is wider by 12
+            Assert.InRange(a.Top, 10, 14);
 
             view.SetPageDisplay(PageDisplay.ActualSize);
             Settle();
             Assert.Equal(1, view.PageScale);
-            Assert.True(viewer.ScrollableWidth > 0 && viewer.ScrollableHeight > 0);
+            Assert.InRange(BoundsOnScreen(view, "a").Left, 26, 30);
             // Far from what shows: not loaded
             view.ViewportMargin = 0;
+            view.UpdateViewport();
             Assert.True(Item(view, "a").IsInViewport);
             Assert.False(Item(view, "b").IsInViewport);
         });
     });
 
     [Fact]
-    public void The_page_follows_the_size_of_the_window() => Sta.Run(() =>
+    public void The_page_goes_on_in_every_direction() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0), At("b", 300, 0)));
+        InWindow(view, () =>
+        {
+            var before = BoundsOnScreen(view, "a");
+            Assert.True(view.ScrollPage(new(-4000, -3000)));
+            Assert.Equal(before.Left + 4000, BoundsOnScreen(view, "a").Left, 1);
+            Assert.True(view.ScrollPage(new(9000, 7000)));
+            Assert.Equal(before.Top - 4000, BoundsOnScreen(view, "a").Top, 1);
+
+            // A visual goes further than any page, and the others stay where they show
+            view.ZoomTo(null);
+            before = BoundsOnScreen(view, "b");
+            Mouse(view).Simulate(Item(view, "a"), ItemEdges.None, [new(-2500, -1800)], commit: true);
+            Settle();
+            Assert.StartsWith("a -2500,-1800", Places(view));
+            Assert.InRange((BoundsOnScreen(view, "b").TopLeft - before.TopLeft).Length, 0, 0.1);
+
+            // Until the user asks to see them all
+            DashboardCommands.ResetZoom.Execute(null, view);
+            Assert.InRange(BoundsOnScreen(view, "a").Left, 0, 700);
+            Assert.InRange(BoundsOnScreen(view, "b").Right, 0, 700);
+        });
+    });
+
+    [Fact]
+    public void To_read_the_page_ends_with_its_visuals() => Sta.Run(() =>
+    {
+        var view = new DashboardView { IsReadOnly = true };
+        view.Load(Report(At("a", 500, 500), At("b", 1500, 1500)));
+        InWindow(view, () =>
+        {
+            var viewer = Descendants(view).OfType<ScrollViewer>().First();
+            Assert.Equal((0, 0), (viewer.ScrollableWidth, viewer.ScrollableHeight));
+            view.ZoomTo(1);
+            Assert.InRange(viewer.ExtentWidth, 1200, 1260);
+            Assert.InRange(viewer.ExtentHeight, 1100, 1160);
+        });
+    });
+
+    [Fact]
+    public void What_is_added_goes_where_the_user_looks() => Sta.Run(() =>
     {
         var view = new DashboardView();
         view.Load(Report(At("a", 0, 0)));
+        InWindow(view, () =>
+        {
+            view.Select(Item(view, "a"));
+            var copy = view.CreateCopy();
+            view.ScrollPage(new(5000, 5000));
+            var added = view.AddFree();
+            Settle();
+            bool Shows(DashboardItem item) => new Rect(0, 0, 700, 500).IntersectsWith(item.TransformToAncestor(view).TransformBounds(new Rect(item.RenderSize)));
+            Assert.True(Shows(added));
+            Assert.False(Shows(Item(view, "a")));
+
+            // Pasted where it was copied from: shown
+            Assert.True(Shows(Assert.Single(view.Paste(copy))));
+        });
+    });
+
+    [Fact]
+    public void The_page_stays_framed_until_the_user_moves_it() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0, 1000, 300)));
         InWindow(view, () =>
         {
             var before = view.PageScale;
             Window.GetWindow(view)!.Width = 400;
             Settle();
             Assert.True(view.PageScale < before);
+            view.ScrollPage(new(50, 0));
+            before = view.PageScale;
+            Window.GetWindow(view)!.Width = 600;
+            Settle();
+            Assert.Equal(before, view.PageScale);
 
-            // A grid is never scaled
+            // A grid is never scaled, and starts at its top
             view.SetLayoutKind(PageLayoutKind.Grid);
             Settle();
             Assert.Equal(1, view.PageScale);
             Assert.True(view.Panel.LayoutTransform.Value.IsIdentity);
+            Assert.InRange(BoundsOnScreen(view, "a").Top, 10, 14);
         });
     });
 
@@ -116,7 +189,8 @@ public class FreePageTests
             Assert.Equal(PageLayoutKind.Free, view.LayoutKind);
             Assert.Same(a, Item(view, "a")); // not queried again
             var after = OnScreen("c");
-            Assert.InRange(after.X - before.X, -6, 6);
+            // Half a scroll bar aside, which a free page does not have
+            Assert.InRange(after.X - before.X, -6, 10);
             Assert.InRange(after.Y - before.Y, -10, 10);
             Assert.InRange(after.Width / before.Width, 0.96, 1.04);
 
@@ -161,7 +235,7 @@ public class FreePageTests
         InWindow(view, () =>
         {
             // 6 pixels of the screen, more on the scaled page
-            Mouse(view).Simulate(Item(view, "b"), ItemEdges.None, [new(-300, 0)], commit: true, before: () => Assert.Contains(Mouse(view).Guides, g => g is { IsVertical: true, Position: 100 }));
+            Mouse(view).Simulate(Item(view, "b"), ItemEdges.None, [new(-303, 0)], commit: true, before: () => Assert.Contains(Mouse(view).Guides, g => g is { IsVertical: true, Position: 100 }));
             Assert.StartsWith("a 100,100 200x100; b 100,", Places(view));
             Assert.Empty(Mouse(view).Guides);
 
@@ -210,19 +284,19 @@ public class FreePageTests
     });
 
     [Fact]
-    public void An_arrow_stopped_by_the_edge_does_not_join_the_next_move_to_another_change() => Sta.Run(() =>
+    public void An_arrow_that_moves_nothing_does_not_join_the_next_move_to_another_change() => Sta.Run(() =>
     {
         var view = new DashboardView();
-        view.Load(Report(At("a", 300, 100)));
+        view.Load(Report(At("a", -FreeLayoutEngine.Reach, 100), At("b", 0, 300)));
         InWindow(view, () =>
         {
             view.Select(Item(view, "a"));
-            view.AlignSelected(ItemAlignment.Left);
+            view.StackSelected(StackingMove.ToFront);
             Assert.False(view.MoveSelectedBy(-1, 0));
             Assert.True(view.MoveSelectedBy(1, 0));
 
             ApplicationCommands.Undo.Execute(null, view);
-            Assert.Equal("a 0,100 200x100", Places(view));
+            Assert.Equal("b 0,300 200x100; a -50000,100 200x100", Places(view));
         });
     });
 
@@ -232,7 +306,7 @@ public class FreePageTests
     public void The_scale_settles_where_the_page_decides_its_own_height(bool stacked) => Sta.Run(() =>
     {
         var view = new DashboardView();
-        view.Load(Report(At("a", 100, 100)));
+        view.Load(Report(At("a", 100, 100, 1280, 720)));
         var host = new StackPanel();
         if (!stacked) view.VerticalAlignment = VerticalAlignment.Top;
         else host.Children.Add(view);
@@ -275,7 +349,7 @@ public class FreePageTests
 
     private static ZoomPanBehavior ZoomPan(DashboardView view) => Interaction.GetBehaviors(view).OfType<ZoomPanBehavior>().Single();
 
-    private static Point OnScreen(DashboardView view, Point onPage) => view.Panel.TranslatePoint(onPage, view);
+    private static Point OnScreen(DashboardView view, Point onPage) => view.Panel.TranslatePoint(onPage - view.Panel.PageOrigin, view);
 
     private static IntPtr Wheel(int delta, int keys = 0) => new((delta << 16) | keys);
 
@@ -320,8 +394,6 @@ public class FreePageTests
         {
             view.ZoomTo(2);
             Settle();
-            view.ScrollPage(new(-10000, -10000));
-            Settle();
             var before = OnScreen(view, new());
 
             Assert.True(ZoomPan(view).OnWheelMessage(0x020E, Wheel(30), new(200, 200), view.Panel));
@@ -332,9 +404,10 @@ public class FreePageTests
             var moved = OnScreen(view, new()) - before;
             Assert.Equal(-step, moved.X, 1);
             Assert.Equal(-step, moved.Y, 1);
-            // At the edge, the message is left to others
-            view.ScrollPage(new(-10000, 0));
+            // Without anything to show there, the message is left to others
+            view.IsReadOnly = true;
             Settle();
+            view.ScrollPage(new(-10000, 0));
             Assert.False(ZoomPan(view).OnWheelMessage(0x020E, Wheel(-30), new(200, 200), view.Panel));
         });
     });
@@ -444,6 +517,53 @@ public class FreePageTests
     });
 
     [Fact]
+    public void A_tap_selects_and_a_long_press_adds_or_draws_a_box() => Sta.Run(() =>
+    {
+        var view = new DashboardView();
+        view.Load(Report(At("a", 0, 0), At("b", 300, 0), At("c", 0, 300)));
+        InWindow(view, () =>
+        {
+            string Selected() => string.Join(" ", view.SelectedItems.Select(i => i.Visual!.Id));
+            Point Middle(string id) => BoundsOnScreen(view, id) is var r ? new(r.X + r.Width / 2, r.Y + r.Height / 2) : default;
+            void Tap(Point at)
+            {
+                var finger = new Finger(1, view).Down(at);
+                Settle();
+                finger.Up();
+                Settle();
+            }
+            Tap(Middle("a"));
+            WaitUntil(() => Selected() == "a");
+            Tap(Middle("b"));
+            WaitUntil(() => Selected() == "b");
+            // Its grip and its handles are there, without a pointer over it
+            Assert.Equal(9, LogicalTreeHelper.GetChildren(DashboardOverlay.For(view)).OfType<ContentControl>().Count(c => c.Cursor is not null && new Rect(0, 0, 700, 500).Contains(c.TranslatePoint(new(), view))));
+
+            ZoomPan(view).LongPress = 0;
+            Tap(Middle("c"));
+            WaitUntil(() => Selected() == "b c");
+            Tap(Middle("b"));
+            WaitUntil(() => Selected() == "c");
+
+            // From the background, over a and b
+            var (from, to) = (new Point(BoundsOnScreen(view, "a").Left + 5, 250), new Point(BoundsOnScreen(view, "b").Left + 20, 60));
+            var before = BoundsOnScreen(view, "a");
+            var box = new Finger(1, view).Down(from);
+            Settle();
+            box.Move(from + (to - from) / 2);
+            box.Move(to);
+            WaitUntil(() => Selected() == "a b");
+            box.Up();
+            Settle();
+            Assert.Equal(before, BoundsOnScreen(view, "a"));
+
+            ZoomPan(view).LongPress = 100000;
+            Tap(from);
+            WaitUntil(() => Selected() == "");
+        });
+    });
+
+    [Fact]
     public void A_table_leaves_the_fingers_to_the_page_once_scrolled() => Sta.Run(() =>
     {
         var context = EasyBIContext.Create().AddModel(SemanticModel.For(Enumerable.Range(0, 200).Select(i => new Sale($"Region {i}", i)).ToArray(), "sales"));
@@ -458,7 +578,8 @@ public class FreePageTests
             Settle();
             var rows = Descendants(Descendants(Item(view, "t")).OfType<DataGrid>().First()).OfType<ScrollViewer>().First();
             Assert.True(rows.ScrollableHeight > 0);
-            view.ScrollPage(new(-10000, -10000));
+            view.Zoom = 1;
+            view.ScrollPage(BoundsOnScreen(view, "t").TopLeft - new Point(20, 20));
             var finger = new Finger(1, view).Down(new(300, 300));
             Settle();
             finger.Move(new(300, 200));
@@ -528,11 +649,11 @@ public class FreePageTests
         InWindow(editor, () =>
         {
             Button Of(ICommand command) => Descendants(editor).OfType<Button>().Single(b => b.Command == command);
-            Assert.False(Of(DashboardCommands.ResetZoom).IsEnabled);
+            Assert.True(Of(DashboardCommands.ZoomIn).IsEnabled);
 
             // As a pinch: neither a key nor a click
             editor.Dashboard.ZoomTo(DashboardView.MaxZoom);
-            WaitUntil(() => Of(DashboardCommands.ResetZoom).IsEnabled && !Of(DashboardCommands.ZoomIn).IsEnabled);
+            WaitUntil(() => !Of(DashboardCommands.ZoomIn).IsEnabled);
 
             Assert.Equal(4d.ToString("P0", EasyBILocalization.FormatCulture), Of(DashboardCommands.ZoomToActualSize).Content);
             Assert.All(new[] { DashboardCommands.ZoomIn, DashboardCommands.ZoomOut, DashboardCommands.ZoomToActualSize, DashboardCommands.ResetZoom }, c => Assert.False(Of(c).Focusable));
@@ -587,8 +708,7 @@ public class FreePageTests
 
         Assert.True(Panel.GetZIndex(Item(view, "a")) > Panel.GetZIndex(Item(view, "b")));
         Assert.StartsWith("b ", Places(view));
-        DashboardCommands.AlignItems.Execute(ItemAlignment.Left, view);
-        Assert.Contains("a 0,100", Places(view));
+        Assert.False(DashboardCommands.AlignItems.CanExecute(ItemAlignment.Left, view));
         Assert.False(DashboardCommands.DistributeItems.CanExecute("Row", view));
     });
 
@@ -620,9 +740,6 @@ public class FreePageTests
         Assert.True(Entry(1).IsChecked);
         Entry(4).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Equal(PageDisplay.ActualSize, view.Report!.Pages[0].Layout!.Free!.Display);
-        Entry(5).Items.OfType<MenuItem>().ElementAt(1).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Assert.Equal((960, 720), (view.Report.Pages[0].Layout!.Free!.Width, view.Report.Pages[0].Layout!.Free!.Height));
-
         view.IsReadOnly = true;
         Assert.False(DashboardCommands.ShowPageMenu.CanExecute(null, view));
     });
@@ -657,21 +774,20 @@ public class FreePageTests
         InWindow(view, () =>
         {
             var drop = Interaction.GetBehaviors(view).OfType<FieldDropBehavior>().Single();
-            Assert.True(drop.Simulate(Field("Amount"), new(500, 200)));
+            Point OnPanel(double x, double y) => new Point(x, y) - view.Panel.PageOrigin;
+            Assert.True(drop.Simulate(Field("Amount"), OnPanel(500, 200)));
             Settle();
             var made = view.Report!.Pages[0].Layout!.Free!.Items[1];
             Assert.Equal((500, 200, FreeLayoutEngine.DefaultItemWidth, FreeLayoutEngine.DefaultItemHeight), (made.X, made.Y, made.Width, made.Height));
             Assert.Equal(1, changes);
 
             // Over it, the field is added to it
-            Assert.True(drop.Simulate(Field("Region"), new(600, 300)));
+            Assert.True(drop.Simulate(Field("Region"), OnPanel(600, 300)));
             Assert.Equal("Region", Assert.Single(Item(view, made.VisualId!).Visual!.Axis).Field);
             Assert.Equal(2, view.Items.Count());
 
-            // A text takes no field; near an edge, a new visual stays in the page
-            Assert.False(drop.Simulate(Field("Amount"), new(50, 50)));
-            Assert.True(drop.Simulate(Field("Amount"), new(1270, 710)));
-            Assert.Equal(1280, view.Report.Pages[0].Layout!.Free!.Items[2].Bounds.X + FreeLayoutEngine.DefaultItemWidth);
+            // A text takes no field
+            Assert.False(drop.Simulate(Field("Amount"), OnPanel(50, 50)));
         });
     });
 

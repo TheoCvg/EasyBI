@@ -181,7 +181,6 @@ internal static class Strings
     public static string PageDisplayPage => Get();
     public static string PageDisplayWidth => Get();
     public static string PageDisplayActual => Get();
-    public static string PageSize => Get();
     public static string StackToFront => Get();
     public static string StackForward => Get();
     public static string StackBackward => Get();

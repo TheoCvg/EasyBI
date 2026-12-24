@@ -507,7 +507,7 @@
       }
     },
     "FreeItem": {
-      "description": "An item of a free page: a visual (or an empty place to fill) and its bounds, in the pixels of the page.",
+      "description": "An item of a free page: a visual (or an empty place to fill) and its bounds, in device-independent pixels before scaling. Positions may be negative.",
       "type": "object",
       "properties": {
         "visualId": {
@@ -529,16 +529,9 @@
       }
     },
     "FreeLayout": {
-      "description": "The arrangement of a free page (free): a page of a fixed size, scaled as a whole to the room it has, and the visuals where the user put them. See FreeLayoutEngine for its operations.",
+      "description": "The arrangement of a free page (free): the visuals where the user put them, on a page that goes on in every direction. See FreeLayoutEngine for its operations.",
       "type": "object",
       "properties": {
-        "width": {
-          "type": "number",
-          "description": "Width of the page, in device-independent pixels before scaling."
-        },
-        "height": {
-          "type": "number"
-        },
         "display": {
           "$ref": "#/$defs/PageDisplay"
         },
@@ -732,7 +725,7 @@
       ]
     },
     "PageDisplay": {
-      "description": "How a free page shows in the room it has.",
+      "description": "How a free page shows in the room it has, before the user moves or zooms it. It is never enlarged by itself.",
       "type": "string",
       "enum": [
         "Page",

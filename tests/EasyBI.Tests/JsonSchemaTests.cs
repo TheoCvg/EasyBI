@@ -169,7 +169,7 @@ public class JsonSchemaTests
             },
             new()
             {
-                Layout = new() { Free = new() { Width = 960, Display = PageDisplay.Width, Items = [new() { VisualId = "v", X = 10, Y = 20.5, Width = 300, Height = 200 }, new()] } },
+                Layout = new() { Free = new() { Display = PageDisplay.Width, Items = [new() { VisualId = "v", X = 10, Y = 20.5, Width = 300, Height = 200 }, new()] } },
             },
         ],
         Filters = [new("sales", new("Date", FilterOperator.Last, ["12"], DateGrain.Month))],

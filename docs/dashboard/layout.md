@@ -82,13 +82,15 @@ layout's columns.
 
 ## Free pages
 
-A free page has a size of its own, 1280 × 720 pixels by default, and is shown scaled to the room it has:
+A free page has no edges: it goes on in every direction, and visuals go anywhere on it, at negative positions too. It opens on its visuals:
 
 | `PageDisplay` | |
 |---|---|
-| `Page` | The whole page shows (default) |
-| `Width` | The page takes the width, and scrolls down |
-| `ActualSize` | A pixel of the page is a pixel of the screen; it scrolls both ways |
+| `Page` | They all show (default) |
+| `Width` | They fit the width, and the page scrolls down |
+| `ActualSize` | A pixel of the page is a pixel of the screen |
+
+They are made smaller to fit, never larger: users [zoom](using.md#zoom-and-move-the-page) for that. In a read-only dashboard, the page ends with its visuals.
 
 The items are listed from back to front:
 
@@ -97,8 +99,6 @@ new PageLayout
 {
     Free = new FreeLayout
     {
-        Width = 1280,
-        Height = 720,
         Items =
         [
             new FreeItem { VisualId = sales.Id, X = 20, Y = 20, Width = 800, Height = 500 },
@@ -113,7 +113,7 @@ grid, a free page becomes the closest grid: the gaps and what covers another dis
 
 New pages are grids; set `NewPageLayout="Free"` on the `ReportEditor` or the `DashboardView` to make them free.
 
-From code, `DashboardView` has `SetLayoutKind`, `SetPageSize`, `SetPageDisplay`, `AddFree`, `MoveSelectedBy`, `AlignSelected`,
+From code, `DashboardView` has `SetLayoutKind`, `SetPageDisplay`, `AddFree`, `MoveSelectedBy`, `AlignSelected`,
 `DistributeSelected` and `StackSelected`. The rules are pure functions in `FreeLayoutEngine` (package `EasyBI`), conversions included
 (`FromGrid`, `ToGrid`), usable without any UI.
 

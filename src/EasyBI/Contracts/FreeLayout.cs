@@ -8,17 +8,17 @@ public enum PageLayoutKind
     /// <summary>A grid without gaps, which adapts to the width (<see cref="PageLayout.Bands"/>).</summary>
     Grid,
 
-    /// <summary>A page of a fixed size, where each visual is placed to the pixel (<see cref="PageLayout.Free"/>).</summary>
+    /// <summary>A page without edges, where each visual is placed to the pixel (<see cref="PageLayout.Free"/>).</summary>
     Free,
 }
 
-/// <summary>How a free page shows in the room it has.</summary>
+/// <summary>How a free page shows in the room it has, before the user moves or zooms it. It is never enlarged by itself.</summary>
 public enum PageDisplay
 {
-    /// <summary>The whole page.</summary>
+    /// <summary>All its visuals.</summary>
     Page,
 
-    /// <summary>As wide as the room, scrolling down.</summary>
+    /// <summary>Its visuals across the room, scrolling down.</summary>
     Width,
 
     /// <summary>One pixel for one, scrolling both ways.</summary>
@@ -26,19 +26,11 @@ public enum PageDisplay
 }
 
 /// <summary>
-/// The arrangement of a free page (<see cref="PageLayout.Free"/>): a page of a fixed size, scaled as a whole to the room it has, and
-/// the visuals where the user put them. See <see cref="FreeLayoutEngine"/> for its operations.
+/// The arrangement of a free page (<see cref="PageLayout.Free"/>): the visuals where the user put them, on a page that goes on in every
+/// direction. See <see cref="FreeLayoutEngine"/> for its operations.
 /// </summary>
 public sealed record FreeLayout
 {
-    public const double DefaultWidth = 1280;
-    public const double DefaultHeight = 720;
-
-    /// <summary>Width of the page, in device-independent pixels before scaling.</summary>
-    public double Width { get; init; } = DefaultWidth;
-
-    public double Height { get; init; } = DefaultHeight;
-
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public PageDisplay Display { get; init; }
 
@@ -46,7 +38,7 @@ public sealed record FreeLayout
     public IReadOnlyList<FreeItem> Items { get; init; } = [];
 }
 
-/// <summary>An item of a free page: a visual (or an empty place to fill) and its bounds, in the pixels of the page.</summary>
+/// <summary>An item of a free page: a visual (or an empty place to fill) and its bounds, in device-independent pixels before scaling. Positions may be negative.</summary>
 public sealed record FreeItem
 {
     /// <summary>Identity during layout operations; not saved.</summary>

@@ -1516,16 +1516,13 @@
     <value>Free, placed to the pixel</value>
   </data>
   <data name="PageDisplayPage" xml:space="preserve">
-    <value>Show the whole page</value>
+    <value>Show all the visuals</value>
   </data>
   <data name="PageDisplayWidth" xml:space="preserve">
     <value>Fit to width</value>
   </data>
   <data name="PageDisplayActual" xml:space="preserve">
     <value>Actual size</value>
-  </data>
-  <data name="PageSize" xml:space="preserve">
-    <value>Page size</value>
   </data>
   <data name="ArrangeMenu" xml:space="preserve">
     <value>Arrange ▾</value>

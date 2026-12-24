@@ -15,8 +15,8 @@ opens older reports, and a report using a newer feature cannot be opened by an o
   `VisualizationsPane`, `DataPane`, around a `DesignerContext`) are controls of their own, and `EditorPane` folds a pane of the application
   like them. The properties of the selected field show under the wells, those of the visual in the Format tab: a section added
   through `DesignerContext.PropertiesBuilding` about the selected field sets `Scope = DesignerPropertyScope.Field`. See [The report editor](guide/editor/index.md).
-- **Free pages**: a page is a grid, or free as in Power BI: each visual has its place and its size to the pixel, and may cover another. The page has
-  a size, and is shown whole, to the width or at its actual size. Visuals are moved together, resized with eight handles, stick to the edges and
+- **Free pages**: a page is a grid, or free as in Power BI: each visual has its place and its size to the pixel, and may cover another. The page
+  has no edges: it goes on in every direction, and opens on its visuals. Visuals are moved together, resized with eight handles, stick to the edges and
   centers of the others, and are aligned, spread and stacked from a menu; the arrows move them by a pixel. The menu of a page changes it from one to the
   other (`DashboardView.SetLayoutKind`), `NewPageLayout` says what new pages are. Saved in `PageLayout.Free` (optional in `easybi/v2`), with its rules in
   `FreeLayoutEngine` (EasyBI, without WPF). See [Free pages](dashboard/layout.md#free-pages).

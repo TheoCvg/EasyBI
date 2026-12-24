@@ -80,7 +80,7 @@ public static class DashboardCommands
     /// <summary>Shows the page at its actual size.</summary>
     public static RoutedCommand ZoomToActualSize { get; } = new(nameof(ZoomToActualSize), typeof(DashboardCommands));
 
-    /// <summary>Shows the page as it says again: a free page as its <see cref="PageDisplay"/>, a grid at its size.</summary>
+    /// <summary>Shows the page as it says again: a free page around its visuals (<see cref="PageDisplay"/>), a grid at its size.</summary>
     public static RoutedCommand ResetZoom { get; } = new(nameof(ResetZoom), typeof(DashboardCommands));
 
     internal static (double X, double Y) OffsetOf(ItemSide direction) => direction switch

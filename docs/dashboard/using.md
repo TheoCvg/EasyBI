@@ -50,10 +50,10 @@ The toolbar's ↔ button gives a resized item its **automatic size** back.
 
 | | Zoom | Move the page |
 |---|---|---|
-| **Mouse** | ++ctrl++ + wheel | Wheel; drag with the middle button, or with ++space++ and the left one |
+| **Mouse** | ++ctrl++ + wheel | Wheel, with ++shift++ to go sideways on a free page; drag with the middle button, or with ++space++ and the left one |
 | **Touchpad** | Pinch | Two fingers, in any direction |
-| **Touch screen** | Pinch | One finger; a tap selects, and the grips and handles are dragged as with a mouse |
-| **Keyboard** | ++ctrl+plus++, ++ctrl+minus++, ++ctrl+0++ to fit the page again | |
+| **Touch screen** | Pinch | One finger; a tap selects, a long press adds to the selection or, from the background, draws a selection box, and the grips and handles are dragged as with a mouse |
+| **Keyboard** | ++ctrl+plus++, ++ctrl+minus++, ++ctrl+0++ to see all the visuals again | |
 
 The zoom goes to what is under the pointer. The report editor also has it at the bottom right. A chart with a scroll bar keeps the fingers and the wheel for
 itself. A grid makes its items narrower rather than going out of the
@@ -63,16 +63,17 @@ From code: `DashboardView.Zoom` (null fits the page), `ZoomTo`, `ZoomIn`, `ZoomO
 
 ## Free pages
 
-The **Page** menu of the report editor, or the ⋮ menu on the left of the page, makes a page a grid or [free](layout.md#free-pages). It also
-sets how a free page shows (whole, to the width, actual size) and its size. On a free page:
+The **Page** menu of the report editor, or the ⋮ menu at the top left of the page, makes a page a grid or [free](layout.md#free-pages). It also
+sets how a free page opens: on all its visuals, on their width, or at actual size. A free page has no edges: visuals go as far as wanted, and
+++ctrl+0++ (or ⤢) shows them all again. On a free page:
 
 - the page menu **adds an item**, where there is room;
 - the **grip** moves an item, with the others selected with it;
 - the item selected alone has **eight handles** to resize it;
-- edges and centers **stick** to those of the other items and of the page, and a line shows it; hold ++alt++ to place the item freely;
+- edges and centers **stick** to those of the other items, and a line shows it; hold ++alt++ to place the item freely;
 - a **field dropped** on the page makes a visual there; dropped on a visual, it is added to it;
 - the **Arrange** menu, in the editor's toolbar and in the item's (⧉), aligns the selected items, spreads them, and brings them to the front or
-  sends them to the back. An item alone is aligned with the page.
+  sends them to the back.
 
 ## The item toolbar
 

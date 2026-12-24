@@ -7,7 +7,7 @@ namespace EasyBI.Wpf.Dashboard.Behaviors;
 /// <summary>
 /// Moves and resizes the items of a free page (<see cref="PageLayoutKind.Free"/>): the grip at the top-left corner of the hovered item moves
 /// it, with the others when it is selected with them, and the item selected alone has eight handles. Edges and centers stick to those of the other
-/// items and of the page, with a line showing it, unless Alt is held. Escape cancels. The handles and the lines are restyled
+/// items, with a line showing it, unless Alt is held. Escape cancels. The handles and the lines are restyled
 /// with <see cref="DashboardOverlay.HandleStyleKey"/> and <see cref="DashboardOverlay.SnapGuideStyleKey"/>.
 /// </summary>
 public sealed class FreeLayoutBehavior : DashboardBehavior
@@ -39,7 +39,7 @@ public sealed class FreeLayoutBehavior : DashboardBehavior
             var index = i;
             AddToOverlay(Create(DashboardOverlay.SnapGuideStyleKey, null), (_, _) => index < _guides.Count ? BoundsOf(_guides[index]) : null).IsHitTestVisible = false;
         }
-        AddHandle(DashboardOverlay.GripStyleKey, ItemEdges.None, null, PlaceGrip, () => Overlay.HoveredItem);
+        AddHandle(DashboardOverlay.GripStyleKey, ItemEdges.None, null, PlaceGrip, () => Gripped);
         foreach (var edges in Handles)
             AddHandle(DashboardOverlay.HandleStyleKey, edges, CursorOf(edges), (_, size) => PlaceHandle(edges, size), () => Resized);
     }
@@ -77,11 +77,15 @@ public sealed class FreeLayoutBehavior : DashboardBehavior
 
     private DashboardItem? Resized => View.SelectedItems is [var only] ? only : null;
 
+    // A finger does not hover: the item it selected has its grip too
+    private DashboardItem? Gripped => Overlay.HoveredItem ?? Resized;
+
     private Rect? PlaceGrip(DashboardOverlay overlay, Size size)
     {
         // Hidden during another gesture; kept during its own, which needs the mouse capture
-        if (!CanEdit || !Panel.IsFree || overlay.HoveredItem is null || (overlay.IsLocked && _drag is not { Edges: ItemEdges.None })) return null;
-        var bounds = overlay.HoveredBounds;
+        if (!CanEdit || !Panel.IsFree || Gripped is not { } item || (overlay.IsLocked && _drag is not { Edges: ItemEdges.None })) return null;
+        var bounds = Panel.GetItemBounds(item);
+        if (bounds.IsEmpty) return null;
         return new Rect(bounds.Left + 4, bounds.Top + 2, size.Width, size.Height);
     }
 
@@ -99,9 +103,10 @@ public sealed class FreeLayoutBehavior : DashboardBehavior
     private Rect BoundsOf(SnapGuide guide)
     {
         var line = 1 / View.PageScale;
+        var origin = Panel.PageOrigin;
         return guide.IsVertical
-            ? new Rect(guide.Position - line / 2, guide.Start, line, Math.Max(0, guide.End - guide.Start))
-            : new Rect(guide.Start, guide.Position - line / 2, Math.Max(0, guide.End - guide.Start), line);
+            ? new Rect(guide.Position - origin.X - line / 2, guide.Start - origin.Y, line, Math.Max(0, guide.End - guide.Start))
+            : new Rect(guide.Start - origin.X, guide.Position - origin.Y - line / 2, Math.Max(0, guide.End - guide.Start), line);
     }
 
     private void Start(ItemEdges edges)
@@ -122,13 +127,13 @@ public sealed class FreeLayoutBehavior : DashboardBehavior
         if (_drag is not { Before: { Free: { } free } before } drag) return;
         var origin = drag.Bounds;
         var to = drag.Edges == ItemEdges.None
-            ? FreeLayoutEngine.Inside(free, origin with { X = Math.Round(origin.X + delta.X), Y = Math.Round(origin.Y + delta.Y) })
-            : FreeLayoutEngine.Resize(free, origin, drag.Edges, Math.Round(delta.X), Math.Round(delta.Y));
+            ? FreeLayoutEngine.Valid(origin with { X = Math.Round(origin.X + delta.X), Y = Math.Round(origin.Y + delta.Y) })
+            : FreeLayoutEngine.Resize(origin, drag.Edges, Math.Round(delta.X), Math.Round(delta.Y));
         _guides = [];
         if (SnapDistance > 0 && (ModifierKeysState.Current & ModifierKeys.Alt) == 0)
         {
             var others = free.Items.Where(i => !drag.Ids.Contains(i.Id)).Select(i => i.Bounds);
-            (to, _guides) = FreeLayoutEngine.Snap(free, to, others, SnapDistance / View.PageScale, drag.Edges);
+            (to, _guides) = FreeLayoutEngine.Snap(to, others, SnapDistance / View.PageScale, drag.Edges);
         }
         DashboardLayout.Update(Panel, (_, _) => drag.Edges == ItemEdges.None
             ? FreeLayoutEngine.Move(before, drag.Ids, to.X - origin.X, to.Y - origin.Y)

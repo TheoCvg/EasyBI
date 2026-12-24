@@ -14,8 +14,8 @@ public partial class DashboardView
     public const double MaxZoom = 4;
 
     /// <summary>
-    /// How much larger than its size the page shows, 1 being its actual size; null (default) for what the page says: a free page as its
-    /// <see cref="PageDisplay"/>, a grid at its size. <see cref="PageScale"/> gives the result.
+    /// How much larger than its size the page shows, 1 being its actual size; null (default) for what the page says: a free page fits its
+    /// visuals (<see cref="PageDisplay"/>), a grid is at its size. <see cref="PageScale"/> gives the result.
     /// </summary>
     public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(
         nameof(Zoom), typeof(double?), typeof(DashboardView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
@@ -37,7 +37,7 @@ public partial class DashboardView
         set => SetValue(ZoomProperty, value);
     }
 
-    /// <summary>How much larger than its size the page shows: its <see cref="Zoom"/>, or else what fits its room (1 for a grid).</summary>
+    /// <summary>How much larger than its size the page shows: its <see cref="Zoom"/>, or else what fitted its visuals to its room when it was framed (1 for a grid).</summary>
     public double PageScale
     {
         get => (double)GetValue(PageScaleProperty);
@@ -50,11 +50,15 @@ public partial class DashboardView
     public void ZoomTo(double? zoom, Point? center = null)
     {
         var viewer = ScrollViewerOfPanel();
-        if (viewer is null)
+        if (viewer is null || zoom is null)
         {
             Zoom = zoom;
+            if (zoom is null && Panel.IsFree) Reframe();
             return;
         }
+        // What was to come first
+        ScrollToFrame();
+        _isFramed = false;
         var kept = center ?? viewer.TranslatePoint(new Point(viewer.ViewportWidth / 2, viewer.ViewportHeight / 2), this);
         var before = PageScale;
         var onPage = TranslatePoint(kept, Panel);
@@ -75,7 +79,14 @@ public partial class DashboardView
     public void ZoomOut() => ZoomTo(Math.Ceiling(PageScale * 10 - 1.001) / 10);
 
     /// <summary>Moves what shows of the page, in pixels of the screen (positive goes right and down); false at its edges.</summary>
-    public bool ScrollPage(Vector offset) => ScrollViewerOfPanel() is { } viewer && Scroll(viewer, offset);
+    public bool ScrollPage(Vector offset) => ScrollViewerOfPanel() is { } viewer && MovePage(viewer, offset);
+
+    private bool MovePage(ScrollViewer viewer, Vector offset)
+    {
+        ScrollToFrame();
+        _isFramed = false;
+        return Scroll(viewer, offset);
+    }
 
     // Offsets are clamped by the viewer: nothing moves at the ends
     internal static bool Scroll(ScrollViewer viewer, Vector offset)
@@ -97,6 +108,6 @@ public partial class DashboardView
         CommandBindings.Add(new(DashboardCommands.ZoomIn, (_, _) => ZoomIn(), (_, e) => e.CanExecute = PageScale < MaxZoom));
         CommandBindings.Add(new(DashboardCommands.ZoomOut, (_, _) => ZoomOut(), (_, e) => e.CanExecute = PageScale > MinZoom));
         CommandBindings.Add(new(DashboardCommands.ZoomToActualSize, (_, _) => ZoomTo(1)));
-        CommandBindings.Add(new(DashboardCommands.ResetZoom, (_, _) => ZoomTo(null), (_, e) => e.CanExecute = Zoom is not null));
+        CommandBindings.Add(new(DashboardCommands.ResetZoom, (_, _) => ZoomTo(null), (_, e) => e.CanExecute = Zoom is not null || Panel.IsFree));
     }
 }
