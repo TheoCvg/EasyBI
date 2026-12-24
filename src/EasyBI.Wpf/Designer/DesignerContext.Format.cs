@@ -46,6 +46,12 @@ public sealed partial class DesignerContext
     // What the visual looks like where it chooses nothing
     private VisualFormat ThemeFormat => _reportTheme?.DefaultsOf(SelectedType) ?? new();
 
+    // For a setting shown empty, or as "automatic": what the theme gives instead
+    private static string FromTheme(double? value, Func<string>? hint = null) =>
+        value is { } number ? Strings.Format(Strings.FormatFromThemeHint, number) : hint?.Invoke() ?? "";
+
+    private static string NoColor(string? themeColor) => themeColor is null ? Strings.ColorAutomatic : Strings.ColorFromTheme;
+
     // The setting to keep: none when it says what the theme does
     private static T? Chosen<T>(T value, T byDefault) where T : struct => EqualityComparer<T>.Default.Equals(value, byDefault) ? null : value;
 
@@ -107,10 +113,10 @@ public sealed partial class DesignerContext
         [
             DesignerProperty.Text("Title", () => Strings.VisualTitle, () => Title, v => Title = v, description: Variables),
             DesignerProperty.Text("Subtitle", () => Strings.PropertySubtitle, () => Look().Subtitle ?? "", v => Set(Look() with { Subtitle = TextOrNull(v) }), description: Variables),
-            DesignerProperty.Number("TitleSize", () => Strings.PropertyTitleSize, () => Look().FontSize, v => Set(Look() with { FontSize = Positive(v, 200) })),
+            DesignerProperty.Number("TitleSize", () => Strings.PropertyTitleSize, () => Look().FontSize, v => Set(Look() with { FontSize = Positive(v, 200) }), description: () => FromTheme(ThemeFormat.Title?.FontSize)),
             DesignerProperty.Choice("TitleAlignment", () => Strings.FormatAlignment, AlignmentOptions, () => Look().Alignment ?? ThemeAlignment(),
                 v => Set(Look() with { Alignment = Chosen(v, ThemeAlignment()) })),
-            DesignerProperty.Color("TitleColor", () => Strings.PropertyTitleColor, () => Look().Color, v => Set(Look() with { Color = v }), () => Strings.ColorAutomatic, ColorTheme),
+            DesignerProperty.Color("TitleColor", () => Strings.PropertyTitleColor, () => Look().Color, v => Set(Look() with { Color = v }), () => NoColor(ThemeFormat.Title?.Color), ColorTheme),
         ])
         {
             // The look only: the texts are the user's
@@ -293,10 +299,10 @@ public sealed partial class DesignerContext
         void Set(FrameFormat frame) => Format = _format with { Frame = frame };
         return new(DesignerPropertySections.Frame, () => Strings.PropertiesFrame,
         [
-            DesignerProperty.Color("Background", () => Strings.PropertyBackground, () => Frame().Background, v => Set(Frame() with { Background = v }), () => Strings.ColorAutomatic, ColorTheme),
-            DesignerProperty.Color("BorderColor", () => Strings.PropertyBorderColor, () => Frame().BorderColor, v => Set(Frame() with { BorderColor = v }), () => Strings.ColorAutomatic, ColorTheme),
-            DesignerProperty.Number("BorderWidth", () => Strings.PropertyBorderWidth, () => Frame().BorderWidth, v => Set(Frame() with { BorderWidth = Positive(v, 50) }), description: () => Strings.BorderWidthHint),
-            DesignerProperty.Number("CornerRadius", () => Strings.PropertyCornerRadius, () => Frame().CornerRadius, v => Set(Frame() with { CornerRadius = Positive(v, 200) })),
+            DesignerProperty.Color("Background", () => Strings.PropertyBackground, () => Frame().Background, v => Set(Frame() with { Background = v }), () => NoColor(ThemeFormat.Frame?.Background), ColorTheme),
+            DesignerProperty.Color("BorderColor", () => Strings.PropertyBorderColor, () => Frame().BorderColor, v => Set(Frame() with { BorderColor = v }), () => NoColor(ThemeFormat.Frame?.BorderColor), ColorTheme),
+            DesignerProperty.Number("BorderWidth", () => Strings.PropertyBorderWidth, () => Frame().BorderWidth, v => Set(Frame() with { BorderWidth = Positive(v, 50) }), description: () => FromTheme(ThemeFormat.Frame?.BorderWidth, () => Strings.BorderWidthHint)),
+            DesignerProperty.Number("CornerRadius", () => Strings.PropertyCornerRadius, () => Frame().CornerRadius, v => Set(Frame() with { CornerRadius = Positive(v, 200) }), description: () => FromTheme(ThemeFormat.Frame?.CornerRadius)),
         ])
         {
             IsExpanded = false,

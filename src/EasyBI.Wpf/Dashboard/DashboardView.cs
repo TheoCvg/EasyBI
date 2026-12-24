@@ -127,6 +127,7 @@ public partial class DashboardView : Control
 
     public DashboardView()
     {
+        SetResourceReference(BackgroundProbeProperty, EasyBITheme.BackgroundBrushKey);
         Panel = new DashboardPanel();
         SelectedItems = new ReadOnlyObservableCollection<DashboardItem>(_selected);
         // A logical child: it inherits the view's properties and resources wherever the template shows it
@@ -440,6 +441,10 @@ public partial class DashboardView : Control
         if (_report.Theme is not { } theme) ClearValue(EasyBITheme.ReportThemeProperty);
         else if (ReadLocalValue(EasyBITheme.ReportThemeProperty) is not ReportTheme shown || !ReportTheme.AreSame(shown, theme)) EasyBITheme.SetReportTheme(this, theme);
     }
+
+    // The page of a theme with dark colors follows an application that becomes dark
+    private static readonly DependencyProperty BackgroundProbeProperty = DependencyProperty.Register(
+        "BackgroundProbe", typeof(object), typeof(DashboardView), new PropertyMetadata(null, (d, _) => d.CoerceValue(BackgroundProperty)));
 
     private Brush? PageBackground() =>
         EasyBITheme.GetReportTheme(this)?.PageBackground(EasyBITheme.IsDark(this)) is { } color ? ThemeColor.Brush(BiTheme.Default, color) : null;

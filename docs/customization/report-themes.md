@@ -82,7 +82,7 @@ For each setting, the first that says something wins:
 3. all the visuals, in the theme (`Visuals`, `Colors`, `Font`);
 4. the application.
 
-The Format tab shows what the theme gives, and **↺** goes back to it. Texts, images and variables on the page only take the look of their
+The Format tab shows what the theme gives (a color as *From the theme*, a number in the tooltip of its setting), and **↺** goes back to it. Texts, images and variables on the page only take the look of their
 `Types`, so that a frame for the charts does not surround a title.
 
 !!! note "Font size of a text"
@@ -115,6 +115,8 @@ A theme file has its own [JSON schema](../schemas/easybi-theme.json), which give
     <bi:VisualView Context="{Binding Context}" Definition="{Binding Sales}" />
 </Grid>
 ```
+
+Set it on a parent of a `DashboardView` or a `ReportEditor`, not on the `DashboardView`, which sets its own from the report.
 
 A renderer of yours finds the result in `IVisualHost.Theme`: the colors, `FontFamily`, and `Sized(14)` for a text of 14 at the usual size. The rules are in
 `ReportTheme` (`Apply`, `Over`), without WPF.

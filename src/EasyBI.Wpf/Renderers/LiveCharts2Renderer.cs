@@ -616,7 +616,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             Fill = new SolidColorPaint(color.WithAlpha(0x26)),
             Stroke = new SolidColorPaint(color.WithAlpha(0x99), 1),
             Label = band.Label,
-            LabelSize = 11,
+            LabelSize = theme.Sized(11),
             LabelPaint = TextPaint(Parse(theme.MutedForeground) ?? color, theme),
             ZIndex = -1,
         };
@@ -855,7 +855,7 @@ public sealed class LiveCharts2Renderer : IVisualRenderer
             view.CoreChart is { DrawMarginSize: { Width: > 0 } size, DrawMarginLocation: var location }
                 ? new Rect(location.X, location.Y, size.Width, size.Height)
                 : null,
-            ValueFormatter.Format(total, source.Format), source.Name);
+            ValueFormatter.Format(total, source.Format), source.Name, host.Theme.FontScale);
         // LiveCharts2 measures the pie after WPF's layout
         view.UpdateFinished += _ => view.Dispatcher.InvokeAsync(label.Place);
         return label;

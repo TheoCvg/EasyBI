@@ -15,7 +15,14 @@ public sealed record ReportTheme
     public const double DefaultFontSize = 12;
 
     /// <summary>The entry of the <see cref="ReportThemeCatalog"/> the theme comes from; empty for one the end user customized.</summary>
-    public string Id { get; init; } = "";
+    public string Id
+    {
+        get => _id;
+        // A file may say null
+        init => _id = value ?? "";
+    }
+
+    private readonly string _id = "";
 
     /// <summary>What the end user reads; null for a theme without a name.</summary>
     public LocalizedText? Name { get; init; }
@@ -58,7 +65,7 @@ public sealed record ReportTheme
         var own = isDark && Dark is { } dark ? dark : Colors;
         var palette = Readable(own?.Palette) ?? Readable(Colors?.Palette) ?? application.Palette;
         var (background, text) = (Readable(own?.VisualBackground), Readable(own?.Text));
-        var hasSurface = background is not null || text is not null;
+        var hasSurface = HasSurface(isDark);
         var surface = background ?? application.Background ?? "#FFFFFF";
         // A text that reads on the background of the theme, whatever the application's
         var foreground = text ?? (background is null ? application.Foreground : BiTheme.TextOn(background));
@@ -75,6 +82,14 @@ public sealed record ReportTheme
             FontFamily = string.IsNullOrWhiteSpace(Font?.Family) ? application.FontFamily : Font!.Family,
             FontSize = Font?.Size is { } size ? Compat.Clamp(size, 6, 48) : application.FontSize,
         };
+    }
+
+    /// <summary>Whether the theme says what visuals are drawn on, or in which color they are written: their surfaces are then its own.</summary>
+    /// <param name="isDark">Whether the application is dark (<see cref="Dark"/>).</param>
+    public bool HasSurface(bool isDark)
+    {
+        var own = isDark && Dark is { } dark ? dark : Colors;
+        return (Readable(own?.VisualBackground) ?? Readable(own?.Text)) is not null;
     }
 
     /// <summary>What the page is drawn on, as <c>#RRGGBB</c>; null for the application's background.</summary>

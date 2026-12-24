@@ -62,7 +62,7 @@ public sealed class OxyPlotRenderer : IVisualRenderer
         return new ChartCenterLabel(view, () => model.PlotArea is { Width: > 0, Height: > 0 } area
                 ? new Rect(area.Left, area.Top, area.Width, area.Height)
                 : null,
-            ValueFormatter.Format(source.Points.Select(p => p.Value).OfType<double>().Sum(), source.Format), source.Name);
+            ValueFormatter.Format(source.Points.Select(p => p.Value).OfType<double>().Sum(), source.Format), source.Name, host.Theme.FontScale);
     }
 
     private static void Fit(PlotView view, PlotModel model, VisualDescription visual, LegendPager? pager)

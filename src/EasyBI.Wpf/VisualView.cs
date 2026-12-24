@@ -70,18 +70,24 @@ public class VisualView : ContentControl
 
     // Follow the theme: these properties take the theme's resources, and redraw the chart when they change
     private static readonly DependencyProperty ForegroundProbeProperty = DependencyProperty.Register(
-        "ForegroundProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, OnThemeChanged));
+        "ForegroundProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, OnResourcesChanged));
 
     private static readonly DependencyProperty PaletteProbeProperty = DependencyProperty.Register(
-        "PaletteProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, OnThemeChanged));
+        "PaletteProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, OnResourcesChanged));
+
+    private static readonly DependencyProperty SurfaceProbeProperty = DependencyProperty.Register(
+        "SurfaceProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, OnResourcesChanged));
 
     // Never the report theme's: tells whether the application is light or dark
     private static readonly DependencyProperty BackgroundProbeProperty = DependencyProperty.Register(
-        "BackgroundProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, (d, e) =>
-        {
-            ((VisualView)d).UpdateReportTheme();
-            OnThemeChanged(d, e);
-        }));
+        "BackgroundProbe", typeof(object), typeof(VisualView), new PropertyMetadata(null, OnResourcesChanged));
+
+    // The report theme keeps what the application leaves to it, and completes what it changed
+    private static void OnResourcesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        ((VisualView)d).UpdateReportTheme();
+        OnThemeChanged(d, e);
+    }
 
     private readonly ReportThemeResources _themeResources;
     private CancellationTokenSource? _pending;
@@ -107,6 +113,7 @@ public class VisualView : ContentControl
         SetResourceReference(BackgroundProbeProperty, EasyBITheme.BackgroundBrushKey);
         SetResourceReference(ForegroundProbeProperty, EasyBITheme.ForegroundBrushKey);
         SetResourceReference(PaletteProbeProperty, EasyBITheme.ChartPaletteKey);
+        SetResourceReference(SurfaceProbeProperty, EasyBITheme.SurfaceBrushKey);
         // The menu key, or a right click the renderer left: the menu of the visual as a whole
         ContextMenuOpening += (_, e) =>
         {
@@ -699,7 +706,7 @@ public class VisualView : ContentControl
 
     // What the visual shows, and around what
     private UIElement? _shownBody;
-    private (string Title, VisualFormat? Format, string? TitleColor, ReportTheme? Theme, bool ShowTitle, bool ShowFrame)? _shownHeader;
+    private (string Title, VisualFormat? Format, string? TitleColor, string? Foreground, ReportTheme? Theme, bool ShowTitle, bool ShowFrame)? _shownHeader;
 
     private void Show(VisualDefinition visual, UIElement body)
     {
@@ -742,9 +749,9 @@ public class VisualView : ContentControl
     }
 
     // The title takes its color once: another theme makes another header
-    private (string Title, VisualFormat? Format, string? TitleColor, ReportTheme? Theme, bool ShowTitle, bool ShowFrame) HeaderOf(VisualDefinition visual) =>
+    private (string Title, VisualFormat? Format, string? TitleColor, string? Foreground, ReportTheme? Theme, bool ShowTitle, bool ShowFrame) HeaderOf(VisualDefinition visual) =>
         (visual.Title, visual.Format, ThemeColor.Hex(EasyBITheme.ChartTheme(this, Context?.Theme), visual.Format?.Title?.Color ?? ThemeColors.Muted),
-            EasyBITheme.GetReportTheme(this), ShowTitle, ShowFrame);
+            EasyBITheme.ChartTheme(this, Context?.Theme).Foreground, EasyBITheme.GetReportTheme(this), ShowTitle, ShowFrame);
 
     // The title and the line under it, one of them or null for none
     private StackPanel? Titles(VisualDefinition visual)

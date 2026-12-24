@@ -118,6 +118,8 @@ internal static class Strings
     public static string PropertiesColors => Get();
     public static string PropertiesFrame => Get();
     public static string ThemeButton => Get();
+    public static string FormatFromThemeHint => Get();
+    public static string ColorFromTheme => Get();
     public static string ThemeButtonHint => Get();
     public static string ThemeTitle => Get();
     public static string ThemeNone => Get();

@@ -75,19 +75,22 @@ public sealed class ReportThemeEditor : ObservableObject
     public ReportTheme? Theme
     {
         get => _theme;
-        set
-        {
-            if (ReportTheme.AreSame(_theme, value)) return;
-            _theme = value;
-            if (value?.Dark is null) _isEditingDark = false;
-            _selected = OptionOf(value);
-            Error = null;
-            ListPalette();
-            foreach (var color in Colors) color.Sync();
-            OnPropertyChanged(string.Empty);
-            CommandManager.InvalidateRequerySuggested();
-            Changed?.Invoke(this, EventArgs.Empty);
-        }
+        // Another theme: the colors to change first are those the application shows
+        set => Take(value, IsApplicationDark);
+    }
+
+    private void Take(ReportTheme? theme, bool isEditingDark)
+    {
+        if (ReportTheme.AreSame(_theme, theme)) return;
+        _theme = theme;
+        _isEditingDark = isEditingDark && theme?.Dark is not null;
+        _selected = OptionOf(theme);
+        Error = null;
+        ListPalette();
+        foreach (var color in Colors) color.Sync();
+        OnPropertyChanged(string.Empty);
+        CommandManager.InvalidateRequerySuggested();
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Whether the catalog has a newer version of the theme the report was saved with.</summary>
@@ -255,7 +258,7 @@ public sealed class ReportThemeEditor : ObservableObject
                     if (v is not null) colors[index] = v;
                     else if (colors.Count > 1) colors.RemoveAt(index);
                     SetPalette(colors);
-                }));
+                }, isRemovable: true));
         }
         foreach (var color in Palette) color.Sync();
     }
@@ -266,7 +269,7 @@ public sealed class ReportThemeEditor : ObservableObject
         var theme = _theme ?? new();
         if (!isRenamed && (theme.Id.Length > 0 || _theme is null))
             theme = theme with { Name = theme.Name is { } name ? Strings.Format(Strings.ThemeCustomizedName, name) : Strings.ThemeCustomized };
-        Theme = change(theme with { Id = "" });
+        Take(change(theme with { Id = "" }), _isEditingDark);
     }
 
     // The entry of a theme: the catalog's when it is that one, else its own, after the others
@@ -302,10 +305,13 @@ public sealed class ReportThemeColor : ObservableObject
     private readonly Func<string> _label;
     private readonly Func<string?> _get;
     private readonly Action<string?> _set;
+    private readonly bool _isRemovable;
     private string _text;
 
-    internal ReportThemeColor(string key, Func<string> label, Func<string?> get, Action<string?> set)
+    // A color of the palette is removed by its button only: its box is empty while another color is typed
+    internal ReportThemeColor(string key, Func<string> label, Func<string?> get, Action<string?> set, bool isRemovable = false)
     {
+        _isRemovable = isRemovable;
         (Key, _label, _get, _set) = (key, label, get, set);
         _text = get() ?? "";
         ClearCommand = new RelayCommand(() => _set(null), () => Color is not null);
@@ -330,7 +336,10 @@ public sealed class ReportThemeColor : ObservableObject
         set
         {
             if (!SetProperty(ref _text, value ?? "")) return;
-            if (_text.Length == 0) _set(null);
+            if (_text.Length == 0)
+            {
+                if (!_isRemovable) _set(null);
+            }
             else if (ColorChoice.IsHex(_text) && _text != Color) _set(_text);
         }
     }

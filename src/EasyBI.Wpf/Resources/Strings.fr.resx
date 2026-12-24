@@ -1710,4 +1710,10 @@
   <data name="ThemeUpdateHint" xml:space="preserve">
     <value>Ce thème a changé depuis que le rapport a été enregistré.</value>
   </data>
+  <data name="FormatFromThemeHint" xml:space="preserve">
+    <value>Donné par le thème : {0}</value>
+  </data>
+  <data name="ColorFromTheme" xml:space="preserve">
+    <value>Du thème</value>
+  </data>
 </root>

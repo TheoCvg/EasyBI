@@ -12,11 +12,27 @@ internal sealed class ReportThemeResources
     private readonly FrameworkElement _element;
     private ResourceDictionary? _resources;
     private string _shown = "";
+    private bool _updating;
 
     public ReportThemeResources(FrameworkElement element) => _element = element;
 
     /// <summary>Gives the element the resources of its report theme (<see cref="EasyBITheme.ReportThemeProperty"/>), and none without a theme.</summary>
     public void Update(BiTheme? application)
+    {
+        // Its own changes tell the element that its resources changed
+        if (_updating) return;
+        _updating = true;
+        try
+        {
+            Replace(application);
+        }
+        finally
+        {
+            _updating = false;
+        }
+    }
+
+    private void Replace(BiTheme? application)
     {
         var theme = EasyBITheme.GetReportTheme(_element);
         // What the visual was given last time is not the application's
@@ -24,11 +40,15 @@ internal sealed class ReportThemeResources
         var own = EasyBITheme.ApplicationTheme(_element, application);
         var colors = theme?.Over(own, EasyBITheme.IsDark(_element));
         var isOnSurface = theme is not null && EasyBITheme.HasSurface(_element, theme);
-        var shown = colors is null ? "" : string.Join("|", [.. colors.Palette, colors.Foreground, colors.MutedForeground, colors.GridLine, colors.Background, colors.Success, colors.Warning, colors.Error, isOnSurface.ToString()]);
+        // Of the application too: what is the same as its own is not in them
+        var shown = colors is null ? "" : string.Join("|", Key(colors), Key(own), isOnSurface.ToString());
         if (shown != _shown || _resources is null) _resources = colors is null ? null : Resources(colors, own, isOnSurface);
         _shown = shown;
         if (_resources is not null) _element.Resources.MergedDictionaries.Add(_resources);
     }
+
+    private static string Key(BiTheme colors) =>
+        string.Join("|", [.. colors.Palette, colors.Foreground, colors.MutedForeground, colors.GridLine, colors.Background, colors.Success, colors.Warning, colors.Error]);
 
     private static ResourceDictionary Resources(BiTheme colors, BiTheme application, bool isOnSurface)
     {
@@ -44,15 +64,18 @@ internal sealed class ReportThemeResources
         }
         if (colors.Warning != application.Warning) Add(EasyBITheme.WarningBrushKey, colors.Warning);
         if (colors.Error != application.Error) Add(EasyBITheme.ErrorBrushKey, colors.Error);
-        var palette = new ChartPalette();
-        foreach (var color in colors.Palette)
-            if (ThemeColor.Brush(colors, color) is { } brush) palette.Add(brush.Color);
-        resources[EasyBITheme.ChartPaletteKey] = palette;
+        if (!colors.Palette.SequenceEqual(application.Palette))
+        {
+            var palette = new ChartPalette();
+            foreach (var color in colors.Palette)
+                if (ThemeColor.Brush(colors, color) is { } brush) palette.Add(brush.Color);
+            resources[EasyBITheme.ChartPaletteKey] = palette;
+        }
         if (!isOnSurface) return resources;
 
         // The surfaces the theme does not name come from its own
         var (surface, text, accent) = (colors.Background, colors.Foreground, colors.ColorAt(0));
-        Add(EasyBITheme.SurfaceBrushKey, surface);
+        if (surface != application.Background) Add(EasyBITheme.SurfaceBrushKey, surface);
         Add(EasyBITheme.SurfaceAltBrushKey, ValueStyler.Mix(surface, text, 0.04));
         Add(EasyBITheme.HoverBrushKey, ValueStyler.Mix(surface, text, 0.1));
         Add(EasyBITheme.BorderBrushKey, ValueStyler.Mix(surface, text, 0.15));

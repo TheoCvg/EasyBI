@@ -13,15 +13,18 @@ public sealed class ChartCenterLabel : Grid
     private readonly FrameworkElement _chart;
     private readonly Func<Rect?> _plotArea;
     private readonly StackPanel _label;
+    private readonly double _fontScale;
     private readonly Canvas _layer = new() { IsHitTestVisible = false };
 
-    public ChartCenterLabel(FrameworkElement chart, Func<Rect?> plotArea, string text, string caption)
+    public ChartCenterLabel(FrameworkElement chart, Func<Rect?> plotArea, string text, string caption, double fontScale = 1)
     {
+        // The hole of a donut does not grow with the font
+        _fontScale = Math.Min(fontScale, 1.4);
         _chart = chart;
         _plotArea = plotArea;
         Value = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }
             .Themed(TextBlock.ForegroundProperty, EasyBITheme.ForegroundBrushKey);
-        Caption = new TextBlock { Text = caption, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center }
+        Caption = new TextBlock { Text = caption, FontSize = 11 * _fontScale, HorizontalAlignment = HorizontalAlignment.Center }
             .Themed(TextBlock.ForegroundProperty, EasyBITheme.MutedForegroundBrushKey);
         _label = new StackPanel { Children = { Value, Caption } };
         _layer.Children.Add(_label);
@@ -45,7 +48,7 @@ public sealed class ChartCenterLabel : Grid
             return;
         }
         // About a third of a donut's hole, which is half of the pie
-        var fontSize = Compat.Clamp(Math.Min(area.Width, area.Height) / 13, 11, 26);
+        var fontSize = Compat.Clamp(Math.Min(area.Width, area.Height) / 13, 11, 26) * _fontScale;
         if (Value.FontSize != fontSize) Value.FontSize = fontSize;
         _label.Visibility = Visibility.Visible;
         _label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

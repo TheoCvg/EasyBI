@@ -116,7 +116,7 @@ public static class EasyBITheme
 
     /// <summary>Whether a report theme says what visuals are drawn on, or in which color they are written: the surfaces are then its own.</summary>
     internal static bool HasSurface(FrameworkElement element, ReportTheme theme) =>
-        (IsDark(element) && theme.Dark is { } dark ? dark : theme.Colors) is { } colors && (colors.VisualBackground is not null || colors.Text is not null);
+        theme.HasSurface(IsDark(element));
 
     /// <summary>
     /// The colors and the font charts are drawn with at <paramref name="element"/>: those of the report's theme

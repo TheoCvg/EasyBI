@@ -85,7 +85,7 @@ public sealed record VisualFormat
             }),
             // The color of a value chosen here covers those given to it there, for one measure or for all
             Colors = Merge(Colors, defaults.Colors, (own, other) =>
-                [.. own, .. other.Where(c => !own.Any(o => o.Field == c.Field && o.Value == c.Value && (o.Measure is null || o.Measure == c.Measure)))]),
+                [.. own, .. other.Where(c => c is not null && !own.Any(o => o?.Field == c.Field && o.Value == c.Value && (o.Measure is null || o.Measure == c.Measure)))]),
         };
 
         static T? Merge<T>(T? own, T? other, Func<T, T, T> merge) where T : class => own is null ? other : other is null ? own : merge(own, other);

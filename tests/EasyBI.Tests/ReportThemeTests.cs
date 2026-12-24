@@ -103,6 +103,16 @@ public class ReportThemeTests
     }
 
     [Fact]
+    public void Nulls_in_a_file_are_left_out()
+    {
+        var theme = ReportSerializer.DeserializeTheme("""{"schema":"easybi-theme/v1","id":null,"colors":{"visualBackground":"white"},"visuals":{"colors":[null]}}""");
+
+        Assert.Equal("", theme.Id);
+        Assert.False(theme.HasSurface(false));
+        Assert.Single(theme.Apply(Bars(new() { Colors = [new("Region", "#333333")] })).Format!.Colors!);
+    }
+
+    [Fact]
     public void Texts_keep_their_proportion_to_the_size_of_the_font()
     {
         var shown = new ReportTheme { Font = new() { Family = "Georgia", Size = 18 } }.Over(Light, false);

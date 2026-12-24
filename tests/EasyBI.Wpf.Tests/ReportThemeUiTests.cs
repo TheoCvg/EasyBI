@@ -113,6 +113,33 @@ public class ReportThemeUiTests
     }, Report with { Theme = Brand });
 
     [Fact]
+    public void What_the_theme_leaves_out_follows_the_application() => Shown((editor, _) =>
+    {
+        var window = Window.GetWindow(editor)!;
+        var view = All<VisualView>(editor.Dashboard).First();
+        window.Resources[EasyBITheme.ChartPaletteKey] = new ChartPalette { Colors.Red };
+        Settle();
+        Assert.Equal("#FFFF0000", EasyBITheme.ChartTheme(view).Palette[0]);
+
+        // Surfaces mixed with the application's
+        var before = Hex((Brush)view.FindResource(EasyBITheme.SurfaceAltBrushKey));
+        window.Resources[EasyBITheme.SurfaceBrushKey] = Brushes.Pink;
+        Settle();
+        Assert.Equal("#FFFFC0CB", Hex((Brush)view.FindResource(EasyBITheme.SurfaceBrushKey)));
+        Assert.NotEqual(before, Hex((Brush)view.FindResource(EasyBITheme.SurfaceAltBrushKey)));
+    }, Report with { Theme = new() { Colors = new() { Text = "#332211" }, Font = new() { Family = "Georgia" } } });
+
+    [Fact]
+    public void A_page_with_a_background_of_its_own_follows_an_application_that_becomes_dark() => Shown((editor, _) =>
+    {
+        editor.Dashboard.Background = Brushes.Transparent;
+        Assert.Equal("#FFFFF8E7", Hex(editor.Dashboard.Background));
+        ((EasyBIThemeDictionary)Window.GetWindow(editor)!.Resources.MergedDictionaries[0]).Mode = EasyBIThemeMode.Dark;
+        Settle();
+        Assert.Equal("#FF101010", Hex(editor.Dashboard.Background));
+    }, Report with { Theme = Brand });
+
+    [Fact]
     public void Changing_the_theme_is_one_change_of_the_report_that_is_undone() => Shown((editor, _) =>
     {
         editor.Dashboard.SetReportTheme(Brand);
@@ -295,6 +322,29 @@ public class ReportThemeUiTests
         Assert.Equal("#332211", editor.Colors.Single(c => c.Key == "Text").Text);
         editor.HasDarkColors = true;
         Assert.Equal(("#332211", true), (editor.Theme.Dark!.Text, editor.IsEditingDark));
+    });
+
+    [Fact]
+    public void Picking_a_theme_in_a_dark_application_lists_its_dark_colors() => Sta.Run(() =>
+    {
+        var editor = Editor(isDark: true);
+        editor.Selected = editor.Options.Single(o => o.Theme == Brand);
+        Assert.True(editor.IsEditingDark);
+        // The one being changed stays listed
+        editor.IsEditingDark = false;
+        editor.Colors.Single(c => c.Key == "Text").Text = "#000000";
+        Assert.False(editor.IsEditingDark);
+        Assert.Equal(("#000000", "#EEEEEE"), (editor.Theme!.Colors!.Text, editor.Theme.Dark!.Text));
+    });
+
+    [Fact]
+    public void A_color_being_retyped_stays_in_the_palette() => Sta.Run(() =>
+    {
+        var editor = Editor(Brand);
+        editor.Palette[0].Text = "";
+        Assert.Same(Brand, editor.Theme);
+        editor.Palette[0].Text = "#123456";
+        Assert.Equal(["#123456", "#11AA11"], editor.Theme!.Colors!.Palette!);
     });
 
     [Fact]
