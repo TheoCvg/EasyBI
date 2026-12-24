@@ -15,29 +15,14 @@
   <data name="WindowTitle" xml:space="preserve">
     <value>EasyBI – demo</value>
   </data>
-  <data name="Tagline" xml:space="preserve">
-    <value> · self-service BI for WPF</value>
-  </data>
   <data name="Language" xml:space="preserve">
-    <value>Language:</value>
+    <value>Language</value>
   </data>
   <data name="Renderer" xml:space="preserve">
-    <value>Renderer:</value>
-  </data>
-  <data name="Open" xml:space="preserve">
-    <value>Open…</value>
+    <value>Renderer</value>
   </data>
   <data name="Save" xml:space="preserve">
-    <value>Save…</value>
-  </data>
-  <data name="DashboardTab" xml:space="preserve">
-    <value>  Dashboard  </value>
-  </data>
-  <data name="EditorTab" xml:space="preserve">
-    <value>  Editor  </value>
-  </data>
-  <data name="Tip" xml:space="preserve">
-    <value>Tip: click a bar, a slice or a table row to filter the other visuals; right-click it to go to another dashboard on its data. Drag a field from the left onto the dashboard to make a visual, or onto a visual to add it. Hover an item to move it (⠿), resize it (◢) or add an item next to it (+); double-click a text to edit it.</value>
+    <value>Save</value>
   </data>
   <data name="ReportFileFilter" xml:space="preserve">
     <value>EasyBI report (*.easybi.json)|*.easybi.json</value>
@@ -90,9 +75,6 @@
   <data name="DashboardNote" xml:space="preserve">
     <value>Revenue is shown excluding tax. Use the ⋮ menu of a band to switch between grid, horizontal scroll and wrap.</value>
   </data>
-  <data name="Theme" xml:space="preserve">
-    <value>Theme</value>
-  </data>
   <data name="ThemeLibrary" xml:space="preserve">
     <value>Style</value>
   </data>
@@ -113,9 +95,6 @@
   </data>
   <data name="DataSourceSqlite5M" xml:space="preserve">
     <value>SQLite (5 million sales)</value>
-  </data>
-  <data name="GeneratingDatabase" xml:space="preserve">
-    <value>Generating the database ({0:N0} sales), once…</value>
   </data>
   <data name="QueriesRunning" xml:space="preserve">
     <value>{0} queries running…</value>
@@ -144,12 +123,6 @@
   <data name="TopProducts" xml:space="preserve">
     <value>Top products</value>
   </data>
-  <data name="XamlOnlyTab" xml:space="preserve">
-    <value>  XAML only  </value>
-  </data>
-  <data name="XamlOnlyTip" xml:space="preserve">
-    <value>This designer has no view-model and no code-behind: its context is bound, a behavior keeps the visual a bar chart, the buttons undo and redo with commands, and the visual on the right is bound to the designer's Visual.</value>
-  </data>
   <data name="BoundVisual" xml:space="preserve">
     <value>Bound to the designer's Visual</value>
   </data>
@@ -158,12 +131,6 @@
   </data>
   <data name="SalesDatabaseNotAnswering" xml:space="preserve">
     <value>The sales database is not answering. Try again in a moment.</value>
-  </data>
-  <data name="DataSourceServer" xml:space="preserve">
-    <value>Server over HTTP (EasyBI.Sample.Server)</value>
-  </data>
-  <data name="ServerNotRunning" xml:space="preserve">
-    <value>The demo's server does not answer at {0}. Start it with: dotnet run --project samples/EasyBI.Sample.Server</value>
   </data>
   <data name="SalesServerNotAnswering" xml:space="preserve">
     <value>The sales server is not answering. Try again in a moment.</value>
@@ -236,5 +203,674 @@
   </data>
   <data name="CommandInspectHint" xml:space="preserve">
     <value>Shows the command and its context as JSON</value>
+  </data>
+  <data name="Mode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="ModeLocal" xml:space="preserve">
+    <value>Local (in memory)</value>
+  </data>
+  <data name="ModeServer" xml:space="preserve">
+    <value>Client-server (HTTP)</value>
+  </data>
+  <data name="ServerStarting" xml:space="preserve">
+    <value>Starting the server…</value>
+  </data>
+  <data name="PreparingDatabase" xml:space="preserve">
+    <value>Preparing the database…</value>
+  </data>
+  <data name="AddSales" xml:space="preserve">
+    <value>+ 2,000 sales</value>
+  </data>
+  <data name="AddSalesHint" xml:space="preserve">
+    <value>Adds sales to those in memory, as others would come in: the visuals refresh.</value>
+  </data>
+  <data name="Menu_Reports" xml:space="preserve">
+    <value>Reports</value>
+  </data>
+  <data name="Menu_Controls" xml:space="preserve">
+    <value>In your application</value>
+  </data>
+  <data name="Menu_Backend" xml:space="preserve">
+    <value>Frontend and backend</value>
+  </data>
+  <data name="Report_overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="Report_overview_About" xml:space="preserve">
+    <value>A whole report. Click a bar to filter the other visuals, right-click it to open another report on its data, select a visual to change it in the panes.</value>
+  </data>
+  <data name="Report_types" xml:space="preserve">
+    <value>Visual types</value>
+  </data>
+  <data name="Report_types_About" xml:space="preserve">
+    <value>Every type of visual, one of them written by the application. The pages are at the bottom.</value>
+  </data>
+  <data name="Report_charts" xml:space="preserve">
+    <value>Charts in detail</value>
+  </data>
+  <data name="Report_charts_About" xml:space="preserve">
+    <value>What a chart can do beyond its type.</value>
+  </data>
+  <data name="Report_calculations" xml:space="preserve">
+    <value>Calculations</value>
+  </data>
+  <data name="Report_calculations_About" xml:space="preserve">
+    <value>Comparisons over time, shares, measures written as formulas, and what the application adds to EasyBI's lists.</value>
+  </data>
+  <data name="Report_model" xml:space="preserve">
+    <value>Data model</value>
+  </data>
+  <data name="Report_model_About" xml:space="preserve">
+    <value>Sales, customers, regions and budgets: four related models, with columns and hierarchies added by the report.</value>
+  </data>
+  <data name="Report_filters" xml:space="preserve">
+    <value>Filters and variables</value>
+  </data>
+  <data name="Report_filters_About" xml:space="preserve">
+    <value>The Filters pane on the left holds the filters of the visual, of the page and of the report. Try the reading mode: a locked filter cannot be changed, a hidden one does not show.</value>
+  </data>
+  <data name="Report_look" xml:space="preserve">
+    <value>Look</value>
+  </data>
+  <data name="Report_look_About" xml:space="preserve">
+    <value>The Format tab, conditional formatting, and the theme of a report (here the application's own).</value>
+  </data>
+  <data name="Report_layout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Report_layout_About" xml:space="preserve">
+    <value>Pages in a grid, in three kinds of bands, or free pages where each visual has its place to the pixel.</value>
+  </data>
+  <data name="Screen_dashboard" xml:space="preserve">
+    <value>Dashboard and navigation</value>
+  </data>
+  <data name="Screen_dashboard_About" xml:space="preserve">
+    <value>DashboardView, FilterBar and FieldList in a screen of the application. Drag fields onto the dashboard; right-click a bar to open another report on its data, then come back.</value>
+  </data>
+  <data name="Screen_visual" xml:space="preserve">
+    <value>Editor of one visual</value>
+  </data>
+  <data name="Screen_visual_About" xml:space="preserve">
+    <value>A VisualEditor written in XAML only. Behaviors keep the visual a bar chart of three measures at most; the visual on the right is bound to it.</value>
+  </data>
+  <data name="Screen_screen" xml:space="preserve">
+    <value>Visuals in your screen</value>
+  </data>
+  <data name="Screen_screen_About" xml:space="preserve">
+    <value>Visuals written in C#, driven by the controls of the application, which completes their tooltips (the manager of the region) and their menu (right-click a bar).</value>
+  </data>
+  <data name="Screen_custom" xml:space="preserve">
+    <value>Customized editor</value>
+  </data>
+  <data name="Screen_custom_About" xml:space="preserve">
+    <value>The report editor with a button, a pane, a setting (Format tab) and an entry in the menu of a field added by the application, the tooltip well left out and a rule in code: no pie by customer.</value>
+  </data>
+  <data name="Screen_exchanges" xml:space="preserve">
+    <value>What travels</value>
+  </data>
+  <data name="Screen_exchanges_About" xml:space="preserve">
+    <value>The requests of the application to its server and the JSON of their answers: descriptions of visuals and the results of their queries.</value>
+  </data>
+  <data name="SaveHint" xml:space="preserve">
+    <value>Saves the report in the backend: in memory, or on the server.</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="ResetHint" xml:space="preserve">
+    <value>Goes back to the report of the demo.</value>
+  </data>
+  <data name="SaveFile" xml:space="preserve">
+    <value>Save to a file…</value>
+  </data>
+  <data name="OpenFile" xml:space="preserve">
+    <value>Open a file…</value>
+  </data>
+  <data name="SavedInMemory" xml:space="preserve">
+    <value>Saved in memory</value>
+  </data>
+  <data name="SavedOnServer" xml:space="preserve">
+    <value>Saved on the server</value>
+  </data>
+  <data name="PeriodSameWeekday" xml:space="preserve">
+    <value>Same weekday last year</value>
+  </data>
+  <data name="PeriodSameWeekdayShort" xml:space="preserve">
+    <value>52 weeks ago</value>
+  </data>
+  <data name="AccumulationFiscalYear" xml:space="preserve">
+    <value>Fiscal year to date (April)</value>
+  </data>
+  <data name="AggregationRange" xml:space="preserve">
+    <value>Range</value>
+  </data>
+  <data name="ShowAsPerThousand" xml:space="preserve">
+    <value>‰ of the grand total</value>
+  </data>
+  <data name="Page_comparison" xml:space="preserve">
+    <value>Compare</value>
+  </data>
+  <data name="Page_comparison_About" xml:space="preserve">
+    <value>Bars, stacked bars and points. The last one, a ranking, is a type of the application: RankingRenderer.cs draws it, and the gallery offers it.</value>
+  </data>
+  <data name="Page_trend" xml:space="preserve">
+    <value>Follow over time</value>
+  </data>
+  <data name="Page_trend_About" xml:space="preserve">
+    <value>Lines and areas over dates.</value>
+  </data>
+  <data name="Page_composition" xml:space="preserve">
+    <value>Break down</value>
+  </data>
+  <data name="Page_composition_About" xml:space="preserve">
+    <value>Pie, donut, and a waterfall: here, what each product gained or lost in a year.</value>
+  </data>
+  <data name="Page_indicators" xml:space="preserve">
+    <value>Key figures and tables</value>
+  </data>
+  <data name="Page_indicators_About" xml:space="preserve">
+    <value>A rise of the costs is bad news: the model says so, and its trend shows in red. The matrix crosses the regions and their channels with the years.</value>
+  </data>
+  <data name="Page_content" xml:space="preserve">
+    <value>Text, image, variable</value>
+  </data>
+  <data name="Page_content_About" xml:space="preserve">
+    <value>What is not a chart. The list below is a variable: the chart and its title follow it.</value>
+  </data>
+  <data name="Type_Bar" xml:space="preserve">
+    <value>Bars</value>
+  </data>
+  <data name="Type_StackedBar" xml:space="preserve">
+    <value>Stacked bars</value>
+  </data>
+  <data name="Type_Scatter" xml:space="preserve">
+    <value>Points: average basket</value>
+  </data>
+  <data name="Type_Ranking" xml:space="preserve">
+    <value>A type of the application: a ranking</value>
+  </data>
+  <data name="Type_Line" xml:space="preserve">
+    <value>Lines</value>
+  </data>
+  <data name="Type_Area" xml:space="preserve">
+    <value>Areas</value>
+  </data>
+  <data name="Type_Pie" xml:space="preserve">
+    <value>Pie</value>
+  </data>
+  <data name="Type_Donut" xml:space="preserve">
+    <value>Donut</value>
+  </data>
+  <data name="Type_Waterfall" xml:space="preserve">
+    <value>Waterfall: change of revenue in 2025</value>
+  </data>
+  <data name="Type_Kpi" xml:space="preserve">
+    <value>Key figures and their trend</value>
+  </data>
+  <data name="Type_Gauge" xml:space="preserve">
+    <value>Gauge and its target</value>
+  </data>
+  <data name="Type_Table" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="Type_Matrix" xml:space="preserve">
+    <value>Matrix</value>
+  </data>
+  <data name="Type_Text" xml:space="preserve">
+    <value>A text, with its size and its weight</value>
+  </data>
+  <data name="Var_Channel" xml:space="preserve">
+    <value>Channel</value>
+  </data>
+  <data name="Page_combined" xml:space="preserve">
+    <value>Combined charts</value>
+  </data>
+  <data name="Page_combined_About" xml:space="preserve">
+    <value>A type for each measure and a second axis; several fields on the axis.</value>
+  </data>
+  <data name="Chart_Mixed" xml:space="preserve">
+    <value>Revenue, margin and margin rate</value>
+  </data>
+  <data name="Chart_Levels" xml:space="preserve">
+    <value>By year, then by region</value>
+  </data>
+  <data name="Page_drill" xml:space="preserve">
+    <value>Go down in the data</value>
+  </data>
+  <data name="Page_drill_About" xml:space="preserve">
+    <value>These visuals have a hierarchy: turn on the ↓ at the top right of one, then click a bar or a slice to see its detail; ↑ comes back.</value>
+  </data>
+  <data name="Chart_DrillDates" xml:space="preserve">
+    <value>Year, quarter, month, day</value>
+  </data>
+  <data name="Chart_DrillProducts" xml:space="preserve">
+    <value>Category, then product</value>
+  </data>
+  <data name="Chart_DrillTable" xml:space="preserve">
+    <value>In a table too</value>
+  </data>
+  <data name="Page_scatter" xml:space="preserve">
+    <value>Cross two measures</value>
+  </data>
+  <data name="Page_scatter_About" xml:space="preserve">
+    <value>Each point is a customer: revenue across, margin up, and the quantity as its size.</value>
+  </data>
+  <data name="Chart_Scatter" xml:space="preserve">
+    <value>The 60 best customers</value>
+  </data>
+  <data name="Page_scale" xml:space="preserve">
+    <value>Scale of the dates</value>
+  </data>
+  <data name="Page_scale_About" xml:space="preserve">
+    <value>The summer of 2024 is filtered out. On a scale its place stays empty; side by side, the months follow each other.</value>
+  </data>
+  <data name="Chart_ScaleOn" xml:space="preserve">
+    <value>Along a scale</value>
+  </data>
+  <data name="Chart_ScaleOff" xml:space="preserve">
+    <value>Side by side</value>
+  </data>
+  <data name="Page_legends" xml:space="preserve">
+    <value>Legends and labels</value>
+  </data>
+  <data name="Page_legends_About" xml:space="preserve">
+    <value>A legend on the chosen side, by pages when it is long; values and fields renamed in one visual.</value>
+  </data>
+  <data name="Chart_LegendPages" xml:space="preserve">
+    <value>A long legend, by pages</value>
+  </data>
+  <data name="Chart_LegendTop" xml:space="preserve">
+    <value>A legend above</value>
+  </data>
+  <data name="Chart_ValueLabels" xml:space="preserve">
+    <value>Values renamed</value>
+  </data>
+  <data name="Chart_Renamed" xml:space="preserve">
+    <value>Fields renamed</value>
+  </data>
+  <data name="Label_Paris" xml:space="preserve">
+    <value>Paris area</value>
+  </data>
+  <data name="Label_North" xml:space="preserve">
+    <value>North</value>
+  </data>
+  <data name="Label_Where" xml:space="preserve">
+    <value>Where it was sold</value>
+  </data>
+  <data name="Label_Turnover" xml:space="preserve">
+    <value>Turnover</value>
+  </data>
+  <data name="Page_tooltips" xml:space="preserve">
+    <value>Tooltips</value>
+  </data>
+  <data name="Page_tooltips_About" xml:space="preserve">
+    <value>Point at a bar: more measures and the share of the bar, or a text of the user.</value>
+  </data>
+  <data name="Chart_TipMeasures" xml:space="preserve">
+    <value>More measures and the share</value>
+  </data>
+  <data name="Chart_TipText" xml:space="preserve">
+    <value>A text with values</value>
+  </data>
+  <data name="Page_comparisons" xml:space="preserve">
+    <value>Compare over time</value>
+  </data>
+  <data name="Page_comparisons_About" xml:space="preserve">
+    <value>A year ago, the period before, two quarters earlier. Third, a period and a presentation defined in the report; last, a period of the application: the same weekday.</value>
+  </data>
+  <data name="Calc_YearAgo" xml:space="preserve">
+    <value>2025 and the year before</value>
+  </data>
+  <data name="Calc_Previous" xml:space="preserve">
+    <value>Change since the quarter before, and over two quarters</value>
+  </data>
+  <data name="Calc_OfReport" xml:space="preserve">
+    <value>Defined in the report: 2023 as base 100</value>
+  </data>
+  <data name="Calc_OfApplication" xml:space="preserve">
+    <value>Defined by the application: the same weekday</value>
+  </data>
+  <data name="Calc_TwoYears" xml:space="preserve">
+    <value>Two years before</value>
+  </data>
+  <data name="Calc_Index" xml:space="preserve">
+    <value>Index (base 100)</value>
+  </data>
+  <data name="Page_accumulations" xml:space="preserve">
+    <value>Accumulate</value>
+  </data>
+  <data name="Page_accumulations_About" xml:space="preserve">
+    <value>Since the start of the year, since the start of the data, or since the start of a fiscal year, which the application adds.</value>
+  </data>
+  <data name="Calc_ToDate" xml:space="preserve">
+    <value>Year to date, and a year ago</value>
+  </data>
+  <data name="Calc_Running" xml:space="preserve">
+    <value>Running total</value>
+  </data>
+  <data name="Calc_Fiscal" xml:space="preserve">
+    <value>Fiscal year to date, from April</value>
+  </data>
+  <data name="Page_shares" xml:space="preserve">
+    <value>Shares</value>
+  </data>
+  <data name="Page_shares_About" xml:space="preserve">
+    <value>A value shown as a share of a total: of all, of its row, of its column, or per thousand, which the application adds.</value>
+  </data>
+  <data name="Calc_ShareAll" xml:space="preserve">
+    <value>Share of the whole</value>
+  </data>
+  <data name="Calc_ShareRow" xml:space="preserve">
+    <value>Channels in each region</value>
+  </data>
+  <data name="Calc_ShareColumn" xml:space="preserve">
+    <value>Products in each year</value>
+  </data>
+  <data name="Page_measures" xml:space="preserve">
+    <value>Formulas</value>
+  </data>
+  <data name="Page_measures_About" xml:space="preserve">
+    <value>Measures written as formulas in the report (edit them with ✎ in the Data pane) and aggregations, one of them added by the application: the range.</value>
+  </data>
+  <data name="Calc_Formulas" xml:space="preserve">
+    <value>Measures of the report</value>
+  </data>
+  <data name="Calc_Aggregations" xml:space="preserve">
+    <value>Aggregations</value>
+  </data>
+  <data name="Calc_MarginPerItem" xml:space="preserve">
+    <value>Margin per item</value>
+  </data>
+  <data name="Calc_BigSales" xml:space="preserve">
+    <value>Share of sales above 1,000 €</value>
+  </data>
+  <data name="Page_relations" xml:space="preserve">
+    <value>Related models</value>
+  </data>
+  <data name="Page_relations_About" xml:space="preserve">
+    <value>Sales by the country of their customer, sales beside the budget of the regions, and a measure over both. Click a country: the sales follow.</value>
+  </data>
+  <data name="Model_ByCountry" xml:space="preserve">
+    <value>Sales by country of the customer</value>
+  </data>
+  <data name="Model_Countries" xml:space="preserve">
+    <value>Customers by country</value>
+  </data>
+  <data name="Model_Budget" xml:space="preserve">
+    <value>Sales, budget and achievement</value>
+  </data>
+  <data name="Model_Zones" xml:space="preserve">
+    <value>By zone and manager</value>
+  </data>
+  <data name="Model_Achieved" xml:space="preserve">
+    <value>Achieved</value>
+  </data>
+  <data name="Page_columns" xml:space="preserve">
+    <value>Columns of the report</value>
+  </data>
+  <data name="Page_columns_About" xml:space="preserve">
+    <value>Countries put in groups, ages in bins of ten years, sales told apart by a formula, and customers by what they bought: columns that the report adds to the models.</value>
+  </data>
+  <data name="Model_Groups" xml:space="preserve">
+    <value>Groups and bins</value>
+  </data>
+  <data name="Model_Formula" xml:space="preserve">
+    <value>A formula on each sale</value>
+  </data>
+  <data name="Model_Related" xml:space="preserve">
+    <value>Customers by what they bought</value>
+  </data>
+  <data name="Model_Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Model_French" xml:space="preserve">
+    <value>French-speaking</value>
+  </data>
+  <data name="Model_Others" xml:space="preserve">
+    <value>Others</value>
+  </data>
+  <data name="Model_Ages" xml:space="preserve">
+    <value>Age group</value>
+  </data>
+  <data name="Model_Size" xml:space="preserve">
+    <value>Size of the sale</value>
+  </data>
+  <data name="Model_Large" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="Model_Small" xml:space="preserve">
+    <value>Small</value>
+  </data>
+  <data name="Model_Revenue" xml:space="preserve">
+    <value>Revenue of the customer</value>
+  </data>
+  <data name="Model_RevenueBins" xml:space="preserve">
+    <value>Revenue of the customer, in bins</value>
+  </data>
+  <data name="Model_Place" xml:space="preserve">
+    <value>Region, channel, product</value>
+  </data>
+  <data name="Page_hierarchies" xml:space="preserve">
+    <value>Hierarchies</value>
+  </data>
+  <data name="Page_hierarchies_About" xml:space="preserve">
+    <value>A hierarchy of the model of the regions, used by the budgets, and one of the report. Turn on ↓, then click a bar to go down.</value>
+  </data>
+  <data name="Model_Territory" xml:space="preserve">
+    <value>Budget by territory</value>
+  </data>
+  <data name="Model_PlaceOfReport" xml:space="preserve">
+    <value>Sales: region, channel, product</value>
+  </data>
+  <data name="Page_levels" xml:space="preserve">
+    <value>Three levels</value>
+  </data>
+  <data name="Page_levels_About" xml:space="preserve">
+    <value>Filters of the report (period, region, channel), of the page (category) and of a visual (its categories). The region and the category are ready to use.</value>
+  </data>
+  <data name="Filter_OfVisual" xml:space="preserve">
+    <value>Bikes and equipment only</value>
+  </data>
+  <data name="Page_conditions" xml:space="preserve">
+    <value>Conditions</value>
+  </data>
+  <data name="Page_conditions_About" xml:space="preserve">
+    <value>The best of a dimension, a condition on totals, a condition on each row, and a period relative to today.</value>
+  </data>
+  <data name="Filter_Top" xml:space="preserve">
+    <value>The 10 best customers</value>
+  </data>
+  <data name="Filter_Groups" xml:space="preserve">
+    <value>Totals of 500,000 € and more</value>
+  </data>
+  <data name="Filter_Rows" xml:space="preserve">
+    <value>Sales of 4 items and more</value>
+  </data>
+  <data name="Filter_Relative" xml:space="preserve">
+    <value>The last 10 years</value>
+  </data>
+  <data name="Page_variables" xml:space="preserve">
+    <value>Variables</value>
+  </data>
+  <data name="Page_variables_About" xml:space="preserve">
+    <value>A rate that a slider changes, a value computed once, and the set of customers it selects: the visuals follow.</value>
+  </data>
+  <data name="Var_Rate" xml:space="preserve">
+    <value>Raise</value>
+  </data>
+  <data name="Var_Average" xml:space="preserve">
+    <value>Average</value>
+  </data>
+  <data name="Var_Best" xml:space="preserve">
+    <value>Best</value>
+  </data>
+  <data name="Filter_Raised" xml:space="preserve">
+    <value>Revenue raised</value>
+  </data>
+  <data name="Filter_RaisedChart" xml:space="preserve">
+    <value>Revenue with a raise of</value>
+  </data>
+  <data name="Filter_Set" xml:space="preserve">
+    <value>Customers above twice the average</value>
+  </data>
+  <data name="Page_format" xml:space="preserve">
+    <value>Format of a visual</value>
+  </data>
+  <data name="Page_format_About" xml:space="preserve">
+    <value>Select a visual, then the Format tab: title, frame, axes, value labels, and colors that stay with their value.</value>
+  </data>
+  <data name="Look_Axes" xml:space="preserve">
+    <value>Title, frame, axes and labels</value>
+  </data>
+  <data name="Look_Subtitle" xml:space="preserve">
+    <value>A subtitle, too</value>
+  </data>
+  <data name="Look_YTitle" xml:space="preserve">
+    <value>Millions of €</value>
+  </data>
+  <data name="Look_Colors" xml:space="preserve">
+    <value>Colors by value</value>
+  </data>
+  <data name="Page_conditional" xml:space="preserve">
+    <value>Conditional formatting</value>
+  </data>
+  <data name="Page_conditional_About" xml:space="preserve">
+    <value>Bars, a scale of colors, icons and rules in the cells; rules that color a chart and show their threshold.</value>
+  </data>
+  <data name="Look_Table" xml:space="preserve">
+    <value>Bars, colors, icons, rules</value>
+  </data>
+  <data name="Look_Zones" xml:space="preserve">
+    <value>Quarters under and over a threshold</value>
+  </data>
+  <data name="Look_Heat" xml:space="preserve">
+    <value>A heat map</value>
+  </data>
+  <data name="Page_theme" xml:space="preserve">
+    <value>Theme of the report</value>
+  </data>
+  <data name="Page_theme_About" xml:space="preserve">
+    <value>This report has a theme that the application adds. Choose another one, or make one, with the theme button of the bar; it has a dark side too.</value>
+  </data>
+  <data name="Page_bands" xml:space="preserve">
+    <value>Bands</value>
+  </data>
+  <data name="Page_free" xml:space="preserve">
+    <value>Free page</value>
+  </data>
+  <data name="Layout_Fit" xml:space="preserve">
+    <value>Fit: a grid of twelve columns, whose items share the room.</value>
+  </data>
+  <data name="Layout_Scroll" xml:space="preserve">
+    <value>Scroll: one line, which scrolls sideways.</value>
+  </data>
+  <data name="Layout_Wrap" xml:space="preserve">
+    <value>Wrap: side by side, breaking lines when there is no more room.</value>
+  </data>
+  <data name="Layout_FreeTitle" xml:space="preserve">
+    <value>Move and resize the visuals to the pixel</value>
+  </data>
+  <data name="Layout_Over" xml:space="preserve">
+    <value>Over the chart</value>
+  </data>
+  <data name="Layout_Locked" xml:space="preserve">
+    <value>A locked visual</value>
+  </data>
+  <data name="Own_Year" xml:space="preserve">
+    <value>Year</value>
+  </data>
+  <data name="Own_Drag" xml:space="preserve">
+    <value>Drag fields from the list onto the bar of columns: the table follows.</value>
+  </data>
+  <data name="Own_Remove" xml:space="preserve">
+    <value>Click to remove</value>
+  </data>
+  <data name="Own_AlreadyThere" xml:space="preserve">
+    <value>This field is already in the table.</value>
+  </data>
+  <data name="Own_Manager" xml:space="preserve">
+    <value>Manager</value>
+  </data>
+  <data name="Own_ShowSales" xml:space="preserve">
+    <value>Show the sales</value>
+  </data>
+  <data name="Custom_ShowJson" xml:space="preserve">
+    <value>Show the JSON</value>
+  </data>
+  <data name="Custom_Notes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="Custom_NotesText" xml:space="preserve">
+    <value>A pane of the application: it folds like the others.</value>
+  </data>
+  <data name="Custom_Section" xml:space="preserve">
+    <value>Application</value>
+  </data>
+  <data name="Custom_Owner" xml:space="preserve">
+    <value>Owner of the visual</value>
+  </data>
+  <data name="Custom_Explain" xml:space="preserve">
+    <value>Show the field as JSON</value>
+  </data>
+  <data name="Custom_Rule" xml:space="preserve">
+    <value>Too many customers for a pie: choose bars.</value>
+  </data>
+  <data name="Exchanges_Local" xml:space="preserve">
+    <value>The application runs in local mode: nothing travels. Choose the client-server mode at the top.</value>
+  </data>
+  <data name="Exchanges_Time" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="Exchanges_Request" xml:space="preserve">
+    <value>Request</value>
+  </data>
+  <data name="Exchanges_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Exchanges_Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Exchanges_Size" xml:space="preserve">
+    <value>Answer (bytes)</value>
+  </data>
+  <data name="Chart_TipTemplate" xml:space="preserve">
+    <value>{category}: {value}, {Quantity} items</value>
+  </data>
+  <data name="DuplicateSelection" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="ConfirmRemove" xml:space="preserve">
+    <value>Remove this item?</value>
+  </data>
+  <data name="RuleMaxMeasures" xml:space="preserve">
+    <value>{0} measures at most</value>
+  </data>
+  <data name="ReportNotSaved" xml:space="preserve">
+    <value>The report could not be saved</value>
+  </data>
+  <data name="InvalidAddress" xml:space="preserve">
+    <value>'{0}' is not the address of a server (http://computer:5180).</value>
+  </data>
+  <data name="Own_Theme" xml:space="preserve">
+    <value>Magazine theme</value>
+  </data>
+  <data name="Own_Describe" xml:space="preserve">
+    <value>What a web client would draw</value>
+  </data>
+  <data name="Chart_Scroll" xml:space="preserve">
+    <value>A scroll bar (option of LiveCharts2): the 100 best customers</value>
+  </data>
+  <data name="Screen_panes" xml:space="preserve">
+    <value>Panes apart</value>
+  </data>
+  <data name="Screen_panes_About" xml:space="preserve">
+    <value>The Data and Visualizations panes laid out by the application around a visual, without an editor: they share a DesignerContext.</value>
+  </data>
+  <data name="Screen_reading" xml:space="preserve">
+    <value>Report to read</value>
+  </data>
+  <data name="Screen_reading_About" xml:space="preserve">
+    <value>A context where editing is forbidden: readers go from page to page, filter and select, and nothing changes the report.</value>
   </data>
 </root>

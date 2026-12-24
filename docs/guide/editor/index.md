@@ -124,7 +124,7 @@ opens one in a dialog when the application does not handle `EditVisualRequested`
     2. A visual can be incomplete while it is built: a pie without a category, a chart without a value...
 
 It has the `Context`, `Rules`, `State` and `Is...PaneOpen` of the report editor; its filters pane shows the filters of the visual only.
-The sample's **XAML only** tab shows one declared without any code, its visual bound to a `VisualView`.
+The sample's **Editor of one visual** page shows one declared without any code, its visual bound to a `VisualView`.
 
 ## The panes on their own
 

@@ -59,6 +59,8 @@ Then follow the [getting started guide](https://theocvg.github.io/EasyBI/latest/
 dotnet run --project samples/EasyBI.Sample
 ```
 
+It shows the features of EasyBI, all in memory or, from its **Mode** list, as a client and its server over HTTP.
+
 ## Packages
 
 | Package | Role |

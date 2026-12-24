@@ -341,8 +341,12 @@ that serializes; the drawing (chart data, theme, renderer) always stays in the a
 
     `DataSerializer` writes the request, the data, the metadata and the distinct values as plain JSON (see
     [Data format](../reference/data-format.md)): the server can be written in another language. The routes, the
-    transport (HTTP, gRPC, a message bus...) and its security are yours. The sample does exactly this: see
-    `samples/EasyBI.Sample.Server` and the *Server over HTTP* data source.
+    transport (HTTP, gRPC, a message bus...) and its security are yours. The sample does exactly this in
+    its *Client-server* mode: see `samples/EasyBI.Sample/Backend` (`BackendServer`, `RemoteBackend`, `RemoteModel`).
+
+    A remote model whose visuals also show the fields of [related models](relations.md) derives from `QuerySemanticModel` rather than implementing
+    `ISemanticModel`: EasyBI asks each model for its part (`ExecuteAsync`: an `AnalyticQuery` out, a `ResultSet` back, both written by
+    `DataSerializer.Options`) and puts them together. `RemoteModel` does both.
 
 `VisualPipeline.DescribeAsync` asks a model for a visual's data and describes it, ready to draw; `VisualPipeline.Describe`
 does it with data obtained otherwise.

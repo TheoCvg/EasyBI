@@ -159,8 +159,22 @@ See the [report format](reference/report-format.md).
 </div>
 
 ??? info "About the sample"
-    The sample starts in your system language (English or French) and has a language picker in its toolbar. Its data
-    picker switches the same sales between memory (20,000 rows) and a SQLite database of 1 or 5 million rows, created
-    once in `%LOCALAPPDATA%\EasyBI.Sample`; the toolbar shows how long the last refresh took. Its *Server over HTTP*
-    source gets the results of visuals from `samples/EasyBI.Sample.Server`: start it first with
-    `dotnet run --project samples/EasyBI.Sample.Server`.
+    One application shows every feature: reports on a subject each (types, charts, calculations, data model, filters, look, layout), whose pages
+    say what they show, then the controls in screens of an application. It starts in your system language (English or French). Its bar applies
+    to all of them:
+
+    - **Mode**: *Local* keeps everything in the process, in memory, without HTTP. *Client-server* starts the program a second time as a
+      server and gets the models, the results of the visuals, the reports and the catalogs from it as JSON; *What travels* shows the requests.
+    - **Data**: 20,000 sales in memory, a SQLite database of 1 or 5 million rows (created once in `%LOCALAPPDATA%\EasyBI.Sample`), or a source
+      that fails. The bar shows how long the last refresh took.
+    - The charting library, the control library, light or dark, and the language.
+
+    The server and the application also run apart:
+
+    ```
+    dotnet run --project samples/EasyBI.Sample -- server http://localhost:5180
+    dotnet run --project samples/EasyBI.Sample -- client http://localhost:5180
+    ```
+
+    On two computers, the server listens to `http://*:5180` and the client is given its address (`http://computer:5180`). The server of the sample
+    has no authentication: keep it on a network you trust.

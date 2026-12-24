@@ -1,0 +1,51 @@
+<UserControl x:Class="EasyBI.Sample.Views.OwnScreen"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bi="https://github.com/TheoCvg/EasyBI"
+             xmlns:local="clr-namespace:EasyBI.Sample">
+    <!-- A click in a visual filters the other one: both take the FilterContext of the screen -->
+    <Grid Margin="16" bi:VisualView.FilterContext="{Binding Filters}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+
+        <!-- A control of the application drives the filters -->
+        <StackPanel Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="{bi:Localize Own_Year, Source={x:Static local:App.Texts}}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox Width="100" ItemsSource="{Binding Years}" SelectedItem="{Binding Year}" />
+            <CheckBox Content="{bi:Localize Own_Theme, Source={x:Static local:App.Texts}}" VerticalAlignment="Center" Margin="18,0,0,0" Foreground="{DynamicResource {x:Static bi:EasyBITheme.ForegroundBrushKey}}" Click="OnThemeToggled" />
+            <Button Content="{bi:Localize Own_Describe, Source={x:Static local:App.Texts}}" Padding="10,3" Margin="18,0,0,0" Click="OnDescribe" />
+        </StackPanel>
+        <bi:VisualView Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,8,0" Context="{Binding Screen.Context}" Definition="{Binding Regions}" />
+        <bi:VisualView Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" Context="{Binding Screen.Context}" Definition="{Binding Months}" />
+
+        <!-- EasyBI's drag and drop in the application's own lists -->
+        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{bi:Localize Own_Drag, Source={x:Static local:App.Texts}}" TextWrapping="Wrap" Margin="0,16,0,8" />
+        <ListBox Grid.Row="3" Margin="0,0,16,0" ItemsSource="{Binding Fields}" DisplayMemberPath="Caption" bi:DragSource.IsEnabled="True" bi:DragSource.AllowedEffects="Copy" />
+        <DockPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2">
+            <Border DockPanel.Dock="Top" Background="{DynamicResource {x:Static bi:EasyBITheme.SurfaceAltBrushKey}}" BorderBrush="{DynamicResource {x:Static bi:EasyBITheme.BorderBrushKey}}" BorderThickness="1" Margin="0,0,0,8">
+                <ItemsControl ItemsSource="{Binding Columns}" MinHeight="40" Padding="6" Background="Transparent" bi:DropTarget.Handler="{Binding}" bi:DropTarget.Key="Columns">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding Caption}" ToolTip="{bi:Localize Own_Remove, Source={x:Static local:App.Texts}}" Padding="10,3" Margin="2" Click="OnRemoveColumn" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <bi:VisualView Context="{Binding Screen.Context}" Definition="{Binding Table}" />
+        </DockPanel>
+    </Grid>
+</UserControl>

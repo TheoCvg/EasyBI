@@ -1,0 +1,7 @@
+<UserControl x:Class="EasyBI.Sample.Views.ReadingScreen"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bi="https://github.com/TheoCvg/EasyBI">
+    <!-- The report editor in a context that forbids editing: it only reads, for good -->
+    <bi:ReportEditor x:Name="Editor" Context="{Binding Context}" />
+</UserControl>
