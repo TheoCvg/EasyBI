@@ -123,10 +123,18 @@ public sealed record CrossFilter(string SourceVisualId, string Model, IReadOnlyL
 /// Filtering state of a dashboard: global filters (slicers, saved with the report)
 /// and cross-filtering (transient selections made by clicking in visuals, at most one per visual). Filters can be
 /// imposed for a while (<see cref="Impose"/>), such as those of the report the user came from: they apply and show
-/// like the others, but are not saved (<see cref="SavedFilters"/>).
+/// like the others, but are not saved (<see cref="SavedFilters"/>). While the report is read (<see cref="StartReading"/>), what
+/// the user changes is not saved either.
 /// </summary>
 public sealed class FilterContext
 {
+    // The filters of the report and of the page as they were opened, while the report is read
+    private IReadOnlyList<ReportFilter>? _opened;
+    private IReadOnlyList<ReportFilter> _openedPage = [];
+
+    // The filters of the pages the reader changed, kept while they go from page to page
+    private readonly Dictionary<string, IReadOnlyList<ReportFilter>> _readPages = [];
+
     private readonly List<ReportFilter> _filters = [];
     private readonly List<CrossFilter> _selections = [];
 
@@ -146,7 +154,7 @@ public sealed class FilterContext
     public string? PageId { get; private set; }
 
     /// <summary>
-    /// Raised when a filter of the page is changed (<see cref="SetPageFilter"/>, <see cref="RemovePageFilter"/>), not when another page is
+    /// Raised when a filter of the page is changed (<see cref="SetPageFilter(ReportFilter)"/>, <see cref="RemovePageFilter"/>), not when another page is
     /// shown: whoever shows the page saves them in it, as a dashboard does.
     /// </summary>
     public event EventHandler? PageFiltersEdited;
@@ -155,28 +163,45 @@ public sealed class FilterContext
     public void LoadPage(ReportPage? page)
     {
         var filters = page?.Filters ?? [];
+        if (IsReading)
+        {
+            _openedPage = [.. filters];
+            if (page is not null && _readPages.TryGetValue(page.Id, out var read)) filters = read;
+        }
         if (page?.Id == PageId && filters.SequenceEqual(PageFilters)) return;
         PageId = page?.Id;
         PageFilters = [.. filters];
         OnChanged();
     }
 
-    /// <summary>Adds or replaces the filter of the page on this field; one without values is removed, as with <see cref="SetFilter"/>.</summary>
+    /// <summary>Adds or replaces the filter of the page on this field; one without values is removed, as with <see cref="SetFilter(string, FilterSpec)"/>.</summary>
     public void SetPageFilter(string model, FilterSpec filter)
     {
-        if (IsRemoval(filter))
+        if (IsRemoval(filter)) RemovePageFilter(model, filter.Field);
+        else SetPageFilter((Find(PageFilters, model, filter.Field) ?? new ReportFilter(model, filter)) with { Filter = filter });
+    }
+
+    /// <summary>
+    /// Adds or replaces the filter of the page on this field, whether readers see it and change it included. An empty one
+    /// (<see cref="ReportFilter.Empty"/>) stays, to be filled in.
+    /// </summary>
+    public void SetPageFilter(ReportFilter set)
+    {
+        var (model, filter) = (set.Model, set.Filter);
+        if (!set.IsEmpty && IsRemoval(filter))
         {
             RemovePageFilter(model, filter.Field);
             return;
         }
+        if (IsRefused(_openedPage, model, filter.Field)) return;
         var index = PageFilters.ToList().FindIndex(f => f.Model == model && f.Filter.Field == filter.Field);
-        if (index >= 0 && SameFilter(PageFilters[index].Filter, filter)) return;
-        var set = new ReportFilter(model, filter);
+        if (index >= 0 && Same(PageFilters[index], set)) return;
         EditPage(index < 0 ? [.. PageFilters, set] : [.. PageFilters.Select((f, i) => i == index ? set : f)]);
     }
 
     public void RemovePageFilter(string model, string field)
     {
+        if (IsRefused(_openedPage, model, field)) return;
         ReportFilter[] kept = [.. PageFilters.Where(f => f.Model != model || f.Filter.Field != field)];
         if (kept.Length < PageFilters.Count) EditPage(kept);
     }
@@ -184,12 +209,17 @@ public sealed class FilterContext
     private void EditPage(ReportFilter[] filters)
     {
         PageFilters = filters;
+        if (IsReading && PageId is { } page)
+        {
+            if (Same(filters, _openedPage)) _readPages.Remove(page);
+            else _readPages[page] = filters;
+        }
         PageFiltersEdited?.Invoke(this, EventArgs.Empty);
         OnChanged();
     }
 
     /// <summary>The filters of the report and of the page shown on a model, without the selections.</summary>
-    public IReadOnlyList<FilterSpec> FiltersOn(string model) => [.. _filters.Concat(PageFilters).Where(f => f.Model == model).Select(f => f.Filter)];
+    public IReadOnlyList<FilterSpec> FiltersOn(string model) => [.. _filters.Concat(PageFilters).Where(f => f.Model == model && !f.IsEmpty).Select(f => f.Filter)];
 
     /// <summary>
     /// Selections made in visuals, one per source visual (Ctrl+click in another visual adds one). A visual is filtered
@@ -202,9 +232,11 @@ public sealed class FilterContext
 
     /// <summary>
     /// The filters to save with the report: <see cref="Filters"/> with those imposed (<see cref="Impose"/>) replaced by
-    /// what they replaced. An imposed filter the user changed since is the user's, and saved.
+    /// what they replaced. An imposed filter the user changed since is the user's, and saved. While the report is read, those it was opened with.
     /// </summary>
-    public IReadOnlyList<ReportFilter> SavedFilters =>
+    public IReadOnlyList<ReportFilter> SavedFilters => _opened ?? WithoutImposed;
+
+    private IReadOnlyList<ReportFilter> WithoutImposed =>
         [.. _filters.Select(f => _replaced.TryGetValue((f.Model, f.Filter.Field), out var replaced) ? replaced : f).OfType<ReportFilter>()];
 
     /// <summary>True when the filter on this field is imposed (<see cref="Impose"/>) and the user did not change it.</summary>
@@ -217,6 +249,11 @@ public sealed class FilterContext
     /// </summary>
     public void Impose(IEnumerable<ReportFilter> filters)
     {
+        if (PutImposed(filters)) OnChanged();
+    }
+
+    private bool PutImposed(IEnumerable<ReportFilter> filters)
+    {
         var changed = false;
         foreach (var filter in filters)
         {
@@ -227,14 +264,14 @@ public sealed class FilterContext
             else _filters.Add(filter);
             changed = true;
         }
-        if (changed) OnChanged();
+        return changed;
     }
 
     /// <summary>Puts back the filters the imposed ones replaced.</summary>
     public void ClearImposed()
     {
         if (_replaced.Count == 0) return;
-        var saved = SavedFilters;
+        var saved = WithoutImposed;
         _replaced.Clear();
         _filters.Clear();
         _filters.AddRange(saved);
@@ -247,21 +284,39 @@ public sealed class FilterContext
     /// </summary>
     public void SetFilter(string model, FilterSpec filter)
     {
+        if (IsRemoval(filter))
+        {
+            RemoveFilter(model, filter.Field);
+            return;
+        }
+        var known = _replaced.TryGetValue((model, filter.Field), out var replaced) && replaced is not null ? replaced : Find(_filters, model, filter.Field);
+        SetFilter((known ?? new ReportFilter(model, filter)) with { Filter = filter });
+    }
+
+    /// <summary>
+    /// Adds or replaces the global filter on this field, whether readers see it and change it included. An empty one
+    /// (<see cref="ReportFilter.Empty"/>) stays, to be filled in.
+    /// </summary>
+    public void SetFilter(ReportFilter set)
+    {
+        var (model, filter) = (set.Model, set.Filter);
+        if (IsRefused(_opened, model, filter.Field)) return;
         _replaced.Remove((model, filter.Field));
         var index = _filters.FindIndex(f => f.Model == model && f.Filter.Field == filter.Field);
-        if (IsRemoval(filter))
+        if (!set.IsEmpty && IsRemoval(filter))
         {
             if (index >= 0) RemoveFilter(model, filter.Field);
             return;
         }
-        if (index >= 0 && SameFilter(_filters[index].Filter, filter)) return;
-        if (index >= 0) _filters[index] = new ReportFilter(model, filter);
-        else _filters.Add(new ReportFilter(model, filter));
+        if (index >= 0 && Same(_filters[index], set)) return;
+        if (index >= 0) _filters[index] = set;
+        else _filters.Add(set);
         OnChanged();
     }
 
     public void RemoveFilter(string model, string field)
     {
+        if (IsRefused(_opened, model, field)) return;
         // Removed by the user: what it replaced stays removed
         _replaced.Remove((model, field));
         if (_filters.RemoveAll(f => f.Model == model && f.Filter.Field == field) > 0)
@@ -275,8 +330,80 @@ public sealed class FilterContext
         _filters.Clear();
         _filters.AddRange(filters);
         _selections.Clear();
+        if (IsReading)
+        {
+            _opened = [.. _filters];
+            _readPages.Clear();
+            PageFilters = _openedPage;
+        }
         OnChanged();
     }
+
+    // --- Reading the report ---
+
+    /// <summary>
+    /// The report is read rather than edited (<see cref="StartReading"/>): what the user changes in its filters is not saved, and those locked or
+    /// hidden (<see cref="ReportFilter.IsLocked"/>, <see cref="ReportFilter.IsHidden"/>) do not change, whoever asks.
+    /// </summary>
+    public bool IsReading => _opened is not null;
+
+    /// <summary>The filters of the report without what the reader changed; <see cref="SavedFilters"/>.</summary>
+    public IReadOnlyList<ReportFilter> OpenedFilters => SavedFilters;
+
+    /// <summary>The filters of the page shown without what the reader changed; <see cref="PageFilters"/> when the report is not being read.</summary>
+    public IReadOnlyList<ReportFilter> OpenedPageFilters => IsReading ? _openedPage : PageFilters;
+
+    /// <summary>Whether the reader changed a filter or selected elements: <see cref="Reset"/> would do something.</summary>
+    public bool CanReset => IsReading && (_selections.Count > 0 || _readPages.Count > 0 || !Same(WithoutImposed, _opened!));
+
+    /// <summary>From now on, the filters are those of a reader, starting from the current ones.</summary>
+    public void StartReading()
+    {
+        if (IsReading) return;
+        (_opened, _openedPage) = (WithoutImposed, [.. PageFilters]);
+        OnChanged();
+    }
+
+    /// <summary>The report is edited again, with its own filters: those of the reader are forgotten.</summary>
+    public void StopReading()
+    {
+        if (!IsReading) return;
+        PutBack();
+        (_opened, _openedPage) = (null, []);
+        OnChanged();
+    }
+
+    /// <summary>Puts back the filters of every page as they were opened and clears the selections. Those imposed (<see cref="Impose"/>) stay.</summary>
+    public void Reset()
+    {
+        if (!CanReset) return;
+        PutBack();
+        OnChanged();
+    }
+
+    private void PutBack()
+    {
+        var imposed = _filters.Where(f => _replaced.ContainsKey((f.Model, f.Filter.Field))).ToArray();
+        _replaced.Clear();
+        _filters.Clear();
+        _filters.AddRange(_opened!);
+        _selections.Clear();
+        _readPages.Clear();
+        PageFilters = _openedPage;
+        PutImposed(imposed);
+    }
+
+    private bool IsRefused(IReadOnlyList<ReportFilter>? opened, string model, string field) =>
+        IsReading && Find(opened ?? [], model, field) is { IsLocked: true } or { IsHidden: true };
+
+    private static ReportFilter? Find(IEnumerable<ReportFilter> filters, string model, string field) =>
+        filters.FirstOrDefault(f => f.Model == model && f.Filter.Field == field);
+
+    private static bool Same(ReportFilter a, ReportFilter b) => a.IsLocked == b.IsLocked && a.IsHidden == b.IsHidden && SameFilter(a.Filter, b.Filter);
+
+    // In any order: a filter cleared then filled in again goes last
+    private static bool Same(IReadOnlyList<ReportFilter> a, IReadOnlyList<ReportFilter> b) =>
+        a.Count == b.Count && a.All(f => Find(b, f.Model, f.Filter.Field) is { } other && Same(f, other));
 
     /// <summary>
     /// Selects the element clicked in a visual, in place of every current selection; clicking the only selected element
@@ -373,7 +500,8 @@ public sealed class FilterContext
         return extra.Count == 0 ? visual : visual with { Filters = [.. visual.Filters, .. extra] };
     }
 
-    private static bool IsRemoval(FilterSpec filter) => filter.Values.Count == 0 && filter.Operator != FilterOperator.In;
+    // "One of" nothing keeps no row, and the current period has no value to give
+    private static bool IsRemoval(FilterSpec filter) => filter.Values.Count == 0 && filter.Operator is not (FilterOperator.In or FilterOperator.Current);
 
     private static bool SameFilter(FilterSpec a, FilterSpec b) =>
         a.Field == b.Field && a.Operator == b.Operator && a.Grain == b.Grain && a.Values.SequenceEqual(b.Values);

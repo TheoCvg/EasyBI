@@ -453,6 +453,20 @@ internal static class Strings
     public static string TimeUnitYear => Get();
     public static string Scrollable => Get();
     public static string ScrollableHint => Get();
+    public static string ReadingMode => Get();
+    public static string ReadingModeHint => Get();
+    public static string EditingMode => Get();
+    public static string EditingModeHint => Get();
+    public static string ResetFilters => Get();
+    public static string ResetFiltersHint => Get();
+    public static string FilterLocked => Get();
+    public static string LockFilter => Get();
+    public static string HideFilter => Get();
+    public static string FilterHidden => Get();
+    public static string NoReaderFilter => Get();
+    public static string Enlarge => Get();
+    public static string Shrink => Get();
+    public static string ShrinkHint => Get();
 
     /// <summary>A text whose key is built (OperatorAdd, FormulaKeywordAND...).</summary>
     public static string Named(string key) => Get(key);

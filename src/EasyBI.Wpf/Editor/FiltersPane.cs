@@ -19,7 +19,18 @@ public class FiltersPane : DesignerPane
         {
             var pane = (FiltersPane)d;
             pane.PageFilters.FilterContext = pane.ReportFilters.FilterContext = (FilterContext?)e.NewValue;
+            pane.FollowReading();
         }));
+
+    private static readonly DependencyPropertyKey IsReadingPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(IsReading), typeof(bool), typeof(FiltersPane), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty IsReadingProperty = IsReadingPropertyKey.DependencyProperty;
+
+    private static readonly DependencyPropertyKey HasFiltersPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(HasFilters), typeof(bool), typeof(FiltersPane), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty HasFiltersProperty = HasFiltersPropertyKey.DependencyProperty;
 
     public static readonly DependencyProperty SearchProperty = DependencyProperty.Register(
         nameof(Search), typeof(string), typeof(FiltersPane),
@@ -31,8 +42,25 @@ public class FiltersPane : DesignerPane
     public FiltersPane()
     {
         foreach (var list in new[] { PageFilters, ReportFilters })
-            ((INotifyCollectionChanged)list.Slicers).CollectionChanged += (_, _) => Find();
+            ((INotifyCollectionChanged)list.Slicers).CollectionChanged += (_, _) =>
+            {
+                Find();
+                SetValue(HasFiltersPropertyKey, PageFilters.Slicers.Count + ReportFilters.Slicers.Count > 0);
+            };
+        foreach (var list in new[] { PageFilters, ReportFilters })
+            list.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FilterList.IsReading)) FollowReading(); };
     }
+
+    private void FollowReading() => SetValue(IsReadingPropertyKey, FilterContext?.IsReading == true);
+
+    /// <summary>
+    /// Whether the report is read (<see cref="FilterContext.IsReading"/>): the pane shows the filters of the page and of the report that readers see, and
+    /// changes only what they keep.
+    /// </summary>
+    public bool IsReading => (bool)GetValue(IsReadingProperty);
+
+    /// <summary>Whether the page or the report has filters to show.</summary>
+    public bool HasFilters => (bool)GetValue(HasFiltersProperty);
 
     /// <summary>What the user searches for: only the filters whose field or values match show, at every level.</summary>
     public string Search

@@ -172,7 +172,7 @@ public class JsonSchemaTests
                 Layout = new() { Free = new() { Display = PageDisplay.Width, Items = [new() { VisualId = "v", X = 10, Y = 20.5, Width = 300, Height = 200 }, new()] } },
             },
         ],
-        Filters = [new("sales", new("Date", FilterOperator.Last, ["12"], DateGrain.Month))],
+        Filters = [new("sales", new("Date", FilterOperator.Last, ["12"], DateGrain.Month)) { IsLocked = true, IsHidden = true }],
         Measures = [new() { Name = "calc", Caption = "Rate", Model = "sales", Formula = "[A] / [B]", Format = "P1" }],
         Variables = [new() { Name = "N", Model = "sales", Formula = "10", Value = "12", Format = "N0" }],
         ComparisonPeriods = [new() { Id = "report.a", Caption = "Two years ago", Count = 2 }],

@@ -89,7 +89,7 @@ dashboard.PageId = "north"; // (2)!
 <bi:DashboardView Context="{Binding Context}" Report="{Binding Report}" IsReadOnly="True" />
 ```
 
-No editing chrome, no editing command, no selection. Clicks keep cross-filtering. `IsReadOnly` is inherited, so item
+No editing chrome, no editing command, no selection. Clicks keep cross-filtering, and ⛶ enlarges a visual over the page. `IsReadOnly` is inherited, so item
 templates can use it.
 
 ## Performance

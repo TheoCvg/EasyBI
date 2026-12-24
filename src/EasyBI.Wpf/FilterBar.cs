@@ -42,7 +42,7 @@ public class FilterBar : Control
     /// <summary>Clears the current selection (cross-filter).</summary>
     public static RoutedCommand ClearSelectionCommand { get; } = new(nameof(ClearSelectionCommand), typeof(FilterBar));
 
-    private readonly FilterList _filters = new(FilterLevel.Report);
+    private readonly FilterList _filters = new(FilterLevel.Report) { IsForReaders = true };
 
     static FilterBar() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(FilterBar), new FrameworkPropertyMetadata(typeof(FilterBar)));
@@ -54,7 +54,7 @@ public class FilterBar : Control
             (_, e) => e.CanExecute = _filters.CanAdd));
         CommandBindings.Add(new CommandBinding(RemoveFilterCommand,
             (_, e) => { if (SlicerOf(e) is { } slicer) _filters.Remove(slicer); },
-            (_, e) => e.CanExecute = SlicerOf(e) is not null));
+            (_, e) => e.CanExecute = SlicerOf(e) is { } slicer && _filters.CanRemove(slicer)));
         CommandBindings.Add(new CommandBinding(ClearSelectionCommand,
             (_, _) => FilterContext?.ClearSelection(),
             (_, e) => e.CanExecute = FilterContext?.Selections.Count > 0));

@@ -192,7 +192,26 @@ public sealed record VisualDefinition
 }
 
 /// <summary>Report filter: applies to every visual querying the model <paramref name="Model"/>.</summary>
-public sealed record ReportFilter(string Model, FilterSpec Filter);
+public sealed record ReportFilter(string Model, FilterSpec Filter)
+{
+    /// <summary>A filter on a column that keeps every row until someone fills it in: "all except" nothing.</summary>
+    public static ReportFilter Empty(string model, string field) => new(model, new FilterSpec(field, FilterOperator.NotIn, []));
+
+    /// <summary>Whether the filter keeps every row, as an <see cref="Empty"/> one: it has its place in the report, and queries go without it.</summary>
+    [JsonIgnore]
+    public bool IsEmpty => Filter is { Operator: FilterOperator.NotIn, Values.Count: 0 };
+
+    /// <summary>Readers of the report see the filter but do not change it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsLocked { get; init; }
+
+    /// <summary>
+    /// Readers of the report do not see the filter, which applies. It hides nothing from who can read the report's file or its data: what a user
+    /// must not know is filtered in the model, or on the server.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsHidden { get; init; }
+}
 
 /// <summary>
 /// A page of a report: its visuals, what filters them and where they go. The measures, the columns, the variables and the hierarchies are

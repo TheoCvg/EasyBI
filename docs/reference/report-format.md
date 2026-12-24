@@ -59,6 +59,9 @@ this field: one of the model, or of the report, which lists its own:
 ]
 ```
 
+A filter of the report or of a page has two optional settings for [readers](../guide/editor/index.md#reading-view), beside its `model` and its `filter`:
+`"isLocked": true` when they cannot change it, `"isHidden": true` when they do not see it. One that is not filled in yet has the operator `NotIn` and no `values`: it keeps everything.
+
 `columns` lists the [columns that users made](../guide/report-columns.md), which visuals, filters and formulas name like those of
 their model: `groups` of values (`others`, when given, gathers the rest) or `bins` of the numbers of a `field`, or a `formula` over the
 columns of each row, named as in the model, with an optional `format` for its numbers. `from` takes the column from a related `model`: the

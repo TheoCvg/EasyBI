@@ -81,6 +81,7 @@ On hover or selection, an item shows its toolbar:
 
 | Item | Buttons |
 |---|---|
+| Visual | ⛶ enlarge it over the whole page (`DashboardView.Enlarge`, `Shrink`); ++escape++ comes back. The only button of a read-only dashboard |
 | Any | ↔ automatic size (once resized, in a grid), ⧉ arrange (on a free page), ✎ edit, ✕ remove |
 | Text | Size, bold, alignment; double-click edits the text in place |
 | Image | Fit: contain, cover, stretch |

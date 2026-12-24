@@ -68,11 +68,27 @@ public class ReportEditor : Control, IDesignerRules
     /// <summary>Whether the pane of the data is open (two-way; true by default).</summary>
     public static readonly DependencyProperty IsDataPaneOpenProperty = RegisterPane(nameof(IsDataPaneOpen));
 
+    /// <summary>
+    /// Whether the report is read rather than edited (two-way; false by default). A reader goes from page to page, filters and selects without
+    /// changing the <see cref="Report"/>; editing again brings back its filters. Always true when the application forbids editing
+    /// (<see cref="EasyBIContext.ForbidEditing"/>) or makes the editor read-only (<see cref="DashboardView.IsReadOnlyProperty"/>).
+    /// </summary>
+    public static readonly DependencyProperty IsReadingProperty = DependencyProperty.Register(
+        nameof(IsReading), typeof(bool), typeof(ReportEditor),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
+            (d, _) => ((ReportEditor)d).OnIsReadingChanged(), (d, value) => ((ReportEditor)d).CoerceReading((bool)value)));
+
     private static DependencyProperty RegisterPane(string name) => DependencyProperty.Register(
         name, typeof(bool), typeof(ReportEditor), new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
     /// <summary>Adds an empty place for a visual to the page and selects it (<see cref="NewVisual"/>).</summary>
     public static RoutedCommand NewVisualCommand { get; } = new(nameof(NewVisualCommand), typeof(ReportEditor));
+
+    /// <summary>Goes from editing to reading and back (<see cref="IsReading"/>); cannot when the application only lets reports be read.</summary>
+    public static RoutedCommand ToggleReadingCommand { get; } = new(nameof(ToggleReadingCommand), typeof(ReportEditor));
+
+    /// <summary>Puts back the filters and the variables of the report, and clears the selections made in the charts (<see cref="ResetFilters"/>).</summary>
+    public static RoutedCommand ResetFiltersCommand { get; } = new(nameof(ResetFiltersCommand), typeof(ReportEditor));
 
     static ReportEditor() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(ReportEditor), new FrameworkPropertyMetadata(typeof(ReportEditor)));
@@ -107,17 +123,20 @@ public class ReportEditor : Control, IDesignerRules
             if (Dashboard.Report is { } report && !Same(report.Filters, _filters)) ApplyFilters();
             Follow();
         };
-        Dashboard.ReportLoaded += (_, _) => ApplyFilters();
+        Dashboard.ReportLoaded += (_, _) => ApplyFilters(isOpened: true);
         Dashboard.EditVisualRequested += (_, e) =>
         {
             e.Handled = true;
             Edit(e.Item);
         };
+        Dashboard.ReadOnlyChanged += (_, _) => CoerceValue(IsReadingProperty);
         Rules.CollectionChanged += (_, _) => ShareRules();
         CommandBindings.Add(new CommandBinding(NewVisualCommand, (_, _) => NewVisual(), (_, e) => e.CanExecute = CanEdit));
         // Whatever has the keyboard, a pane or the page, there is one history (a text box being edited keeps its own)
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => History?.Undo(), (_, e) => e.CanExecute = History?.CanUndo == true));
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => History?.Redo(), (_, e) => e.CanExecute = History?.CanRedo == true));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => History?.Undo(), (_, e) => e.CanExecute = CanEdit && History?.CanUndo == true));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => History?.Redo(), (_, e) => e.CanExecute = CanEdit && History?.CanRedo == true));
+        CommandBindings.Add(new CommandBinding(ToggleReadingCommand, (_, _) => { if (!MustRead) SetCurrentValue(IsReadingProperty, !IsReading); }, (_, e) => e.CanExecute = Context is not null && !MustRead));
+        CommandBindings.Add(new CommandBinding(ResetFiltersCommand, (_, _) => ResetFilters(), (_, e) => e.CanExecute = CanResetFilters));
         InputBindings.Add(new KeyBinding(ApplicationCommands.Redo, Key.Z, ModifierKeys.Control | ModifierKeys.Shift));
         Loaded += (_, _) =>
         {
@@ -211,7 +230,34 @@ public class ReportEditor : Control, IDesignerRules
     /// </summary>
     public DesignerContext? State => (DesignerContext?)GetValue(StateProperty);
 
-    private bool CanEdit => Context is not null && !Dashboard.IsReadOnly;
+    /// <summary>Whether the report is read rather than edited (see <see cref="IsReadingProperty"/>).</summary>
+    public bool IsReading
+    {
+        get => (bool)GetValue(IsReadingProperty);
+        set => SetValue(IsReadingProperty, value);
+    }
+
+    private bool CanEdit => Context is { CanEditReports: true } && !IsReading && !Dashboard.IsReadOnly;
+
+    // The application says so, not the user
+    private bool MustRead => IsForbidden || Dashboard is { AsksReadOnly: true };
+
+    private bool IsForbidden => _isForbidden || Context?.CanEditReports == false;
+
+    // For good, whatever context comes next
+    private bool _isForbidden;
+    // What the property was set to
+    private bool _asksReading;
+
+    private bool CoerceReading(bool asked)
+    {
+        _asksReading = asked;
+        if (IsReading && Dashboard is { IsFrozen: true }) Dashboard.SetReading(true, StaysReadOnly);
+        return asked || MustRead;
+    }
+
+    // Read-only because of its editor, it stays so; because of the application, it is up to it
+    private bool StaysReadOnly => _asksReading || IsForbidden;
 
     private UndoRedoBehavior? History => Interaction.GetBehaviors(Dashboard).OfType<UndoRedoBehavior>().FirstOrDefault();
 
@@ -226,6 +272,8 @@ public class ReportEditor : Control, IDesignerRules
     /// <summary>Selects the visual of an item, or an empty one to fill, and opens the pane that changes it.</summary>
     public void Edit(DashboardItem item)
     {
+        // Not under another one
+        if (Dashboard.EnlargedItem != item) Dashboard.Shrink();
         Dashboard.Select(item);
         SetCurrentValue(IsVisualizationsPaneOpenProperty, true);
         // Once it has its place
@@ -237,6 +285,8 @@ public class ReportEditor : Control, IDesignerRules
 
     private void OnContextChanged(EasyBIContext? context)
     {
+        _isForbidden |= context?.CanEditReports == false;
+        CoerceValue(IsReadingProperty);
         if (State is { } old)
         {
             old.Edited -= OnEdited;
@@ -331,24 +381,83 @@ public class ReportEditor : Control, IDesignerRules
         }
     }
 
+    // --- Reading ---
+
+    private void OnIsReadingChanged()
+    {
+        EndSliding();
+        if (IsReading)
+        {
+            // A title being typed is a change of whoever edited
+            foreach (var tab in Pages.Tabs.ToArray()) tab.EndRename(true);
+            Dashboard.SetReading(true, StaysReadOnly);
+            FilterContext?.StartReading();
+        }
+        else
+        {
+            // Before the report can change again: what the reader did is not a change of it
+            ResetVariables();
+            FilterContext?.StopReading();
+            Dashboard.SetReading(false, staysReadOnly: false);
+        }
+        Follow();
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    // A slider gives its value a little later: it belongs to the mode it was moved in
+    private void EndSliding()
+    {
+        foreach (var variable in Descendants(this).OfType<VariableView>().ToArray()) variable.CommitPending();
+    }
+
+    private bool CanResetFilters => IsReading && (FilterContext?.CanReset == true || ChangedVariables().Any());
+
+    /// <summary>
+    /// While reading, puts back the filters of the report and of its pages and the values of its variables, and clears the selections made in the charts.
+    /// </summary>
+    public void ResetFilters()
+    {
+        if (!IsReading) return;
+        EndSliding();
+        ResetVariables();
+        FilterContext?.Reset();
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    // Those the reader gave another value; a value imposed by the application is not theirs
+    private IEnumerable<ReportVariable> ChangedVariables() => Context?.Variables is { } variables && Dashboard.Report is { } report
+        ? report.Variables.Where(v => !variables.IsImposed(v.Name) && variables.Find(v.Name) is { } current && current.Value != v.Value)
+        : [];
+
+    private void ResetVariables()
+    {
+        foreach (var variable in ChangedVariables().ToArray()) Context!.Variables.SetValue(variable.Name, variable.Value);
+    }
+
     // --- Filters of the report ---
 
     private void OnFilterContextChanged(FilterContext? old, FilterContext? filters)
     {
         // Weak: the filters may be shared by the application
-        if (old is not null) WeakEventManager<FilterContext, EventArgs>.RemoveHandler(old, nameof(FilterContext.Changed), OnFiltersChanged);
+        if (old is not null)
+        {
+            WeakEventManager<FilterContext, EventArgs>.RemoveHandler(old, nameof(FilterContext.Changed), OnFiltersChanged);
+            if (IsReading) old.StopReading();
+        }
         if (filters is null) return;
         // The report's filters, whatever the context held: the same whether it comes before or after the report
         ApplyFilters();
+        if (IsReading) filters.StartReading();
         WeakEventManager<FilterContext, EventArgs>.AddHandler(filters, nameof(FilterContext.Changed), OnFiltersChanged);
     }
 
     // Opened, or undone: the filters that apply are those of the report
-    private void ApplyFilters()
+    private void ApplyFilters(bool isOpened = false)
     {
         if (_syncing || FilterContext is not { } filters || Dashboard.Report is not { } report) return;
         _filters = report.Filters;
-        if (Same(_filters, filters.SavedFilters)) return;
+        // Opened again as it is, the report has not the filters of its reader
+        if (Same(_filters, filters.SavedFilters) && !(isOpened && filters.IsReading)) return;
         _syncing = true;
         try
         {
@@ -376,13 +485,16 @@ public class ReportEditor : Control, IDesignerRules
 /// <summary>Names of the <see cref="Slot"/>s of a <see cref="ReportEditor"/>. Their content takes the <see cref="DesignerContext"/> as data context.</summary>
 public static class ReportEditorSlots
 {
-    /// <summary>The bar above the page: new visual, undo, redo.</summary>
+    /// <summary>The bar above the page while it is edited: new visual, undo, redo.</summary>
     public const string Toolbar = "ReportEditor.Toolbar";
 
-    /// <summary>All the panes, beside the page: another one goes before or after them (an <see cref="EditorPane"/>).</summary>
+    /// <summary>The button going from editing to reading and back, above the page; hidden when the application only lets reports be read.</summary>
+    public const string ReadingMode = "ReportEditor.ReadingMode";
+
+    /// <summary>All the panes, beside the page while it is edited: another one goes before or after them (an <see cref="EditorPane"/>).</summary>
     public const string Panes = "ReportEditor.Panes";
 
-    /// <summary>The pane of the filters.</summary>
+    /// <summary>The pane of the filters, the only one a reader has.</summary>
     public const string FiltersPane = "ReportEditor.FiltersPane";
 
     /// <summary>The pane of the visual.</summary>

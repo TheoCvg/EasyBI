@@ -94,8 +94,9 @@ public sealed class DashboardOverlay : Adorner
         view.SelectionChanged += (_, _) => InvalidateArrange();
         // Some stay at the edge of what shows
         view.PageScrolled += (_, _) => InvalidateArrange();
-        DependencyPropertyDescriptor.FromProperty(DashboardView.IsReadOnlyProperty, typeof(DashboardView))
-            .AddValueChanged(view, (_, _) => InvalidateArrange());
+        // Not through a DependencyPropertyDescriptor, which would keep the view in memory
+        view.ReadOnlyChanged += (_, _) => InvalidateArrange();
+        view.EnlargedItemChanged += (_, _) => Track(null);
     }
 
     /// <summary>Raised when <see cref="HoveredElement"/> or <see cref="HoveredBand"/> changes.</summary>
@@ -221,6 +222,8 @@ public sealed class DashboardOverlay : Adorner
 
     private void Track(Point? pointer)
     {
+        // A visual over the page hides what is under the pointer
+        if (View.EnlargedItem is not null) pointer = null;
         Pointer = pointer;
         if (_lockedItem is null)
         {

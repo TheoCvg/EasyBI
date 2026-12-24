@@ -20,8 +20,8 @@ public abstract class DashboardBehavior : Behavior<DashboardView>
 
     protected DashboardOverlay Overlay => _overlay ?? throw new InvalidOperationException("The behavior is not attached.");
 
-    /// <summary>False when the dashboard is read-only: editing chrome stays hidden.</summary>
-    protected bool CanEdit => !AssociatedObject.IsReadOnly;
+    /// <summary>False when the dashboard is read-only, or a visual covers it (<see cref="DashboardView.EnlargedItem"/>): editing chrome stays hidden.</summary>
+    protected bool CanEdit => !AssociatedObject.IsReadOnly && AssociatedObject.EnlargedItem is null;
 
     /// <summary><see cref="CanEdit"/>, and the page is a grid: what only makes sense there stays hidden on a free page.</summary>
     protected bool CanEditGrid => CanEdit && !Panel.IsFree;

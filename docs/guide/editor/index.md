@@ -46,6 +46,7 @@ Ctrl+Z and Ctrl+Y undo and redo it from the page and from the panes; `Undo` and 
 | `Context` | The models and renderers the editor offers. |
 | `Report` | The report being edited (two-way). |
 | `PageId` | The page shown (two-way). |
+| `IsReading` | Whether the report is read rather than edited (two-way): see [Reading view](#reading-view). |
 | `Rules` | What the end user may change in a visual: see [Rules](rules.md). |
 | `NewPageLayout` | What the pages the end user adds are: a grid (default), or [free](../../dashboard/layout.md#free-pages). |
 | `IsFiltersPaneOpen`, `IsVisualizationsPaneOpen`, `IsDataPaneOpen` | Whether each pane is open (two-way). A folded pane keeps a strip with its title. |
@@ -62,6 +63,37 @@ Ctrl+Z and Ctrl+Y undo and redo it from the page and from the panes; `Undo` and 
 !!! tip "Pages from code"
     `DashboardView` changes the pages as the tabs do, one change each: `AddPage`, `DuplicatePage`, `RenamePage`, `MovePage`,
     `RemovePage` (the last page stays). `ReportPages` (EasyBI, without WPF) does the same on a `ReportDefinition`.
+
+## Reading view
+
+**Reading view**, at the top right, shows the report as its readers see it; **Edit** comes back. A reader goes from page to page, clicks in the charts,
+and changes what the filters keep in the only pane there is. Nothing of it is saved: editing again brings back the filters of the report.
+
+- A reader does not add, remove or drop a filter. **Reset** puts back those of the report, the values of its variables, and clears the selections.
+- In the Filters pane of the editor, 🔒 **locks** a filter of a page or of all the pages: readers see it without changing it. 🚫 **hides** it: it applies
+  without being shown. The filters of a visual are not shown to readers.
+- ⛶, on a visual, **enlarges** it over the whole page, while editing too. ++escape++ or **Back to the page** comes back.
+
+From code, `IsReading` (two-way, false by default) says the mode, `ToggleReadingCommand` changes it and `ResetFilters` resets. `IsReadOnly="True"` keeps
+the editor in reading, without the button.
+
+### Only let users read
+
+```csharp
+var context = EasyBIContext.Create()
+    .AddModel(sales)
+    .ForbidEditing(); // (1)!
+```
+
+1. For good, and before the controls get the context: `CanEditReports` has no setter.
+
+The panes and buttons that edit do not exist in reading, so that there is nothing hidden to show again, and the page refuses every change of
+the report, even when a tool such as Snoop calls it, shows a control again or changes `IsReading`, `IsReadOnly` or `Context`.
+
+!!! warning "What protects a report, and its data"
+    All of this runs on the user's computer, and who controls the process can get around it: give the editor another `Report`, for instance. Check who may change a report **where it is saved**. A
+    locked or hidden filter protects no data either: it is written in the report. Filter what a user must not see **in the model or on the server**
+    (see [Data sources](../semantic-model.md#data-sources)).
 
 ## Edit one visual
 

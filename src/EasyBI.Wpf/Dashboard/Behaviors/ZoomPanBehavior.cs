@@ -123,7 +123,7 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private void OnMessage(ref MSG message, ref bool handled)
     {
-        if (handled || message.message is not (WheelMessage or HorizontalWheelMessage) || !View.IsMouseOver) return;
+        if (handled || message.message is not (WheelMessage or HorizontalWheelMessage) || !View.IsMouseOver || View.EnlargedItem is not null) return;
         handled = OnWheelMessage(message.message, message.wParam, Mouse.GetPosition(View), Mouse.DirectlyOver as DependencyObject);
     }
 
@@ -145,8 +145,10 @@ public sealed class ZoomPanBehavior : DashboardBehavior
         if (!Overlay.IsLocked) View.ZoomTo(View.PageScale * Math.Pow(WheelFactor, delta / Notch), position);
     }
 
+    // Nothing moves the page under an enlarged visual
     private void OnWheel(object sender, MouseWheelEventArgs e)
     {
+        if (View.EnlargedItem is not null) return;
         if (e.Handled) return;
         if (ModifierKeysState.Ctrl)
         {
@@ -169,11 +171,13 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (View.EnlargedItem is not null) return;
         if (e.ChangedButton == MouseButton.Middle) StartDrag(e);
     }
 
     private void OnLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (View.EnlargedItem is not null) return;
         if (IsSpaceDown() && Keyboard.FocusedElement is not TextBoxBase) StartDrag(e);
     }
 
@@ -221,6 +225,7 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (View.EnlargedItem is not null) return;
         if (e.Handled || ModifierKeysState.Current is not (ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift))) return;
         if (Overlay.IsLocked) return;
         if (e.Key is Key.Add || e.Key == KeyOf('+')) View.ZoomIn();
@@ -240,6 +245,11 @@ public sealed class ZoomPanBehavior : DashboardBehavior
 
     private void OnTouchDown(object? sender, TouchEventArgs e)
     {
+        if (View.EnlargedItem is not null)
+        {
+            View.IsManipulationEnabled = false;
+            return;
+        }
         // The page still going by itself is stopped by another gesture
         if (Manipulation.IsManipulationActive(View) && !_isInert)
         {

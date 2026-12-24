@@ -1575,4 +1575,46 @@
   <data name="ZoomReset" xml:space="preserve">
     <value>Fit the page again (Ctrl+0)</value>
   </data>
+  <data name="ReadingMode" xml:space="preserve">
+    <value>👁 Reading view</value>
+  </data>
+  <data name="ReadingModeHint" xml:space="preserve">
+    <value>Show the report as its readers see it</value>
+  </data>
+  <data name="EditingMode" xml:space="preserve">
+    <value>✎ Edit</value>
+  </data>
+  <data name="EditingModeHint" xml:space="preserve">
+    <value>Change the report again, with its own filters</value>
+  </data>
+  <data name="ResetFilters" xml:space="preserve">
+    <value>↺ Reset</value>
+  </data>
+  <data name="ResetFiltersHint" xml:space="preserve">
+    <value>Back to the filters of the report, without selection</value>
+  </data>
+  <data name="FilterLocked" xml:space="preserve">
+    <value>Locked: readers cannot change this filter</value>
+  </data>
+  <data name="LockFilter" xml:space="preserve">
+    <value>Lock: readers see the filter without changing it</value>
+  </data>
+  <data name="HideFilter" xml:space="preserve">
+    <value>Hide from readers: the filter still applies</value>
+  </data>
+  <data name="FilterHidden" xml:space="preserve">
+    <value>Hidden from readers</value>
+  </data>
+  <data name="NoReaderFilter" xml:space="preserve">
+    <value>No filter to change on this page.</value>
+  </data>
+  <data name="Enlarge" xml:space="preserve">
+    <value>Enlarge</value>
+  </data>
+  <data name="Shrink" xml:space="preserve">
+    <value>← Back to the page</value>
+  </data>
+  <data name="ShrinkHint" xml:space="preserve">
+    <value>Show the whole page again (Esc)</value>
+  </data>
 </root>
