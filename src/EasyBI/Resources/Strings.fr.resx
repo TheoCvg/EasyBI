@@ -759,4 +759,16 @@
   <data name="TopFilterIncomplete" xml:space="preserve">
     <value>Le filtre sur '{0}' garde les premières ou dernières valeurs : il lui faut leur nombre et la mesure qui les classe.</value>
   </data>
+  <data name="ThemeOcean" xml:space="preserve">
+    <value>Océan</value>
+  </data>
+  <data name="ThemeForest" xml:space="preserve">
+    <value>Forêt</value>
+  </data>
+  <data name="ThemeSunset" xml:space="preserve">
+    <value>Coucher de soleil</value>
+  </data>
+  <data name="ThemeColorBlind" xml:space="preserve">
+    <value>Adapté aux daltoniens</value>
+  </data>
 </root>

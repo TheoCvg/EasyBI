@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://theocvg.github.io/EasyBI/dev/schemas/easybi-theme.json",
+  "title": "EasyBI report theme",
+  "description": "The look of a whole report, like Power BI's report themes: its colors, its font and the default look of its visuals. A report holds its theme (theme), so that it looks the same in every application; what the theme leaves out is the application's. It is also a file of its own (SerializeTheme).",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The entry of the ReportThemeCatalog the theme comes from; empty for one the end user customized."
+    },
+    "name": {
+      "$ref": "#/$defs/LocalizedText",
+      "description": "What the end user reads; null for a theme without a name."
+    },
+    "colors": {
+      "$ref": "#/$defs/ReportThemeColors",
+      "description": "The colors, over a light application; over a dark one too unless dark gives others."
+    },
+    "dark": {
+      "$ref": "#/$defs/ReportThemeColors",
+      "description": "The colors over a dark application. The palette and the colors of good, warning and bad values it leaves out are those of colors; the texts, grid lines and backgrounds it leaves out are the application's."
+    },
+    "font": {
+      "$ref": "#/$defs/ReportThemeFont",
+      "description": "The font of the visuals; null for the application's."
+    },
+    "visuals": {
+      "$ref": "#/$defs/VisualFormat",
+      "description": "The default look of every visual showing data. Texts, images and variables only take that of their type."
+    },
+    "types": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/VisualFormat"
+      },
+      "description": "The default look of a type of visual, by its id (Bar, Kpi, Text), over visuals."
+    },
+    "schema": {
+      "const": "easybi-theme/v1",
+      "description": "The version of the format."
+    },
+    "$schema": {
+      "type": "string",
+      "description": "The address of this schema, for an editor: EasyBI ignores it."
+    }
+  },
+  "required": [
+    "schema"
+  ],
+  "$defs": {
+    "AxisFormat": {
+      "description": "An axis of a chart.",
+      "type": "object",
+      "properties": {
+        "isHidden": {
+          "type": "boolean",
+          "description": "Hides the labels and the title of the axis: the plot takes their room. Its grid lines are a setting of their own."
+        },
+        "hideTitle": {
+          "type": "boolean",
+          "description": "Hides the title only."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the axis; null or empty for its fields' names on the horizontal axis, and for none on a value axis."
+        },
+        "minimum": {
+          "type": "number",
+          "description": "Where an axis of numbers starts; null leaves it to the chart. Bounds that contradict each other are ignored, as they are on an axis of categories or dates."
+        },
+        "maximum": {
+          "type": "number",
+          "description": "Where an axis of numbers ends; null leaves it to the chart."
+        },
+        "numberFormat": {
+          "type": "string",
+          "description": "The .NET format of the numbers of the axis (#,##0,K); null for the one of its values."
+        },
+        "showGridLines": {
+          "type": "boolean",
+          "description": "Whether the axis draws grid lines; null for the default: those of the left value axis only."
+        }
+      }
+    },
+    "DataColor": {
+      "description": "The color of a value of a dimension (a series of the legend, a category), wherever the sort and the filters put it, or of a measure.",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The key of the dimension, or the key of the measure."
+        },
+        "color": {
+          "type": "string",
+          "description": "A color of the theme (ThemeColors) or #RRGGBB."
+        },
+        "value": {
+          "type": "string",
+          "description": "The value of the dimension as an invariant text, empty for a missing one; null for a measure."
+        },
+        "measure": {
+          "type": "string",
+          "description": "With several measures split by a legend, the key of the one the color is for; null for all of them."
+        }
+      },
+      "required": [
+        "field",
+        "color"
+      ]
+    },
+    "DataLabelFormat": {
+      "description": "The values written on a chart. A connector leaves out those that would cover each other.",
+      "type": "object",
+      "properties": {
+        "isShown": {
+          "type": "boolean",
+          "description": "Whether the values are written; they are not unless it is true."
+        },
+        "position": {
+          "$ref": "#/$defs/DataLabelPosition",
+          "description": "Where they are written; Auto by default."
+        },
+        "numberFormat": {
+          "type": "string",
+          "description": "The .NET format of the values; null for the one of their measure."
+        }
+      }
+    },
+    "DataLabelPosition": {
+      "description": "Where the value of a bar, a point or a slice is written.",
+      "type": "string",
+      "enum": [
+        "Auto",
+        "OutsideEnd",
+        "InsideEnd",
+        "Center",
+        "InsideBase"
+      ]
+    },
+    "FrameFormat": {
+      "description": "What a visual is drawn on.",
+      "type": "object",
+      "properties": {
+        "background": {
+          "type": "string"
+        },
+        "borderColor": {
+          "type": "string"
+        },
+        "borderWidth": {
+          "type": "number",
+          "description": "The width of the border, in device-independent pixels; 0 for no border."
+        },
+        "cornerRadius": {
+          "type": "number",
+          "description": "The rounding of the corners, in device-independent pixels."
+        }
+      }
+    },
+    "LocalizedText": {
+      "description": "A text shown to the end user, in one or several languages: a default one, and its translations by culture (fr, pt-BR). It is plain data, so that a client in any platform shows it in its user's language; a String converts to a text that is the same in every language.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "default": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "default"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "ReportThemeColors": {
+      "description": "The colors of a ReportTheme, as #RRGGBB. What is null is the application's.",
+      "type": "object",
+      "properties": {
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The colors of the series, in order; the first one is also the accent. They start again after the last one."
+        },
+        "success": {
+          "type": "string",
+          "description": "Good values of conditional formats."
+        },
+        "warning": {
+          "type": "string",
+          "description": "Values to watch."
+        },
+        "error": {
+          "type": "string",
+          "description": "Bad values."
+        },
+        "text": {
+          "type": "string",
+          "description": "Titles, legends, figures; null for one that reads on visualBackground, when there is one."
+        },
+        "mutedText": {
+          "type": "string",
+          "description": "Axis labels, captions, headers."
+        },
+        "gridLine": {
+          "type": "string",
+          "description": "Grid lines of charts and tables."
+        },
+        "pageBackground": {
+          "type": "string",
+          "description": "Behind the visuals."
+        },
+        "visualBackground": {
+          "type": "string",
+          "description": "What visuals are drawn on."
+        }
+      }
+    },
+    "ReportThemeFont": {
+      "description": "The font of a ReportTheme.",
+      "type": "object",
+      "properties": {
+        "family": {
+          "type": "string",
+          "description": "Its name, or several separated by commas: the first one installed is used (Segoe UI, Arial)."
+        },
+        "size": {
+          "type": "number",
+          "description": "The size of plain texts (DefaultFontSize by default), in device-independent pixels: titles, axis titles and figures follow in proportion, unless a format gives their size."
+        }
+      }
+    },
+    "TextAlign": {
+      "type": "string",
+      "enum": [
+        "Left",
+        "Center",
+        "Right"
+      ]
+    },
+    "TitleFormat": {
+      "description": "How the title of a visual looks, and the line under it.",
+      "type": "object",
+      "properties": {
+        "subtitle": {
+          "type": "string",
+          "description": "A line under the title, which can show variables of the report as the title does; null or empty for none."
+        },
+        "fontSize": {
+          "type": "number",
+          "description": "The size of the title, in device-independent pixels."
+        },
+        "alignment": {
+          "$ref": "#/$defs/TextAlign",
+          "description": "Where the title and its subtitle stand; on the left by default."
+        },
+        "color": {
+          "type": "string"
+        }
+      }
+    },
+    "VisualFormat": {
+      "description": "The look of a visual (the Format tab of the editor): its title, its frame and, for a chart, its axes, its data labels and its colors. Everything is optional: what is null is the report theme's (ReportTheme), else EasyBI's look. A color is one of the theme's (ThemeColors), which follows light and dark themes, or #RRGGBB. The look of the values themselves is the measure's (format).",
+      "type": "object",
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/TitleFormat",
+          "description": "How the title looks."
+        },
+        "frame": {
+          "$ref": "#/$defs/FrameFormat",
+          "description": "The background, the border and the corners of the visual."
+        },
+        "xAxis": {
+          "$ref": "#/$defs/AxisFormat",
+          "description": "The horizontal axis of a chart."
+        },
+        "yAxis": {
+          "$ref": "#/$defs/AxisFormat",
+          "description": "The value axis of a chart, on the left."
+        },
+        "secondaryAxis": {
+          "$ref": "#/$defs/AxisFormat",
+          "description": "The second value axis of a chart, on the right."
+        },
+        "dataLabels": {
+          "$ref": "#/$defs/DataLabelFormat",
+          "description": "The values written on a chart; null for none."
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataColor"
+          },
+          "description": "The colors chosen for values of the legend, categories or measures; the others take those of the palette."
+        }
+      }
+    }
+  }
+}

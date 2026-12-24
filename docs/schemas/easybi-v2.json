@@ -68,6 +68,10 @@
       },
       "description": "What comparisons show, as the end user wrote it (see ReportComparisonOutput)."
     },
+    "theme": {
+      "$ref": "#/$defs/ReportTheme",
+      "description": "The look of the report: its colors, its font and the default look of its visuals; null for the application's."
+    },
     "$schema": {
       "type": "string",
       "description": "The address of this schema, for an editor: EasyBI ignores it."
@@ -287,10 +291,12 @@
       "type": "object",
       "properties": {
         "isShown": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the values are written; they are not unless it is true."
         },
         "position": {
-          "$ref": "#/$defs/DataLabelPosition"
+          "$ref": "#/$defs/DataLabelPosition",
+          "description": "Where they are written; Auto by default."
         },
         "numberFormat": {
           "type": "string",
@@ -643,6 +649,28 @@
         }
       }
     },
+    "LocalizedText": {
+      "description": "A text shown to the end user, in one or several languages: a default one, and its translations by culture (fr, pt-BR). It is plain data, so that a client in any platform shows it in its user's language; a String converts to a text that is the same in every language.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "default": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "default"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ]
+    },
     "MeasureRef": {
       "description": "Reference to a value of a visual: a measure, or a column with its Aggregation. Without one, a column is aggregated as the model says (defaultAggregation), and counted when it says nothing. A visual that also groups by the column must say it, to tell them apart.",
       "type": "object",
@@ -949,6 +977,102 @@
         "layout": {
           "$ref": "#/$defs/PageLayout",
           "description": "The arrangement of the visuals, in a grid or free; null places them two per line."
+        }
+      }
+    },
+    "ReportTheme": {
+      "description": "The look of a whole report, like Power BI's report themes: its colors, its font and the default look of its visuals. A report holds its theme (theme), so that it looks the same in every application; what the theme leaves out is the application's. It is also a file of its own (SerializeTheme).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The entry of the ReportThemeCatalog the theme comes from; empty for one the end user customized."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "What the end user reads; null for a theme without a name."
+        },
+        "colors": {
+          "$ref": "#/$defs/ReportThemeColors",
+          "description": "The colors, over a light application; over a dark one too unless dark gives others."
+        },
+        "dark": {
+          "$ref": "#/$defs/ReportThemeColors",
+          "description": "The colors over a dark application. The palette and the colors of good, warning and bad values it leaves out are those of colors; the texts, grid lines and backgrounds it leaves out are the application's."
+        },
+        "font": {
+          "$ref": "#/$defs/ReportThemeFont",
+          "description": "The font of the visuals; null for the application's."
+        },
+        "visuals": {
+          "$ref": "#/$defs/VisualFormat",
+          "description": "The default look of every visual showing data. Texts, images and variables only take that of their type."
+        },
+        "types": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/VisualFormat"
+          },
+          "description": "The default look of a type of visual, by its id (Bar, Kpi, Text), over visuals."
+        }
+      }
+    },
+    "ReportThemeColors": {
+      "description": "The colors of a ReportTheme, as #RRGGBB. What is null is the application's.",
+      "type": "object",
+      "properties": {
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The colors of the series, in order; the first one is also the accent. They start again after the last one."
+        },
+        "success": {
+          "type": "string",
+          "description": "Good values of conditional formats."
+        },
+        "warning": {
+          "type": "string",
+          "description": "Values to watch."
+        },
+        "error": {
+          "type": "string",
+          "description": "Bad values."
+        },
+        "text": {
+          "type": "string",
+          "description": "Titles, legends, figures; null for one that reads on visualBackground, when there is one."
+        },
+        "mutedText": {
+          "type": "string",
+          "description": "Axis labels, captions, headers."
+        },
+        "gridLine": {
+          "type": "string",
+          "description": "Grid lines of charts and tables."
+        },
+        "pageBackground": {
+          "type": "string",
+          "description": "Behind the visuals."
+        },
+        "visualBackground": {
+          "type": "string",
+          "description": "What visuals are drawn on."
+        }
+      }
+    },
+    "ReportThemeFont": {
+      "description": "The font of a ReportTheme.",
+      "type": "object",
+      "properties": {
+        "family": {
+          "type": "string",
+          "description": "Its name, or several separated by commas: the first one installed is used (Segoe UI, Arial)."
+        },
+        "size": {
+          "type": "number",
+          "description": "The size of plain texts (DefaultFontSize by default), in device-independent pixels: titles, axis titles and figures follow in proportion, unless a format gives their size."
         }
       }
     },
@@ -1283,7 +1407,7 @@
       }
     },
     "VisualFormat": {
-      "description": "The look of a visual (the Format tab of the editor): its title, its frame and, for a chart, its axes, its data labels and its colors. Everything is optional: what is null keeps EasyBI's look. A color is one of the theme's (ThemeColors), which follows light and dark themes, or #RRGGBB. The look of the values themselves is the measure's (format).",
+      "description": "The look of a visual (the Format tab of the editor): its title, its frame and, for a chart, its axes, its data labels and its colors. Everything is optional: what is null is the report theme's (ReportTheme), else EasyBI's look. A color is one of the theme's (ThemeColors), which follows light and dark themes, or #RRGGBB. The look of the values themselves is the measure's (format).",
       "type": "object",
       "properties": {
         "title": {

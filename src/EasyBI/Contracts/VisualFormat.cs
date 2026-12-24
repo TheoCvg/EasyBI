@@ -4,7 +4,7 @@ namespace EasyBI;
 
 /// <summary>
 /// The look of a visual (the Format tab of the editor): its title, its frame and, for a chart, its axes, its data labels and its
-/// colors. Everything is optional: what is null keeps EasyBI's look. A color is one of the theme's (<see cref="ThemeColors"/>), which
+/// colors. Everything is optional: what is null is the report theme's (<see cref="ReportTheme"/>), else EasyBI's look. A color is one of the theme's (<see cref="ThemeColors"/>), which
 /// follows light and dark themes, or <c>#RRGGBB</c>. The look of the values themselves is the measure's
 /// (<see cref="MeasureRef.Format"/>).
 /// </summary>
@@ -53,6 +53,54 @@ public sealed record VisualFormat
         };
         return format == new VisualFormat() ? null : format;
     }
+
+    /// <summary>This format completed by another one: each setting it leaves out is taken there.</summary>
+    public VisualFormat Over(VisualFormat? defaults)
+    {
+        if (defaults is null) return this;
+        return new VisualFormat
+        {
+            Title = Merge(Title, defaults.Title, (own, other) => new()
+            {
+                Subtitle = own.Subtitle ?? other.Subtitle,
+                FontSize = own.FontSize ?? other.FontSize,
+                Alignment = own.Alignment ?? other.Alignment,
+                Color = own.Color ?? other.Color,
+            }),
+            Frame = Merge(Frame, defaults.Frame, (own, other) => new()
+            {
+                Background = own.Background ?? other.Background,
+                BorderColor = own.BorderColor ?? other.BorderColor,
+                BorderWidth = own.BorderWidth ?? other.BorderWidth,
+                CornerRadius = own.CornerRadius ?? other.CornerRadius,
+            }),
+            XAxis = Merge(XAxis, defaults.XAxis, Axis),
+            YAxis = Merge(YAxis, defaults.YAxis, Axis),
+            SecondaryAxis = Merge(SecondaryAxis, defaults.SecondaryAxis, Axis),
+            DataLabels = Merge(DataLabels, defaults.DataLabels, (own, other) => new()
+            {
+                IsShown = own.IsShown ?? other.IsShown,
+                Position = own.Position ?? other.Position,
+                NumberFormat = own.NumberFormat ?? other.NumberFormat,
+            }),
+            // The color of a value chosen here covers those given to it there, for one measure or for all
+            Colors = Merge(Colors, defaults.Colors, (own, other) =>
+                [.. own, .. other.Where(c => !own.Any(o => o.Field == c.Field && o.Value == c.Value && (o.Measure is null || o.Measure == c.Measure)))]),
+        };
+
+        static T? Merge<T>(T? own, T? other, Func<T, T, T> merge) where T : class => own is null ? other : other is null ? own : merge(own, other);
+
+        static AxisFormat Axis(AxisFormat own, AxisFormat other) => new()
+        {
+            IsHidden = own.IsHidden ?? other.IsHidden,
+            HideTitle = own.HideTitle ?? other.HideTitle,
+            Title = own.Title ?? other.Title,
+            Minimum = own.Minimum ?? other.Minimum,
+            Maximum = own.Maximum ?? other.Maximum,
+            NumberFormat = own.NumberFormat ?? other.NumberFormat,
+            ShowGridLines = own.ShowGridLines ?? other.ShowGridLines,
+        };
+    }
 }
 
 /// <summary>How the title of a visual looks, and the line under it.</summary>
@@ -88,12 +136,10 @@ public sealed record FrameFormat
 public sealed record AxisFormat
 {
     /// <summary>Hides the labels and the title of the axis: the plot takes their room. Its grid lines are a setting of their own.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool IsHidden { get; init; }
+    public bool? IsHidden { get; init; }
 
     /// <summary>Hides the title only.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool HideTitle { get; init; }
+    public bool? HideTitle { get; init; }
 
     /// <summary>The title of the axis; null or empty for its fields' names on the horizontal axis, and for none on a value axis.</summary>
     public string? Title { get; init; }
@@ -136,11 +182,11 @@ public enum DataLabelPosition
 /// <summary>The values written on a chart. A connector leaves out those that would cover each other.</summary>
 public sealed record DataLabelFormat
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool IsShown { get; init; }
+    /// <summary>Whether the values are written; they are not unless it is true.</summary>
+    public bool? IsShown { get; init; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public DataLabelPosition Position { get; init; }
+    /// <summary>Where they are written; <see cref="DataLabelPosition.Auto"/> by default.</summary>
+    public DataLabelPosition? Position { get; init; }
 
     /// <summary>The .NET format of the values; null for the one of their measure.</summary>
     public string? NumberFormat { get; init; }

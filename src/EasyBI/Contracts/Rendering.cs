@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace EasyBI;
 
 /// <summary>
-/// Colors shared by all renderers, as hexadecimal #RRGGBB or #AARRGGBB strings: the series palette, and the colors of
+/// Colors and font shared by all renderers. Colors are hexadecimal #RRGGBB or #AARRGGBB strings: the series palette, and the colors of
 /// the chart's text, axes, grid lines and background. A null color lets the renderer use its own default.
 /// </summary>
 public sealed record BiTheme(IReadOnlyList<string> Palette)
@@ -26,6 +26,19 @@ public sealed record BiTheme(IReadOnlyList<string> Palette)
     public string? Warning { get; init; }
 
     public string? Error { get; init; }
+
+    /// <summary>The font of the texts, or several separated by commas (the first one installed is used); null for the renderer's own.</summary>
+    public string? FontFamily { get; init; }
+
+    /// <summary>The size of plain texts; null for <see cref="ReportTheme.DefaultFontSize"/>. <see cref="Sized"/> gives that of the others.</summary>
+    public double? FontSize { get; init; }
+
+    /// <summary>How much larger than usual the texts are.</summary>
+    [JsonIgnore]
+    public double FontScale => (FontSize ?? ReportTheme.DefaultFontSize) / ReportTheme.DefaultFontSize;
+
+    /// <summary>The size in this theme of a text that is <paramref name="size"/> with plain texts at <see cref="ReportTheme.DefaultFontSize"/>.</summary>
+    public double Sized(double size) => size * FontScale;
 
     /// <summary>
     /// The color a format names: a theme color (<see cref="ThemeColors"/>) or <c>#RRGGBB</c> as is; null for no color.

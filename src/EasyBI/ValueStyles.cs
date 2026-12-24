@@ -149,6 +149,10 @@ public sealed class ValueStyler
         return $"#{Channel(a.R, b.R):X2}{Channel(a.G, b.G):X2}{Channel(a.B, b.B):X2}";
     }
 
+    /// <summary>Whether a color is written <c>#RRGGBB</c> or <c>#AARRGGBB</c>.</summary>
+    internal static bool IsHex(string color) =>
+        color.Length is 7 or 9 && color[0] == '#' && color.Skip(1).All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F');
+
     // #RRGGBB or #AARRGGBB (the alpha is dropped)
     private static (int R, int G, int B)? Parse(string? color)
     {

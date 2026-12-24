@@ -759,4 +759,16 @@
   <data name="TopFilterIncomplete" xml:space="preserve">
     <value>The filter on '{0}' keeps the first or last values: it needs their number and the measure that ranks them.</value>
   </data>
+  <data name="ThemeOcean" xml:space="preserve">
+    <value>Ocean</value>
+  </data>
+  <data name="ThemeForest" xml:space="preserve">
+    <value>Forest</value>
+  </data>
+  <data name="ThemeSunset" xml:space="preserve">
+    <value>Sunset</value>
+  </data>
+  <data name="ThemeColorBlind" xml:space="preserve">
+    <value>Color-blind safe</value>
+  </data>
 </root>

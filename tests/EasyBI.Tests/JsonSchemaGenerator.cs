@@ -42,6 +42,19 @@ internal sealed class JsonSchemaGenerator
         return generator.Document("easybi-v2.json", "EasyBI report", report);
     }
 
+    /// <summary>A theme in a file of its own (<see cref="ReportSerializer.SerializeTheme"/>).</summary>
+    public static JsonObject Theme()
+    {
+        var generator = new JsonSchemaGenerator(ReportSerializer.Options, isData: false);
+        generator.Reference(typeof(ReportTheme));
+        var theme = generator._definitions[nameof(ReportTheme)]!;
+        generator._definitions.Remove(nameof(ReportTheme));
+        theme["properties"]!["schema"] = new JsonObject { ["const"] = ReportSerializer.ThemeSchema, ["description"] = "The version of the format." };
+        theme["properties"]!["$schema"] = new JsonObject { ["type"] = "string", ["description"] = "The address of this schema, for an editor: EasyBI ignores it." };
+        theme["required"] = new JsonArray("schema");
+        return generator.Document("easybi-theme.json", "EasyBI report theme", theme);
+    }
+
     /// <summary>What a client and a server exchange (<see cref="DataSerializer"/>): one definition for each contract.</summary>
     public static JsonObject Data()
     {

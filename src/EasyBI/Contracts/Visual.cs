@@ -271,6 +271,9 @@ public sealed record ReportDefinition
 
     /// <summary>What comparisons show, as the end user wrote it (see <see cref="ReportComparisonOutput"/>).</summary>
     public IReadOnlyList<ReportComparisonOutput> ComparisonOutputs { get; init; } = [];
+
+    /// <summary>The look of the report: its colors, its font and the default look of its visuals; null for the application's.</summary>
+    public ReportTheme? Theme { get; init; }
 }
 
 /// <summary>
