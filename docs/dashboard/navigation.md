@@ -41,6 +41,9 @@ context.CommandPicked += (_, e) =>
 };
 ```
 
+`CommandPicked` is raised for every visual of the context, those of a report editor included. With several dashboards on one context, each with its
+navigation, follow the links picked in its own only: `e.Source is { } source && dashboard.IsAncestorOf(source)`.
+
 ## 2. Turn what the user points at into filters
 
 `InteractionContext.Filters` holds every filter restricting the visual (its own, the page's, the selections of the
@@ -116,6 +119,7 @@ A report opened from a file starts a new path with `navigation.Start(fileName, r
 |---|---|
 | `Target` | The id of the report to open, given to the loader |
 | `Caption` | What the menu shows, in several languages |
+| `Id` | Tells the link from the others; the target by default, to give when two links open the same report |
 | `Model` | The model whose visuals offer the link; null for every visual |
 | `RequiresElement` | Offer it only on an element (a bar, a row), not on the visual as a whole |
 | `TargetModel` | The model of the target's filters, when it is not the visual's |

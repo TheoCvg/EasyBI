@@ -902,18 +902,16 @@ public partial class DashboardView : Control
 
     /// <summary>
     /// Shows a visual (chart, text or image) in an item; null empties it. A locked visual (<see cref="VisualDefinition.IsLocked"/>) stays as it is
-    /// until it is given unlocked (<see cref="SetLocked"/>).
+    /// until <see cref="SetLocked"/> unlocks it.
     /// </summary>
     public void SetVisual(DashboardItem item, VisualDefinition? visual)
     {
-        if (StaysLocked(item.Visual, visual)) return;
+        // Even for one given unlocked: it may come from an editor opened before the lock
+        if (item.IsLocked) return;
         if (item.Visual is { } previous && previous.Id != visual?.Id) ClearSelectionOf([item]);
         item.Visual = visual;
         Commit();
     }
-
-    private static bool StaysLocked(VisualDefinition? before, VisualDefinition? after) =>
-        before?.IsLocked == true && (after is null || after.Id != before.Id || EditorRules.Refusal(null, new VisualChange(before, after)) is not null);
 
     /// <summary>
     /// Whether the user can lock and unlock the visuals of the page (<see cref="EditorConfiguration.CanChangeLocks"/>).
@@ -979,7 +977,7 @@ public partial class DashboardView : Control
                 : [.. page.Visuals, visual],
         };
         var before = Capture();
-        if (StaysLocked(before.Visuals.FirstOrDefault(v => v.Id == edited), visual)) return;
+        if (before.Visuals.FirstOrDefault(v => v.Id == edited)?.IsLocked == true) return;
         var after = before with { Pages = [.. before.Pages.Select(p => p.Id == pageId ? Edited(p) : p)] };
         if (ReportSerializer.Serialize(after) == ReportSerializer.Serialize(before)) return;
         _report = after;

@@ -177,6 +177,34 @@ public class EditorConfigurationUiTests
         Assert.Equal(["AddVisual", "AddText", "AddImage", "AddVariable"], Choices());
     }, Report(), Context(new() { VisualTypes = new() { Except = [VisualType.Text, VisualType.Variable] } }));
 
+    [Fact]
+    public void An_empty_visual_of_the_page_stays_when_its_type_is_no_longer_offered() => Shown(editor =>
+    {
+        editor.NewVisual();
+        editor.State!.TypeOptions.Single(o => o.Type == VisualType.Scatter).ChooseCommand.Execute(null);
+        var scatter = editor.Report!.Visuals.Single();
+
+        editor.Context!.Editor = new() { VisualTypes = new() { Only = [VisualType.Bar] } };
+        Assert.Equal((scatter.Id, VisualType.Scatter), (editor.State.Visual!.Id, editor.State.SelectedType));
+
+        editor.State.Title = "Points";
+        Assert.Equal((scatter.Id, VisualType.Scatter, "Points"), (editor.Report!.Visuals.Single().Id, editor.Report.Visuals.Single().Type, editor.Report.Visuals.Single().Title));
+    }, Report());
+
+    [Fact]
+    public void The_editor_of_one_visual_keeps_the_one_given_and_starts_others_with_a_type_offered() => Sta.Run(() =>
+    {
+        var pie = new VisualDefinition { Id = "pie", Model = "sales", Type = VisualType.Pie };
+        var editor = new VisualEditor { Context = Context(), Visual = pie };
+
+        editor.Context.Editor = new() { VisualTypes = new() { Only = [VisualType.Table] } };
+        Assert.Same(pie, editor.Visual);
+        Assert.Equal(VisualType.Pie, editor.State!.SelectedType);
+
+        editor.Visual = null;
+        Assert.Equal(VisualType.Table, editor.State.SelectedType);
+    });
+
     // --- Read-only ---
 
     [Fact]
@@ -245,7 +273,34 @@ public class EditorConfigurationUiTests
         Assert.Equal(2, item.Visual!.Values.Count);
     }, Report(Sales("a")), Context(new() { Rules = [new() { MaxFields = new() { Values = 1 } }] }));
 
+    [Fact]
+    public void A_described_rule_refuses_a_visual_made_by_a_drop_on_the_page() => Shown(editor =>
+    {
+        var center = new Point(editor.Dashboard.Panel.ActualWidth / 2, editor.Dashboard.Panel.ActualHeight / 2);
+        Assert.False(Behavior<FieldDropBehavior>(editor).Simulate(Field(editor.Context!, "Cost"), center));
+
+        editor.Context!.Editor = new();
+        Assert.True(Behavior<FieldDropBehavior>(editor).Simulate(Field(editor.Context, "Cost"), center));
+    }, Report(), Context(new() { Rules = [new() { MaxFields = new() { Values = 0 } }] }));
+
     // --- Locked visuals ---
+
+    [Fact]
+    public void An_editor_opened_before_the_lock_neither_changes_nor_unlocks_the_visual() => Shown(editor =>
+    {
+        EditVisualRequestedEventArgs? request = null;
+        editor.Dashboard.EditVisualRequested += (_, e) => (request, e.Handled) = (e, true);
+        editor.Dashboard.EditVisual(Item(editor, "a"));
+        editor.Dashboard.SetLocked([Item(editor, "a")], true);
+
+        request!.Complete(Sales("a") with { Title = "Late" });
+        Assert.Equal(("a", true), (Item(editor, "a").Visual!.Title, Item(editor, "a").IsLocked));
+
+        editor.PageId = "two";
+        Settle();
+        request.Complete(Sales("a") with { Title = "Late" });
+        Assert.Equal(("a", true), (editor.Report!.Visuals.Single().Title, editor.Report.Visuals.Single().IsLocked));
+    }, Report(Sales("a")));
 
     [Fact]
     public void A_locked_visual_refuses_every_change_of_the_panes_and_says_why() => Shown(editor =>
@@ -416,21 +471,27 @@ public class EditorConfigurationUiTests
         Assert.Equal(("print", "a"), (picked.Id, picked.Interaction!.Visual.Id));
 
         editor.IsReading = true;
-        Assert.Equal(["Print"], editor.Commands.Select(c => c.Caption));
+        Assert.Empty(editor.Commands); // "Print" is about a visual, and readers select none
+
+        editor.Context.Editor = new() { Commands = [new("help", "Help") { Place = CommandPlace.Toolbar }] };
+        editor.Commands.Single().Command.Execute(null);
+        Assert.Equal("help", picked.Id);
     }, Report(Sales("a")), Context(WithCommands));
 
     [Fact]
     public void A_configuration_can_be_replaced_without_keeping_the_editors_alive() => Sta.Run(() =>
     {
         var context = Context();
-        var editor = Create(context);
+        var editors = Create(context);
+        Settle();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
         context.Editor = new() { IsReadOnly = true };
-        Assert.False(editor.IsAlive);
+        Assert.All(editors, e => Assert.False(e.IsAlive));
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        static WeakReference Create(EasyBIContext context) => new(new DashboardView { Context = context });
+        static WeakReference[] Create(EasyBIContext context) =>
+            [new(new DashboardView { Context = context }), new(new ReportEditor { Context = context }), new(new VisualEditor { Context = context })];
     });
 }

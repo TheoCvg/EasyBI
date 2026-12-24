@@ -61,7 +61,7 @@ Texts, images and variables are types too (`VisualType.Text`, `Image`, `Variable
 ## Read only
 
 `IsReadOnly = true` opens the reports in [reading view](index.md#reading-view), without the button that leaves it. Another configuration gives
-editing back; `EasyBIContext.ForbidEditing()` does not come undone, whatever the configuration says.
+editing back. A `VisualEditor` on its own has no reading view: do not show it to who only reads. `EasyBIContext.ForbidEditing()` does not come undone, whatever the configuration says.
 
 ## Rules
 
@@ -70,12 +70,13 @@ A rule describes what a change must respect, in the panes as on the page:
 | `EditorRule` | |
 |---|---|
 | `LockType` | The type of a visual cannot change |
-| `LockFields` | No field is added, removed or moved. Their settings still change |
+| `LockFields` | No field is added, removed or moved, in the wells or among the filters of the visual. Their settings still change |
 | `MaxFields` | The most fields of each well: `Axis`, `Legend`, `Values`, `X`, `Size`, `Tooltip` (0: none). A visual that already has more can still be changed, but takes no other |
 | `AppliesTo` | The visuals concerned (`VisualCondition`): `VisualCondition.OfType(VisualType.Table)`. All of them by default |
 | `Message` | What the user reads, in several languages; EasyBI has its own by default |
 
-`LockType` and `LockFields` leave a visual without fields free, so that new visuals can be made.
+`LockType` and `LockFields` leave a visual without fields free, so that new visuals can be made. Undo and redo go back whatever the rules, and visuals copied and
+pasted keep their type and their fields.
 
 They come with your [rules in code](rules.md), for what a description cannot say: a change has to be accepted by all of them.
 
@@ -86,7 +87,8 @@ its hierarchy and enlarging it still work.
 
 - The lock is saved in the report (`VisualDefinition.IsLocked`), and locking is undone with ++ctrl+z++.
 - A band or a page is not removed while it holds a locked visual. A copy is not locked.
-- In a grid, a locked visual may still move when those around it change: it keeps its place only on a [free page](../../dashboard/layout.md#free-pages).
+- In a grid, a locked visual may still move when those around it change: it keeps its place on a [free page](../../dashboard/layout.md#free-pages).
+- What concerns the whole page or report still applies to it: changing the page into a grid, the theme, deleting a hierarchy or a measure it uses.
 - `CanChangeLocks = false` removes the button: visuals stay locked, or not, as the report has them.
 
 From code, `DashboardView.SetLocked(items, isLocked)` does the same.
@@ -101,7 +103,7 @@ A command of your application has an id, a text and a place:
 | `Caption`, `Description` | The text and the tooltip, in several languages |
 | `Place` | `Visual`: the menu of a visual (right click). `Element`: that menu, on a bar, a row... `Field`: the menu of a field in a well. `Toolbar`: the bar of the editor |
 | `AppliesTo`, `Model` | The visuals it is for; in the bar, the visual selected on the page. All of them by default |
-| `EditingOnly` | Not shown to readers |
+| `EditingOnly` | Not shown to readers. They select no visual either: their bar leaves out the commands with `AppliesTo` or `Model` |
 
 `CommandPicked` tells your application that the user picked one:
 

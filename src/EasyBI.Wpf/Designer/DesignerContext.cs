@@ -106,6 +106,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     // Visual settings the designer does not edit (yet): kept as-is when editing
     private IReadOnlyDictionary<string, string>? _extensions;
     private bool _isLocked;
+    private bool _isLoaded; // it was given, rather than started here
     private IReadOnlyList<FilterSpec> _hiddenFilters = [];
 
     public DesignerContext(EasyBIContext context)
@@ -172,8 +173,9 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
         OfferTypes();
         OnPropertyChanged(nameof(TypeOptions));
         OnPropertyChanged(nameof(TypeGroups));
-        // A visual not made yet has no type to keep
-        if (!HasFields && Title.Length == 0 && !Context.Editor.VisualTypes.Includes(_selectedType)) Start(NewType);
+        // A visual not made yet has no type to keep; one that exists stays as it is, even empty
+        var isNew = !_isLoaded && (KeepsHistory || !HasVisual);
+        if (isNew && !HasFields && Title.Length == 0 && !Context.Editor.VisualTypes.Includes(_selectedType)) Start(NewType);
         else SyncSelectedType();
         RefreshAvailability();
     }
@@ -970,6 +972,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     public void Clear()
     {
         ClearCore();
+        _isLoaded = false;
         ResetHistory();
     }
 
@@ -1021,6 +1024,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     public void Load(VisualDefinition visual)
     {
         LoadCore(visual);
+        _isLoaded = true;
         ResetHistory();
     }
 
@@ -1029,6 +1033,7 @@ public sealed partial class DesignerContext : ObservableObject, IDropHandler
     {
         if (visual.Id == _visualId) Restore(visual);
         else LoadCore(visual);
+        _isLoaded = true;
         ResetHistory();
     }
 

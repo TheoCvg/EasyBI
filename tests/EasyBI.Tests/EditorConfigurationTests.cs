@@ -219,6 +219,8 @@ public class EditorConfigurationTests
         Assert.Equal(["element", "visual"], Ids(CommandPlace.Element, isReading: true));
         Assert.Equal(["field"], Ids(CommandPlace.Field));
         Assert.Equal(["bar"], Ids(CommandPlace.Toolbar));
+        // A reader selects no visual
+        Assert.Empty(editor.CommandsFor(CommandPlace.Toolbar, null, isReading: true));
         Assert.False(editor.Commands[6].IsFor(Bars));
         Assert.False(editor.Commands[6].IsFor(null));
         Assert.True(editor.Commands[1].IsFor(null));

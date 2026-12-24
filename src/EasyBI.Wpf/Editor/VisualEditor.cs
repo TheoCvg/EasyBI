@@ -163,7 +163,8 @@ public class VisualEditor : Control, IDesignerRules
         _syncing = true;
         try
         {
-            if (visual is null) state.Clear();
+            // A new visual starts with a type offered, whatever the one before
+            if (visual is null) state.Start(state.Context.Editor.VisualTypes.Includes(state.SelectedType) ? state.SelectedType : state.NewType);
             else state.Load(visual);
         }
         finally

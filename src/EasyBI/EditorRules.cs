@@ -72,6 +72,7 @@ public static class EditorRules
     /// <summary>
     /// The commands of a menu or of the bar, in their order. The menu of a visual has those of the visuals and, on an element, those of the
     /// elements too; the bar has all of its own, picked or not according to the visual selected (<see cref="EditorCommand.IsFor"/>).
+    /// A reader selects none: the bar then only has the commands that need no visual.
     /// </summary>
     /// <param name="editor">The configuration; null for none.</param>
     /// <param name="place">Where the menu opens: <see cref="CommandPlace.Element"/> on an element of a visual.</param>
@@ -81,5 +82,5 @@ public static class EditorRules
         editor is null ? [] : editor.Commands.Where(c =>
             (c.Place == place || place == CommandPlace.Element && c.Place == CommandPlace.Visual)
             && !(isReading && c.EditingOnly)
-            && (place == CommandPlace.Toolbar || c.IsFor(visual)));
+            && (place == CommandPlace.Toolbar && !isReading || c.IsFor(visual)));
 }

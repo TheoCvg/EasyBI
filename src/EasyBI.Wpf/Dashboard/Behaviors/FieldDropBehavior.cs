@@ -70,9 +70,14 @@ public sealed class FieldDropBehavior : DashboardBehavior
     /// </summary>
     public Func<VisualDefinition, ReportVariable, VisualDefinition?> AddVariable { get; set; }
 
-    // With a type the application offers (EasyBIContext.Editor); a dashboard without a context offers them all
-    private VisualDefinition? Create(object dragged) =>
-        NewVisual(dragged) is { } visual ? View.Context?.Editor.WithOfferedType(visual, View.Context.VisualTypes) ?? (View.Context is null ? visual : null) : null;
+    // With a type the application offers and within the limits of its rules (EasyBIContext.Editor); a dashboard without a context has none
+    private VisualDefinition? Create(object dragged)
+    {
+        if (NewVisual(dragged) is not { } visual || View.Context is not { Editor: var editor } context) return NewVisual(dragged);
+        if (editor.WithOfferedType(visual, context.VisualTypes) is not { } created) return null;
+        var empty = new VisualDefinition { Id = created.Id, Model = created.Model, Type = created.Type };
+        return editor.Refusal(new VisualChange(empty, created), context.VisualTypes) is null ? created : null;
+    }
 
     private VisualDefinition? NewVisual(object dragged) => dragged switch
     {

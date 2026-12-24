@@ -102,7 +102,7 @@ public sealed class EasyBIContext
         // The moves in the hierarchy of the visual first: the application sees them, and may remove them
         foreach (var move in view.DrillMenu(interaction)) args.Menu.Items.Add(move);
         var place = interaction.Element is null ? CommandPlace.Visual : CommandPlace.Element;
-        var commands = Editor.CommandsFor(place, interaction.Visual, isReading: DashboardView.GetIsReadOnly(view)).ToArray();
+        var commands = Editor.CommandsFor(place, interaction.Visual, isReading: DashboardView.GetIsReadOnly(view) || Editor.IsReadOnly || !CanEditReports).ToArray();
         if (commands.Length > 0 && args.Menu.Items.Count > 0) args.Menu.Items.Add(new System.Windows.Controls.Separator());
         foreach (var command in commands)
         {

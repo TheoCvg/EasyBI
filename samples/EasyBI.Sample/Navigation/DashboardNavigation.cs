@@ -142,7 +142,8 @@ public sealed class DashboardNavigation : IDisposable
         if (arguments.Parameters.Count > 0) _dashboard.Context?.Variables.Impose(arguments.Parameters);
     }
 
-    // Whatever the visual its menu was opened on: the dashboard shows the target
+    // Whatever the visual its menu was opened on, one of the report editor included: the dashboard shows the target. With several dashboards
+    // on one context, check that e.Source is in this one
     private void OnCommandPicked(object? sender, CommandPickedEventArgs e)
     {
         if (e.Command.Interaction is { } interaction && Links.FirstOrDefault(l => l.Command.Id == e.Command.Id) is { } link) Follow(link, interaction);

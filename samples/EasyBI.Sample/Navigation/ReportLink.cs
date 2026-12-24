@@ -10,6 +10,9 @@ namespace EasyBI.Sample.Navigation;
 /// <param name="Caption">What the menu shows.</param>
 public sealed record ReportLink(string Target, LocalizedText Caption)
 {
+    /// <summary>What tells the link from the others: to give when two links open the same report.</summary>
+    public string Id { get; init; } = Target;
+
     /// <summary>The model whose visuals offer the link; null for any.</summary>
     public string? Model { get; init; }
 
@@ -26,7 +29,7 @@ public sealed record ReportLink(string Target, LocalizedText Caption)
     public IReadOnlyDictionary<string, string> Parameters { get; init; } = new Dictionary<string, string>();
 
     /// <summary>The command offering the link in the menu of the visuals (<see cref="EditorConfiguration.Commands"/>).</summary>
-    public EditorCommand Command => new("navigation." + Target, Caption)
+    public EditorCommand Command => new("navigation." + Id, Caption)
     {
         Model = Model,
         Place = RequiresElement ? CommandPlace.Element : CommandPlace.Visual,
